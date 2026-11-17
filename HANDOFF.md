@@ -1,5 +1,127 @@
 # Comece aqui — HeyChomp: continuidade do redesign
 
+> **Checkpoint de 17/11/2026, horário de Recife (Claude).** Este bloco prevalece sobre todo o resto do arquivo. Os blocos abaixo (11/11 em diante) são histórico.
+
+## Onde está
+
+- **Checkout:** `/Users/antoniopaesdeandrade/.codex/worktrees/heychomp-design/heychomp-pr11.7y6x55`, branch `design/heychomp-redesign-2026-11-11`. Repositório `origin` = `https://github.com/AntonioPaess/HeyChomp.git`.
+- **Commits locais ainda não enviados (push só com pedido):** `b03fb6a`, `730e465`, `b6a1665`, `a3c059d` e o commit deste handoff. O GitHub para no `f6de258`.
+- **PRs abertos:**
+  - [#12](https://github.com/AntonioPaess/HeyChomp/pull/12): redesign do Mac → `main`. Ainda não tem os commits acima.
+  - [#13](https://github.com/AntonioPaess/HeyChomp/pull/13): app do iPhone, empilhado no #12. Branch `claude/heychomp-mobile-design-b7c10c`, num worktree próprio em `.claude/worktrees/heychomp-mobile-design-b7c10c`, feito por outra sessão. Não mexer nele daqui.
+- **App instalado:** `/Applications/HeyChomp.app` **não** tem este redesign. Instalar só com pedido, pelo `Sieghart/Tools/launch-current-app.sh` (LaunchServices) e com o fluxo de Keep Awake preservado (`python3 Sieghart/Tools/hold-awake-during-update.py prepare` → instalar → abrir com `--resume-keep-awake-session`).
+- **Prévia de design:** `/private/tmp/heychomp-workspace-redesign/HeyChomp Inicio.app`. Usa dados fictícios. `/private/tmp` pode ser apagado.
+- **Fora do Git, de propósito:** `Sieghart/Design/Concepts/peeking-team-2026-11-16/bots-sem-fundo.zip`.
+
+## Como compilar, testar e ver
+
+```bash
+cd Sieghart
+xcodebuild -project HeyChomp.xcodeproj -scheme HeyChomp -configuration Debug -derivedDataPath <dd> build
+xcodebuild -project HeyChomp.xcodeproj -scheme HeyChomp-Checks -derivedDataPath <dd> test   # 525 testes
+SOURCE_BUNDLE=<dd>/Build/Products/Debug/HeyChomp.app bash Design/Workflow/handoff-design-2026-11-11/build-review.sh
+open "/private/tmp/heychomp-workspace-redesign/HeyChomp Inicio.app"
+```
+
+- **Capturas sem abrir janela:** executar o binário da **prévia** (não o do app instalado) com `--render-surfaces <pasta>` ou `--render-tools <pasta>`. A largura é 1000 pt, o tamanho padrão da janela.
+- **Capturas geradas:**
+  - `--render-surfaces` gera as superfícies, mais `today` e `team-still` sem animação e as páginas da ilha (`island-tools`, `island-audio`, `island-clipboard`, `island-timer`).
+  - `--render-tools` gera as ferramentas e os seis painéis de agente.
+- **Faísca do cursor:** `--no-cursor-companion` desliga a faísca na prévia.
+- **Edição:** os arquivos estão em CRLF. Edite preservando CRLF.
+- **Arquivos novos:** evite. O `project.pbxproj` não usa grupos sincronizados; um `.swift` novo precisa ser registrado no projeto à mão.
+- **Traduções pt-BR:** `Sieghart/Sieghart/Shared/Resources/pt-BR.lproj/Localizable.strings`. Valide com `plutil -lint`.
+
+## Papéis dos agentes (definidos pelo usuário em 16/11)
+
+| Agente | Papel | Abas na barra lateral |
+| --- | --- | --- |
+| Chomp | Orquestrador e dono das ferramentas do Mac | Janelas, Tela e energia, Keep Awake, Sistema, Ajustes |
+| Rita | Foco e saúde; Apple Saúde "em breve" | Timers |
+| Ada | Código | Uso de IA |
+| Gantt | Agenda e diário (bullet journal); e-mail "em breve" | Agenda |
+| Elinor | Só finanças; Apple Pay "em breve" | só o painel dela |
+| Toni | Arquivos, área de transferência, áudio e captura | Biblioteca, Captura, Área de transferência, Áudio |
+
+O que ainda não existe aparece como "em breve" ou como dados de exemplo com faixa visível. Nunca afirmar integração que não existe.
+
+## Feito nesta etapa (11/11 a 17/11)
+
+Detalhes de cada lote estão em `CURRENT_WORK.md` (entradas de 16/11 e 17/11).
+
+1. **Visual:**
+   - Sistema visual v5: menta, equipe em destaque, ilha com rosto do Chomp, personagens espiando na borda dos cartões (assets `Peek-<persona>`).
+   - Estilo do app iOS em todas as abas: `HeyCardSurface`/`heyCard`, `AgentDisc`, `AgentRingAvatar`, `StatusPill`, `AskChompBar`, `CapsuleActionStyle` e `ToolGroup`, em `Shared/Components/DesignSystem.swift`.
+   - Fundo com brilhos radiais (`WorkspaceBackdrop`).
+   - Cartões com fundo fosco. O Liquid Glass ao vivo ficou só no cabeçalho das páginas, porque blur em muitos cartões travava os Ajustes.
+2. **Barra lateral por agente:**
+   - Busca própria na primeira linha. O `.searchable` foi removido porque cobria o "Hoje".
+   - Grupo "Seu espaço" com Hoje, Conversas e Equipe.
+   - Um grupo por agente, com cabeçalho clicável (avatar, nome, área) que abre o painel do agente, seguido das abas dele.
+   - Código: `AppSection.teamGroups` e `chompBoard`…`toniBoard` em `WorkspaceViewModel.swift`; `nativeSidebar` em `WorkspaceView.swift`.
+3. **Painéis por agente** (`AgentBoard` em `CompanionWorkspaceHome.swift`, com Swift Charts):
+
+   | Painel | Conteúdo | Dados |
+   | --- | --- | --- |
+   | Chomp, central de comando | Indicadores, quem cuidou do quê, repasses, em andamento, rotinas, permissões do macOS, Este Mac | Reais |
+   | Rita | Anel de foco e arco do dia | Reais |
+   | Rita | Anéis de atividade, passos, sono, batimentos, humor | Exemplo, com faixa |
+   | Gantt | Semana, linha do tempo de hoje, lembretes | Reais |
+   | Gantt | Diário | "Em breve" |
+   | Ada | Terminal do trabalho de IA e conversas de código | Reais |
+   | Elinor | Patrimônio, receita, gastos, economia, investido, rosca de categorias com orçamento, fluxo de caixa, cartões, investimentos, transações | Exemplo, com faixa |
+   | Elinor | Custos de IA | Reais |
+   | Toni | Contagens, copiados, prateleira | Reais |
+
+4. **Hoje:** saudação com nome, equipe com status, "Pergunte ao Chomp", aviso da Rita, sugestão do Chomp e conversas, em duas colunas; à direita, agenda do Gantt, equipe trabalhando e rotinas.
+5. **Conversas:** dois painéis (`WorkspaceConversations` em `AgentRoomView.swift`).
+6. **Equipe:** grade 3×2 com a tela do agente ao lado.
+7. **Ferramentas:**
+   - Cabeçalho compacto `ToolPageHeading` e coluna de 760 pt.
+   - Janelas, Uso de IA, Áudio, Sistema, Tela e energia e Keep Awake reorganizados em grupos.
+   - Keep Awake ganhou durações rápidas.
+8. **Ajustes:** seções Geral, Chomp e voz, Aparência, Widget, Mouse e teclado, Avisos (`settings.tab`). Só a seção aberta é desenhada. "Rever apresentação" fica em Geral.
+9. **Onboarding:**
+   - Passos centralizados; o app pergunta o nome (`companion.userName`); botões em cápsula.
+   - A animação antiga da chegada foi recuperada com os modelos novos.
+10. **Chomp segue o mouse:**
+    - `PointerGazeTracker` e `FollowingPointer` em `CompanionArrival.swift`: 30 Hz, só enquanto o personagem está visível, repouso após 4 s parado.
+    - Na ilha, o retrato se inclina para o cursor e não troca mais para a cena 3D (correção do bug de troca visível no hover).
+11. **Faísca menta ao lado do cursor** (`CursorCompanion` em `IslandPanels.swift`):
+    - Segue o cursor, some sob a ilha e fica translúcida após 8 s parado.
+    - Pulsa e gira enquanto o Chomp ouve ou trabalha.
+    - Ajuste "Faísca ao lado do cursor", ligado por padrão.
+12. **Ilha:**
+    - Páginas internas com cabeçalho do dono, conteúdo em cartão e grade "Suas ferramentas" na cor de cada dono, com subtítulos em português.
+    - Pedrinhas laterais e olhos do Chomp sob o lábio.
+13. **Testes:** 525 passam. Novos: G12.08 (olhar), G12.09 (suavização) e G12.10 (posição da faísca).
+
+## O que falta, por prioridade
+
+1. **Aceite do usuário na janela real** (prévia) de tudo acima, em claro e escuro, com olhar especial para:
+   - hover do Chomp na ilha;
+   - busca da barra lateral;
+   - página de Áudio da ilha, que é alta e rola dentro da ilha;
+   - ícones da grade da ilha, um pouco pálidos no tema claro.
+2. **Push e atualização do PR #12:** só com pedido explícito. Depois disso, conferir se o #13 continua empilhado corretamente.
+3. **Faísca como caneta:** desenhar ou circular uma área da tela para o Chomp analisar. É ideia do usuário, adiada ("Depois"), e nada foi implementado.
+4. **Keep Awake:** conferir se abrir "Condições e retomada" à mão deixa a página vazia. Aberto automaticamente, deixava.
+5. **OCR lento (K24):** se repetir, desligar a faísca e coletar o `log` do sistema durante a travada.
+6. **Dados de exemplo:** substituir os de Elinor e Rita quando banco, Apple Pay e Apple Saúde forem conectados. Mover o roteamento de e-mail (`CompanionSpecialists`: comunicação → Toni) para o Gantt.
+7. **Instalação em `/Applications`:** só com pedido, seguindo o fluxo de Keep Awake acima.
+
+## Regras que continuam valendo
+
+- Sem commit ou push sem pedido. Sem coautoria de IA em commits ou PRs.
+- Sem microfone ou voz sem autorização atual.
+- Nunca executar `Contents/MacOS/HeyChomp` do app instalado diretamente.
+- Uma IA por checkout. Sem worktrees ou agentes paralelos sem pedido.
+- Atualizar `CURRENT_WORK.md` a cada lote.
+
+---
+
+## Histórico: checkpoint de 11/11/2026
+
 > **Checkpoint de 11/11/2026, horário de Recife.** Leia este bloco antes dos relatos históricos abaixo. O usuário pediu uma documentação suficiente para outra IA continuar sem o histórico do chat. Este bloco prevalece sobre datas, versões e pendências mais antigas neste arquivo.
 
 ## Onde está o trabalho e cuidados imediatos
