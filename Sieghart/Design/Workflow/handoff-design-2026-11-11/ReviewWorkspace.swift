@@ -154,6 +154,12 @@ private struct ReviewChrome<Content: View>: View {
             preferences.characterMotion=motion
             notch.show()
             try shot(NotchWidgetView(scrollable:false).environment(\.islandPreview,true),NSSize(width:notch.geometry.width+144,height:notch.geometry.height+64),"island-home")
+            // The island's tool pages, so their design can be checked like the window's.
+            for (name,open) in [("island-tools",{notch.showTools()}),("island-audio",{notch.showAudio()}),("island-clipboard",{notch.showClipboard()}),("island-timer",{notch.showTimer()})] as [(String,()->Void)] {
+                open()
+                try shot(NotchWidgetView(scrollable:false).environment(\.islandPreview,true),NSSize(width:notch.geometry.width+144,height:notch.geometry.height+64),name)
+            }
+            notch.show()
             notch.showIsland()
             try shot(NotchWidgetView(scrollable:false).environment(\.islandPreview,true),NSSize(width:notch.geometry.width+40,height:notch.geometry.height+10),"island-compact")
             defaults.removePersistentDomain(forName:suite)

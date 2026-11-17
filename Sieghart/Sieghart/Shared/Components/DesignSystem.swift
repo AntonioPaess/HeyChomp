@@ -556,3 +556,8 @@ struct CapsuleActionStyle: ButtonStyle {
             .contentShape(Capsule())
     }
 }
+
+extension View {
+    /// The island's version of a card: the same frosted surface, a little tighter.
+    func islandCard() -> some View { heyCard(padding: 14, radius: 18) }
+}

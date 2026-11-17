@@ -59,22 +59,22 @@ struct NotchWidgetView: View {
                 switch notch.presentation {
                 case .home: home
                 case .focusSetup: pageScroll { setup }
-                case .timer: timer
+                case .timer: timer.islandCard()
                 case .completion: completion
                 case .island: island
                 case .celebration: celebration
                 case .tools: tools
-                case .calendar: pageScroll { CalendarView(model: notch.calendar, events: notch.events, compact: true, island: true) }
-                case .files: pageScroll { FilesView(model: notch.files) }
-                case .capture: pageScroll { CaptureToolsView(model: notch.capture) }
-                case .clipboard: ClipboardHistoryView(clipboard: notch.clipboard, showsTitle: false, listHeight: 180, dismiss: { notch.hide() })
-                case .system: pageScroll { SystemMonitorView(monitor: notch.monitor, compact: true) }
-                case .keepAwake: pageScroll { KeepAwakeView(controller: notch.keepAwake, compact: true) }
-                case .displayPower: pageScroll { DisplayPowerView(controller: notch.displayPower) }
-                case .audio: pageScroll { AudioControlsView().environmentObject(notch.audio) }
+                case .calendar: pageScroll { CalendarView(model: notch.calendar, events: notch.events, compact: true, island: true).islandCard() }
+                case .files: pageScroll { FilesView(model: notch.files).islandCard() }
+                case .capture: pageScroll { CaptureToolsView(model: notch.capture).islandCard() }
+                case .clipboard: ClipboardHistoryView(clipboard: notch.clipboard, showsTitle: false, listHeight: 160, dismiss: { notch.hide() }).islandCard()
+                case .system: pageScroll { SystemMonitorView(monitor: notch.monitor, compact: true).islandCard() }
+                case .keepAwake: pageScroll { KeepAwakeView(controller: notch.keepAwake, compact: true).islandCard() }
+                case .displayPower: pageScroll { DisplayPowerView(controller: notch.displayPower).islandCard() }
+                case .audio: pageScroll { AudioControlsView().environmentObject(notch.audio).islandCard() }
                 case .avatars: CompanionTeamGallery(animates: animates, compact: true, onAda: { notch.showAgentRoom() })
                 case .aiLimits:
-                    pageScroll { AIUsageView(showsHeader: false, onOpenRoom: { notch.showAgentRoom() }) }
+                    pageScroll { AIUsageView(showsHeader: false, onOpenRoom: { notch.showAgentRoom() }).islandCard() }
                 case .agentRoom: AgentRoomView(model: notch.agentRoom, compact: true, observesActivity: notch.isVisible)
                 }
             }
@@ -108,7 +108,21 @@ struct NotchWidgetView: View {
                 // Chomp is already on stage; the header just says what day it is.
                 Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(CompanionStyle.muted)
-            } else { Text(pageTitle).font(.system(size: 20, weight: .semibold)) }
+            } else {
+                // Same header language as the main window: the owner's face, the title and who looks after it.
+                HStack(spacing: 10) {
+                    AgentRingAvatar(persona: pageOwner, size: 30)
+                    Text(pageTitle).font(.system(size: 20, weight: .semibold))
+                    if pageOwner != .sig || notch.presentation != .tools {
+                        let en = activation.voiceLanguage.hasPrefix("en"), tint = CompanionStyle.agent(pageOwner)
+                        HStack(spacing: 5) {
+                            Circle().fill(tint).frame(width: 6, height: 6)
+                            Text(en ? "With \(pageOwner.title)" : "Com \([.rita, .ada, .elinor].contains(pageOwner) ? "a" : "o") \(pageOwner.title)")
+                                .font(.system(size: 10, weight: .semibold))
+                        }.padding(.horizontal, 8).frame(height: 20).background(tint.opacity(0.16), in: Capsule())
+                    }
+                }
+            }
             Spacer()
             if notch.welcomeStartedAt != nil {
                 Button(activation.voiceLanguage.hasPrefix("en") ? "Skip introduction" : "Pular apresentação") { notch.finishWelcome() }
@@ -138,6 +152,18 @@ struct NotchWidgetView: View {
                 HStack(spacing: 5) { Image(systemName: "ellipsis"); Image(systemName: "chevron.down").font(.caption2.weight(.bold)) }
             }.menuStyle(.borderlessButton).fixedSize().focusEffectDisabled().accessibilityLabel("Island pages") }
         }.frame(height: 24)
+    }
+
+    /// Who looks after the open island page (same owners as the main window's sidebar).
+    private var pageOwner: LocalChatPersona {
+        switch notch.presentation {
+        case .focusSetup, .timer, .completion, .celebration: .rita
+        case .audio, .clipboard, .files, .capture: .toni
+        case .aiLimits: .ada
+        case .calendar: .gantt
+        case .agentRoom: notch.agentRoom.localChat.selected?.persona ?? .sig
+        default: .sig
+        }
     }
 
     private var pageTitle: String {
@@ -411,7 +437,7 @@ struct NotchWidgetView: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 5), spacing: 14) {
             ForEach(preferences.toolActions) { action in
                 toolTile(action.rawValue, subtitle: action == .companion ? preferences.avatar.name : action.subtitle,
-                         symbol: action.symbol, avatar: action == .companion ? preferences.avatar : nil) {
+                         symbol: action.symbol, avatar: action == .companion ? preferences.avatar : nil, owner: action.owner) {
                     activateTool(action)
                 }
             }
@@ -437,16 +463,28 @@ struct NotchWidgetView: View {
         }
     }
 
-    private func toolTile(_ name: String, subtitle: String, symbol: String, avatar: CompanionAvatar? = nil, action: @escaping () -> Void) -> some View {
-        CompanionInteraction(action: action) {
-            VStack(spacing: 12) {
+    /// A tool tile in its owner's colour, with the owner's small face in the corner.
+    private func toolTile(_ name: String, subtitle: String, symbol: String, avatar: CompanionAvatar? = nil, owner: LocalChatPersona = .sig, action: @escaping () -> Void) -> some View {
+        let tint = CompanionStyle.agent(owner)
+        return CompanionInteraction(action: action) {
+            VStack(spacing: 10) {
                 Group {
                     if let avatar { CompanionCharacter(size: 34, avatar: avatar, animates: false) }
-                    else { Image(systemName: symbol).font(.system(size: 26, weight: .regular)).foregroundStyle(CompanionStyle.accentInk) }
-                }.frame(height: 34)
-                Text(LocalizedStringKey(name)).font(.callout.weight(.semibold)).lineLimit(1)
+                    else {
+                        Image(systemName: symbol).font(.system(size: 20, weight: .medium)).foregroundStyle(tint)
+                            .frame(width: 42, height: 42).background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                }.frame(height: 42)
+                Text(LocalizedStringKey(name)).font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Text(LocalizedStringKey(subtitle)).font(.system(size: 9)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
-            }.frame(maxWidth: .infinity).padding(.vertical, 15).modifier(IslandControlSurface())
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 14).padding(.horizontal, 6)
+            .background {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(LinearGradient(colors: [tint.opacity(0.14), tint.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+                    .background(HeyCardSurface(radius: 18))
+            }
+            .overlay(alignment: .topTrailing) { if avatar == nil { AgentRingAvatar(persona: owner, size: 18).padding(8) } }
         }.accessibilityLabel("\(name). \(subtitle)")
     }
 

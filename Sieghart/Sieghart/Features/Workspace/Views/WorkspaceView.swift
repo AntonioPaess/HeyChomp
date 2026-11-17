@@ -101,6 +101,13 @@ struct ContentView: View {
         // Rows are plain buttons, not a selection-bound List, so macOS never paints a
         // second (system accent) selection next to our mint controls.
         List {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                TextField(en ? "Search" : "Buscar", text: $sidebarQuery).textFieldStyle(.plain).font(.system(size: 12))
+            }
+            .padding(.horizontal, 10).frame(height: 28)
+            .background(CompanionStyle.edge.opacity(0.07), in: Capsule())
+            .listRowBackground(Color.clear)
             HStack(spacing: 10) {
                 CompanionCharacter(size: 34, avatar: preferences.avatar, animates: preferences.characterMotion && !preferences.usesReducedMotion)
                     .frame(width: 40, height: 38)
@@ -140,7 +147,6 @@ struct ContentView: View {
             }
         }
         .listStyle(.sidebar)
-        .searchable(text: $sidebarQuery, placement: .sidebar, prompt: Text(en ? "Search" : "Buscar"))
         .navigationTitle("HeyChomp")
     }
 
