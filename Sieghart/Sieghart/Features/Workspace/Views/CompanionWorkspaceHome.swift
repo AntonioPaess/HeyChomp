@@ -1,4 +1,6 @@
 import SwiftUI
+import Charts
+import AVFoundation
 
 struct CompanionWorkspaceHome: View {
     @ObservedObject var room: AgentRoomViewModel
@@ -35,8 +37,8 @@ struct CompanionWorkspaceHome: View {
             // Two columns on a wide window, one on a narrow one: no empty stretches.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 16) { mainColumn }.frame(minWidth: 460, maxWidth: .infinity)
-                    VStack(alignment: .leading, spacing: 16) { sideColumn }.frame(width: 330)
+                    VStack(alignment: .leading, spacing: 16) { mainColumn }.frame(minWidth: 400, maxWidth: .infinity)
+                    VStack(alignment: .leading, spacing: 16) { sideColumn }.frame(width: 280)
                 }
                 VStack(alignment: .leading, spacing: 16) { mainColumn; sideColumn }
             }
@@ -616,5 +618,789 @@ struct TypingDot: View {
             .frame(width: size, height: size)
             .overlay { Circle().stroke(CompanionStyle.surface, lineWidth: 2.5) }
             .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Each teammate's board
+
+/// A teammate's own board, opened from their group in the sidebar. Every number on
+/// it is real; what does not exist yet says "coming" instead of showing made-up data.
+struct AgentBoard: View {
+    let persona: LocalChatPersona
+    let go: (AppSection) -> Void
+    let chat: (LocalChatPersona) -> Void
+    let speak: () -> Void
+    @EnvironmentObject private var notch: NotchWidgetViewModel
+    @EnvironmentObject private var assistant: AssistantViewModel
+    @EnvironmentObject private var aiUsage: AIUsageViewModel
+    @Environment(\.locale) private var locale
+    private var en: Bool { locale.language.languageCode?.identifier == "en" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            AskChompBar(prompt: LocalizedStringKey(ask), type: { chat(persona) }, speak: speak)
+            switch persona {
+            case .sig: ChompBoard(go: go, en: en)
+            case .rita: RitaBoard(nudges: notch.ritaNudges, en: en)
+            case .gantt: GanttBoard(calendar: notch.calendar, en: en, locale: locale, go: go)
+            case .ada: AdaBoard(chat: notch.agentRoom.localChat, en: en, locale: locale, go: go, open: { id in
+                notch.agentRoom.localChat.select(id); notch.agentRoom.page = .chat; go(.agentRoom) })
+            case .elinor: ElinorBoard(en: en, locale: locale, go: go)
+            case .toni: ToniBoard(files: notch.files, clipboard: notch.clipboard, en: en, locale: locale, go: go)
+            }
+        }
+    }
+
+    private var ask: String {
+        let article = [.rita, .ada, .elinor].contains(persona) ? "à" : "ao"
+        return en ? "Ask \(persona.title)" : "Pergunte \(article) \(persona.title)"
+    }
+}
+
+/// Shared pieces for the boards.
+private struct BoardTile: View {
+    let label: String
+    let value: String
+    var detail: String = ""
+    var tint: Color = CompanionStyle.accent
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
+            Text(verbatim: value).font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
+            if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
+            Capsule().fill(tint).frame(width: 18, height: 3).padding(.top, 2)
+        }.heyCard(padding: 12, radius: 14)
+    }
+}
+
+private struct ComingSoon: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    var en: Bool
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).frame(width: 32, height: 32)
+                .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title).font(.system(size: 13, weight: .semibold))
+                Text(verbatim: detail).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            StatusPill(text: LocalizedStringKey(en ? "Coming" : "Em breve"))
+        }.heyCard(padding: 12, radius: 14)
+    }
+}
+
+/// A navigation row like Vorssaint's utilities list: icon tile, title, detail, chevron.
+private struct BoardLink: View {
+    let section: AppSection
+    let en: Bool
+    let go: (AppSection) -> Void
+    var body: some View {
+        Button { go(section) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: section.symbol).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(section.owner.map { CompanionStyle.agent($0) } ?? CompanionStyle.accent)
+                    .frame(width: 30, height: 30).background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(section.title(english: en)).font(.system(size: 13, weight: .semibold))
+                    Text(section.subtitle(english: en)).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
+            }.padding(.vertical, 4).contentShape(Rectangle())
+        }.buttonStyle(.plain).focusEffectDisabled()
+    }
+}
+
+/// The arc of the day from 6:00 to 22:00, with a dot for now (inspired by Lumy).
+private struct DayArc: View {
+    let tint: Color
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let hour = Calendar.current.component(.hour, from: context.date), minute = Calendar.current.component(.minute, from: context.date)
+            let progress = min(1, max(0, (Double(hour) + Double(minute) / 60 - 6) / 16))
+            GeometryReader { proxy in
+                let w = proxy.size.width, h = proxy.size.height
+                let center = CGPoint(x: w / 2, y: h), radius = min(w / 2, h) - 6
+                let angle = Angle.degrees(180 + 180 * progress)
+                let dot = CGPoint(x: center.x + radius * cos(angle.radians), y: center.y + radius * sin(angle.radians))
+                ZStack {
+                    Path { $0.addArc(center: center, radius: radius, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false) }
+                        .stroke(CompanionStyle.edge.opacity(0.12), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 5]))
+                    Path { $0.addArc(center: center, radius: radius, startAngle: .degrees(180), endAngle: angle, clockwise: false) }
+                        .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    Circle().fill(tint).frame(width: 12, height: 12).shadow(color: tint.opacity(0.6), radius: 6).position(dot)
+                    HStack { Text(verbatim: "6h"); Spacer(); Text(verbatim: "22h") }.font(.system(size: 9)).foregroundStyle(CompanionStyle.muted)
+                        .frame(width: w).position(x: w / 2, y: h - 4)
+                }
+            }
+        }
+    }
+}
+
+// Gantt — calendar: a week strip (Fantastical), a timeline (Structured), a checklist (Things).
+private struct GanttBoard: View {
+    @ObservedObject var calendar: CalendarViewModel
+    let en: Bool
+    let locale: Locale
+    let go: (AppSection) -> Void
+    private var tint: Color { CompanionStyle.agent(.gantt) }
+    private var week: [Date] {
+        let cal = Calendar.current, start = cal.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
+    private var today: [CalendarEventSummary] {
+        calendar.events.filter { Calendar.current.isDateInToday($0.startDate) }.sorted { $0.startDate < $1.startDate }
+    }
+    private var reminders: [SieghartReminder] { Array(calendar.reminders.filter { !$0.completed }.sorted { $0.effectiveDate < $1.effectiveDate }.prefix(5)) }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(week, id: \.self) { day in
+                let isToday = Calendar.current.isDateInToday(day)
+                let busy = calendar.events.contains { Calendar.current.isDate($0.startDate, inSameDayAs: day) }
+                VStack(spacing: 4) {
+                    Text(day.formatted(.dateTime.weekday(.abbreviated).locale(locale)).uppercased()).font(.system(size: 9, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
+                    Text(day.formatted(.dateTime.day().locale(locale))).font(.system(size: 15, weight: isToday ? .bold : .regular, design: .rounded))
+                        .frame(width: 30, height: 30).background(isToday ? tint.opacity(0.22) : .clear, in: Circle())
+                    Circle().fill(busy ? tint : .clear).frame(width: 4, height: 4)
+                }.frame(maxWidth: .infinity)
+            }
+        }.heyCard(padding: 10, radius: 16)
+        HStack(alignment: .top, spacing: 12) {
+            ToolGroup(title: LocalizedStringKey(en ? "Today" : "Hoje"), detail: LocalizedStringKey("\(today.count)")) {
+                if today.isEmpty {
+                    OwnerSays(persona: .gantt, text: LocalizedStringKey(calendar.accessState == .fullAccess
+                        ? (en ? "Nothing on your calendar today." : "Nada na sua agenda hoje.")
+                        : (en ? "Share your calendar and I'll lay out your day here." : "Compartilhe sua agenda e eu monto o seu dia aqui.")), compact: true)
+                } else {
+                    ForEach(Array(today.prefix(6).enumerated()), id: \.element.id) { index, event in
+                        let past = event.endDate < Date()
+                        HStack(alignment: .top, spacing: 10) {
+                            Text(event.isAllDay ? (en ? "All day" : "Dia todo") : event.startDate.formatted(.dateTime.hour().minute().locale(locale)))
+                                .font(.system(size: 11).monospacedDigit()).foregroundStyle(CompanionStyle.muted).frame(width: 44, alignment: .leading)
+                            VStack(spacing: 0) {
+                                Circle().fill(past ? CompanionStyle.edge.opacity(0.2) : tint).frame(width: 12, height: 12)
+                                if index < min(today.count, 6) - 1 { Rectangle().fill(CompanionStyle.edge.opacity(0.12)).frame(width: 2, height: 22) }
+                            }
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(verbatim: event.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).strikethrough(past)
+                                if !event.isAllDay {
+                                    Text("\(event.startDate.formatted(.dateTime.hour().minute().locale(locale)))–\(event.endDate.formatted(.dateTime.hour().minute().locale(locale)))")
+                                        .font(.system(size: 10)).foregroundStyle(CompanionStyle.muted)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ToolGroup(title: LocalizedStringKey(en ? "Reminders" : "Lembretes"), detail: LocalizedStringKey("\(reminders.count)")) {
+                if reminders.isEmpty {
+                    Text(en ? "No reminders waiting." : "Nenhum lembrete pendente.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                } else {
+                    ForEach(reminders) { item in
+                        HStack(spacing: 10) {
+                            Circle().strokeBorder(tint, lineWidth: 1.5).frame(width: 15, height: 15)
+                            Text(verbatim: item.title).font(.system(size: 12)).lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text(item.effectiveDate.formatted(.dateTime.hour().minute().locale(locale))).font(.system(size: 10).monospacedDigit()).foregroundStyle(CompanionStyle.muted)
+                        }
+                    }
+                }
+            }
+        }
+        ComingSoon(title: en ? "Daily journal" : "Diário do dia", detail: en ? "A bullet journal of how your day went, written with Gantt." : "Um bullet journal de como foi o seu dia, escrito com o Gantt.", symbol: "list.bullet.clipboard", en: en)
+        BoardLink(section: .calendar, en: en, go: go).heyCard(padding: 10, radius: 14)
+    }
+}
+
+// Ada — code: a terminal of live AI work (Warp, Zed) and her code conversations.
+private struct AdaBoard: View {
+    @ObservedObject var chat: LocalChatViewModel
+    let en: Bool
+    let locale: Locale
+    let go: (AppSection) -> Void
+    let open: (String) -> Void
+    @EnvironmentObject private var aiUsage: AIUsageViewModel
+    private var work: [AIWork] { Array(aiUsage.analytics.work.sorted { $0.lastSeen > $1.lastSeen }.prefix(6)) }
+
+    var body: some View {
+        let now = Date(), active = work.filter { $0.isCurrent(at: now) }.count
+        HStack(spacing: 10) {
+            BoardTile(label: en ? "Active now" : "Ativas agora", value: "\(active)", tint: CompanionStyle.agent(.ada))
+            BoardTile(label: en ? "Projects" : "Projetos", value: "\(Set(work.map(\.project)).count)", tint: CompanionStyle.agent(.ada))
+            BoardTile(label: en ? "Code chats" : "Conversas de código", value: "\(chat.conversations.filter { $0.persona == .ada }.count)", tint: CompanionStyle.agent(.ada))
+        }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                ForEach([Color.red, .yellow, .green], id: \.self) { Circle().fill($0.opacity(0.8)).frame(width: 9, height: 9) }
+                Text(verbatim: "ada — ai work").font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.5)).padding(.leading, 6)
+            }.padding(.bottom, 4)
+            if work.isEmpty {
+                Text(verbatim: en ? "$ no AI sessions on this Mac yet" : "$ nenhuma sessão de IA neste Mac ainda").foregroundStyle(.white.opacity(0.6))
+            } else {
+                ForEach(work) { item in
+                    let live = item.isCurrent(at: now)
+                    HStack(spacing: 10) {
+                        Text(verbatim: live ? "●" : "○").foregroundStyle(live ? Color(red: 0.24, green: 0.86, blue: 0.6) : .white.opacity(0.35))
+                        Text(verbatim: item.provider.title.lowercased()).foregroundStyle(Color(red: 0.55, green: 0.75, blue: 1))
+                        Text(verbatim: item.project).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text(verbatim: item.model).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+                        Text(verbatim: item.elapsed(at: now)).foregroundStyle(.white.opacity(0.6)).monospacedDigit()
+                    }
+                }
+            }
+        }
+        .font(.system(size: 12, design: .monospaced))
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(red: 0.08, green: 0.09, blue: 0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5) }
+        ToolGroup(title: LocalizedStringKey(en ? "Code conversations" : "Conversas de código")) {
+            let items = Array(chat.conversations.filter { $0.persona == .ada }.sorted { $0.updatedAt > $1.updatedAt }.prefix(4))
+            if items.isEmpty {
+                OwnerSays(persona: .ada, text: LocalizedStringKey(en ? "Show me some code and we'll start here." : "Me mostre um código e a gente começa por aqui."), compact: true)
+            } else {
+                ForEach(items) { item in
+                    Button { open(item.id) } label: {
+                        HStack {
+                            Text(verbatim: item.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                            Spacer()
+                            Text(item.updatedAt.formatted(.dateTime.hour().minute().locale(locale))).font(.system(size: 10).monospacedDigit()).foregroundStyle(CompanionStyle.muted)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+        BoardLink(section: .aiLimits, en: en, go: go).heyCard(padding: 10, radius: 14)
+    }
+}
+
+// Chomp — the orchestrator's command centre: who he routed work to, the handoffs,
+// what is running, the automations and the permissions each teammate relies on
+// (herdr, Vorssaint's permissions page). Not a copy of Hoje.
+private struct ChompBoard: View {
+    let go: (AppSection) -> Void
+    let en: Bool
+    @EnvironmentObject private var notch: NotchWidgetViewModel
+    @Environment(\.locale) private var locale
+    private var chat: LocalChatViewModel { notch.agentRoom.localChat }
+    private var tasks: [CompanionTaskRecord] { notch.spatialAssistant.taskJournal.tasks.filter { $0.state == .running || $0.state == .paused } }
+    private var weekRequests: [(LocalChatPersona, Int)] {
+        let since = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        return LocalChatPersona.allCases.map { person in (person, chat.conversations.filter { $0.persona == person && $0.updatedAt >= since }.count) }
+    }
+    private var handoffs: [LocalChatConversation] {
+        Array(chat.conversations.filter { $0.persona != .sig }.sorted { $0.updatedAt > $1.updatedAt }.prefix(5))
+    }
+
+    var body: some View {
+        let total = weekRequests.reduce(0) { $0 + $1.1 }
+        HStack(spacing: 10) {
+            BoardTile(label: en ? "Requests this week" : "Pedidos na semana", value: "\(total)", tint: CompanionStyle.accent)
+            BoardTile(label: en ? "Handed to specialists" : "Repassados", value: "\(total - (weekRequests.first { $0.0 == .sig }?.1 ?? 0))", tint: CompanionStyle.accent)
+            BoardTile(label: en ? "Running now" : "Rodando agora", value: "\(tasks.filter { $0.state == .running }.count)", tint: CompanionStyle.accent)
+            BoardTile(label: en ? "Routines on" : "Rotinas ligadas", value: "\(notch.spatialAssistant.routines.items.filter(\.enabled).count)", tint: CompanionStyle.accent)
+        }
+        HStack(alignment: .top, spacing: 12) {
+            ToolGroup(title: LocalizedStringKey(en ? "Who handled what · 7 days" : "Quem cuidou do quê · 7 dias")) {
+                Chart(weekRequests, id: \.0) { person, count in
+                    BarMark(x: .value("Pedidos", count), y: .value("Agente", person.title))
+                        .foregroundStyle(CompanionStyle.agent(person)).cornerRadius(5)
+                        .annotation(position: .trailing) { Text("\(count)").font(.system(size: 10).monospacedDigit()).foregroundStyle(CompanionStyle.muted) }
+                }
+                .chartXAxis(.hidden).frame(height: 170)
+            }
+            ToolGroup(title: LocalizedStringKey(en ? "Handoffs" : "Repasses")) {
+                if handoffs.isEmpty {
+                    OwnerSays(persona: .sig, text: LocalizedStringKey(en ? "When I bring in a specialist, the handoff shows up here." : "Quando eu chamo um especialista, o repasse aparece aqui."), compact: true)
+                } else {
+                    ForEach(handoffs) { item in
+                        HStack(spacing: 8) {
+                            AgentRingAvatar(persona: .sig, size: 20)
+                            Image(systemName: "arrow.right").font(.system(size: 9, weight: .bold)).foregroundStyle(CompanionStyle.muted)
+                            AgentRingAvatar(persona: item.persona, size: 20)
+                            Text(verbatim: item.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text(item.updatedAt.formatted(.dateTime.hour().minute().locale(locale))).font(.system(size: 10).monospacedDigit()).foregroundStyle(CompanionStyle.muted)
+                        }
+                    }
+                }
+            }
+        }
+        HStack(alignment: .top, spacing: 12) {
+            ToolGroup(title: LocalizedStringKey(en ? "In progress" : "Em andamento"), detail: LocalizedStringKey("\(tasks.count)")) {
+                if tasks.isEmpty {
+                    Text(en ? "Nothing running right now." : "Nada rodando agora.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                } else {
+                    ForEach(tasks.prefix(4), id: \.id) { task in
+                        HStack(spacing: 8) {
+                            Circle().fill(task.state == .running ? CompanionStyle.accent : Color.gray).frame(width: 7, height: 7)
+                            Text(verbatim: task.request).font(.system(size: 12)).lineLimit(1)
+                            Spacer(minLength: 4)
+                            StatusPill(text: LocalizedStringKey(task.state == .running ? (en ? "Running" : "Rodando") : (en ? "Paused" : "Pausado")), on: task.state == .running)
+                        }
+                    }
+                }
+            }
+            ToolGroup(title: LocalizedStringKey(en ? "Routines" : "Rotinas")) {
+                let items = Array(notch.spatialAssistant.routines.items.prefix(4))
+                if items.isEmpty {
+                    Text(en ? "No routines yet. Create one on Hoje." : "Nenhuma rotina ainda. Crie uma em Hoje.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                } else {
+                    ForEach(items) { routine in
+                        HStack(spacing: 8) {
+                            Image(systemName: routine.kind == .research ? "magnifyingglass" : "sun.horizon").font(.system(size: 11)).foregroundStyle(CompanionStyle.accent)
+                            Text(verbatim: routine.title).font(.system(size: 12)).lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text(String(format: "%02d:%02d", routine.hour, routine.minute)).font(.system(size: 10).monospacedDigit()).foregroundStyle(CompanionStyle.muted)
+                            StatusPill(text: LocalizedStringKey(routine.enabled ? (en ? "On" : "Ligada") : (en ? "Off" : "Desligada")), on: routine.enabled)
+                        }
+                    }
+                }
+            }
+        }
+        ToolGroup(title: LocalizedStringKey(en ? "Permissions" : "Permissões"), detail: LocalizedStringKey(en ? "What each teammate can use" : "O que cada um pode usar")) {
+            permission(en ? "Accessibility" : "Acessibilidade", symbol: "hand.raised", users: [.sig], granted: AXIsProcessTrusted())
+            Divider()
+            permission(en ? "Screen recording" : "Gravação de tela", symbol: "rectangle.dashed.badge.record", users: [.sig, .toni], granted: CGPreflightScreenCaptureAccess())
+            Divider()
+            permission(en ? "Calendar" : "Agenda", symbol: "calendar", users: [.gantt], granted: notch.calendar.accessState == .fullAccess)
+            Divider()
+            permission(en ? "Microphone" : "Microfone", symbol: "mic", users: [.sig], granted: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+        }
+        ToolGroup(title: LocalizedStringKey(en ? "This Mac" : "Este Mac")) {
+            ForEach([AppSection.desktop, .displayPower, .keepAwake, .system, .settings]) { section in
+                BoardLink(section: section, en: en, go: go)
+                if section != .settings { Divider().padding(.leading, 42) }
+            }
+        }
+    }
+
+    private func permission(_ title: String, symbol: String, users: [LocalChatPersona], granted: Bool) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 12, weight: .medium)).frame(width: 28, height: 28)
+                .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            Text(verbatim: title).font(.system(size: 12, weight: .semibold))
+            HStack(spacing: -4) { ForEach(users, id: \.self) { AgentRingAvatar(persona: $0, size: 18) } }
+            Spacer(minLength: 4)
+            StatusPill(text: LocalizedStringKey(granted ? (en ? "Allowed" : "Permitido") : (en ? "Not allowed" : "Sem acesso")), on: granted)
+        }
+    }
+}
+
+/// Marks a board section that shows sample numbers until the real source is connected.
+private struct SampleBanner: View {
+    let text: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "sparkles.rectangle.stack").foregroundStyle(CompanionStyle.accent)
+            Text(verbatim: text).font(.system(size: 11, weight: .medium))
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12).frame(height: 32)
+        .background(CompanionStyle.accent.opacity(0.10), in: Capsule())
+        .overlay { Capsule().strokeBorder(CompanionStyle.accent.opacity(0.25), lineWidth: 0.75) }
+    }
+}
+
+/// Sample data for the boards whose sources (bank, Apple Pay, Apple Health) are not connected yet.
+private enum BoardSample {
+    struct Point: Identifiable { let id = UUID(); let x: Date; let y: Double }
+    struct Slice: Identifiable { let id = UUID(); let name: String; let symbol: String; let amount: Double; let budget: Double; let color: Color }
+    struct Txn: Identifiable { let id = UUID(); let merchant: String; let category: String; let symbol: String; let amount: Double; let daysAgo: Int }
+    static func days(_ count: Int, _ value: (Int) -> Double) -> [Point] {
+        let cal = Calendar.current, today = cal.startOfDay(for: Date())
+        return (0..<count).compactMap { i in cal.date(byAdding: .day, value: i - count + 1, to: today).map { Point(x: $0, y: value(i)) } }
+    }
+    static let netWorth = days(30) { (i: Int) -> Double in
+        let trend: Double = 48_200 + Double(i) * 41
+        return trend + sin(Double(i) / 3) * 380
+    }
+    static let categories: [Slice] = [
+        .init(name: "Mercado", symbol: "cart", amount: 1_180, budget: 1_400, color: Color(red: 0.24, green: 0.80, blue: 0.55)),
+        .init(name: "Casa", symbol: "house", amount: 1_650, budget: 1_700, color: Color(red: 0.42, green: 0.55, blue: 0.98)),
+        .init(name: "Transporte", symbol: "car", amount: 420, budget: 500, color: Color(red: 0.98, green: 0.66, blue: 0.24)),
+        .init(name: "Restaurantes", symbol: "fork.knife", amount: 610, budget: 450, color: Color(red: 0.96, green: 0.42, blue: 0.45)),
+        .init(name: "Lazer", symbol: "gamecontroller", amount: 280, budget: 400, color: Color(red: 0.70, green: 0.48, blue: 0.98)),
+        .init(name: "Assinaturas", symbol: "play.rectangle", amount: 190, budget: 200, color: Color(red: 0.40, green: 0.80, blue: 0.95)),
+    ]
+    static let cashflow: [(String, Double, Double)] = [("jun", 9_800, 7_400), ("jul", 9_800, 8_100), ("ago", 10_400, 7_200), ("set", 9_800, 7_900), ("out", 11_200, 8_300), ("nov", 9_800, 4_330)]
+    static let investments: [(String, Double, Double, Color)] = [
+        ("Renda fixa", 21_400, 0.9, Color(red: 0.24, green: 0.80, blue: 0.55)),
+        ("Ações", 9_850, 2.4, Color(red: 0.42, green: 0.55, blue: 0.98)),
+        ("Fundos imobiliários", 6_300, 1.1, Color(red: 0.98, green: 0.66, blue: 0.24)),
+        ("Exterior", 4_120, -0.6, Color(red: 0.70, green: 0.48, blue: 0.98)),
+    ]
+    static let transactions: [Txn] = [
+        .init(merchant: "Pão de Açúcar", category: "Mercado", symbol: "cart", amount: -212.40, daysAgo: 0),
+        .init(merchant: "Uber", category: "Transporte", symbol: "car", amount: -28.90, daysAgo: 0),
+        .init(merchant: "Salário", category: "Receita", symbol: "arrow.down.circle", amount: 9_800, daysAgo: 1),
+        .init(merchant: "iFood", category: "Restaurantes", symbol: "fork.knife", amount: -64.50, daysAgo: 1),
+        .init(merchant: "Spotify", category: "Assinaturas", symbol: "play.rectangle", amount: -21.90, daysAgo: 2),
+        .init(merchant: "Enel", category: "Casa", symbol: "bolt", amount: -186.30, daysAgo: 3),
+    ]
+    private static let stepValues: [Double] = [6_420, 8_910, 5_230, 11_040, 7_780, 9_350, 4_870]
+    private static let sleepValues: [Double] = [6.8, 7.4, 5.9, 7.9, 7.1, 8.2, 6.6]
+    static let steps = days(7) { stepValues[$0] }
+    static let sleep = days(7) { sleepValues[$0] }
+    static let heart: [Point] = {
+        let start = Calendar.current.startOfDay(for: Date())
+        return (0..<24).map { (h: Int) -> Point in
+            let phase: Double = Double(h - 7) / 16.0 * Double.pi
+            let lift: Double = 14.0 * max(0.0, sin(phase))
+            let jitter: Double = Double((h * 7) % 5)
+            return Point(x: start.addingTimeInterval(Double(h) * 3600), y: 58.0 + lift + jitter)
+        }
+    }()
+}
+
+private func brl(_ value: Double, _ locale: Locale) -> String { value.formatted(.currency(code: "BRL").locale(locale).precision(.fractionLength(0))) }
+
+// Elinor — finances, the whole picture (Copilot Money, MoneyCoach): net worth, income
+// and spending, categories against budget, cash flow, cards, investments, transactions.
+private struct ElinorBoard: View {
+    let en: Bool
+    let locale: Locale
+    let go: (AppSection) -> Void
+    @EnvironmentObject private var aiUsage: AIUsageViewModel
+    private var tint: Color { CompanionStyle.agent(.elinor) }
+
+    var body: some View {
+        SampleBanner(text: en ? "Sample data — connect your bank and Apple Pay (coming) to see yours. AI costs below are real."
+                              : "Dados de exemplo — conecte seu banco e o Apple Pay (em breve) para ver os seus. Os custos de IA abaixo são reais.")
+        // Net worth with its 30-day line.
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(en ? "Net worth" : "Patrimônio").font(.system(size: 11, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
+                    Text(verbatim: brl(BoardSample.netWorth.last?.y ?? 0, locale)).font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                }
+                Spacer()
+                Label(en ? "+R$ 1.240 this month" : "+R$ 1.240 este mês", systemImage: "arrow.up.right").font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(CompanionStyle.accent).padding(.horizontal, 8).frame(height: 22).background(CompanionStyle.accent.opacity(0.12), in: Capsule())
+            }
+            Chart(BoardSample.netWorth) { point in
+                AreaMark(x: .value("Dia", point.x), yStart: .value("Base", 47_600), yEnd: .value("Valor", point.y))
+                    .foregroundStyle(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0.02)], startPoint: .top, endPoint: .bottom)).interpolationMethod(.catmullRom)
+                LineMark(x: .value("Dia", point.x), y: .value("Valor", point.y)).foregroundStyle(tint).interpolationMethod(.catmullRom).lineStyle(StrokeStyle(lineWidth: 2.5))
+            }
+            .chartYScale(domain: 47_600...49_800).chartYAxis(.hidden)
+            .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
+            .frame(height: 130)
+        }.heyCard(padding: 16, radius: 20)
+        HStack(spacing: 10) {
+            BoardTile(label: en ? "Income" : "Receita", value: brl(9_800, locale), detail: en ? "November" : "Novembro", tint: CompanionStyle.accent)
+            BoardTile(label: en ? "Spending" : "Gastos", value: brl(4_330, locale), detail: en ? "44% of income" : "44% da receita", tint: Color(red: 0.96, green: 0.42, blue: 0.45))
+            BoardTile(label: en ? "Saved" : "Economia", value: "56%", detail: brl(5_470, locale), tint: tint)
+            BoardTile(label: en ? "Invested" : "Investido", value: brl(41_670, locale), detail: "+1,3% " + (en ? "month" : "mês"), tint: Color(red: 0.42, green: 0.55, blue: 0.98))
+        }
+        HStack(alignment: .top, spacing: 12) {
+            ToolGroup(title: LocalizedStringKey(en ? "Spending by category" : "Gastos por categoria")) {
+                HStack(alignment: .center, spacing: 14) {
+                    Chart(BoardSample.categories) { slice in
+                        SectorMark(angle: .value("Valor", slice.amount), innerRadius: .ratio(0.62), angularInset: 1.5).foregroundStyle(slice.color).cornerRadius(3)
+                    }
+                    .frame(width: 120, height: 120)
+                    .overlay { VStack(spacing: 0) { Text(verbatim: brl(4_330, locale)).font(.system(size: 13, weight: .bold).monospacedDigit()); Text(en ? "spent" : "gastos").font(.system(size: 9)).foregroundStyle(CompanionStyle.muted) } }
+                    VStack(alignment: .leading, spacing: 7) {
+                        ForEach(BoardSample.categories) { slice in
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: slice.symbol).font(.system(size: 10)).foregroundStyle(slice.color).frame(width: 14)
+                                    Text(verbatim: slice.name).font(.system(size: 11))
+                                    Spacer(minLength: 4)
+                                    Text(verbatim: brl(slice.amount, locale)).font(.system(size: 11, weight: .semibold).monospacedDigit())
+                                        .foregroundStyle(slice.amount > slice.budget ? Color(red: 0.96, green: 0.42, blue: 0.45) : CompanionStyle.ink)
+                                }
+                                GeometryReader { proxy in
+                                    Capsule().fill(CompanionStyle.edge.opacity(0.08))
+                                        .overlay(alignment: .leading) { Capsule().fill(slice.color).frame(width: proxy.size.width * min(1, slice.amount / slice.budget)) }
+                                }.frame(height: 4)
+                            }
+                        }
+                    }
+                }
+            }
+            ToolGroup(title: LocalizedStringKey(en ? "Cash flow · 6 months" : "Fluxo de caixa · 6 meses")) {
+                Chart {
+                    ForEach(BoardSample.cashflow, id: \.0) { month, income, spending in
+                        BarMark(x: .value("Mês", month), y: .value("Valor", income)).foregroundStyle(by: .value("Tipo", en ? "Income" : "Receita")).position(by: .value("Tipo", en ? "Income" : "Receita")).cornerRadius(4)
+                        BarMark(x: .value("Mês", month), y: .value("Valor", spending)).foregroundStyle(by: .value("Tipo", en ? "Spending" : "Gastos")).position(by: .value("Tipo", en ? "Spending" : "Gastos")).cornerRadius(4)
+                    }
+                }
+                .chartForegroundStyleScale([(en ? "Income" : "Receita"): CompanionStyle.accent, (en ? "Spending" : "Gastos"): Color(red: 0.96, green: 0.42, blue: 0.45)])
+                .chartYAxis { AxisMarks(position: .leading) { value in AxisGridLine(); AxisValueLabel { if let v = value.as(Double.self) { Text(verbatim: "\(Int(v / 1000))k") } } } }
+                .chartLegend(position: .bottom, spacing: 6)
+                .frame(height: 170)
+            }
+        }
+        ToolGroup(title: LocalizedStringKey(en ? "Cards" : "Cartões")) {
+            HStack(spacing: 12) {
+                creditCard(name: "Nubank", last: "4821", bill: 2_140, limit: 6_000, due: en ? "Due Dec 5" : "Vence 5 dez",
+                           colors: [Color(red: 0.45, green: 0.16, blue: 0.70), Color(red: 0.62, green: 0.30, blue: 0.86)])
+                creditCard(name: "Itaú Personnalité", last: "0937", bill: 1_380, limit: 12_000, due: en ? "Due Dec 12" : "Vence 12 dez",
+                           colors: [Color(red: 0.10, green: 0.12, blue: 0.16), Color(red: 0.26, green: 0.28, blue: 0.34)])
+            }
+        }
+        HStack(alignment: .top, spacing: 12) {
+            ToolGroup(title: LocalizedStringKey(en ? "Investments" : "Investimentos"), detail: LocalizedStringKey(brl(41_670, locale))) {
+                Chart(BoardSample.investments, id: \.0) { name, value, _, color in
+                    BarMark(x: .value("Valor", value), stacking: .normalized).foregroundStyle(color)
+                }
+                .chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 14).clipShape(Capsule())
+                ForEach(BoardSample.investments, id: \.0) { name, value, change, color in
+                    HStack(spacing: 8) {
+                        Circle().fill(color).frame(width: 8, height: 8)
+                        Text(verbatim: name).font(.system(size: 12))
+                        Spacer(minLength: 4)
+                        Text(verbatim: brl(value, locale)).font(.system(size: 12, weight: .semibold).monospacedDigit())
+                        Text(verbatim: String(format: "%+.1f%%", change)).font(.system(size: 10, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(change >= 0 ? CompanionStyle.accent : Color(red: 0.96, green: 0.42, blue: 0.45)).frame(width: 46, alignment: .trailing)
+                    }
+                }
+            }
+            ToolGroup(title: LocalizedStringKey(en ? "Recent transactions" : "Transações recentes")) {
+                ForEach(BoardSample.transactions) { txn in
+                    HStack(spacing: 10) {
+                        Image(systemName: txn.symbol).font(.system(size: 11, weight: .medium)).frame(width: 26, height: 26)
+                            .background(CompanionStyle.edge.opacity(0.06), in: Circle())
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: txn.merchant).font(.system(size: 12, weight: .medium))
+                            Text(verbatim: txn.category + " · " + (txn.daysAgo == 0 ? (en ? "today" : "hoje") : txn.daysAgo == 1 ? (en ? "yesterday" : "ontem") : (en ? "\(txn.daysAgo) days ago" : "há \(txn.daysAgo) dias")))
+                                .font(.system(size: 10)).foregroundStyle(CompanionStyle.muted)
+                        }
+                        Spacer(minLength: 4)
+                        Text(verbatim: (txn.amount > 0 ? "+" : "") + txn.amount.formatted(.currency(code: "BRL").locale(locale)))
+                            .font(.system(size: 12, weight: .semibold).monospacedDigit()).foregroundStyle(txn.amount > 0 ? CompanionStyle.accent : CompanionStyle.ink)
+                    }
+                }
+            }
+        }
+        ElinorAICosts(en: en, locale: locale, go: go)
+    }
+
+    private func creditCard(name: String, last: String, bill: Double, limit: Double, due: String, colors: [Color]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(verbatim: name).font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Image(systemName: "wave.3.right").font(.system(size: 12))
+            }
+            Text(verbatim: "•••• \(last)").font(.system(size: 12, design: .monospaced)).opacity(0.8)
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(en ? "Current bill" : "Fatura atual").font(.system(size: 9)).opacity(0.75)
+                    Text(verbatim: brl(bill, locale)).font(.system(size: 18, weight: .bold, design: .rounded).monospacedDigit())
+                }
+                Spacer()
+                Text(verbatim: due).font(.system(size: 10, weight: .medium)).opacity(0.85)
+            }
+            GeometryReader { proxy in
+                Capsule().fill(.white.opacity(0.22)).overlay(alignment: .leading) { Capsule().fill(.white.opacity(0.9)).frame(width: proxy.size.width * bill / limit) }
+            }.frame(height: 4)
+            Text(verbatim: (en ? "Limit " : "Limite ") + brl(limit, locale)).font(.system(size: 9)).opacity(0.75)
+        }
+        .foregroundStyle(.white)
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 0.75) }
+        .shadow(color: colors[0].opacity(0.35), radius: 10, y: 5)
+    }
+}
+
+/// The one real money figure today: AI costs recorded in the app this month.
+private struct ElinorAICosts: View {
+    let en: Bool
+    let locale: Locale
+    let go: (AppSection) -> Void
+    @EnvironmentObject private var aiUsage: AIUsageViewModel
+    var body: some View {
+        let currency: SpendCurrency = AIProvider.allCases.contains { aiUsage.ledger.recorded($0, currency: .BRL, month: Date()) != nil } ? .BRL : .USD
+        let rows = AIProvider.allCases.compactMap { provider in aiUsage.ledger.recorded(provider, currency: currency, month: Date()).map { (provider, $0) } }
+        let total = rows.reduce(Decimal(0)) { $0 + $1.1 }
+        ToolGroup(title: LocalizedStringKey(en ? "AI costs this month · real" : "Custos de IA no mês · reais"),
+                  detail: LocalizedStringKey(rows.isEmpty ? "—" : total.formatted(.currency(code: currency.rawValue).locale(locale)))) {
+            if rows.isEmpty {
+                Text(en ? "No AI costs recorded this month." : "Nenhum custo de IA registrado neste mês.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            } else {
+                ForEach(rows, id: \.0) { provider, amount in
+                    HStack { Text(verbatim: provider.title).font(.system(size: 12)); Spacer(); Text(verbatim: amount.formatted(.currency(code: currency.rawValue).locale(locale))).font(.system(size: 12, weight: .semibold).monospacedDigit()) }
+                }
+            }
+            BoardLink(section: .aiLimits, en: en, go: go)
+        }
+    }
+}
+
+// Rita — health and focus, the whole picture (Apple Health rings, Lumy's day, Endel's calm):
+// activity rings, steps, sleep, heart, focus (real), sitting reminders (real), mood.
+private struct RitaBoard: View {
+    @ObservedObject var nudges: RitaStandNudges
+    let en: Bool
+    @EnvironmentObject private var assistant: AssistantViewModel
+    @Environment(\.colorScheme) private var scheme
+    private var tint: Color { CompanionStyle.agent(.rita) }
+    private let move = Color(red: 0.98, green: 0.24, blue: 0.40), exercise = Color(red: 0.62, green: 0.96, blue: 0.20), stand = Color(red: 0.25, green: 0.86, blue: 0.95)
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            // Focus (real).
+            VStack(spacing: 10) {
+                Text(en ? "Focus · real" : "Foco · real").font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+                ZStack {
+                    Circle().stroke(CompanionStyle.edge.opacity(0.08), lineWidth: 10)
+                    Circle().trim(from: 0, to: assistant.hasActiveSession ? 1 - assistant.pomodoroProgress : 0)
+                        .stroke(tint, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
+                    VStack(spacing: 2) {
+                        Text(verbatim: assistant.pomodoroTimeLabel).font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+                        Text(verbatim: en ? "\(assistant.completedSessions) sessions today" : "\(assistant.completedSessions) sessões hoje").font(.system(size: 9)).foregroundStyle(CompanionStyle.muted)
+                    }
+                }.frame(width: 124, height: 124)
+                HStack(spacing: 6) {
+                    Button { if assistant.hasActiveSession { assistant.togglePomodoro() } else { assistant.startFocusSession() } } label: {
+                        Text(assistant.isRunning ? (en ? "Pause" : "Pausar") : assistant.hasActiveSession ? (en ? "Resume" : "Retomar") : (en ? "Start" : "Iniciar")).modifier(ChompPill(primary: true))
+                    }
+                    if assistant.hasActiveSession { Button { assistant.resetPomodoro() } label: { Text(en ? "End" : "Encerrar").modifier(ChompPill()) } }
+                }.buttonStyle(.plain).focusEffectDisabled()
+            }
+            .frame(maxWidth: .infinity).heyCard(padding: 14, radius: 18)
+            // Activity rings (sample).
+            VStack(alignment: .leading, spacing: 10) {
+                Text(en ? "Activity · sample" : "Atividade · exemplo").font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
+                HStack(spacing: 14) {
+                    ZStack {
+                        ring(0.78, move, 112); ring(0.55, exercise, 84); ring(0.83, stand, 56)
+                    }.frame(width: 124, height: 124)
+                    VStack(alignment: .leading, spacing: 8) {
+                        ringLegend(en ? "Move" : "Movimento", "390/500 kcal", move)
+                        ringLegend(en ? "Exercise" : "Exercício", "16/30 min", exercise)
+                        ringLegend(en ? "Stand" : "Em pé", "10/12 h", stand)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).heyCard(padding: 14, radius: 18)
+            // The day's arc (real clock) and the stand-up reminder (real).
+            VStack(alignment: .leading, spacing: 8) {
+                Text(en ? "Your day" : "Seu dia").font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
+                DayArc(tint: tint).frame(height: 76)
+                ToolToggleRow(title: LocalizedStringKey(en ? "Stand-up reminder" : "Aviso para levantar"),
+                              status: LocalizedStringKey(en ? "Every \(nudges.thresholdMinutes) min of continuous use" : "A cada \(nudges.thresholdMinutes) min de uso contínuo"), isOn: $nudges.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).heyCard(padding: 14, radius: 18)
+        }
+        SampleBanner(text: en ? "Steps, sleep, heart and mood are samples until Apple Health is connected (coming). Focus and reminders are real."
+                              : "Passos, sono, coração e humor são exemplos até conectar o Apple Saúde (em breve). Foco e avisos são reais.")
+        HStack(spacing: 10) {
+            BoardTile(label: en ? "Steps" : "Passos", value: "4.870", detail: en ? "Goal 8.000" : "Meta 8.000", tint: exercise)
+            BoardTile(label: en ? "Sleep" : "Sono", value: "6h36", detail: en ? "Deep 1h12" : "Profundo 1h12", tint: Color(red: 0.42, green: 0.55, blue: 0.98))
+            BoardTile(label: en ? "Resting heart" : "Batimento em repouso", value: "61 bpm", detail: en ? "Normal" : "Normal", tint: move)
+            BoardTile(label: en ? "Mindful" : "Mindfulness", value: "12 min", detail: en ? "3-day streak" : "3 dias seguidos", tint: tint)
+        }
+        HStack(alignment: .top, spacing: 12) {
+            ToolGroup(title: LocalizedStringKey(en ? "Steps · 7 days" : "Passos · 7 dias")) {
+                Chart(BoardSample.steps) { point in
+                    BarMark(x: .value("Dia", point.x, unit: .day), y: .value("Passos", point.y)).foregroundStyle(exercise.gradient).cornerRadius(5)
+                    RuleMark(y: .value("Meta", 8_000)).foregroundStyle(CompanionStyle.muted.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                }
+                .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
+                .chartYAxis { AxisMarks(position: .leading) { value in AxisGridLine(); AxisValueLabel { if let v = value.as(Double.self) { Text(verbatim: "\(Int(v / 1000))k") } } } }
+                .frame(height: 150)
+            }
+            ToolGroup(title: LocalizedStringKey(en ? "Sleep · 7 nights" : "Sono · 7 noites")) {
+                Chart(BoardSample.sleep) { point in
+                    BarMark(x: .value("Noite", point.x, unit: .day), y: .value("Horas", point.y)).foregroundStyle(Color(red: 0.42, green: 0.55, blue: 0.98).gradient).cornerRadius(5)
+                }
+                .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
+                .chartYAxis { AxisMarks(position: .leading) { value in AxisGridLine(); AxisValueLabel { if let v = value.as(Double.self) { Text(verbatim: "\(Int(v))h") } } } }
+                .frame(height: 150)
+            }
+        }
+        HStack(alignment: .top, spacing: 12) {
+            ToolGroup(title: LocalizedStringKey(en ? "Heart rate · today" : "Batimentos · hoje")) {
+                Chart(BoardSample.heart) { point in
+                    AreaMark(x: .value("Hora", point.x), yStart: .value("Base", 50), yEnd: .value("bpm", point.y))
+                        .foregroundStyle(LinearGradient(colors: [move.opacity(0.3), move.opacity(0.02)], startPoint: .top, endPoint: .bottom)).interpolationMethod(.catmullRom)
+                    LineMark(x: .value("Hora", point.x), y: .value("bpm", point.y)).foregroundStyle(move).interpolationMethod(.catmullRom)
+                }
+                .chartYScale(domain: 50...90)
+                .chartXAxis { AxisMarks(values: .stride(by: .hour, count: 6)) { _ in AxisValueLabel(format: .dateTime.hour()) } }
+                .frame(height: 120)
+            }
+            ToolGroup(title: LocalizedStringKey(en ? "Mood · 7 days" : "Humor · 7 dias")) {
+                HStack(spacing: 0) {
+                    ForEach(Array(["😊", "😐", "🙂", "😴", "😊", "😄", "🙂"].enumerated()), id: \.offset) { index, mood in
+                        VStack(spacing: 4) {
+                            Text(verbatim: mood).font(.system(size: 22))
+                            Text(BoardSample.steps[index].x.formatted(.dateTime.weekday(.narrow))).font(.system(size: 9)).foregroundStyle(CompanionStyle.muted)
+                        }.frame(maxWidth: .infinity)
+                    }
+                }.padding(.vertical, 8)
+                Text(en ? "A short note each evening, like a Day One entry, with Rita." : "Uma nota curta à noite, como no Day One, com a Rita.")
+                    .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+            }
+        }
+    }
+
+    private func ring(_ value: Double, _ color: Color, _ size: CGFloat) -> some View {
+        ZStack {
+            Circle().stroke(color.opacity(0.18), lineWidth: 12)
+            Circle().trim(from: 0, to: value).stroke(color, style: StrokeStyle(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90))
+        }.frame(width: size, height: size)
+    }
+    private func ringLegend(_ title: String, _ value: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: title).font(.system(size: 10, weight: .semibold)).foregroundStyle(color)
+            Text(verbatim: value).font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+        }
+    }
+}
+
+// Toni — files: counts up top, then what was copied and kept, each a click from its page.
+private struct ToniBoard: View {
+    @ObservedObject var files: FilesViewModel
+    @ObservedObject var clipboard: ClipboardViewModel
+    let en: Bool
+    let locale: Locale
+    let go: (AppSection) -> Void
+
+    var body: some View {
+        let tint = CompanionStyle.agent(.toni)
+        HStack(spacing: 10) {
+            BoardTile(label: en ? "Shelf" : "Prateleira", value: "\(files.shelf.count)", tint: tint)
+            BoardTile(label: en ? "Downloads" : "Downloads", value: "\(files.recent.count)", tint: tint)
+            BoardTile(label: en ? "Copies" : "Cópias", value: "\(clipboard.entries.count)", detail: clipboard.isEnabled ? "" : (en ? "History off" : "Histórico desligado"), tint: tint)
+        }
+        HStack(alignment: .top, spacing: 12) {
+            ToolGroup(title: LocalizedStringKey(en ? "Recently copied" : "Copiados agora")) {
+                if clipboard.entries.isEmpty {
+                    Text(en ? "Nothing copied yet." : "Nada copiado ainda.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                } else {
+                    ForEach(clipboard.entries.prefix(4)) { item in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(verbatim: item.payload.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                            Text(verbatim: "\(item.sourceName) · \(item.copiedAt.formatted(.dateTime.hour().minute().locale(locale)))").font(.system(size: 10)).foregroundStyle(CompanionStyle.muted)
+                        }
+                    }
+                }
+            }
+            ToolGroup(title: LocalizedStringKey(en ? "On the shelf" : "Na prateleira")) {
+                if files.shelf.isEmpty {
+                    Text(en ? "Drop files on Toni to keep them here." : "Solte arquivos no Toni para guardar aqui.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                } else {
+                    ForEach(files.shelf.prefix(4)) { file in
+                        Label(file.name, systemImage: file.isDirectory ? "folder" : "doc").font(.system(size: 12)).lineLimit(1)
+                    }
+                }
+            }
+        }
+        ToolGroup(title: LocalizedStringKey(en ? "Toni's pages" : "Páginas do Toni")) {
+            ForEach([AppSection.files, .capture, .clipboard, .audio]) { section in
+                BoardLink(section: section, en: en, go: go)
+                if section != .audio { Divider().padding(.leading, 42) }
+            }
+        }
     }
 }

@@ -5,6 +5,7 @@ struct ContentView: View {
     @StateObject private var viewModel: WorkspaceViewModel
     @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
     @FocusState private var focusedSection: AppSection?
+    @State private var sidebarQuery = ""
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @AppStorage("workspace.toolsExpanded") private var toolsExpanded = false
     @State private var typeToChatMonitor: Any?
@@ -91,7 +92,8 @@ struct ContentView: View {
         }
         .id(viewModel.section)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(CompanionStyle.background)
+        // The page shows the ambient backdrop so its glass cards have colour behind them.
+        .background { WorkspaceBackdrop() }
     }
 
     private var nativeSidebar: some View {
@@ -110,22 +112,34 @@ struct ContentView: View {
             .padding(.vertical, 6)
             .listRowBackground(Color.clear)
             .accessibilityElement(children: .combine)
+            // Your space first, then one group per teammate: their board, then the pages they look after.
+            let query = sidebarQuery.trimmingCharacters(in: .whitespaces)
+            let matches: (AppSection) -> Bool = { query.isEmpty || $0.title(english: en).localizedCaseInsensitiveContains(query) }
             Section {
-                ForEach(Array(AppSection.places.enumerated()), id: \.element) { index, item in
-                    sidebarRow(item)
-                        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                ForEach(spaceSections.filter(matches)) { item in
+                    if let index = AppSection.places.firstIndex(of: item) {
+                        sidebarRow(item).keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                    } else { sidebarRow(item) }
                 }
+            } header: {
+                Text(en ? "Your space" : "Seu espaço").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
             }
-            Section {
-                DisclosureGroup(isExpanded: $toolsExpanded) {
-                    ForEach(AppSection.tools) { item in sidebarRow(item) }
-                } label: {
-                    Label(en ? "Tools" : "Ferramentas", systemImage: "wrench.and.screwdriver")
-                        .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+            ForEach(AppSection.teamGroups, id: \.0) { person, pages in
+                let items = pages.filter(matches)
+                if query.isEmpty || !items.isEmpty || person.title.localizedCaseInsensitiveContains(query) {
+                    Section {
+                        boardRow(person)
+                        ForEach(items) { item in
+                            if let index = AppSection.places.firstIndex(of: item) {
+                                sidebarRow(item).keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                            } else { sidebarRow(item) }
+                        }
+                    }
                 }
             }
         }
         .listStyle(.sidebar)
+        .searchable(text: $sidebarQuery, placement: .sidebar, prompt: Text(en ? "Search" : "Buscar"))
         .navigationTitle("HeyChomp")
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button(en ? "Review introduction" : "Rever apresentação") { preferences.onboardingComplete = false }
@@ -160,19 +174,23 @@ struct ContentView: View {
 
     private func sidebarRow(_ item: AppSection) -> some View {
         let selected = viewModel.section == item
-        return Button { viewModel.section = item } label: {
-            Label(item.title(english: en), systemImage: item.symbol)
-                .symbolVariant(selected ? .fill : .none)
-                .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? CompanionStyle.ink : CompanionStyle.muted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+        return Button { viewModel.section = item; sidebarQuery = "" } label: {
+            Label {
+                Text(item.title(english: en))
+            } icon: {
+                // Each tool's icon carries its owner's colour; the selected row is filled mint.
+                Image(systemName: item.symbol).foregroundStyle(selected ? CompanionStyle.accentOnFill : item.owner.map { CompanionStyle.agent($0) } ?? CompanionStyle.accent)
+            }
+            .font(.system(size: 13, weight: selected ? .semibold : .regular))
+            .foregroundStyle(selected ? CompanionStyle.accentOnFill : Color(nsColor: .labelColor))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .listRowBackground(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(selected ? CompanionStyle.edge.opacity(0.10) : Color.clear)
-                .padding(.horizontal, 6)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(selected ? CompanionStyle.accent : Color.clear)
+                .padding(.horizontal, 8)
         )
         .accessibilityLabel(item.title(english: en))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -260,9 +278,16 @@ struct ContentView: View {
             case .aiLimits:
 
                 AIUsageView(onOpenRoom: { viewModel.section = .agentRoom })
+            case .chompBoard, .ritaBoard, .adaBoard, .ganttBoard, .elinorBoard, .toniBoard:
+                if let person = viewModel.section.boardPersona {
+                    AgentBoard(persona: person, go: { viewModel.section = $0 }, chat: { person in
+                        Task { if await notch.agentRoom.localChat.openPersona(person) != nil { notch.agentRoom.page = .chat; viewModel.section = .agentRoom } }
+                    }, speak: { activation.toggleListening() })
+                }
             }
         }
-        .frame(maxWidth: WorkspaceMetrics.contentWidth, alignment: .leading)
+        // Places use the full width; a tool reads as one focused column, like a settings pane.
+        .frame(maxWidth: AppSection.places.contains(viewModel.section) ? WorkspaceMetrics.contentWidth : WorkspaceMetrics.toolWidth, alignment: .leading)
         .modifier(WorkspacePageArrival())
         .padding(WorkspaceMetrics.pageInset)
         .frame(maxWidth: .infinity, alignment: .top)
@@ -276,9 +301,14 @@ struct ContentView: View {
                     Text("HeyChomp").font(.headline)
                     Text(activation.voiceLanguage.hasPrefix("en") ? "Your quiet companion" : "Seu companheiro de todos os dias").font(WorkspaceTypography.footnote).foregroundStyle(CompanionStyle.muted)
                 }
-            }.padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 18)
-            Text(en ? "Your space" : "Seu espaço").font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(CompanionStyle.muted.opacity(0.7)).padding(.horizontal, 12).padding(.bottom, 4)
+            }.padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 10)
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+                TextField(en ? "Search" : "Buscar", text: $sidebarQuery).textFieldStyle(.plain).font(.system(size: 12))
+            }
+            .padding(.horizontal, 10).frame(height: 28)
+            .background(CompanionStyle.edge.opacity(0.06), in: Capsule())
+            .padding(.bottom, 6)
             Group {
                 if preview { sidebarNavigation }
                 else { ScrollView { sidebarNavigation }.scrollIndicators(.hidden) }
@@ -294,33 +324,69 @@ struct ContentView: View {
         .overlay(alignment: .trailing) { Rectangle().fill(CompanionStyle.edge.opacity(0.07)).frame(width: 0.7).allowsHitTesting(false) }
     }
 
+    private var spaceSections: [AppSection] { [.overview, .agentRoom, .team] }
+
     private var sidebarNavigation: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach(AppSection.places) { item in
-                sidebarButton(item.title(english: en), section: item, symbol: item.symbol, selected: viewModel.section == item) { viewModel.section = item }
+        let query = sidebarQuery.trimmingCharacters(in: .whitespaces)
+        let matches: (AppSection) -> Bool = { query.isEmpty || $0.title(english: en).localizedCaseInsensitiveContains(query) }
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(en ? "Your space" : "Seu espaço").font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(CompanionStyle.muted.opacity(0.8)).padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 3)
+            ForEach(spaceSections.filter(matches)) { item in
+                sidebarButton(item.title(english: en), section: item, symbol: item.symbol, selected: viewModel.section == item) { viewModel.section = item; sidebarQuery = "" }
             }
-            Text(en ? "Tools" : "Ferramentas").font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(CompanionStyle.muted.opacity(0.7)).padding(.horizontal, 12).padding(.top, 22).padding(.bottom, 8)
-            ForEach(AppSection.tools) { item in
-                sidebarButton(item.title(english: en), section: item, symbol: item.symbol, selected: viewModel.section == item) { viewModel.section = item }
+            ForEach(AppSection.teamGroups, id: \.0) { person, pages in
+                let items = pages.filter(matches)
+                if query.isEmpty || !items.isEmpty || person.title.localizedCaseInsensitiveContains(query) {
+                    boardRow(person).padding(.top, 10)
+                    ForEach(items) { item in
+                        sidebarButton(item.title(english: en), section: item, symbol: item.symbol, selected: viewModel.section == item) { viewModel.section = item; sidebarQuery = "" }
+                            .padding(.leading, 8)
+                    }
+                }
             }
         }
     }
 
+    /// A teammate's group header: their small face, name and area. It opens their board.
+    private func boardRow(_ person: LocalChatPersona) -> some View {
+        let board = AppSection.board(person), selected = viewModel.section == board
+        return Button { viewModel.section = board; sidebarQuery = "" } label: {
+            HStack(spacing: 8) {
+                AgentRingAvatar(persona: person, size: 22)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(person.title).font(.system(size: 12, weight: .semibold))
+                    Text(CompanionTeamCopy.short(person, en: en)).font(.system(size: 10))
+                        .foregroundStyle(selected ? CompanionStyle.accentOnFill.opacity(0.75) : Color(nsColor: .secondaryLabelColor)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(selected ? CompanionStyle.accentOnFill : Color(nsColor: .labelColor))
+            .padding(.horizontal, 6).padding(.vertical, 4)
+            .background(selected ? CompanionStyle.accent : CompanionStyle.agent(person).opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.clear)
+        .help(CompanionTeamCopy.long(person, en: en))
+        .accessibilityLabel(en ? "\(person.title)'s board, \(CompanionTeamCopy.short(person, en: en))" : "Painel de \(person.title), \(CompanionTeamCopy.short(person, en: en))")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
     private func sidebarButton(_ title: String, section: AppSection, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 11) {
-                Image(systemName: symbol).font(.system(size: 13, weight: selected ? .medium : .regular)).frame(width: 18)
-                    .foregroundStyle(selected ? CompanionStyle.accentInk : CompanionStyle.muted)
+            HStack(spacing: 9) {
+                // Each tool's icon carries its owner's colour; the selected row is filled mint.
+                Image(systemName: symbol).font(.system(size: 12, weight: .medium)).frame(width: 18)
+                    .foregroundStyle(selected ? CompanionStyle.accentOnFill : section.owner.map { CompanionStyle.agent($0) } ?? CompanionStyle.accent)
                 Text(title)
                 Spacer()
-
             }
-                .font(.system(size: 12, weight: selected ? .medium : .regular))
+                .font(.system(size: 12, weight: selected ? .semibold : .regular))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 11).padding(.vertical, 9)
-                .foregroundStyle(selected ? CompanionStyle.ink : CompanionStyle.muted)
-                .background(selected ? CompanionStyle.edge.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .foregroundStyle(selected ? CompanionStyle.accentOnFill : CompanionStyle.ink)
+                .background(selected ? CompanionStyle.accent : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .animation(systemReducedMotion || preferences.usesReducedMotion ? nil : InterfaceMotion.feedback, value: selected)
         }
         .buttonStyle(WorkspaceNavigationStyle())
@@ -835,11 +901,13 @@ private struct ToolPageHeading: View {
     /// a wash of that colour across the card, the title and who looks after it.
     var body: some View {
         let tint = CompanionStyle.agent(owner)
-        HStack(spacing: 16) {
-            AgentDisc(persona: owner, size: 64)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 24, weight: .bold))
-                Text(subtitle).font(WorkspaceTypography.body).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 12) {
+            AgentDisc(persona: owner, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 19, weight: .bold))
+                Text(subtitle).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+            }
+            Spacer(minLength: 8)
                 HStack(spacing: 6) {
                     Circle().fill(tint).frame(width: 7, height: 7)
                     Text(en ? "With \(owner.title)" : "Com \(owner.title == "Rita" || owner.title == "Ada" || owner.title == "Elinor" ? "a" : "o") \(owner.title)")
@@ -847,11 +915,8 @@ private struct ToolPageHeading: View {
                 }
                 .padding(.horizontal, 9).frame(height: 22)
                 .background(tint.opacity(0.14), in: Capsule())
-                .padding(.top, 2)
-            }
-            Spacer(minLength: 0)
         }
-        .padding(16)
+        .padding(.horizontal, 14).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: 20, style: .continuous)

@@ -50,6 +50,8 @@ enum WorkspaceMetrics {
     static let pageInset: CGFloat = 20
     static let sectionGap: CGFloat = 16
     static let contentWidth: CGFloat = 1080
+    /// One focused column for tool pages (settings-pane width).
+    static let toolWidth: CGFloat = 760
     /// Readable column for Hoje, Equipe and Biblioteca.
     static let readableWidth: CGFloat = 720
     static let cardInset: CGFloat = 12
@@ -129,9 +131,32 @@ extension EnvironmentValues {
     var surfaceGlassEnabled: Bool { get { self[SurfaceGlassEnabledKey.self] } set { self[SurfaceGlassEnabledKey.self] = newValue } }
 }
 
+/// The window's ambient light: the base colour with soft, blurred glows of the team's
+/// colours, so the glass cards above it have something to refract. Opaque when the
+/// person asks macOS to reduce transparency.
 struct WorkspaceBackdrop: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var body: some View {
-        CompanionStyle.background.allowsHitTesting(false).accessibilityHidden(true)
+        let strength = scheme == .dark ? 0.30 : 0.22
+        ZStack {
+            CompanionStyle.background
+            if !reduceTransparency {
+                GeometryReader { proxy in
+                    let w = proxy.size.width, h = proxy.size.height
+                    // Radial glows rather than blurred shapes: they stay soft in every renderer.
+                    ZStack {
+                        glow(CompanionStyle.accent.opacity(strength), radius: w * 0.45).position(x: w * 0.12, y: h * 0.02)
+                        glow(CompanionStyle.agent(.toni).opacity(strength * 0.8), radius: w * 0.42).position(x: w * 0.95, y: h * 0.32)
+                        glow(CompanionStyle.agent(.elinor).opacity(strength * 0.55), radius: w * 0.40).position(x: w * 0.50, y: h * 1.0)
+                    }
+                }
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func glow(_ color: Color, radius: CGFloat) -> some View {
+        Circle().fill(RadialGradient(colors: [color, color.opacity(0)], center: .center, startRadius: 0, endRadius: radius))
+            .frame(width: radius * 2, height: radius * 2)
     }
 }
 
@@ -362,16 +387,16 @@ struct ToolGroup<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // Section label in small capitals above a grouped card, like a settings pane.
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 13, weight: .semibold))
+                Text(title).font(.system(size: 10.5, weight: .semibold)).textCase(.uppercase).tracking(0.4).foregroundStyle(CompanionStyle.muted)
                 Spacer(minLength: 8)
-                if let detail { Text(detail).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted) }
-            }
+                if let detail { Text(detail).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
+            }.padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: 10) { content }
-                .padding(14)
+                .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CompanionStyle.edge.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.08), lineWidth: 0.75) }
+                .background(HeyCardSurface(radius: 14))
         }
     }
 }
@@ -395,15 +420,28 @@ struct ToolToggleRow: View {
 
 // MARK: - The iPhone app's language, on the Mac
 
-/// A rounded card like the iPhone app's: soft fill, hairline rim, a faint shadow only in light.
+/// A rounded glass card: Liquid Glass on macOS 26, a translucent material before it,
+/// a light rim on the top edge, and an opaque fill when transparency is reduced.
 struct HeyCardSurface: View {
     var radius: CGFloat = 18
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(CompanionStyle.surface)
-            .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.07), lineWidth: 0.5) }
-            .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.05), radius: 9, y: 4)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        Group {
+            if reduceTransparency {
+                shape.fill(CompanionStyle.surface)
+            } else if #available(macOS 26, *) {
+                shape.fill(CompanionStyle.surface.opacity(scheme == .dark ? 0.35 : 0.45)).glassEffect(.regular, in: shape)
+            } else {
+                shape.fill(.ultraThinMaterial).overlay { shape.fill(CompanionStyle.surface.opacity(0.35)) }
+            }
+        }
+        .overlay {
+            shape.strokeBorder(LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.16 : 0.7), CompanionStyle.edge.opacity(0.06)],
+                                              startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
+        }
+        .shadow(color: .black.opacity(scheme == .dark ? 0.25 : 0.06), radius: 14, y: 6)
     }
 }
 

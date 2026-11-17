@@ -4,7 +4,25 @@ enum AppSection: String, CaseIterable, Identifiable {
     case overview = "Overview", calendar = "Calendar", focus = "Timers", activation = "Activation", appearance = "Appearance", dynamicIsland = "Dynamic Island", aiLimits = "AI agents", audio = "Audio", clipboard = "Clipboard", system = "System", keepAwake = "Keep awake", displayPower = "Display & power"
     var id: String { rawValue }
     case desktop = "Windows", files = "Files", capture = "Capture", agentRoom = "Ada’s room", team = "Team", settings = "Settings"
+    // Each teammate's own board, opened from their group in the sidebar.
+    case chompBoard = "Chomp's board", ritaBoard = "Rita's board", adaBoard = "Ada's board", ganttBoard = "Gantt's board", elinorBoard = "Elinor's board", toniBoard = "Toni's board"
+    static func board(_ persona: LocalChatPersona) -> Self {
+        switch persona { case .sig: .chompBoard; case .rita: .ritaBoard; case .ada: .adaBoard; case .gantt: .ganttBoard; case .elinor: .elinorBoard; case .toni: .toniBoard }
+    }
+    var boardPersona: LocalChatPersona? {
+        switch self { case .chompBoard: .sig; case .ritaBoard: .rita; case .adaBoard: .ada; case .ganttBoard: .gantt; case .elinorBoard: .elinor; case .toniBoard: .toni; default: nil }
+    }
+    /// The sidebar, grouped by who looks after each page.
+    static let teamGroups: [(LocalChatPersona, [Self])] = [
+        (.sig, [.desktop, .displayPower, .keepAwake, .system, .settings]),
+        (.rita, [.focus]),
+        (.gantt, [.calendar]),
+        (.ada, [.aiLimits]),
+        (.elinor, []),
+        (.toni, [.files, .capture, .clipboard, .audio]),
+    ]
     func title(english: Bool) -> String {
+        if let person = boardPersona { return person.title }
         if english { return self == .overview ? "Today" : self == .agentRoom ? "Conversations" : self == .files ? "Library" : rawValue }
         switch self {
         case .overview: return "Hoje"
@@ -25,6 +43,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .desktop: return "Janelas"
         case .files: return "Biblioteca"
         case .capture: return "Captura"
+        default: return rawValue
         }
     }
     /// The four places that always stay in the sidebar (⌘1 to ⌘4).
@@ -33,7 +52,8 @@ enum AppSection: String, CaseIterable, Identifiable {
     /// will merge into a single "Ajustes" page in a later step.
     static let tools: [Self] = [.calendar, .focus, .capture, .clipboard, .desktop, .displayPower, .keepAwake, .audio, .aiLimits, .system, .settings]
     func subtitle(english: Bool) -> String {
-        switch self {
+        if let person = boardPersona { return CompanionTeamCopy.long(person, en: english) }
+        return switch self {
         case .overview: english ? "What happened and what needs you." : "O que aconteceu e o que precisa de você."
         case .team: english ? "Chomp and the specialists, and what each one can notice." : "O Chomp e os especialistas, e o que cada um pode notar."
         case .settings: english ? "How to call Chomp, how it looks and where the widget sits." : "Como chamar o Chomp, a aparência e onde fica o widget."
@@ -52,6 +72,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .keepAwake: english ? "Keep your Mac awake for as long as you need." : "Mantenha seu Mac acordado pelo tempo que você precisar."
         case .displayPower: english ? "Make your screen and power settings comfortable." : "Ajuste a tela e a energia para o seu dia."
         case .desktop: english ? "Make room for your work. Arrange windows and spaces." : "Dê espaço ao seu trabalho. Organize janelas e áreas de trabalho."
+        default: ""
         }
     }
     /// The team member who looks after this tool (shown in the tool's page header).
@@ -65,6 +86,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .calendar: .gantt
         case .settings: .sig
         case .overview, .team, .agentRoom, .activation, .appearance, .dynamicIsland: nil
+        default: boardPersona
         }
     }
     var symbol: String {
@@ -87,6 +109,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .clipboard: "doc.on.clipboard"
         case .files: "tray"
         case .capture: "viewfinder"
+        default: "square.grid.2x2"
         }
     }
 }
