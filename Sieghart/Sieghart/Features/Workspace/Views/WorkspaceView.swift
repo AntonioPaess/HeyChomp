@@ -6,6 +6,7 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
     @FocusState private var focusedSection: AppSection?
     @State private var sidebarQuery = ""
+    @AppStorage("settings.tab") private var settingsTab = "general"
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @AppStorage("workspace.toolsExpanded") private var toolsExpanded = false
     @State private var typeToChatMonitor: Any?
@@ -141,11 +142,6 @@ struct ContentView: View {
         .listStyle(.sidebar)
         .searchable(text: $sidebarQuery, placement: .sidebar, prompt: Text(en ? "Search" : "Buscar"))
         .navigationTitle("HeyChomp")
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(en ? "Review introduction" : "Rever apresentação") { preferences.onboardingComplete = false }
-                .buttonStyle(.borderless).font(WorkspaceTypography.caption)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-        }
     }
 
     /// Type-to-chat: with no text field focused, a printable key in the main window starts a
@@ -228,20 +224,52 @@ struct ContentView: View {
                 CaptureToolsView(model: notch.capture).companionCard()
             case .focus: focusSettings
             case .settings:
-                RitaNudgeSettings(nudges: notch.ritaNudges)
-                PreferenceRow("Open on the screen with the pointer", detail: "On external displays the companion opens at the top of the screen you are using, even without a notch.") {
-                    Toggle("Open on the screen with the pointer", isOn: Binding(get: { notch.followsPointerScreen }, set: { notch.followsPointerScreen = $0 }))
-                        .labelsHidden().toggleStyle(WorkspaceSwitchStyle())
-                }.padding(.top, 8)
-                Text(en ? "Activation" : "Ativação").font(WorkspaceTypography.section).padding(.top, 12)
-                activationSettings
-                Text(en ? "Appearance" : "Aparência").font(WorkspaceTypography.section).padding(.top, 12)
-                appearanceSettings
-                Text(en ? "File notifications" : "Notificações de arquivos").font(WorkspaceTypography.section).padding(.top, 12)
-                TaskNotificationPreferences(events: notch.files.events, module: .files)
-                TaskNotificationPreferences(events: notch.files.events, module: .downloads)
-                Text(en ? "Widget" : "Widget").font(WorkspaceTypography.section).padding(.top, 12)
-                IslandLayoutEditor(preferences: preferences, onPreview: { notch.show() })
+                // One section at a time, like System Settings: shorter pages and only what is open is drawn.
+                SettingsSectionBar(selection: $settingsTab, en: en)
+                switch settingsTab {
+                case "voice": activationSettings
+                case "appearance": appearanceSettings
+                case "widget":
+                    islandHoverSettings
+                    IslandLayoutEditor(preferences: preferences, onPreview: { notch.show() })
+                case "input": inputSettings
+                case "alerts":
+                    RitaNudgeSettings(nudges: notch.ritaNudges).companionCard()
+                    TaskNotificationPreferences(events: notch.files.events, module: .files).companionCard()
+                    TaskNotificationPreferences(events: notch.files.events, module: .downloads).companionCard()
+                default:
+                    VStack(alignment: .leading, spacing: 16) {
+                        PreferenceRow("Open on the screen with the pointer", detail: "On external displays the companion opens at the top of the screen you are using, even without a notch.") {
+                            Toggle("Open on the screen with the pointer", isOn: Binding(get: { notch.followsPointerScreen }, set: { notch.followsPointerScreen = $0 }))
+                                .labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+                        }
+                        Divider()
+                        PreferenceRow("Launch greeting", detail: "Your companion drops in, waves hello and settles into the island.") {
+                            Toggle("Launch greeting", isOn: $preferences.launchGreeting).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+                        }
+                        Divider()
+                        PreferenceRow("Sparkle beside the pointer", detail: "Chomp's mint sparkle follows your pointer in every app and glows while he works.") {
+                            Toggle("Sparkle beside the pointer", isOn: $preferences.cursorCompanion).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+                        }
+                        Divider()
+                        PreferenceRow("Introduction language", detail: "English by default. Choose Portuguese for the team's introduction.") {
+                            Picker("Introduction language", selection: $preferences.introductionLanguage) {
+                                ForEach(CompanionIntroductionLanguage.allCases) { language in Text(language.name).tag(language) }
+                            }.labelsHidden().frame(width: 190)
+                        }
+                    }.companionCard()
+                    HStack(spacing: 14) {
+                        AgentDisc(persona: .sig, size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(en ? "Introduction" : "Apresentação").font(.system(size: 13, weight: .semibold))
+                            Text(en ? "Meet the team again, from the start." : "Conheça a equipe de novo, desde o começo.").font(.caption).foregroundStyle(CompanionStyle.muted)
+                        }
+                        Spacer()
+                        Button(en ? "Review introduction" : "Rever apresentação") { preferences.onboardingComplete = false }.buttonStyle(CompanionButtonStyle(compact: true))
+                    }.companionCard()
+                    Text("You can always open HeyChomp from the menu bar. Close this window to keep it running; choose Quit to stop it.")
+                        .font(.caption).foregroundStyle(CompanionStyle.muted)
+                }
             case .activation: activationSettings
             case .appearance: appearanceSettings
             case .dynamicIsland:
@@ -254,7 +282,7 @@ struct ContentView: View {
                 KeepAwakeView(controller: notch.keepAwake).companionCard()
             case .displayPower:
 
-                DisplayPowerView(controller: notch.displayPower).companionCard()
+                DisplayPowerView(controller: notch.displayPower, stacked: true).companionCard()
             case .clipboard:
 
                 ClipboardHistoryView(clipboard: notch.clipboard, dismiss: { notch.hide() }).companionCard()
@@ -313,9 +341,6 @@ struct ContentView: View {
                 if preview { sidebarNavigation }
                 else { ScrollView { sidebarNavigation }.scrollIndicators(.hidden) }
             }.frame(maxHeight: .infinity, alignment: .top)
-            Button(en ? "Review introduction" : "Rever apresentação") { preferences.onboardingComplete = false }
-                .buttonStyle(.plain).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted)
-                .padding(.horizontal, 12).padding(.vertical, 12)
         }
         .padding(12)
         .frame(width: 220)
@@ -407,59 +432,9 @@ struct ContentView: View {
         Text("Selecting a mode leaves your clock alone. Start, pause or reset when you choose.").font(.caption).foregroundStyle(CompanionStyle.muted)
     }
 
+    /// Chomp and voice: how he sounds, the voice commands and the keyboard shortcuts.
     @ViewBuilder private var activationSettings: some View {
-
         CompanionVoiceSettings().companionCard()
-        ScrollInputSettings(controller: notch.scrollInput).companionCard()
-        MouseButtonsSettingsView(controller: notch.mouseButtons).companionCard()
-        InputGuardsSettingsView(controller: notch.inputGuards).companionCard()
-        MiddleClickSettings(controller: notch.middleClick).companionCard()
-        VStack(alignment: .leading, spacing: 18) {
-            Label("Keyboard", systemImage: "keyboard").font(.headline)
-            PreferenceRow("Companion shortcut", detail: "Record any key combination to reveal HeyChomp.") { ShortcutRecorder(action: .companion) }
-            Text(activation.shortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
-            Divider()
-            PreferenceRow("Voice shortcut", detail: "Hold your shortcut to speak. Release it to send your request.") { ShortcutRecorder(action: .voice) }
-            Text(activation.voiceShortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
-            Divider()
-            PreferenceRow("Clipboard shortcut", detail: "Find a saved copy from any app, even after closing this window.") { ShortcutRecorder(action: .clipboard) }
-            Text(activation.clipboardShortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
-            if activation.voiceShortcut?.isModifierOnly == true {
-                Button("Use Control + Option + V") { activation.setShortcut(.voice, for: .voice) }
-                    .buttonStyle(.plain).focusEffectDisabled().font(.caption)
-                Text("A shortcut with a key works across apps without keyboard monitoring access.")
-                    .font(.caption).foregroundStyle(CompanionStyle.muted)
-            }
-            Text("Close this window to keep HeyChomp and its shortcuts in the menu bar. Choose Quit to stop the app.")
-                .font(.caption).foregroundStyle(CompanionStyle.muted)
-            HStack {
-                if let date = activation.lastShortcutActivation {
-                    Text("Last received at \(date.formatted(date: .omitted, time: .shortened)) · \(activation.lastShortcutSource)").font(.caption).foregroundStyle(CompanionStyle.muted)
-                }
-                Spacer()
-                Button("Restore shortcuts") { activation.recoverShortcuts() }.buttonStyle(.plain).focusEffectDisabled().font(.caption)
-            }
-            if activation.recordingShortcut != nil {
-                Text("Press your combination. Release modifier-only keys to save. Escape cancels.").font(.caption).foregroundStyle(CompanionStyle.accentInk)
-            }
-            if activation.needsShortcutPermission {
-                Button("Allow modifier shortcuts in other apps") { activation.enableModifierShortcuts() }.buttonStyle(CompanionButtonStyle()).focusEffectDisabled()
-            }
-        }.companionCard()
-        VStack(alignment: .leading, spacing: 18) {
-            Label("Finder file shortcuts", systemImage: "folder").font(.headline)
-            Text("Optional, off by default. Active only while Finder is in front. Moves and renames still need your review and confirmation.").font(.caption).foregroundStyle(CompanionStyle.muted)
-            ForEach(ShortcutAction.finderActions) { action in
-                PreferenceRow(action.title, detail: action == .finderRename ? "Record F2 or your own keys. Select one file in Finder." : "Prepare the selected files, then review the current Finder destination.") { ShortcutRecorder(action: action) }
-                Text(LocalizedStringKey(activation.fileShortcutStatuses[action] ?? "Shortcut off")).font(.caption).foregroundStyle(CompanionStyle.muted)
-            }
-        }.companionCard()
-        VStack(alignment: .leading, spacing: 18) {
-            Label("Island", systemImage: "rectangle.topthird.inset.filled").font(.headline)
-            PreferenceRow("Island hover feedback", detail: "Your companion reacts on hover. Click to open the island.") {
-                Toggle("Island hover feedback", isOn: $preferences.hoverEnabled).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
-            }
-        }.companionCard()
         VStack(alignment: .leading, spacing: 18) {
             Label("Voice", systemImage: "waveform").font(.headline)
             PreferenceRow("Voice", detail: "Say “open Safari”, “search for Swift tutorials” or “pesquise receitas”. Hold the voice shortcut to speak, then release to send.") {
@@ -494,6 +469,54 @@ struct ContentView: View {
             }
         }.companionCard()
         VStack(alignment: .leading, spacing: 18) {
+            Label("Keyboard", systemImage: "keyboard").font(.headline)
+            PreferenceRow("Companion shortcut", detail: "Record any key combination to reveal HeyChomp.") { ShortcutRecorder(action: .companion) }
+            Text(activation.shortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            PreferenceRow("Voice shortcut", detail: "Hold your shortcut to speak. Release it to send your request.") { ShortcutRecorder(action: .voice) }
+            Text(activation.voiceShortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            PreferenceRow("Clipboard shortcut", detail: "Find a saved copy from any app, even after closing this window.") { ShortcutRecorder(action: .clipboard) }
+            Text(activation.clipboardShortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+            if activation.voiceShortcut?.isModifierOnly == true {
+                Button("Use Control + Option + V") { activation.setShortcut(.voice, for: .voice) }
+                    .buttonStyle(.plain).focusEffectDisabled().font(.caption)
+                Text("A shortcut with a key works across apps without keyboard monitoring access.")
+                    .font(.caption).foregroundStyle(CompanionStyle.muted)
+            }
+            Text("Close this window to keep HeyChomp and its shortcuts in the menu bar. Choose Quit to stop the app.")
+                .font(.caption).foregroundStyle(CompanionStyle.muted)
+            HStack {
+                if let date = activation.lastShortcutActivation {
+                    Text("Last received at \(date.formatted(date: .omitted, time: .shortened)) · \(activation.lastShortcutSource)").font(.caption).foregroundStyle(CompanionStyle.muted)
+                }
+                Spacer()
+                Button("Restore shortcuts") { activation.recoverShortcuts() }.buttonStyle(.plain).focusEffectDisabled().font(.caption)
+            }
+            if activation.recordingShortcut != nil {
+                Text("Press your combination. Release modifier-only keys to save. Escape cancels.").font(.caption).foregroundStyle(CompanionStyle.accentInk)
+            }
+            if activation.needsShortcutPermission {
+                Button("Allow modifier shortcuts in other apps") { activation.enableModifierShortcuts() }.buttonStyle(CompanionButtonStyle()).focusEffectDisabled()
+            }
+        }.companionCard()
+    }
+
+    /// Mouse, trackpad and keyboard helpers (Vorssaint-style controls).
+    @ViewBuilder private var inputSettings: some View {
+        ScrollInputSettings(controller: notch.scrollInput).companionCard()
+        MouseButtonsSettingsView(controller: notch.mouseButtons).companionCard()
+        InputGuardsSettingsView(controller: notch.inputGuards).companionCard()
+        MiddleClickSettings(controller: notch.middleClick).companionCard()
+        VStack(alignment: .leading, spacing: 18) {
+            Label("Finder file shortcuts", systemImage: "folder").font(.headline)
+            Text("Optional, off by default. Active only while Finder is in front. Moves and renames still need your review and confirmation.").font(.caption).foregroundStyle(CompanionStyle.muted)
+            ForEach(ShortcutAction.finderActions) { action in
+                PreferenceRow(action.title, detail: action == .finderRename ? "Record F2 or your own keys. Select one file in Finder." : "Prepare the selected files, then review the current Finder destination.") { ShortcutRecorder(action: action) }
+                Text(LocalizedStringKey(activation.fileShortcutStatuses[action] ?? "Shortcut off")).font(.caption).foregroundStyle(CompanionStyle.muted)
+            }
+        }.companionCard()
+        VStack(alignment: .leading, spacing: 18) {
             Label("Impact gestures", systemImage: "hand.tap").font(.headline)
             PreferenceRow("Impact gestures", detail: "An optional physical way to open or control focus.") {
                 Toggle("Impact gestures", isOn: $preferences.impactsEnabled).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
@@ -506,7 +529,15 @@ struct ContentView: View {
                     .font(.caption).foregroundStyle(CompanionStyle.muted)
             }
         }.companionCard()
-        Text("You can always open HeyChomp from the menu bar.").font(.caption).foregroundStyle(CompanionStyle.muted)
+    }
+
+    @ViewBuilder private var islandHoverSettings: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Label("Island", systemImage: "rectangle.topthird.inset.filled").font(.headline)
+            PreferenceRow("Island hover feedback", detail: "Your companion reacts on hover. Click to open the island.") {
+                Toggle("Island hover feedback", isOn: $preferences.hoverEnabled).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+            }
+        }.companionCard()
     }
 
     @ViewBuilder private var appearanceSettings: some View {
@@ -537,45 +568,11 @@ struct ContentView: View {
                 Toggle("Glass in Dynamic Island", isOn: $preferences.islandGlass).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
             }
         }.companionCard()
-        HStack(spacing: 14) {
-            Image(systemName: "rectangle.topthird.inset.filled").font(.title2).foregroundStyle(CompanionStyle.accentInk)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Dynamic Island").font(.headline)
-                Text("Arrange buttons around a visual preview and choose your widget size.").font(.caption).foregroundStyle(CompanionStyle.muted)
-            }
-            Spacer()
-            Button("Edit layout") { viewModel.section = .settings }.buttonStyle(CompanionButtonStyle(compact: true))
-        }.companionCard()
-        HStack(spacing: 18) {
-            CompanionCharacter(size: 86, avatar: preferences.avatar, animates: preferences.characterMotion && !preferences.usesReducedMotion)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(preferences.avatar.name).font(.headline)
-                Text(LocalizedStringKey(preferences.avatar.detail)).font(.caption).foregroundStyle(CompanionStyle.muted)
-            }
-            Spacer()
-            Button("Preview") { notch.show() }.buttonStyle(CompanionButtonStyle())
-        }
-        .companionCard()
-        CompanionTeamGallery(animates: preferences.characterMotion && !preferences.usesReducedMotion, onAda: { viewModel.section = .agentRoom })
-        Text("Chomp is always your main companion. Tap a team member to explore their movements.")
-            .font(.caption).foregroundStyle(CompanionStyle.muted)
         VStack(spacing: 20) {
             PreferenceRow("Compact active timer", detail: "Keep remaining time and controls close together.") {
                 Toggle("Compact active timer", isOn: $preferences.compactTimer).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
             }
             Divider()
-            PreferenceRow("Launch greeting", detail: "Your companion drops in, waves hello and settles into the island.") {
-                Toggle("Launch greeting", isOn: $preferences.launchGreeting).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
-            }
-            Divider()
-            PreferenceRow("Sparkle beside the pointer", detail: "Chomp's mint sparkle follows your pointer in every app and glows while he works.") {
-                Toggle("Sparkle beside the pointer", isOn: $preferences.cursorCompanion).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
-            }
-            PreferenceRow("Introduction language", detail: "English by default. Choose Portuguese for the team's introduction.") {
-                Picker("Introduction language", selection: $preferences.introductionLanguage) {
-                    ForEach(CompanionIntroductionLanguage.allCases) { language in Text(language.name).tag(language) }
-                }.labelsHidden().frame(width: 190)
-            }
             PreferenceRow("Character motion", detail: "Use restrained expressions during focus and voice.") {
                 Toggle("Character motion", isOn: $preferences.characterMotion).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
             }
@@ -921,7 +918,38 @@ private struct ToolPageHeading: View {
         .background {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.03)], startPoint: .leading, endPoint: .trailing))
-                .background(HeyCardSurface(radius: 20))
+                .background(HeyCardSurface(radius: 20, liveGlass: true))
+        }
+    }
+}
+
+/// The sections of Ajustes, as a row of capsules.
+private struct SettingsSectionBar: View {
+    @Binding var selection: String
+    let en: Bool
+    private var items: [(String, String, String)] {
+        [("general", en ? "General" : "Geral", "gearshape"),
+         ("voice", en ? "Chomp and voice" : "Chomp e voz", "waveform"),
+         ("appearance", en ? "Appearance" : "Aparência", "paintbrush"),
+         ("widget", en ? "Widget" : "Widget", "rectangle.topthird.inset.filled"),
+         ("input", en ? "Mouse and keyboard" : "Mouse e teclado", "computermouse"),
+         ("alerts", en ? "Alerts" : "Avisos", "bell")]
+    }
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(items, id: \.0) { id, title, symbol in
+                    let on = selection == id
+                    Button { selection = id } label: {
+                        Label(title, systemImage: symbol).font(.system(size: 12, weight: on ? .semibold : .regular))
+                            .foregroundStyle(on ? CompanionStyle.accentOnFill : CompanionStyle.ink)
+                            .padding(.horizontal, 12).frame(height: 30)
+                            .background(on ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(0.06)), in: Capsule())
+                            .contentShape(Capsule())
+                    }.buttonStyle(.plain).focusEffectDisabled()
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                }
+            }
         }
     }
 }

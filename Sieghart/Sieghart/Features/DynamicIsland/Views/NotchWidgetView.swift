@@ -68,8 +68,8 @@ struct NotchWidgetView: View {
                 case .files: pageScroll { FilesView(model: notch.files) }
                 case .capture: pageScroll { CaptureToolsView(model: notch.capture) }
                 case .clipboard: ClipboardHistoryView(clipboard: notch.clipboard, showsTitle: false, listHeight: 180, dismiss: { notch.hide() })
-                case .system: pageScroll { SystemMonitorView(monitor: notch.monitor) }
-                case .keepAwake: pageScroll { KeepAwakeView(controller: notch.keepAwake) }
+                case .system: pageScroll { SystemMonitorView(monitor: notch.monitor, compact: true) }
+                case .keepAwake: pageScroll { KeepAwakeView(controller: notch.keepAwake, compact: true) }
                 case .displayPower: pageScroll { DisplayPowerView(controller: notch.displayPower) }
                 case .audio: pageScroll { AudioControlsView().environmentObject(notch.audio) }
                 case .avatars: CompanionTeamGallery(animates: animates, compact: true, onAda: { notch.showAgentRoom() })
@@ -881,7 +881,7 @@ private struct TeamStatusCaption: View {
                 if let event = calendar.nextEvent {
                     Text(verbatim: "\(event.startDate.formatted(date: .omitted, time: .shortened)) \(event.title)")
                 } else { Text("No meetings") }
-            case .elinor: Text("No spending recorded")
+            case .elinor: Text("No spending yet")
             case .toni: files.shelf.isEmpty ? Text("Shelf empty") : Text("\(files.shelf.count) on the shelf")
             default: Text(verbatim: "")
             }

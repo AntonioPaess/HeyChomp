@@ -424,24 +424,29 @@ struct ToolToggleRow: View {
 /// a light rim on the top edge, and an opaque fill when transparency is reduced.
 struct HeyCardSurface: View {
     var radius: CGFloat = 18
+    var liveGlass = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        // A frosted look without a live blur per card: pages hold dozens of cards and a
+        // backdrop sample for each one made long pages (Ajustes) stutter while scrolling.
+        // Live Liquid Glass stays on the few chrome surfaces (`liveGlass: true`).
         Group {
             if reduceTransparency {
                 shape.fill(CompanionStyle.surface)
-            } else if #available(macOS 26, *) {
+            } else if liveGlass, #available(macOS 26, *) {
                 shape.fill(CompanionStyle.surface.opacity(scheme == .dark ? 0.35 : 0.45)).glassEffect(.regular, in: shape)
             } else {
-                shape.fill(.ultraThinMaterial).overlay { shape.fill(CompanionStyle.surface.opacity(0.35)) }
+                shape.fill(LinearGradient(colors: [CompanionStyle.surface.opacity(scheme == .dark ? 0.78 : 0.82), CompanionStyle.surface.opacity(scheme == .dark ? 0.62 : 0.70)],
+                                          startPoint: .top, endPoint: .bottom))
             }
         }
         .overlay {
             shape.strokeBorder(LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.16 : 0.7), CompanionStyle.edge.opacity(0.06)],
                                               startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
         }
-        .shadow(color: .black.opacity(scheme == .dark ? 0.25 : 0.06), radius: 14, y: 6)
+        .shadow(color: .black.opacity(scheme == .dark ? 0.22 : 0.05), radius: 8, y: 4)
     }
 }
 
