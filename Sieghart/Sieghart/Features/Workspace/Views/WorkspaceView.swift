@@ -112,7 +112,7 @@ struct ContentView: View {
                 CompanionCharacter(size: 34, avatar: preferences.avatar, animates: preferences.characterMotion && !preferences.usesReducedMotion)
                     .frame(width: 40, height: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("HeyChomp").font(WorkspaceTypography.section).foregroundStyle(CompanionStyle.ink)
+                    Text("HeyChomp").font(WorkspaceTypography.section).foregroundStyle(Color(nsColor: .labelColor))
                     Text(en ? "Your quiet companion" : "Seu companheiro de todos os dias")
                         .font(WorkspaceTypography.footnote).foregroundStyle(CompanionStyle.muted).lineLimit(2)
                 }
@@ -332,7 +332,7 @@ struct ContentView: View {
             HStack(spacing: 9) {
                 CompanionCharacter(size: 36, avatar: preferences.avatar, animates: preferences.characterMotion && !preferences.usesReducedMotion)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("HeyChomp").font(.headline)
+                    Text("HeyChomp").font(.headline).foregroundStyle(Color(nsColor: .labelColor))
                     Text(activation.voiceLanguage.hasPrefix("en") ? "Your quiet companion" : "Seu companheiro de todos os dias").font(WorkspaceTypography.footnote).foregroundStyle(CompanionStyle.muted)
                 }
             }.padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 10)

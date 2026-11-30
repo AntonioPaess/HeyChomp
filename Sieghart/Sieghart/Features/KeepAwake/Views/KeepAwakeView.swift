@@ -51,6 +51,5 @@ struct KeepAwakeView: View {
             }
             if let error = controller.error { Text(error).font(.caption).foregroundStyle(.orange) }
         }
-        // The workspace page has room: show the conditions open the first time.
     }
 }

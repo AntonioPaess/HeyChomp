@@ -471,8 +471,7 @@ struct NotchWidgetView: View {
                 Group {
                     if let avatar { CompanionCharacter(size: 34, avatar: avatar, animates: false) }
                     else {
-                        Image(systemName: symbol).font(.system(size: 20, weight: .medium)).foregroundStyle(tint)
-                            .frame(width: 42, height: 42).background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        IslandToolGlyph(symbol: symbol, tint: tint)
                     }
                 }.frame(height: 42)
                 Text(LocalizedStringKey(name)).font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
@@ -927,3 +926,17 @@ private struct TeamStatusCaption: View {
     }
 }
 
+/// Icon block of an island tool tile. Light: solid owner color with a white glyph, so pale agent tints
+/// never wash out on the white island. Dark: soft owner tint with the glyph in the owner color.
+private struct IslandToolGlyph: View {
+    let symbol: String
+    let tint: Color
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let light = scheme == .light
+        Image(systemName: symbol).font(.system(size: 20, weight: .medium)).symbolRenderingMode(.monochrome)
+            .foregroundStyle(light ? Color.white : tint)
+            .frame(width: 42, height: 42)
+            .background(light ? tint : tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
