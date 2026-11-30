@@ -75,7 +75,7 @@ import Combine
     }
     func activate(app: DesktopApp) {
         guard permitted() else { return }
-        status = backend.activate(app: app) ? "Activation requested for \(app.name)." : "App is no longer available. Refresh the list."
+        status = backend.activate(app: app) ? String(localized: "Activation requested for \(app.name).") : "App is no longer available. Refresh the list."
     }
     func activate(window id: UUID) {
         guard permitted() else { return }
@@ -99,7 +99,7 @@ import Combine
             }
             canUndo = !history.isEmpty
             if let index = windows.firstIndex(where: { $0.id == window.id }) { windows[index].frame = actual }
-            status = WindowGeometry.matches(actual, desired) ? "Applied \(layout.title.lowercased())." : "The app adjusted the requested layout to its window limits."
+            status = WindowGeometry.matches(actual, desired) ? String(localized: "Applied \(String(localized: String.LocalizationValue(layout.title)).lowercased()).") : "The app adjusted the requested layout to its window limits."
         case .failed(let message): status = message
         }
     }
