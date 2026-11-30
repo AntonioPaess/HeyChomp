@@ -1,6 +1,27 @@
 # Comece aqui — HeyChomp: continuidade do redesign
 
-> **Checkpoint de 17/11/2026, horário de Recife (Claude).** Este bloco prevalece sobre todo o resto do arquivo. Os blocos abaixo (11/11 em diante) são histórico.
+> **Checkpoint de 30/11/2026 (Claude).** Este bloco prevalece. O bloco de 17/11 logo abaixo continua válido como descrição do que foi feito; as pendências dele foram atualizadas aqui.
+
+## Estado em 30/11
+
+- **Redesign fechado e aceito** pelo usuário na prévia, em claro e escuro.
+- **GitHub:** tudo enviado para `design/heychomp-redesign-2026-11-11` (último commit de código `e4c0eba`, mais o commit deste handoff). PR [#12](https://github.com/AntonioPaess/HeyChomp/pull/12) atualizado e mergeable.
+- **PR [#13](https://github.com/AntonioPaess/HeyChomp/pull/13) (iPhone):** continua com base na branch de design, mas agora **tem conflito** em `CURRENT_WORK.md` e `Sieghart/Sieghart/Features/Clipboard/Views/ClipboardHistoryView.swift` (o commit `e4deafd` do #13 e o `925a39a` daqui mexem no mesmo trecho). Resolver na branch do #13 (merge da branch de design nela), não aqui.
+- **App instalado:** `/Applications/HeyChomp.app` é o **build 125** com o redesign (Debug, time `JZ8TU3BZ38`, mesma identidade do 124). Keep Awake preservado: sem limite, tela acordada, segurado pelo 125.
+- **Reversão para o 124:** `~/Library/Application Support/HeyChomp-reversao/HeyChomp-124.zip`. Para voltar: `hold-awake-during-update.py prepare`, fechar o app, descompactar e instalar com `install-current-app.sh`, abrir com `launch-current-app.sh --resume-keep-awake-session`.
+- **Build assinado para instalar:** `xcodebuild ... -configuration Debug CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=JZ8TU3BZ38 CODE_SIGN_IDENTITY=<identidade "Apple Development: Antônio Jose ... (B36WJSPFL8)"> CURRENT_PROJECT_VERSION=<n> build`. Um build ad-hoc é recusado por `check-update-identity.sh`.
+
+## Pendências que sobraram
+
+1. **Faísca como caneta** (desenhar/circular área da tela para o Chomp analisar): ideia adiada, nada implementado.
+2. **K24 (OCR lento):** não repetiu em 30/11. Se repetir, desligar a faísca e coletar o `log` do sistema.
+3. **K23 residual:** textos montados como `String` comum fora de `Text` (dicas `.help` do Uso de IA, legenda de sessões do timer) ainda não traduzem.
+4. **Dados de exemplo** de Elinor e Rita (faixa visível) até banco/Apple Pay/Apple Saúde existirem. Mover o roteamento de e-mail para o Gantt.
+5. **Próxima direção do produto:** pesquisa de 18/11 em `reports/` e `research_notes/` (Grok Bot, OpenBot, Codync, Perssua).
+
+---
+
+> **Checkpoint de 17/11/2026, horário de Recife (Claude).** Histórico: o bloco de 30/11 acima prevalece; este e os blocos abaixo (11/11 em diante) são histórico.
 
 ## Onde está
 
