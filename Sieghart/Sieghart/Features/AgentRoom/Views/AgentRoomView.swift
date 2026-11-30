@@ -202,7 +202,9 @@ private struct LocalChatRooms: View {
                     .lineLimit(2)
                     .textSelection(.enabled)
             }
-            if chat.conversations.isEmpty {
+            if chat.conversations.isEmpty && chat.loading {
+                SkeletonLines(lines: 3, height: 10)
+            } else if chat.conversations.isEmpty {
                 Text(chat.loading ? (en ? "Reading saved conversations…" : "Lendo suas conversas…") : (en ? "Start with Chomp. Your specialists are a conversation away." : "Comece com o Chomp. Seus especialistas estão a uma conversa de distância."))
                     .font(AdaRoomTheme.bodyFont(size: 11.5))
                     .foregroundStyle(CompanionStyle.muted)

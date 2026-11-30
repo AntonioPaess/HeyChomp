@@ -24,7 +24,7 @@ struct AIUsageView: View {
     init(initialHour: Int? = nil, showsHeader: Bool = true, onOpenRoom: (() -> Void)? = nil) { self.showsHeader = showsHeader; self.onOpenRoom = onOpenRoom; _selectedHour = State(initialValue: initialHour) }
     private var points: [AIUsagePoint] { usage.analytics.filtered(provider: provider, since: period.start) }
     private var dense: Bool { glass && !workspace }
-    private var summaryHeight: CGFloat { dense ? 96 : 192 }
+    private var summaryHeight: CGFloat { dense ? 96 : 150 }
     private var rankingHeight: CGFloat { dense ? 96 : 162 }
     private var heading: Font { dense ? .system(size: 10.5, weight: .semibold) : .headline }
     private var detail: Font { dense ? .system(size: 9) : .caption }
@@ -53,12 +53,11 @@ struct AIUsageView: View {
                 HStack(spacing: dense ? 10 : 16) { limits.frame(minWidth: 280, maxWidth: .infinity); spending.frame(minWidth: 280, maxWidth: .infinity) }
                 VStack(spacing: 16) { limits; spending }
             }
-            if let onOpenRoom { Button(action: onOpenRoom) { Label("Open Ada’s room", systemImage: "bubble.left.and.bubble.right") }.buttonStyle(CompanionButtonStyle()) }
             currentWork
-            if points.isEmpty && !dense && !preview {
+            if points.isEmpty && !preview {
                 // Nothing recorded yet: Ada says so once, instead of a page of empty charts.
-                OwnerSays(persona: .ada, text: "Nothing recorded in this period. When you use Codex, Claude Code or Antigravity on this Mac, the hours, models and projects show up here.")
-                    .padding(.vertical, 8)
+                OwnerSays(persona: .ada, text: "Nothing recorded in this period. When you use Codex, Claude Code or Antigravity on this Mac, the hours, models and projects show up here.", compact: dense)
+                    .padding(.vertical, dense ? 2 : 8)
             } else {
                 trend
                 ViewThatFits(in: .horizontal) {
@@ -66,7 +65,8 @@ struct AIUsageView: View {
                     VStack(spacing: 16) { ranking("Models", symbol: "cpu", key: \.model); ranking("Projects", symbol: "folder", key: \.project) }
                 }
             }
-            activity
+            // The 13-week grid only earns its space when there is history to show.
+            if preview || !daily.isEmpty { activity }
             HStack {
                 Text("Hourly, model and project charts · Partial local history").font(.caption2)
                 Spacer()
@@ -131,7 +131,8 @@ struct AIUsageView: View {
                 }
                 if !dense && provider == .claude { Text(usage.claudeSource).font(.caption2).foregroundStyle(CompanionStyle.muted) }
             } else {
-                Text(usage.isRefreshing ? "Reading your limits…" : "Subscription limits unavailable").font(.callout).foregroundStyle(CompanionStyle.muted)
+                if usage.isRefreshing { SkeletonLines(lines: 2, height: dense ? 6 : 8) }
+                else { Text("Subscription limits unavailable").font(.callout).foregroundStyle(CompanionStyle.muted) }
             }
         }.companionCard(height: summaryHeight, padding: cardPadding)
     }
@@ -143,9 +144,9 @@ struct AIUsageView: View {
             HStack {
                 Label("Spending", systemImage: "dollarsign.circle").font(heading); Spacer()
                 if dense && !showsHeader && !preview {
-                    Menu { ForEach(UsagePeriod.allCases, id: \.self) { choice in Button(choice.rawValue) { period = choice } } }
-                    label: { Text(period.rawValue).font(detail) }.menuStyle(.borderlessButton).fixedSize()
-                } else { Text(period.rawValue).font(detail).foregroundStyle(CompanionStyle.muted) }
+                    Menu { ForEach(UsagePeriod.allCases, id: \.self) { choice in Button(LocalizedStringKey(choice.rawValue)) { period = choice } } }
+                    label: { Text(LocalizedStringKey(period.rawValue)).font(detail) }.menuStyle(.borderlessButton).fixedSize()
+                } else { Text(LocalizedStringKey(period.rawValue)).font(detail).foregroundStyle(CompanionStyle.muted) }
             }
             if estimate.hasValue {
                 Text(estimate.label).font(.system(size: dense ? 27 : 32, weight: .medium)).monospacedDigit()
@@ -154,7 +155,7 @@ struct AIUsageView: View {
                 Button("Prices & sources") { details = true }.buttonStyle(.plain).foregroundStyle(CompanionStyle.accentInk).font(detail)
             }
             Capsule().fill(CompanionStyle.accent).frame(height: dense ? 3 : 4)
-            Text(points.isEmpty ? "No token records for this period" : "\(short(input + output)) tokens · \(input > 0 ? Int(Double(cache) / Double(input) * 100) : 0)% input cache")
+            (points.isEmpty ? Text("No token records for this period") : Text("\(short(input + output)) tokens · \(input > 0 ? Int(Double(cache) / Double(input) * 100) : 0)% input cache"))
                 .font(detail).foregroundStyle(CompanionStyle.muted)
             HStack(spacing: 6) {
                 Text("API equivalent").font(dense ? .system(size: 8) : .caption2).foregroundStyle(CompanionStyle.muted)
@@ -168,8 +169,14 @@ struct AIUsageView: View {
     private var currentWork: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let work = usage.analytics.work.filter { $0.provider == provider && $0.isCurrent(at: context.date) }
-            VStack(alignment: .leading, spacing: dense ? 6 : 16) {
-                HStack { Label("Now", systemImage: "waveform.path.ecg").font(heading); Spacer(); Circle().fill(work.isEmpty ? CompanionStyle.muted : CompanionStyle.accent).frame(width: 7, height: 7) }
+            VStack(alignment: .leading, spacing: dense ? 8 : 12) {
+                HStack(spacing: 8) {
+                    Label("Now", systemImage: "waveform.path.ecg").font(heading)
+                    Circle().fill(work.isEmpty ? CompanionStyle.muted : CompanionStyle.accent).frame(width: 7, height: 7)
+                    Spacer()
+                    // Opening Ada's conversations lives with her live work, not as a lone button row.
+                    if let onOpenRoom { Button(action: onOpenRoom) { Label("Open Ada’s room", systemImage: "bubble.left.and.bubble.right") }.buttonStyle(CompanionButtonStyle(compact: true)) }
+                }
                 if work.isEmpty {
                     HStack(spacing: 14) {
                         CompanionCharacter(size: dense ? 24 : 36, avatar: .ada, animates: preferences.characterMotion && !preferences.usesReducedMotion, voicePhase: usage.hasPendingRead ? .thinking : .inactive)
@@ -188,14 +195,14 @@ struct AIUsageView: View {
                         }
                     }
                 }
-            }.companionCard(height: dense ? 96 : nil, padding: cardPadding)
+            }.companionCard(padding: cardPadding)
         }
     }
     private var trend: some View {
         let today = usage.analytics.filtered(provider: provider, since: Calendar.current.startOfDay(for: .now))
         let hours = (0..<24).map { hour in today.filter { Calendar.current.component(.hour, from: $0.date) == hour }.reduce(Int64(0)) { $0 + $1.total } }
         return VStack(alignment: .leading, spacing: dense ? 5 : 16) {
-            HStack { Label("Trend", systemImage: "chart.bar.xaxis").font(heading); Spacer(); Text(today.isEmpty ? "Today · No records" : "Today · \(short(hours.reduce(0, +))) tokens").font(detail).foregroundStyle(CompanionStyle.muted) }
+            HStack { Label("Trend", systemImage: "chart.bar.xaxis").font(heading); Spacer(); (today.isEmpty ? Text("Today · No records") : Text("Today · \(short(hours.reduce(0, +))) tokens")).font(detail).foregroundStyle(CompanionStyle.muted) }
             GeometryReader { geometry in
                 HStack(alignment: .bottom, spacing: 5) {
                     ForEach(0..<24, id: \.self) { hour in

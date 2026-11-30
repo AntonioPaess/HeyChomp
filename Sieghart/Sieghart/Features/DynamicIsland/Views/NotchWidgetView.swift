@@ -74,7 +74,7 @@ struct NotchWidgetView: View {
                 case .audio: pageScroll { AudioControlsView().environmentObject(notch.audio).islandCard() }
                 case .avatars: CompanionTeamGallery(animates: animates, compact: true, onAda: { notch.showAgentRoom() })
                 case .aiLimits:
-                    pageScroll { AIUsageView(showsHeader: false, onOpenRoom: { notch.showAgentRoom() }).islandCard() }
+                    pageScroll { AIUsageView(showsHeader: false, onOpenRoom: { notch.showAgentRoom() }) }
                 case .agentRoom: AgentRoomView(model: notch.agentRoom, compact: true, observesActivity: notch.isVisible)
                 }
             }

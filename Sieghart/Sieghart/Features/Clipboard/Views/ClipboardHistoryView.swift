@@ -31,7 +31,9 @@ struct ClipboardHistoryView: View {
                     .buttonStyle(.plain).help("History settings").accessibilityLabel("History settings")
             }
             if showSettings { ScrollView { settings }.scrollIndicators(.hidden).frame(maxHeight: compact ? 310 : 330) }
-            else {
+            else if !clipboard.isEnabled && clipboard.entries.isEmpty {
+                empty("Your next copy, kept nearby.", detail: "Enable history to save new copies on this Mac. Text, images and file references stay local.", symbol: "doc.on.clipboard", action: "Enable history") { clipboard.isEnabled = true }
+            } else {
                 HStack(spacing: 9) {
                     Image(systemName: "magnifyingglass").foregroundStyle(CompanionStyle.muted)
                     if staticPreview { Text("Search copies").foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading) }
@@ -42,7 +44,7 @@ struct ClipboardHistoryView: View {
                 HStack(spacing: 8) {
                     filter("All", selected: kind == nil && !favorites) { kind = nil; favorites = false }
                     ForEach(ClipboardKind.allCases, id: \.self) { item in
-                        filter(item.rawValue.capitalized, selected: kind == item && !favorites) { kind = item; favorites = false }
+                        filter(item == .image ? "Images" : item.rawValue.capitalized, selected: kind == item && !favorites) { kind = item; favorites = false }
                     }
                     filter("Pinned", selected: favorites) { kind = nil; favorites.toggle() }
                 }
@@ -160,11 +162,18 @@ struct ClipboardHistoryView: View {
             }
         }
     }
-    private func empty(_ title: String, detail: String, symbol: String) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 28)).foregroundStyle(CompanionStyle.accentInk)
-            Text(LocalizedStringKey(title)).font(.headline)
-            Text(LocalizedStringKey(detail)).font(.callout).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).frame(maxWidth: 350)
-        }.frame(maxWidth: .infinity).frame(height: compact ? 172 : 220)
+    private func empty(_ title: String, detail: String, symbol: String, action: String? = nil, perform: @escaping () -> Void = {}) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol).font(.system(size: 19, weight: .medium)).foregroundStyle(CompanionStyle.agent(.toni))
+                .frame(width: 44, height: 44).background(CompanionStyle.agent(.toni).opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(LocalizedStringKey(title)).font(.headline)
+                Text(LocalizedStringKey(detail)).font(.caption).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            if let action { Button(LocalizedStringKey(action), action: perform).buttonStyle(CompanionButtonStyle(primary: true, compact: true)) }
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

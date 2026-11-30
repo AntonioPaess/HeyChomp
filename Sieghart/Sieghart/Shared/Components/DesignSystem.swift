@@ -361,6 +361,25 @@ struct PeekingCharacter: View {
 
 /// A teammate says something in a speech bubble: used for empty states and hints, so
 /// quiet screens still feel like the team is there.
+/// Placeholder bars shown while real content loads, so a card never opens blank or as a lone "Loading…".
+struct SkeletonLines: View {
+    var lines = 2
+    var height: CGFloat = 8
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: height) {
+            ForEach(0..<lines, id: \.self) { index in
+                Capsule().fill(CompanionStyle.edge.opacity(pulse ? 0.15 : 0.07))
+                    .frame(maxWidth: index == lines - 1 && lines > 1 ? 150 : .infinity).frame(height: height)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear { if !reduceMotion { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true } } }
+        .accessibilityElement(children: .ignore).accessibilityLabel("Loading")
+    }
+}
+
 struct OwnerSays: View {
     let persona: LocalChatPersona
     let text: LocalizedStringKey
