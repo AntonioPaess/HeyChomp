@@ -70,6 +70,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private var lastMonitorWarning: Date?
     private var activityObservation: AnyCancellable?
     private var roomLayoutObservation: AnyCancellable?
+    private var quietPageObservation: AnyCancellable?
     private var panel: NSPanel?
     private var canvas: IslandWindowCanvas<AnyView>?
     private var hoverPanel: HoverZonePanel?
@@ -88,6 +89,8 @@ final class NotchWidgetViewModel: ObservableObject {
     private var pomodoroObservation: AnyCancellable?
     private var clockObservation: AnyCancellable?
     private var preferencesObservation: AnyCancellable?
+    let cursorCompanion = CursorCompanion()
+    private var cursorCompanionObservation: AnyCancellable?
     private var speechPreferencesObservation: AnyCancellable?
     private var screenChangeObserver: AnyCancellable?
     private var workspaceObservation: AnyCancellable?
@@ -301,6 +304,15 @@ final class NotchWidgetViewModel: ObservableObject {
             guard let self, self.presentation == .agentRoom else { return }
             self.screenDidChange()
         }
+        // Clipboard and Audio shrink to their content while they have nothing to list.
+        quietPageObservation = self.clipboard.$isEnabled.combineLatest(self.clipboard.$entries.map(\.isEmpty))
+            .map { !$0 && $1 }
+            .combineLatest(self.audio.$state.map(\.apps.isEmpty))
+            .removeDuplicates { $0.0 == $1.0 && $0.1 == $1.1 }
+            .dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+                guard let self, self.presentation == .clipboard || self.presentation == .audio else { return }
+                self.screenDidChange()
+            }
         // A saved completion is context, never a new announcement on launch.
         latestCompletion = assistant.completionNotice
         shownCompletionID = assistant.completionNotice?.id
@@ -497,7 +509,19 @@ final class NotchWidgetViewModel: ObservableObject {
                 if self.lastSurfacedNudge != nudge.since, self.managesWindows, !self.isVisible { self.showIsland() }
             }
         }
-        if managesWindows { ritaNudges.start() }
+        if managesWindows { ritaNudges.start(); followPointerPreference() }
+    }
+
+    /// Keeps Chomp's sparkle beside the pointer in step with its setting and with motion preferences.
+    func followPointerPreference() {
+        cursorCompanion.phase = { [weak self] in self?.activation?.companionVoicePhase ?? .inactive }
+        cursorCompanionObservation = preferences.objectWillChange.receive(on: RunLoop.main).prepend(())
+            .sink { [weak self] _ in
+                guard let self else { return }
+                let animates = self.preferences.characterMotion && !self.preferences.usesReducedMotion
+                if self.preferences.cursorCompanion && self.preferences.onboardingComplete { self.cursorCompanion.start(animates: animates) }
+                else { self.cursorCompanion.stop() }
+            }
     }
 
     private func removeCameraMonitor() {
@@ -507,6 +531,7 @@ final class NotchWidgetViewModel: ObservableObject {
 
     func stopUtilities() {
         ritaNudges.stop(); ritaObservation?.cancel(); ritaObservation = nil
+        cursorCompanionObservation?.cancel(); cursorCompanionObservation = nil; cursorCompanion.stop()
         removeCameraMonitor()
         pointerPresenceTask?.cancel()
         pointerPresenceTask = nil
@@ -906,13 +931,13 @@ final class NotchWidgetViewModel: ObservableObject {
         case .island: height = 42
         case .celebration: height = 270
         case .tools: height = 350
-        case .clipboard: height = 480
+        case .clipboard: height = !clipboard.isEnabled && clipboard.entries.isEmpty ? 228 : 480
         case .calendar: height = 480
         case .files, .capture: height = 480
         case .system: height = 440
         case .keepAwake: height = 400
         case .displayPower: height = 420
-        case .audio: height = 460
+        case .audio: height = audio.visibleApps.isEmpty ? 380 : 460
         case .avatars: height = 340
         case .agentRoom: height = agentRoom.page == .chat ? 404 : min(agentRoom.localChat.conversations.count > 2 ? 450 : 300, (notchScreen?.visibleFrame.height ?? 800) - 80)
         case .aiLimits: height = min(470, (notchScreen?.visibleFrame.height ?? 700) - 80)

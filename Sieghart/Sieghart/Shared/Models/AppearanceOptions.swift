@@ -81,6 +81,16 @@ enum IslandToolAction: String, CaseIterable, Identifiable {
         case .capture: "viewfinder"
         }
     }
+    /// The teammate who looks after this tool (colours its tile).
+    var owner: LocalChatPersona {
+        switch self {
+        case .timer: .rita
+        case .audio, .clipboard, .files, .downloads, .capture: .toni
+        case .ai: .ada
+        case .calendar: .gantt
+        default: .sig
+        }
+    }
     var subtitle: String {
         switch self {
         case .companion: "Your companion"

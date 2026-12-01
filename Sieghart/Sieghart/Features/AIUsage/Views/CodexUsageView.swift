@@ -34,8 +34,8 @@ struct CodexUsageView: View {
                             if let primary = bucket.primary { QuotaWindowView(window: primary, now: context.date, compact: dashboard, dense: dense) }
                             if let secondary = bucket.secondary { QuotaWindowView(window: secondary, now: context.date, compact: dashboard, dense: dense) }
                         } else {
-                            Text(usage.isRefreshing ? "Reading your limits…" : "Limits unavailable")
-                                .font(.callout).foregroundStyle(CompanionStyle.muted)
+                            if usage.isRefreshing { SkeletonLines(lines: 2, height: dense ? 6 : 8) }
+                            else { Text("Limits unavailable").font(.callout).foregroundStyle(CompanionStyle.muted) }
                         }
                     }
                 }
@@ -48,9 +48,16 @@ struct CodexUsageView: View {
                         .font(.caption2).foregroundStyle(CompanionStyle.muted)
                 }
             } else {
-                Text("See what’s left in each window and when it resets.").font(.caption).foregroundStyle(CompanionStyle.muted)
-                Button("Connect local Codex") { usage.enabled = true }
-                    .buttonStyle(CompanionButtonStyle()).focusEffectDisabled()
+                if dashboard {
+                    Text("See what’s left in each window and when it resets.").font(dense ? .system(size: 10) : .caption).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Connect local Codex") { usage.enabled = true }
+                        .buttonStyle(CompanionButtonStyle(primary: true, compact: true)).focusEffectDisabled()
+                } else {
+                    Text("See what’s left in each window and when it resets.").font(.caption).foregroundStyle(CompanionStyle.muted)
+                    Button("Connect local Codex") { usage.enabled = true }
+                        .buttonStyle(CompanionButtonStyle()).focusEffectDisabled()
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)

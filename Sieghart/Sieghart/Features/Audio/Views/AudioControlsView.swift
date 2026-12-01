@@ -57,7 +57,8 @@ struct AudioControlsView: View {
         UtilityTabs(choices: AudioPage.allCases, selection: $page, title: { $0.rawValue })
     }
     private var mixer: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
+            if audio.visibleApps.isEmpty { quietMixer } else {
             HStack(alignment: .top, spacing: compact ? 14 : 24) {
                 volumeColumn("Master", symbol: "speaker.wave.2", value: audio.state.outputVolume, height: compact ? 80 : 160) { audio.setVolume($0) }
                 Rectangle().fill(CompanionStyle.edge.opacity(0.1)).frame(width: 1, height: compact ? 145 : 225)
@@ -66,6 +67,7 @@ struct AudioControlsView: View {
                     else { ScrollView(.horizontal) { applicationColumns }.scrollIndicators(.hidden) }
                 }.frame(maxWidth: .infinity, alignment: .leading).frame(height: compact ? 176 : 255)
 
+            }
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
@@ -90,6 +92,28 @@ struct AudioControlsView: View {
                 Text(LocalizedStringKey(audio.perAppEnabled ? "Adjust an app below 100% to mix it on this output." : "Allow system audio in the macOS prompt. Audio stays local and isn't saved."))
                     .font(.caption2).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+    /// Nothing is playing: one row for the master volume and one line saying where apps will show.
+    private var quietMixer: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: "speaker.wave.2").font(.system(size: 15, weight: .medium)).frame(width: 22)
+                Text("Master").font(.callout.weight(.medium)).fixedSize()
+                HorizontalAudioSlider(value: audio.state.outputVolume ?? 0, enabled: audio.state.outputVolume != nil) { audio.setVolume($0) }
+                    .accessibilityLabel("Master volume")
+                Text(LocalizedStringKey(audio.state.outputVolume.map { "\(Int($0 * 100))%" } ?? "Fixed")).font(.caption.weight(.medium)).monospacedDigit()
+                    .foregroundStyle(CompanionStyle.muted).frame(width: 44, alignment: .trailing)
+            }
+            .padding(.horizontal, 14).frame(height: 48)
+            .background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            HStack(spacing: 12) {
+                Image(systemName: "waveform").font(.system(size: 15, weight: .medium)).foregroundStyle(CompanionStyle.agent(.toni)).frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(audio.hiddenApps.isEmpty ? "Your audio apps appear here." : "No apps shown.").font(.callout.weight(.semibold))
+                    Text(audio.hiddenApps.isEmpty ? "Play audio on this output to adjust an app separately." : "Use Hidden apps to restore one to the mixer.").font(.caption).foregroundStyle(CompanionStyle.muted)
+                }
+            }.padding(.horizontal, 14)
         }
     }
     private var applicationColumns: some View {
@@ -172,6 +196,29 @@ struct AudioControlsView: View {
         }
     }
 }
+struct HorizontalAudioSlider: View {
+    let value: Float
+    var enabled = true
+    var onChange: (Float) -> Void
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(CompanionStyle.edge.opacity(0.12))
+                Capsule().fill(enabled ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.18)).frame(width: max(8, geometry.size.width * CGFloat(value)))
+            }
+            .frame(height: 8).frame(maxHeight: .infinity).contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { event in if enabled { onChange(Float(min(1, max(0, event.location.x / max(1, geometry.size.width))))) } })
+        }
+        .frame(height: 24)
+        // A light tap on Force Touch trackpads when the level reaches 0% or 100%.
+        .sensoryFeedback(.levelChange, trigger: value <= 0 || value >= 1) { _, edge in edge }
+        .accessibilityElement(children: .ignore).accessibilityValue(enabled ? "\(Int(value * 100)) percent" : "Unavailable")
+        .accessibilityAdjustableAction { direction in
+            guard enabled else { return }
+            switch direction { case .increment: onChange(min(1, value + 0.05)); case .decrement: onChange(max(0, value - 0.05)); @unknown default: break }
+        }
+    }
+}
 struct VerticalAudioSlider: View {
     let value: Float
     let height: CGFloat
@@ -182,6 +229,7 @@ struct VerticalAudioSlider: View {
             .overlay(alignment: .bottom) { Rectangle().fill(enabled ? CompanionStyle.edge.opacity(0.95) : CompanionStyle.edge.opacity(0.18)).frame(height: height * CGFloat(value)) }
             .frame(width: 36, height: height).clipShape(Capsule()).contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { event in if enabled { onChange(Float(min(1, max(0, 1 - event.location.y / height)))) } })
+            .sensoryFeedback(.levelChange, trigger: value <= 0 || value >= 1) { _, edge in edge }
             .accessibilityElement(children: .ignore).accessibilityValue(enabled ? "\(Int(value * 100)) percent" : "Unavailable")
             .accessibilityAdjustableAction { direction in
                 guard enabled else { return }

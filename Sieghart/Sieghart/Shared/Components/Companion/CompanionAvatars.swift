@@ -381,7 +381,10 @@ struct CompanionCharacter: View {
         let moves = animates && preferenceMotion && !reducedMotion && !preferenceReducedMotion
         let resolved = animation ?? CompanionAnimation.resolve(voice: voicePhase, mood: joyful ? .happy : mood,
                                                             listening: listening, strolling: strolling)
-        let motion = resolved == .idle && gaze != .zero && moves ? CompanionAnimation.cursor : resolved
+        // Following the pointer no longer swaps the painted portrait for the 3D scene (the
+        // switch was plainly visible). At rest the portrait itself leans toward the pointer.
+        let motion = resolved
+        let leans = motion == .idle && previewTime == nil && moves && gaze != .zero
         Group {
             if staticPreview, let pixels = CompanionArtwork.fullResolutionPixels(in: CompanionArtwork.portrait(for: avatar, animation: motion)) {
                 // ImageRenderer cannot capture NSViewRepresentable. Previews
@@ -392,6 +395,9 @@ struct CompanionCharacter: View {
                 // breathes the composited image; no SceneKit render loop is retained.
                 CompanionPortrait(image: CompanionArtwork.portrait(for: avatar, animation: motion), animates: moves)
                     .id(replay)
+                    .rotationEffect(.degrees(leans ? Double(gaze.width) * 1.6 : 0), anchor: .bottom)
+                    .offset(x: leans ? gaze.width * size * 0.012 : 0, y: leans ? gaze.height * size * 0.008 : 0)
+                    .animation(.spring(duration: 0.35, bounce: 0.2), value: gaze)
             } else {
                 CompanionScene(avatar: avatar, animation: motion, time: previewTime ?? Date.timeIntervalSinceReferenceDate,
                                animates: moves, gaze: gaze == .zero ? nil : gaze, replay: replay, preview: previewTime != nil)

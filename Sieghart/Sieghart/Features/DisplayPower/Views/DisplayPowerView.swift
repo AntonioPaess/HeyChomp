@@ -2,12 +2,23 @@ import SwiftUI
 
 struct DisplayPowerView: View {
     @ObservedObject var controller: DisplayPowerViewModel
+    var stacked = false
     @State private var page = 0
     @Environment(\.islandPreview) private var preview
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            UtilityTabs(choices: [0, 1], selection: $page, title: { $0 == 0 ? "Displays" : "Sleep & playback" })
-            if page == 0 {
+            if stacked {
+                // On the workspace page both parts are shown together, as two groups.
+                ToolGroup(title: "Displays") { displaysSection }
+                ToolGroup(title: "Sleep & playback") { sleepSection }
+            } else {
+                UtilityTabs(choices: [0, 1], selection: $page, title: { $0 == 0 ? "Displays" : "Sleep & playback" })
+                if page == 0 { displaysSection } else { sleepSection }
+            }
+            if let error = controller.error { Text(error).font(.caption).foregroundStyle(.orange) }
+        }.onAppear { if !preview { controller.refresh() } }
+    }
+    @ViewBuilder private var displaysSection: some View {
                 ForEach(controller.displays) { display in
                     VStack(alignment: .leading, spacing: 12) {
                         HStack { Label(display.name, systemImage: display.builtIn ? "laptopcomputer" : "display").font(.headline); Spacer(); Text(display.builtIn ? "Built in" : "External").font(.caption).foregroundStyle(CompanionStyle.muted) }
@@ -19,7 +30,8 @@ struct DisplayPowerView: View {
                     }.font(.callout).padding(16).modifier(IslandControlSurface())
                 }
                 HStack { Button("Restore dimming") { controller.restoreBrightness() }; Spacer(); Button("Sleep displays") { controller.sleepDisplays() } }.buttonStyle(CompanionButtonStyle(compact: true))
-            } else {
+    }
+    @ViewBuilder private var sleepSection: some View {
                 UtilityToggle(title: "Disconnect Bluetooth devices during sleep", isOn: $controller.disconnectBluetoothOnSleep).toggleStyle(WorkspaceSwitchStyle())
                 Text("Reconnect only devices HeyChomp disconnected. Bluetooth stays on; keyboards and pointing devices may be disconnected too.").font(.caption).foregroundStyle(CompanionStyle.muted)
                 Text(controller.bluetoothStatus).font(.caption)
@@ -27,8 +39,5 @@ struct DisplayPowerView: View {
                 UtilityToggle(title: "Block Music launches after a playback key", isOn: $controller.blockMusicAfterPlayKey).toggleStyle(WorkspaceSwitchStyle())
                 Text("Applies only to a new Music launch within two seconds of a detected playback key. Existing Music sessions are left running.").font(.caption).foregroundStyle(CompanionStyle.muted)
                 if controller.blockMusicAfterPlayKey && !controller.musicBlockerReady { Button("Allow playback-key detection") { controller.allowMusicBlocker() }.buttonStyle(CompanionButtonStyle(compact: true)) }
-            }
-            if let error = controller.error { Text(error).font(.caption).foregroundStyle(.orange) }
-        }.onAppear { if !preview { controller.refresh() } }
     }
 }

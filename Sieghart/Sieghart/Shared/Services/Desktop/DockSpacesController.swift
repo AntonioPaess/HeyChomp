@@ -392,7 +392,7 @@ struct GreenZoomTarget: Equatable, Sendable {
         if WindowGeometry.matches(win.frame, maxFrame), let previous = zoomPreviousFrames[win.id] {
             if case .applied = backend.setWindowFrame(previous, windowID: win.id) {
                 zoomPreviousFrames.removeValue(forKey: win.id)
-                zoomStatus = "Restored \(win.app.name) window from green-button maximize."
+                zoomStatus = String(localized: "Restored \(win.app.name) window from green-button maximize.")
                 return true
             }
             return false
@@ -400,7 +400,7 @@ struct GreenZoomTarget: Equatable, Sendable {
         let previous = win.frame
         if case .applied(let actual) = backend.setWindowFrame(maxFrame, windowID: win.id), WindowGeometry.valid(actual) {
             zoomPreviousFrames[win.id] = previous
-            zoomStatus = "Maximized \(win.app.name) to usable screen."
+            zoomStatus = String(localized: "Maximized \(win.app.name) to usable screen.")
             return true
         }
         return false

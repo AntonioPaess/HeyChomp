@@ -9,9 +9,25 @@ struct SystemMonitorView: View {
     private var reading: MonitorReading { monitor.reading }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            UtilityTabs(choices: MonitorPage.allCases, selection: $page, title: { $0.rawValue })
-            switch page {
-            case .overview:
+            if compact {
+                UtilityTabs(choices: MonitorPage.allCases, selection: $page, title: { $0.rawValue })
+                switch page {
+                case .overview: overviewSection
+                case .disks: disksSection
+                case .history: historySection
+                }
+            } else {
+                // On the workspace page everything is visible at once: no hidden tabs, no empty half page.
+                overviewSection
+                HStack(alignment: .top, spacing: 12) {
+                    ToolGroup(title: "History") { historySection }
+                    ToolGroup(title: "Disks") { disksSection }
+                }
+            }
+            if let date = reading.sampledAt { Text("Updated \(date.formatted(date: .omitted, time: .standard)) · every 2 seconds").font(.caption).foregroundStyle(CompanionStyle.muted) }
+        }.onAppear { if !preview { monitor.observe() } }.onDisappear { if !preview { monitor.stopObserving() } }
+    }
+    @ViewBuilder private var overviewSection: some View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: compact ? 2 : 3), spacing: 12) {
                     metric("CPU", symbol: "cpu", value: percent(reading.cpu), progress: reading.cpu)
                     metric("GPU", symbol: "display", value: percent(reading.gpu), progress: reading.gpu)
@@ -25,7 +41,8 @@ struct SystemMonitorView: View {
                 Text("GPU, temperature and fan readings depend on your Mac. Unavailable readings are never estimated.").font(.caption).foregroundStyle(CompanionStyle.muted)
                 if !compact { OwnerSays(persona: .sig, text: "Thermal state: \(String(localized: String.LocalizationValue(reading.thermalState)))") }
                 else { Text("Thermal state: \(String(localized: String.LocalizationValue(reading.thermalState)))").font(.caption).foregroundStyle(CompanionStyle.muted) }
-            case .disks:
+    }
+    @ViewBuilder private var disksSection: some View {
                 if reading.disks.isEmpty { OwnerSays(persona: .sig, text: "No disk readings yet", compact: compact) }
                 ForEach(reading.disks) { disk in
                     VStack(alignment: .leading, spacing: 8) {
@@ -35,7 +52,8 @@ struct SystemMonitorView: View {
                     }.padding(14).modifier(IslandControlSurface())
                 }
                 HStack { Label("Read \(rate(reading.diskReadRate))", systemImage: "arrow.down"); Spacer(); Text("Write \(rate(reading.diskWriteRate))") }.font(.caption).foregroundStyle(CompanionStyle.muted)
-            case .history:
+    }
+    @ViewBuilder private var historySection: some View {
                 Text("CPU · last two minutes").font(.headline)
                 HStack(alignment: .bottom, spacing: 2) {
                     ForEach(Array(monitor.history.enumerated()), id: \.offset) { _, sample in
@@ -49,9 +67,6 @@ struct SystemMonitorView: View {
                 Text("Network since boot: ↓ \(bytes(Double(reading.counters.received))) · ↑ \(bytes(Double(reading.counters.sent)))").font(.caption)
                 if !reading.localAddresses.isEmpty { Text("Local IP: \(reading.localAddresses.joined(separator: ", "))").font(.caption) }
                 if !reading.peripherals.isEmpty { Text("USB: \(reading.peripherals.joined(separator: ", "))").font(.caption).foregroundStyle(CompanionStyle.muted) }
-            }
-            if let date = reading.sampledAt { Text("Updated \(date.formatted(date: .omitted, time: .standard)) · every 2 seconds").font(.caption).foregroundStyle(CompanionStyle.muted) }
-        }.onAppear { if !preview { monitor.observe() } }.onDisappear { if !preview { monitor.stopObserving() } }
     }
     private func metric(_ title: String, symbol: String, value: String, detail: String? = nil, progress: Double? = nil) -> some View {
         VStack(alignment: .leading, spacing: 10) {

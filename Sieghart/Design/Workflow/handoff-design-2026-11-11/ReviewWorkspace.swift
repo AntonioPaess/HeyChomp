@@ -78,6 +78,8 @@ private struct ReviewChrome<Content: View>: View {
         precondition(ready, "Fixture conversations did not load")
         let room=AgentRoomViewModel(services:[:],defaults:defaults,localChat:chat)
         let notch=NotchWidgetViewModel(assistant:assistant,preferences:preferences,audio:audio,monitor:monitor,keepAwake:awake,displayPower:display,calendar:IsolatedCalendarFixture.make(defaults:defaults),agentRoom:room,managesWindows:false)
+        // The live preview also shows the small Chomp beside the pointer; snapshots never do.
+        if !CommandLine.arguments.contains(where:{ $0.hasPrefix("--render") || $0 == "--no-cursor-companion" }) { notch.cursorCompanion.start(animates:true) }
         let activation=ActivationController(assistant:assistant,notch:notch,defaults:defaults,registersShortcuts:false,voiceCapture:ReviewVoice());activation.voiceLanguage="pt-BR"
         let sensor=SensorViewModel(reader:CatalogSensor()),gestures=ImpactGestureCoordinator(assistant:assistant,notch:notch)
         let codex=CodexUsageViewModel(defaults:defaults,load:{throw CocoaError(.fileReadNoSuchFile)})
@@ -92,15 +94,15 @@ private struct ReviewChrome<Content: View>: View {
             let out=URL(fileURLWithPath:CommandLine.arguments.last!,isDirectory:true)
             try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)
             preferences.appearance = .dark
-            for section in AppSection.tools {
-                let window=NSWindow(contentRect:NSRect(x:0,y:0,width:1180,height:2400),styleMask:[.borderless],backing:.buffered,defer:false)
+            for section in AppSection.tools + [.chompBoard, .ritaBoard, .ganttBoard, .adaBoard, .elinorBoard, .toniBoard] {
+                let window=NSWindow(contentRect:NSRect(x:0,y:0,width:1000,height:2400),styleMask:[.borderless],backing:.buffered,defer:false)
                 window.appearance=NSAppearance(named:.darkAqua)
                 let host=NSHostingView(rootView:ContentView(initialSection:section,scrollable:false)
                     .environmentObject(assistant).environmentObject(notch).environmentObject(preferences)
                     .environmentObject(activation).environmentObject(sensor).environmentObject(gestures)
                     .environmentObject(codex).environmentObject(usage).environmentObject(audio)
-                    .environment(\.locale,Locale(identifier:"pt-BR")).frame(width:1180,height:2400,alignment:.top))
-                host.frame=NSRect(x:0,y:0,width:1180,height:2400); window.contentView=host
+                    .environment(\.locale,Locale(identifier:"pt-BR")).frame(width:1000,height:2400,alignment:.top))
+                host.frame=NSRect(x:0,y:0,width:1000,height:2400); window.contentView=host
                 window.orderFrontRegardless(); host.layoutSubtreeIfNeeded()
                 RunLoop.current.run(until:Date().addingTimeInterval(1.5))
                 let rep=host.bitmapImageRepForCachingDisplay(in:host.bounds)!
@@ -138,16 +140,26 @@ private struct ReviewChrome<Content: View>: View {
             try shot(MenuBarView().background(Color(nsColor:.windowBackgroundColor)),NSSize(width:340,height:300),"popover")
             notch.keepAwake.request.mode = .duration; notch.keepAwake.request.minutes = 60
             try shot(KeepAwakeRunningRow(controller:notch.keepAwake).padding(16).background(Color(nsColor:.windowBackgroundColor)),NSSize(width:340,height:180),"keepawake-idle-row")
-            try shot(ContentView(initialSection:.settings,scrollable:true),NSSize(width:1180,height:900),"settings")
-            try shot(ContentView(initialSection:.team,scrollable:true),NSSize(width:1180,height:760),"team")
-            try shot(ContentView(initialSection:.files,scrollable:true),NSSize(width:1180,height:760),"library")
+            try shot(ContentView(initialSection:.settings,scrollable:true),NSSize(width:1000,height:900),"settings")
+            try shot(ContentView(initialSection:.team,scrollable:true),NSSize(width:1000,height:760),"team")
+            try shot(ContentView(initialSection:.files,scrollable:true),NSSize(width:1000,height:760),"library")
             if let first = chat.conversations.first { chat.select(first.id) }
             room.page = .chat
-            try shot(ContentView(initialSection:.agentRoom,scrollable:true),NSSize(width:1180,height:760),"chat")
+            try shot(ContentView(initialSection:.agentRoom,scrollable:true),NSSize(width:1000,height:760),"chat")
             notch.ritaNudges.preview(minutes:52)
-            try shot(ContentView(initialSection:.overview,scrollable:true),NSSize(width:1180,height:1000),"today")
+            // Still frames: no pop-in animations, so peeks and cards are captured settled.
+            let motion=preferences.characterMotion; preferences.characterMotion=false
+            try shot(ContentView(initialSection:.overview,scrollable:false).environment(\.islandPreview,true),NSSize(width:1000,height:1100),"today")
+            try shot(ContentView(initialSection:.team,scrollable:false).environment(\.islandPreview,true),NSSize(width:1000,height:760),"team-still")
+            preferences.characterMotion=motion
             notch.show()
             try shot(NotchWidgetView(scrollable:false).environment(\.islandPreview,true),NSSize(width:notch.geometry.width+144,height:notch.geometry.height+64),"island-home")
+            // The island's tool pages, so their design can be checked like the window's.
+            for (name,open) in [("island-tools",{notch.showTools()}),("island-audio",{notch.showAudio()}),("island-clipboard",{notch.showClipboard()}),("island-timer",{notch.showTimer()})] as [(String,()->Void)] {
+                open()
+                try shot(NotchWidgetView(scrollable:false).environment(\.islandPreview,true),NSSize(width:notch.geometry.width+144,height:notch.geometry.height+64),name)
+            }
+            notch.show()
             notch.showIsland()
             try shot(NotchWidgetView(scrollable:false).environment(\.islandPreview,true),NSSize(width:notch.geometry.width+40,height:notch.geometry.height+10),"island-compact")
             defaults.removePersistentDomain(forName:suite)
@@ -158,7 +170,7 @@ private struct ReviewChrome<Content: View>: View {
             try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)
             for theme in [AppAppearance.light,.dark] {
                 preferences.appearance=theme
-                for width in [840.0,1180,1480] {
+                for width in [840.0,1000,1480] {
                     let view=root(scrollable:false).frame(width:width).fixedSize(horizontal:false,vertical:true)
                         .environment(\.islandPreview,true).environment(\.colorScheme,theme == .dark ? .dark : .light)
                     let renderer=ImageRenderer(content:view);renderer.scale=2
@@ -170,7 +182,7 @@ private struct ReviewChrome<Content: View>: View {
             defaults.removePersistentDomain(forName:suite)
         } else {
             let delegate=ReviewDelegate(suite:suite);app.delegate=delegate
-            let window=NSWindow(contentRect:NSRect(x:0,y:0,width:1180,height:840),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+            let window=NSWindow(contentRect:NSRect(x:0,y:0,width:1000,height:840),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
             window.title="HeyChomp · Início e navegação";window.isReleasedWhenClosed=false
             window.toolbarStyle = .unifiedCompact;window.contentMinSize=NSSize(width:840,height:700)
             // Island preview: a real panel at the top of the screen with the live island view.

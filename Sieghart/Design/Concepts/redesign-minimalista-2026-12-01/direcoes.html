@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Direções minimalistas</title>
+<style>
+/* Uma página por direção+tema: direcoes.html?d=gelo&t=dark */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:800px;overflow:hidden;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+.bgfx{position:fixed;inset:0;background:var(--bgfx);}
+.tex{position:fixed;inset:-40px;background:url(img/frost.png) 70% 30%/1400px auto;filter:grayscale(.6) blur(6px);opacity:0}
+.win{position:absolute;inset:0;display:grid;grid-template-columns:232px 1fr}
+.side{background:var(--side);backdrop-filter:blur(30px) saturate(1.2);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:2px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}
+.brand b{font-size:14px;font-weight:600;letter-spacing:-.01em}
+.search{height:30px;border-radius:9px;background:var(--field);border:1px solid var(--line);color:var(--muted);font-size:12px;display:flex;align-items:center;gap:8px;padding:0 10px;margin-bottom:12px}
+.sec{font-size:10.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;padding:12px 8px 6px}
+.it{display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;border-radius:8px;font-size:13px;color:var(--ink2)}
+.it.on{background:var(--sel);color:var(--ink)}
+.ic{width:16px;height:16px;border:1.5px solid currentColor;border-radius:5px;opacity:.75}
+.ic.c{border-radius:50%}
+.av{width:22px;height:22px;border-radius:50%;object-fit:cover;background:var(--field);box-shadow:0 0 0 1.5px var(--ring)}
+.dot{width:6px;height:6px;border-radius:50%;margin-left:auto}
+.main{padding:28px 36px;display:flex;flex-direction:column;gap:22px;overflow:hidden}
+.top{display:flex;align-items:flex-end;justify-content:space-between}
+.eyebrow{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+h1{font-size:30px;font-weight:300;letter-spacing:-.02em;margin-top:4px;text-wrap:balance}
+.seg{display:flex;padding:3px;border-radius:10px;background:var(--field);border:1px solid var(--line)}
+.seg span{font-size:12px;padding:5px 14px;border-radius:7px;color:var(--muted)}
+.seg span.on{background:var(--card2);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.ask{height:44px;border-radius:14px;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(24px);display:flex;align-items:center;gap:12px;padding:0 8px 0 10px;color:var(--muted);font-size:14px}
+.ask .k{margin-left:auto;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;backdrop-filter:blur(24px) saturate(1.3);position:relative}
+.lab{font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.num{font-size:40px;font-weight:200;letter-spacing:-.03em;margin-top:10px;line-height:1}
+.num small{font-size:14px;font-weight:400;color:var(--muted);margin-left:4px;letter-spacing:0}
+.chip{font-size:10.5px;padding:3px 8px;border-radius:99px;background:var(--chipbg);color:var(--chip)}
+svg{display:block}
+.row2{display:grid;grid-template-columns:1.35fr 1fr;gap:14px}
+.list .r{display:flex;align-items:center;gap:12px;height:44px;border-top:1px solid var(--line);font-size:13px}
+.list .r:first-of-type{border-top:0}
+.list .r .t{color:var(--muted);margin-left:auto;font-size:12px}
+.list .r .s{color:var(--muted);font-size:12px}
+.bars{display:flex;align-items:flex-end;gap:7px;height:96px;margin-top:14px}
+.bars i{flex:1;border-radius:3px;background:var(--bar)}
+.bars i.hi{background:var(--accent)}
+.axis{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:6px}
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);height:32px;border-radius:16px;background:#000;display:flex;align-items:center;gap:8px;padding:0 12px 0 5px;color:#eee;font-size:12px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.island img{width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 1.5px #5FD3A0}
+.tag{position:absolute;right:14px;bottom:12px;font-size:10px;color:var(--muted);opacity:.7}
+</style></head><body>
+<div class="tex"></div><div class="bgfx"></div>
+<div class="win">
+ <aside class="side">
+  <div class="brand"><img class="av" src="img/sig.png" style="--ring:var(--rsig)"><b>HeyChomp</b></div>
+  <div class="search"><span class="ic c" style="width:11px;height:11px"></span>Buscar ou pedir <span style="margin-left:auto">⌘K</span></div>
+  <div class="it on"><span class="ic"></span>Hoje</div>
+  <div class="it"><span class="ic"></span>Conversas</div>
+  <div class="it"><span class="ic"></span>Projetos</div>
+  <div class="it"><span class="ic"></span>Bots</div>
+  <div class="sec">Equipe</div>
+  <div class="it"><img class="av" src="img/sig.png" style="--ring:var(--rsig)">Chomp<span class="dot" style="background:var(--live)"></span></div>
+  <div class="it"><img class="av" src="img/rita.png" style="--ring:var(--rrita)">Rita</div>
+  <div class="it"><img class="av" src="img/gantt.png" style="--ring:var(--rgantt)">Gantt</div>
+  <div class="it"><img class="av" src="img/ada.png" style="--ring:var(--rada)">Ada<span class="dot" style="background:var(--live)"></span></div>
+  <div class="it"><img class="av" src="img/elinor.png" style="--ring:var(--relinor)">Elinor</div>
+  <div class="it"><img class="av" src="img/toni.png" style="--ring:var(--rtoni)">Toni</div>
+  <div class="sec">Este Mac</div>
+  <div class="it"><span class="ic"></span>Janelas</div>
+  <div class="it"><span class="ic c"></span>Keep Awake</div>
+  <div class="it"><span class="ic"></span>Ajustes</div>
+ </aside>
+ <main class="main">
+  <div class="top">
+   <div><div class="eyebrow">Segunda, 1 de dezembro</div><h1>Tudo em dia. 2 bots trabalhando.</h1></div>
+   <div class="seg"><span class="on">Semana</span><span>Mês</span><span>Ano</span></div>
+  </div>
+  <div class="ask"><img class="av" src="img/sig.png" style="--ring:var(--rsig)">Pergunte ao Chomp ou peça a um bot…<span class="k">⌘ Espaço</span></div>
+  <div class="grid">
+   <div class="card"><div class="lab">Pedidos na semana<span class="chip">+12%</span></div><div class="num">38</div>
+    <svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none" style="margin-top:12px"><path d="M0 28 L25 24 L50 26 L75 18 L100 20 L125 12 L150 14 L175 8 L200 6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></svg></div>
+   <div class="card"><div class="lab">Bots ativos<span class="chip">Rodando</span></div><div class="num">2<small>de 7</small></div>
+    <div style="display:flex;gap:4px;margin-top:22px">
+     <i style="flex:1;height:4px;border-radius:2px;background:var(--accent)"></i><i style="flex:1;height:4px;border-radius:2px;background:var(--accent)"></i><i style="flex:1;height:4px;border-radius:2px;background:var(--bar)"></i><i style="flex:1;height:4px;border-radius:2px;background:var(--bar)"></i><i style="flex:1;height:4px;border-radius:2px;background:var(--bar)"></i><i style="flex:1;height:4px;border-radius:2px;background:var(--bar)"></i><i style="flex:1;height:4px;border-radius:2px;background:var(--bar)"></i></div></div>
+   <div class="card"><div class="lab">Foco hoje<img class="av" src="img/rita.png" style="width:18px;height:18px;--ring:var(--rrita)"></div>
+    <div style="display:flex;align-items:center;gap:14px;margin-top:8px">
+     <svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="var(--bar)" stroke-width="4"/><circle cx="32" cy="32" r="27" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="129 170" transform="rotate(-90 32 32)"/></svg>
+     <div class="num" style="margin:0;font-size:32px">76<small>%</small></div></div></div>
+   <div class="card"><div class="lab">Gasto com IA<img class="av" src="img/elinor.png" style="width:18px;height:18px;--ring:var(--relinor)"></div><div class="num"><small style="margin:0 2px 0 0">R$</small>12,80</div>
+    <div class="lab" style="margin-top:16px"><span>Limite do mês</span><span>R$ 80</span></div>
+    <div style="height:4px;border-radius:2px;background:var(--bar);margin-top:6px"><div style="width:16%;height:4px;border-radius:2px;background:var(--accent)"></div></div></div>
+  </div>
+  <div class="row2">
+   <div class="card list"><div class="lab" style="margin-bottom:6px"><span>Atividade da equipe</span><span>Ver tudo</span></div>
+    <div class="r"><img class="av" src="img/ada.png" style="--ring:var(--rada)"><span>Ada revisou o PR do app</span><span class="s">· Empresa X</span><span class="t">18:43</span></div>
+    <div class="r"><img class="av" src="img/gantt.png" style="--ring:var(--rgantt)"><span>Gantt marcou a reunião com o time</span><span class="t">17:10</span></div>
+    <div class="r"><img class="av" src="img/sig.png" style="--ring:var(--rsig)"><span>Chomp pediu permissão para enviar e-mail</span><span class="chip" style="margin-left:auto">Aguardando você</span></div>
+    <div class="r"><img class="av" src="img/toni.png" style="--ring:var(--rtoni)"><span>Toni organizou 14 arquivos</span><span class="t">Ontem</span></div>
+   </div>
+   <div class="card"><div class="lab"><span>Pedidos por dia</span><span class="chip">Em alta</span></div>
+    <div class="bars"><i style="height:30%"></i><i style="height:46%"></i><i style="height:38%"></i><i style="height:62%"></i><i class="hi" style="height:88%"></i><i style="height:22%"></i><i style="height:14%"></i></div>
+    <div class="axis"><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span><span>D</span></div></div>
+  </div>
+ </main>
+</div>
+<div class="island"><img src="img/sig.png">Ada está revisando…</div>
+<div class="tag" id="tag"></div>
+<script>
+const q=new URLSearchParams(location.search),d=q.get('d')||'gelo',t=q.get('t')||'dark';
+const agents={rsig:'#5FD3A0',rrita:'#C59BF0',rgantt:'#E8C35A',rada:'#5AB8D6',relinor:'#F0A35E',rtoni:'#9AA3F5'};
+const themes={
+ gelo:{dark:{bg:'#0B1117',bgfx:'radial-gradient(1200px 600px at 75% -10%,rgba(160,200,235,.22),transparent 60%),radial-gradient(900px 500px at 10% 110%,rgba(90,130,170,.18),transparent 60%)',side:'rgba(14,20,28,.72)',card:'rgba(30,42,56,.48)',card2:'rgba(255,255,255,.14)',field:'rgba(255,255,255,.06)',line:'rgba(200,225,255,.10)',sel:'rgba(200,225,255,.10)',ink:'#EEF4FA',ink2:'#C4D0DC',muted:'#7F90A2',accent:'#A9D4F5',bar:'rgba(200,225,255,.14)',chipbg:'rgba(169,212,245,.14)',chip:'#A9D4F5',live:'#A9D4F5',fxop:.16},
+       light:{bg:'#E6ECF2',bgfx:'radial-gradient(1200px 600px at 75% -10%,rgba(255,255,255,.9),transparent 60%),radial-gradient(900px 500px at 10% 110%,rgba(150,180,210,.35),transparent 60%)',side:'rgba(240,245,250,.72)',card:'rgba(255,255,255,.62)',card2:'#fff',field:'rgba(255,255,255,.55)',line:'rgba(40,70,100,.10)',sel:'rgba(40,90,140,.09)',ink:'#122030',ink2:'#2E3E50',muted:'#6A7B8D',accent:'#3D7FB5',bar:'rgba(40,70,100,.12)',chipbg:'rgba(61,127,181,.12)',chip:'#2F6E9F',live:'#3D7FB5',fxop:.18}},
+ grafite:{dark:{bg:'#111112',bgfx:'radial-gradient(1000px 500px at 70% -20%,rgba(255,255,255,.06),transparent 60%)',side:'#161617',card:'#1B1B1D',card2:'#2C2C2F',field:'#1F1F21',line:'rgba(255,255,255,.07)',sel:'rgba(255,255,255,.07)',ink:'#F2F2F3',ink2:'#C9C9CC',muted:'#86868B',accent:'#F2F2F3',bar:'rgba(255,255,255,.10)',chipbg:'rgba(255,255,255,.08)',chip:'#C9C9CC',live:'#F2F2F3'},
+       light:{bg:'#F5F5F4',bgfx:'none',side:'#EDEDEC',card:'#FFFFFF',card2:'#FFFFFF',field:'#FFFFFF',line:'rgba(0,0,0,.07)',sel:'rgba(0,0,0,.06)',ink:'#111112',ink2:'#3A3A3C',muted:'#8A8A8E',accent:'#111112',bar:'rgba(0,0,0,.09)',chipbg:'rgba(0,0,0,.05)',chip:'#3A3A3C',live:'#111112'}},
+ menta:{dark:{bg:'#0D110F',bgfx:'radial-gradient(1100px 520px at 80% -15%,rgba(95,211,160,.14),transparent 60%),radial-gradient(800px 500px at 0% 110%,rgba(95,211,160,.06),transparent 60%)',side:'rgba(18,22,20,.8)',card:'rgba(255,255,255,.035)',card2:'rgba(255,255,255,.12)',field:'rgba(255,255,255,.05)',line:'rgba(255,255,255,.08)',sel:'rgba(95,211,160,.12)',ink:'#EEF3F0',ink2:'#C3CCC7',muted:'#7E8984',accent:'#5FD3A0',bar:'rgba(255,255,255,.09)',chipbg:'rgba(95,211,160,.12)',chip:'#7FE0B6',live:'#5FD3A0'},
+       light:{bg:'#F4F6F5',bgfx:'radial-gradient(1100px 520px at 80% -15%,rgba(95,211,160,.18),transparent 60%)',side:'rgba(236,240,238,.85)',card:'rgba(255,255,255,.8)',card2:'#fff',field:'#fff',line:'rgba(0,30,15,.08)',sel:'rgba(30,138,94,.10)',ink:'#0F1A15',ink2:'#2F3D36',muted:'#76837C',accent:'#1E8A5E',bar:'rgba(0,30,15,.09)',chipbg:'rgba(30,138,94,.10)',chip:'#1E7A54',live:'#1E8A5E'}}};
+const v=themes[d][t],r=document.documentElement.style;
+for(const k in v) if(k!=='fxop') r.setProperty('--'+k,v[k]);
+for(const k in agents) r.setProperty('--'+k,agents[k]);
+if(v.fxop!==undefined){document.querySelector('.tex').style.opacity=v.fxop;}
+document.getElementById('tag').textContent={gelo:'A · Gelo',grafite:'B · Grafite',menta:'C · Menta'}[d]+' — '+(t==='dark'?'escuro':'claro')+' · maquete';
+</script></body></html>

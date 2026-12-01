@@ -193,7 +193,21 @@ import Darwin
         NSWorkspace.shared.open(url)
     }
     func setVolume(_ value: Float, input: Bool = false) {
-        perform { try backend.setVolume(min(1, max(0, value)), device: input ? state.input : state.output, input: input) }; state = backend.snapshot()
+        let volume = min(1, max(0, value))
+        // Optimistic: the slider follows the pointer at once. The full CoreAudio read (every device and
+        // process) is coalesced, so a drag no longer enumerates the hardware on each tick on the main thread.
+        if input { state.inputVolume = volume } else { state.outputVolume = volume }
+        perform { try backend.setVolume(volume, device: input ? state.input : state.output, input: input) }
+        snapshotSoon()
+    }
+    private var snapshotTask: Task<Void, Never>?
+    private func snapshotSoon() {
+        snapshotTask?.cancel()
+        snapshotTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, let self else { return }
+            self.state = self.backend.snapshot()
+        }
     }
     func selectDevice(_ id: AudioObjectID, input: Bool = false) {
         if !input { backend.stopApplications(); routedApps = []; failedApps = [] }

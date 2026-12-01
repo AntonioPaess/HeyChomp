@@ -14,6 +14,17 @@ struct KeepAwakeView: View {
             }
             if let seconds = controller.remaining, controller.enabled { Text(Duration.seconds(seconds).formatted(.time(pattern: .hourMinuteSecond))).monospacedDigit().font(.title2) }
             UtilityTabs(choices: AwakeMode.allCases, selection: $controller.request.mode, title: { $0.rawValue }).disabled(controller.enabled)
+            if !compact && controller.request.mode == .duration && !controller.enabled {
+                // Quick lengths, one click each.
+                HStack(spacing: 6) {
+                    ForEach([15, 30, 60, 120, 240], id: \.self) { minutes in
+                        let on = controller.request.minutes == minutes
+                        Button { controller.request.minutes = minutes } label: {
+                            Text(minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h").modifier(ChompPill(primary: on))
+                        }.buttonStyle(.plain).focusEffectDisabled()
+                    }
+                }
+            }
             switch controller.request.mode {
             case .duration:
                 HStack { Text("Keep awake for"); Spacer(); Group { if preview { Text("\(controller.request.minutes) min ⌄").foregroundStyle(CompanionStyle.accentInk) } else { Picker("Duration", selection: $controller.request.minutes) { ForEach([5, 15, 30, 60, 120, 240, 480, 1440], id: \.self) { Text("\($0) min").tag($0) } }.labelsHidden().frame(width: 115) } } }.disabled(controller.enabled)
