@@ -2,6 +2,12 @@
 
 > **Checkpoint de 30/11/2026 (Claude).** Este bloco prevalece. O bloco de 17/11 logo abaixo continua válido como descrição do que foi feito; as pendências dele foram atualizadas aqui.
 
+## Estado em 01/12
+
+- **Ícone do Mac:** "Espiando" (Chomp, versão escura) no `AppIcon.appiconset` do `ProviderAssets.xcassets`. Build **126** instalado com Keep Awake preservado; reversão em `~/Library/Application Support/HeyChomp-reversao/HeyChomp-125.zip`.
+- **Direção visual escolhida: A · Gelo** (maquetes em `Sieghart/Design/Concepts/redesign-minimalista-2026-12-01/`, referência em `referencia-minimalista-2026-12-01/`). Grafite azulado, um só destaque azul-gelo (#A9D4F5 escuro / #3D7FB5 claro), cartões de vidro com borda fina sobre textura de gelo bem suave, números grandes em fonte fina, gráficos finos monocromáticos. Personagens são a única cor; a cor do agente fica só no anel do avatar. Ainda não aplicado no código.
+- Testes: 517/525 por causa do node do Homebrew quebrado (K26).
+
 ## Estado em 30/11
 
 - **Redesign fechado e aceito** pelo usuário na prévia, em claro e escuro.
