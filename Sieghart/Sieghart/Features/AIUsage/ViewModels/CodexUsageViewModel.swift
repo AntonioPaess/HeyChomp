@@ -8,7 +8,7 @@ final class CodexUsageViewModel: ObservableObject {
         didSet {
             defaults.set(enabled, forKey: "integrations.codexUsage")
             generation += 1
-            if !enabled { bucket = nil; updatedAt = nil; errorMessage = nil }
+            if !enabled { bucket = nil; updatedAt = nil; errorMessage = nil; defaults.removeObject(forKey: Self.cacheKey) }
         }
     }
     @Published private(set) var bucket: CodexQuotaBucket?
@@ -22,7 +22,13 @@ final class CodexUsageViewModel: ObservableObject {
     init(defaults: UserDefaults = .standard, load: @escaping @Sendable () throws -> CodexUsageResponse = { try LocalCodexUsage.fetch() }) {
         self.defaults = defaults; self.load = load
         enabled = defaults.bool(forKey: "integrations.codexUsage")
+        // Last good reading shows at once on launch; the live refresh replaces it when ready.
+        if enabled, let data = defaults.data(forKey: Self.cacheKey), let cached = try? JSONDecoder().decode(CachedReading.self, from: data) {
+            bucket = cached.bucket; updatedAt = cached.readAt
+        }
     }
+    private struct CachedReading: Codable { var bucket: CodexQuotaBucket; var readAt: Date }
+    private static let cacheKey = "integrations.codexLastReading"
 
     func refresh(force: Bool = false) async {
         guard enabled, !isRefreshing else { return }
@@ -36,6 +42,7 @@ final class CodexUsageViewModel: ObservableObject {
             guard enabled, generation == requestGeneration, !Task.isCancelled else { return }
             guard let result = response.codex else { throw CodexUsageError.invalidResponse }
             bucket = result; updatedAt = Date(); errorMessage = nil
+            if let data = try? JSONEncoder().encode(CachedReading(bucket: result, readAt: updatedAt ?? Date())) { defaults.set(data, forKey: Self.cacheKey) }
         } catch {
             guard enabled, generation == requestGeneration, !Task.isCancelled else { return }
             errorMessage = (error as? CodexUsageError)?.errorDescription ?? CodexUsageError.unavailable.errorDescription

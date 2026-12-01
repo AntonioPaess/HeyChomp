@@ -5,6 +5,11 @@ struct ContentView: View {
     @StateObject private var viewModel: WorkspaceViewModel
     @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
     @FocusState private var focusedSection: AppSection?
+    @State private var sidebarQuery = ""
+    @AppStorage("settings.tab") private var settingsTab = "general"
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @AppStorage("workspace.toolsExpanded") private var toolsExpanded = false
+    @State private var typeToChatMonitor: Any?
     @Environment(\.islandPreview) private var preview
     @EnvironmentObject private var sensor: SensorViewModel
     @EnvironmentObject private var assistant: AssistantViewModel
@@ -22,7 +27,7 @@ struct ContentView: View {
     var body: some View {
         Group {
             if preferences.onboardingComplete { workspace }
-            else { CompanionOnboardingView(clipboard: notch.clipboard, onFinish: { notch.showWelcome() }, prepareVoice: { await activation.prepareVoiceAccess() }) }
+            else { CompanionOnboardingView(clipboard: notch.clipboard, onFinish: { notch.showWelcome() }, prepareVoice: { await activation.prepareVoiceAccess() }, showCompanion: { notch.show() }) }
         }
         .frame(minWidth: 840, minHeight: 660)
         .preferredColorScheme(preferences.appearance.colorScheme)
@@ -35,31 +40,174 @@ struct ContentView: View {
     }
 
     private var workspace: some View {
-        HStack(spacing: 0) {
-            sidebar
-            Group {
-                if scrollable { ScrollView { page }.scrollIndicators(.hidden) }
-                else { page }
+        Group {
+            // ImageRenderer has no native split-view host. The catalog keeps an
+            // explicit pane map; the live window uses the system source list.
+            if preview {
+                HStack(spacing: 0) { sidebar; pageContent }
+            } else {
+                NavigationSplitView(columnVisibility: $columnVisibility) {
+                    nativeSidebar
+                        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
+                } detail: {
+                    pageContent
+                        .navigationTitle(viewModel.section.title(english: en))
+                        .toolbar {
+                            ToolbarItemGroup(placement: .primaryAction) {
+                                Button { notch.show() } label: {
+                                    Label(en ? "Show companion" : "Mostrar companheiro", systemImage: "rectangle.topthird.inset.filled")
+                                }.help(en ? "Show the floating companion" : "Mostrar o companheiro flutuante")
+                                Button {
+                                    Task {
+                                        if await notch.agentRoom.localChat.create(.sig) != nil {
+                                            notch.agentRoom.page = .chat; viewModel.section = .agentRoom
+                                        }
+                                    }
+                                } label: {
+                                    Label(en ? "New conversation" : "Nova conversa", systemImage: "square.and.pencil")
+                                }.help(en ? "New conversation" : "Nova conversa")
+                            }
+                        }
+                }.navigationSplitViewStyle(.balanced)
             }
-            .id(viewModel.section) // Each destination starts at its own top, not the previous page’s offset.
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(minWidth: 840, minHeight: 580)
-        .tint(CompanionStyle.accent)
+        .tint(CompanionStyle.accentInk)
         .font(WorkspaceTypography.body)
-        .buttonStyle(CompanionButtonStyle())
-        .focusEffectDisabled()
+        .buttonStyle(.bordered)
+        .onAppear { installTypeToChat() }
+        .onDisappear { if let typeToChatMonitor { NSEvent.removeMonitor(typeToChatMonitor) }; typeToChatMonitor = nil }
+        .onReceive(NotificationCenter.default.publisher(for: .openWorkspaceSettings)) { _ in
+            toolsExpanded = true; viewModel.section = .settings
+        }
         .onChange(of: preferences.impactsEnabled) { _, enabled in
             if enabled { sensor.startIfNeeded() }
             else { sensor.stop(); gestures.cancelPendingImpacts() }
         }
     }
 
+    private var pageContent: some View {
+        Group {
+            if scrollable { ScrollView { page } }
+            else { page }
+        }
+        .id(viewModel.section)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // The page shows the ambient backdrop so its glass cards have colour behind them.
+        .background { WorkspaceBackdrop() }
+    }
+
+    private var nativeSidebar: some View {
+        // Rows are plain buttons, not a selection-bound List, so macOS never paints a
+        // second (system accent) selection next to our mint controls.
+        List {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                TextField(en ? "Search" : "Buscar", text: $sidebarQuery).textFieldStyle(.plain).font(.system(size: 12))
+            }
+            .padding(.horizontal, 10).frame(height: 28)
+            .background(CompanionStyle.edge.opacity(0.07), in: Capsule())
+            .listRowBackground(Color.clear)
+            HStack(spacing: 10) {
+                CompanionCharacter(size: 34, avatar: preferences.avatar, animates: preferences.characterMotion && !preferences.usesReducedMotion)
+                    .frame(width: 40, height: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("HeyChomp").font(WorkspaceTypography.section).foregroundStyle(Color(nsColor: .labelColor))
+                    Text(en ? "Your quiet companion" : "Seu companheiro de todos os dias")
+                        .font(WorkspaceTypography.footnote).foregroundStyle(CompanionStyle.muted).lineLimit(2)
+                }
+            }
+            .padding(.vertical, 6)
+            .listRowBackground(Color.clear)
+            .accessibilityElement(children: .combine)
+            // Your space first, then one group per teammate: their board, then the pages they look after.
+            let query = sidebarQuery.trimmingCharacters(in: .whitespaces)
+            let matches: (AppSection) -> Bool = { query.isEmpty || $0.title(english: en).localizedCaseInsensitiveContains(query) }
+            Section {
+                ForEach(spaceSections.filter(matches)) { item in
+                    if let index = AppSection.places.firstIndex(of: item) {
+                        sidebarRow(item).keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                    } else { sidebarRow(item) }
+                }
+            } header: {
+                Text(en ? "Your space" : "Seu espaço").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
+            }
+            ForEach(AppSection.teamGroups, id: \.0) { person, pages in
+                let items = pages.filter(matches)
+                if query.isEmpty || !items.isEmpty || person.title.localizedCaseInsensitiveContains(query) {
+                    Section {
+                        boardRow(person)
+                        ForEach(items) { item in
+                            if let index = AppSection.places.firstIndex(of: item) {
+                                sidebarRow(item).keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                            } else { sidebarRow(item) }
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle("HeyChomp")
+    }
+
+    /// Type-to-chat: with no text field focused, a printable key in the main window starts a
+    /// conversation with Chomp and carries the typed text into the composer.
+    private func installTypeToChat() {
+        guard !preview, typeToChatMonitor == nil else { return }
+        let model = viewModel, room = notch.agentRoom
+        typeToChatMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard let window = event.window, window.isKeyWindow, !(window is NSPanel), window.attachedSheet == nil,
+                  !(window.firstResponder is NSText), model.section != .agentRoom,
+                  event.modifierFlags.intersection([.command, .control, .option, .function]).isEmpty,
+                  let typed = event.characters, !typed.isEmpty,
+                  typed.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && $0.value < 0xF700 }),
+                  !typed.trimmingCharacters(in: .whitespaces).isEmpty
+            else { return event }
+            Task { @MainActor in
+                if await room.localChat.openPersona(.sig) != nil {
+                    room.localChat.draft += typed
+                    room.page = .chat
+                    model.section = .agentRoom
+                }
+            }
+            return nil
+        }
+    }
+
+    private func sidebarRow(_ item: AppSection) -> some View {
+        let selected = viewModel.section == item
+        return Button { viewModel.section = item; sidebarQuery = "" } label: {
+            Label {
+                Text(item.title(english: en))
+            } icon: {
+                // Each tool's icon carries its owner's colour; the selected row is filled mint.
+                Image(systemName: item.symbol).foregroundStyle(selected ? CompanionStyle.accentOnFill : item.owner.map { CompanionStyle.agent($0) } ?? CompanionStyle.accent)
+            }
+            .font(.system(size: 13, weight: selected ? .semibold : .regular))
+            .foregroundStyle(selected ? CompanionStyle.accentOnFill : Color(nsColor: .labelColor))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(selected ? CompanionStyle.accent : Color.clear)
+                .padding(.horizontal, 8)
+        )
+        .accessibilityLabel(item.title(english: en))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
     private var en: Bool { activation.voiceLanguage.hasPrefix("en") }
 
     private var page: some View {
         VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) {
-            WorkspacePageHeading(title: viewModel.section.title(english: en), subtitle: viewModel.section.subtitle(english: en))
+            if let owner = viewModel.section.owner {
+                ToolPageHeading(title: viewModel.section.title(english: en), subtitle: viewModel.section.subtitle(english: en), owner: owner,
+                                en: en, animates: preferences.characterMotion && !preferences.usesReducedMotion)
+            } else if viewModel.section != .overview {
+                WorkspacePageHeading(title: viewModel.section.title(english: en), subtitle: viewModel.section.subtitle(english: en))
+            }
             switch viewModel.section {
             case .desktop:
 
@@ -67,21 +215,67 @@ struct ContentView: View {
             case .overview:
                 CompanionWorkspaceHome(room: notch.agentRoom, chat: notch.agentRoom.localChat, coordinator: notch.spatialAssistant,
                     language: activation.voiceLanguage, animates: preferences.characterMotion && !preferences.usesReducedMotion,
-                    openChat: { viewModel.section = .agentRoom }, speak: { activation.toggleListening() }, settings: { viewModel.section = .activation })
+                    openChat: { viewModel.section = .agentRoom }, speak: { activation.toggleListening() }, settings: { viewModel.section = .settings },
+                    openCalendar: { viewModel.section = .calendar })
             case .calendar:
 
                 CalendarView(model: notch.calendar, events: notch.events).companionCard()
             case .files:
-
-                CompanionArtifactShelf(library: notch.spatialAssistant.artifacts, language: activation.voiceLanguage, openSource: { item in
+                LibraryPage(files: notch.files, artifacts: notch.spatialAssistant.artifacts, language: activation.voiceLanguage) { item in
                     if notch.agentRoom.localChat.revealSource(of: item) { notch.agentRoom.page = .chat; viewModel.section = .agentRoom; return true }
                     return false
-                })
-                FilesView(model: notch.files).companionCard()
+                }
             case .capture:
 
                 CaptureToolsView(model: notch.capture).companionCard()
             case .focus: focusSettings
+            case .settings:
+                // One section at a time, like System Settings: shorter pages and only what is open is drawn.
+                SettingsSectionBar(selection: $settingsTab, en: en)
+                switch settingsTab {
+                case "voice": activationSettings
+                case "appearance": appearanceSettings
+                case "widget":
+                    islandHoverSettings
+                    IslandLayoutEditor(preferences: preferences, onPreview: { notch.show() })
+                case "input": inputSettings
+                case "alerts":
+                    RitaNudgeSettings(nudges: notch.ritaNudges).companionCard()
+                    TaskNotificationPreferences(events: notch.files.events, module: .files).companionCard()
+                    TaskNotificationPreferences(events: notch.files.events, module: .downloads).companionCard()
+                default:
+                    VStack(alignment: .leading, spacing: 16) {
+                        PreferenceRow("Open on the screen with the pointer", detail: "On external displays the companion opens at the top of the screen you are using, even without a notch.") {
+                            Toggle("Open on the screen with the pointer", isOn: Binding(get: { notch.followsPointerScreen }, set: { notch.followsPointerScreen = $0 }))
+                                .labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+                        }
+                        Divider()
+                        PreferenceRow("Launch greeting", detail: "Your companion drops in, waves hello and settles into the island.") {
+                            Toggle("Launch greeting", isOn: $preferences.launchGreeting).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+                        }
+                        Divider()
+                        PreferenceRow("Sparkle beside the pointer", detail: "Chomp's mint sparkle follows your pointer in every app and glows while he works.") {
+                            Toggle("Sparkle beside the pointer", isOn: $preferences.cursorCompanion).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+                        }
+                        Divider()
+                        PreferenceRow("Introduction language", detail: "English by default. Choose Portuguese for the team's introduction.") {
+                            Picker("Introduction language", selection: $preferences.introductionLanguage) {
+                                ForEach(CompanionIntroductionLanguage.allCases) { language in Text(language.name).tag(language) }
+                            }.labelsHidden().frame(width: 190)
+                        }
+                    }.companionCard()
+                    HStack(spacing: 14) {
+                        AgentDisc(persona: .sig, size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(en ? "Introduction" : "Apresentação").font(.system(size: 13, weight: .semibold))
+                            Text(en ? "Meet the team again, from the start." : "Conheça a equipe de novo, desde o começo.").font(.caption).foregroundStyle(CompanionStyle.muted)
+                        }
+                        Spacer()
+                        Button(en ? "Review introduction" : "Rever apresentação") { preferences.onboardingComplete = false }.buttonStyle(CompanionButtonStyle(compact: true))
+                    }.companionCard()
+                    Text("You can always open HeyChomp from the menu bar. Close this window to keep it running; choose Quit to stop it.")
+                        .font(.caption).foregroundStyle(CompanionStyle.muted)
+                }
             case .activation: activationSettings
             case .appearance: appearanceSettings
             case .dynamicIsland:
@@ -94,7 +288,7 @@ struct ContentView: View {
                 KeepAwakeView(controller: notch.keepAwake).companionCard()
             case .displayPower:
 
-                DisplayPowerView(controller: notch.displayPower).companionCard()
+                DisplayPowerView(controller: notch.displayPower, stacked: true).companionCard()
             case .clipboard:
 
                 ClipboardHistoryView(clipboard: notch.clipboard, dismiss: { notch.hide() }).companionCard()
@@ -107,14 +301,27 @@ struct ContentView: View {
                     PreferenceRow("Microphone mute shortcut", detail: "Toggle hardware mute on your selected microphone when supported.") { ShortcutRecorder(action: .muteMicrophone) }
                     Text(LocalizedStringKey(activation.audioShortcutStatuses[.muteMicrophone] ?? "Shortcut off")).font(.caption).foregroundStyle(CompanionStyle.muted)
                 }.companionCard()
+            case .team:
+                CompanionTeamPage(language: activation.voiceLanguage, animates: preferences.characterMotion && !preferences.usesReducedMotion, isWorking: { person in
+                    notch.agentRoom.localChat.generatingID.flatMap { id in notch.agentRoom.localChat.conversations.first { $0.id == id }?.persona } == person
+                }, open: { person in
+                    Task { if await notch.agentRoom.localChat.openPersona(person) != nil { notch.agentRoom.page = .chat; viewModel.section = .agentRoom } }
+                })
             case .agentRoom:
-                AgentRoomView(model: notch.agentRoom)
+                WorkspaceConversations(room: notch.agentRoom, chat: notch.agentRoom.localChat)
             case .aiLimits:
 
                 AIUsageView(onOpenRoom: { viewModel.section = .agentRoom })
+            case .chompBoard, .ritaBoard, .adaBoard, .ganttBoard, .elinorBoard, .toniBoard:
+                if let person = viewModel.section.boardPersona {
+                    AgentBoard(persona: person, go: { viewModel.section = $0 }, chat: { person in
+                        Task { if await notch.agentRoom.localChat.openPersona(person) != nil { notch.agentRoom.page = .chat; viewModel.section = .agentRoom } }
+                    }, speak: { activation.toggleListening() })
+                }
             }
         }
-        .frame(maxWidth: WorkspaceMetrics.contentWidth, alignment: .leading)
+        // Places use the full width; a tool reads as one focused column, like a settings pane.
+        .frame(maxWidth: AppSection.places.contains(viewModel.section) ? WorkspaceMetrics.contentWidth : WorkspaceMetrics.toolWidth, alignment: .leading)
         .modifier(WorkspacePageArrival())
         .padding(WorkspaceMetrics.pageInset)
         .frame(maxWidth: .infinity, alignment: .top)
@@ -125,19 +332,21 @@ struct ContentView: View {
             HStack(spacing: 9) {
                 CompanionCharacter(size: 36, avatar: preferences.avatar, animates: preferences.characterMotion && !preferences.usesReducedMotion)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("HeyChomp").font(.headline)
-                    Text(activation.voiceLanguage.hasPrefix("en") ? "Your quiet companion" : "Seu companheiro de todos os dias").font(.system(size: 10)).foregroundStyle(CompanionStyle.muted)
+                    Text("HeyChomp").font(.headline).foregroundStyle(Color(nsColor: .labelColor))
+                    Text(activation.voiceLanguage.hasPrefix("en") ? "Your quiet companion" : "Seu companheiro de todos os dias").font(WorkspaceTypography.footnote).foregroundStyle(CompanionStyle.muted)
                 }
-            }.padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 18)
-            Text(activation.voiceLanguage.hasPrefix("en") ? "YOUR SPACE" : "SEU ESPAÇO").font(.system(size: 9, weight: .semibold)).tracking(1.6)
-                .foregroundStyle(CompanionStyle.muted.opacity(0.7)).padding(.horizontal, 12).padding(.bottom, 4)
+            }.padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 10)
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+                TextField(en ? "Search" : "Buscar", text: $sidebarQuery).textFieldStyle(.plain).font(.system(size: 12))
+            }
+            .padding(.horizontal, 10).frame(height: 28)
+            .background(CompanionStyle.edge.opacity(0.06), in: Capsule())
+            .padding(.bottom, 6)
             Group {
                 if preview { sidebarNavigation }
                 else { ScrollView { sidebarNavigation }.scrollIndicators(.hidden) }
             }.frame(maxHeight: .infinity, alignment: .top)
-            Button(en ? "Review introduction" : "Rever apresentação") { preferences.onboardingComplete = false }
-                .buttonStyle(.plain).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted)
-                .padding(.horizontal, 12).padding(.vertical, 12)
         }
         .padding(12)
         .frame(width: 220)
@@ -146,33 +355,69 @@ struct ContentView: View {
         .overlay(alignment: .trailing) { Rectangle().fill(CompanionStyle.edge.opacity(0.07)).frame(width: 0.7).allowsHitTesting(false) }
     }
 
+    private var spaceSections: [AppSection] { [.overview, .agentRoom, .team] }
+
     private var sidebarNavigation: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach(AppSection.workspaceSections) { item in
-                sidebarButton(item.title(english: en), section: item, symbol: item.symbol, selected: viewModel.section == item) { viewModel.section = item }
+        let query = sidebarQuery.trimmingCharacters(in: .whitespaces)
+        let matches: (AppSection) -> Bool = { query.isEmpty || $0.title(english: en).localizedCaseInsensitiveContains(query) }
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(en ? "Your space" : "Seu espaço").font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(CompanionStyle.muted.opacity(0.8)).padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 3)
+            ForEach(spaceSections.filter(matches)) { item in
+                sidebarButton(item.title(english: en), section: item, symbol: item.symbol, selected: viewModel.section == item) { viewModel.section = item; sidebarQuery = "" }
             }
-            Text(en ? "PREFERENCES" : "PREFERÊNCIAS").font(.system(size: 9, weight: .semibold)).tracking(1.2)
-                .foregroundStyle(CompanionStyle.muted.opacity(0.7)).padding(.horizontal, 12).padding(.top, 22).padding(.bottom, 8)
-            ForEach(AppSection.preferenceSections) { item in
-                sidebarButton(item.title(english: en), section: item, symbol: item.symbol, selected: viewModel.section == item) { viewModel.section = item }
+            ForEach(AppSection.teamGroups, id: \.0) { person, pages in
+                let items = pages.filter(matches)
+                if query.isEmpty || !items.isEmpty || person.title.localizedCaseInsensitiveContains(query) {
+                    boardRow(person).padding(.top, 10)
+                    ForEach(items) { item in
+                        sidebarButton(item.title(english: en), section: item, symbol: item.symbol, selected: viewModel.section == item) { viewModel.section = item; sidebarQuery = "" }
+                            .padding(.leading, 8)
+                    }
+                }
             }
         }
     }
 
+    /// A teammate's group header: their small face, name and area. It opens their board.
+    private func boardRow(_ person: LocalChatPersona) -> some View {
+        let board = AppSection.board(person), selected = viewModel.section == board
+        return Button { viewModel.section = board; sidebarQuery = "" } label: {
+            HStack(spacing: 8) {
+                AgentRingAvatar(persona: person, size: 22)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(person.title).font(.system(size: 12, weight: .semibold))
+                    Text(CompanionTeamCopy.short(person, en: en)).font(.system(size: 10))
+                        .foregroundStyle(selected ? CompanionStyle.accentOnFill.opacity(0.75) : Color(nsColor: .secondaryLabelColor)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(selected ? CompanionStyle.accentOnFill : Color(nsColor: .labelColor))
+            .padding(.horizontal, 6).padding(.vertical, 4)
+            .background(selected ? CompanionStyle.accent : CompanionStyle.agent(person).opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.clear)
+        .help(CompanionTeamCopy.long(person, en: en))
+        .accessibilityLabel(en ? "\(person.title)'s board, \(CompanionTeamCopy.short(person, en: en))" : "Painel de \(person.title), \(CompanionTeamCopy.short(person, en: en))")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
     private func sidebarButton(_ title: String, section: AppSection, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 11) {
-                Image(systemName: symbol).font(.system(size: 13, weight: selected ? .medium : .regular)).frame(width: 18)
-                    .foregroundStyle(selected ? CompanionStyle.accentInk : CompanionStyle.muted)
+            HStack(spacing: 9) {
+                // Each tool's icon carries its owner's colour; the selected row is filled mint.
+                Image(systemName: symbol).font(.system(size: 12, weight: .medium)).frame(width: 18)
+                    .foregroundStyle(selected ? CompanionStyle.accentOnFill : section.owner.map { CompanionStyle.agent($0) } ?? CompanionStyle.accent)
                 Text(title)
                 Spacer()
-                if selected { Circle().fill(CompanionStyle.accent).frame(width: 4, height: 4) }
             }
-                .font(.system(size: 12, weight: selected ? .medium : .regular))
+                .font(.system(size: 12, weight: selected ? .semibold : .regular))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 11).padding(.vertical, 9)
-                .foregroundStyle(selected ? CompanionStyle.ink : CompanionStyle.muted)
-                .background(selected ? CompanionStyle.accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .foregroundStyle(selected ? CompanionStyle.accentOnFill : CompanionStyle.ink)
+                .background(selected ? CompanionStyle.accent : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .animation(systemReducedMotion || preferences.usesReducedMotion ? nil : InterfaceMotion.feedback, value: selected)
         }
         .buttonStyle(WorkspaceNavigationStyle())
@@ -187,110 +432,15 @@ struct ContentView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    @ViewBuilder private var overview: some View {
-
-        HStack(spacing: 22) {
-            CompanionCharacter(size: 100, avatar: preferences.avatar, animates: preferences.characterMotion && !preferences.usesReducedMotion, focusing: assistant.hasTimerActivity)
-                .frame(width: 120, height: 130)
-            VStack(alignment: .leading, spacing: 14) {
-                Label(assistant.hasTimerActivity ? assistant.activeTimerMode.title.uppercased() : "READY WHEN YOU ARE", systemImage: assistant.hasTimerActivity ? assistant.activeTimerMode.symbol : "sparkle")
-                    .font(.system(size: 10, weight: .semibold)).tracking(1.2).foregroundStyle(CompanionStyle.accentInk)
-                if assistant.hasTimerActivity {
-                    Text(assistant.compactTimeLabel).font(.system(size: 52, weight: .medium, design: .rounded)).monospacedDigit()
-                } else {
-                    Text("Make room for one thing.").font(.title2.weight(.semibold))
-                }
-                Text(assistant.hasTimerActivity ? "Your clock is nearby. Open Timers to control it." : "Choose a timer, settle into focus, or just say hello.")
-                    .font(.callout).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    Button("Open timers") { viewModel.section = .focus }.buttonStyle(CompanionButtonStyle(primary: true))
-                    Button("Show companion") { notch.show() }.buttonStyle(CompanionButtonStyle())
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-        }.companionCard()
-        HStack(alignment: .top, spacing: 16) {
-            quickCard("Activation", symbol: "keyboard", value: activation.companionShortcut?.label ?? "Shortcut off", detail: "Your companion, one shortcut away.") { viewModel.section = .activation }
-            quickCard("Appearance", symbol: "face.smiling", value: preferences.avatar.name, detail: "Choose a personality and its rhythm.") { viewModel.section = .appearance }
-        }
-        AIUsageSummary(onOpen: { viewModel.section = .aiLimits })
-        CompanionTaskShelf(journal: notch.spatialAssistant.taskJournal, language: notch.spatialAssistant.responseLanguage,
-            resume: { notch.spatialAssistant.resumeTask($0) }, pause: { notch.spatialAssistant.pauseTask($0) }).companionCard()
-        if let review = notch.spatialAssistant.screenControls.pendingReview {
-            VStack(alignment: .leading, spacing: 12) {
-                Label("Review screen action", systemImage: "cursorarrow.click").font(.headline)
-                Text(review.summary).textSelection(.enabled)
-                HStack {
-                    Button("Confirm action") { notch.spatialAssistant.confirmScreenReview() }.buttonStyle(CompanionButtonStyle(primary: true))
-                    Button("Cancel") { notch.spatialAssistant.screenControls.cancelReview() }
-                }
-            }.companionCard()
-        }
-        HStack {
-            Label("A little progress adds up", systemImage: "leaf")
-            Spacer()
-            Text("\(assistant.completedSessions) focus sessions completed")
-        }.font(.caption).foregroundStyle(CompanionStyle.muted)
-    }
-
     @ViewBuilder private var focusSettings: some View {
 
         TimerToolsView(onStart: { notch.showIsland() }).companionCard()
         Text("Selecting a mode leaves your clock alone. Start, pause or reset when you choose.").font(.caption).foregroundStyle(CompanionStyle.muted)
     }
 
+    /// Chomp and voice: how he sounds, the voice commands and the keyboard shortcuts.
     @ViewBuilder private var activationSettings: some View {
-
         CompanionVoiceSettings().companionCard()
-        ScrollInputSettings(controller: notch.scrollInput).companionCard()
-        MouseButtonsSettingsView(controller: notch.mouseButtons).companionCard()
-        InputGuardsSettingsView(controller: notch.inputGuards).companionCard()
-        MiddleClickSettings(controller: notch.middleClick).companionCard()
-        VStack(alignment: .leading, spacing: 18) {
-            Label("Keyboard", systemImage: "keyboard").font(.headline)
-            PreferenceRow("Companion shortcut", detail: "Record any key combination to reveal HeyChomp.") { ShortcutRecorder(action: .companion) }
-            Text(activation.shortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
-            Divider()
-            PreferenceRow("Voice shortcut", detail: "Hold your shortcut to speak. Release it to send your request.") { ShortcutRecorder(action: .voice) }
-            Text(activation.voiceShortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
-            Divider()
-            PreferenceRow("Clipboard shortcut", detail: "Find a saved copy from any app, even after closing this window.") { ShortcutRecorder(action: .clipboard) }
-            Text(activation.clipboardShortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
-            if activation.voiceShortcut?.isModifierOnly == true {
-                Button("Use Control + Option + V") { activation.setShortcut(.voice, for: .voice) }
-                    .buttonStyle(.plain).focusEffectDisabled().font(.caption)
-                Text("A shortcut with a key works across apps without keyboard monitoring access.")
-                    .font(.caption).foregroundStyle(CompanionStyle.muted)
-            }
-            Text("Close this window to keep HeyChomp and its shortcuts in the menu bar. Choose Quit to stop the app.")
-                .font(.caption).foregroundStyle(CompanionStyle.muted)
-            HStack {
-                if let date = activation.lastShortcutActivation {
-                    Text("Last received at \(date.formatted(date: .omitted, time: .shortened)) · \(activation.lastShortcutSource)").font(.caption).foregroundStyle(CompanionStyle.muted)
-                }
-                Spacer()
-                Button("Restore shortcuts") { activation.recoverShortcuts() }.buttonStyle(.plain).focusEffectDisabled().font(.caption)
-            }
-            if activation.recordingShortcut != nil {
-                Text("Press your combination. Release modifier-only keys to save. Escape cancels.").font(.caption).foregroundStyle(CompanionStyle.accentInk)
-            }
-            if activation.needsShortcutPermission {
-                Button("Allow modifier shortcuts in other apps") { activation.enableModifierShortcuts() }.buttonStyle(CompanionButtonStyle()).focusEffectDisabled()
-            }
-        }.companionCard()
-        VStack(alignment: .leading, spacing: 18) {
-            Label("Finder file shortcuts", systemImage: "folder").font(.headline)
-            Text("Optional, off by default. Active only while Finder is in front. Moves and renames still need your review and confirmation.").font(.caption).foregroundStyle(CompanionStyle.muted)
-            ForEach(ShortcutAction.finderActions) { action in
-                PreferenceRow(action.title, detail: action == .finderRename ? "Record F2 or your own keys. Select one file in Finder." : "Prepare the selected files, then review the current Finder destination.") { ShortcutRecorder(action: action) }
-                Text(LocalizedStringKey(activation.fileShortcutStatuses[action] ?? "Shortcut off")).font(.caption).foregroundStyle(CompanionStyle.muted)
-            }
-        }.companionCard()
-        VStack(alignment: .leading, spacing: 18) {
-            Label("Island", systemImage: "rectangle.topthird.inset.filled").font(.headline)
-            PreferenceRow("Island hover feedback", detail: "Your companion reacts on hover. Click to open the island.") {
-                Toggle("Island hover feedback", isOn: $preferences.hoverEnabled).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
-            }
-        }.companionCard()
         VStack(alignment: .leading, spacing: 18) {
             Label("Voice", systemImage: "waveform").font(.headline)
             PreferenceRow("Voice", detail: "Say “open Safari”, “search for Swift tutorials” or “pesquise receitas”. Hold the voice shortcut to speak, then release to send.") {
@@ -325,6 +475,54 @@ struct ContentView: View {
             }
         }.companionCard()
         VStack(alignment: .leading, spacing: 18) {
+            Label("Keyboard", systemImage: "keyboard").font(.headline)
+            PreferenceRow("Companion shortcut", detail: "Record any key combination to reveal HeyChomp.") { ShortcutRecorder(action: .companion) }
+            Text(activation.shortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            PreferenceRow("Voice shortcut", detail: "Hold your shortcut to speak. Release it to send your request.") { ShortcutRecorder(action: .voice) }
+            Text(activation.voiceShortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            PreferenceRow("Clipboard shortcut", detail: "Find a saved copy from any app, even after closing this window.") { ShortcutRecorder(action: .clipboard) }
+            Text(activation.clipboardShortcutStatus).font(.caption).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+            if activation.voiceShortcut?.isModifierOnly == true {
+                Button("Use Control + Option + V") { activation.setShortcut(.voice, for: .voice) }
+                    .buttonStyle(.plain).focusEffectDisabled().font(.caption)
+                Text("A shortcut with a key works across apps without keyboard monitoring access.")
+                    .font(.caption).foregroundStyle(CompanionStyle.muted)
+            }
+            Text("Close this window to keep HeyChomp and its shortcuts in the menu bar. Choose Quit to stop the app.")
+                .font(.caption).foregroundStyle(CompanionStyle.muted)
+            HStack {
+                if let date = activation.lastShortcutActivation {
+                    Text("Last received at \(date.formatted(date: .omitted, time: .shortened)) · \(activation.lastShortcutSource)").font(.caption).foregroundStyle(CompanionStyle.muted)
+                }
+                Spacer()
+                Button("Restore shortcuts") { activation.recoverShortcuts() }.buttonStyle(.plain).focusEffectDisabled().font(.caption)
+            }
+            if activation.recordingShortcut != nil {
+                Text("Press your combination. Release modifier-only keys to save. Escape cancels.").font(.caption).foregroundStyle(CompanionStyle.accentInk)
+            }
+            if activation.needsShortcutPermission {
+                Button("Allow modifier shortcuts in other apps") { activation.enableModifierShortcuts() }.buttonStyle(CompanionButtonStyle()).focusEffectDisabled()
+            }
+        }.companionCard()
+    }
+
+    /// Mouse, trackpad and keyboard helpers (Vorssaint-style controls).
+    @ViewBuilder private var inputSettings: some View {
+        ScrollInputSettings(controller: notch.scrollInput).companionCard()
+        MouseButtonsSettingsView(controller: notch.mouseButtons).companionCard()
+        InputGuardsSettingsView(controller: notch.inputGuards).companionCard()
+        MiddleClickSettings(controller: notch.middleClick).companionCard()
+        VStack(alignment: .leading, spacing: 18) {
+            Label("Finder file shortcuts", systemImage: "folder").font(.headline)
+            Text("Optional, off by default. Active only while Finder is in front. Moves and renames still need your review and confirmation.").font(.caption).foregroundStyle(CompanionStyle.muted)
+            ForEach(ShortcutAction.finderActions) { action in
+                PreferenceRow(action.title, detail: action == .finderRename ? "Record F2 or your own keys. Select one file in Finder." : "Prepare the selected files, then review the current Finder destination.") { ShortcutRecorder(action: action) }
+                Text(LocalizedStringKey(activation.fileShortcutStatuses[action] ?? "Shortcut off")).font(.caption).foregroundStyle(CompanionStyle.muted)
+            }
+        }.companionCard()
+        VStack(alignment: .leading, spacing: 18) {
             Label("Impact gestures", systemImage: "hand.tap").font(.headline)
             PreferenceRow("Impact gestures", detail: "An optional physical way to open or control focus.") {
                 Toggle("Impact gestures", isOn: $preferences.impactsEnabled).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
@@ -337,7 +535,15 @@ struct ContentView: View {
                     .font(.caption).foregroundStyle(CompanionStyle.muted)
             }
         }.companionCard()
-        Text("You can always open HeyChomp from the menu bar.").font(.caption).foregroundStyle(CompanionStyle.muted)
+    }
+
+    @ViewBuilder private var islandHoverSettings: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Label("Island", systemImage: "rectangle.topthird.inset.filled").font(.headline)
+            PreferenceRow("Island hover feedback", detail: "Your companion reacts on hover. Click to open the island.") {
+                Toggle("Island hover feedback", isOn: $preferences.hoverEnabled).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+            }
+        }.companionCard()
     }
 
     @ViewBuilder private var appearanceSettings: some View {
@@ -352,7 +558,7 @@ struct ContentView: View {
                                 .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(preferences.appearance == choice ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.1), lineWidth: preferences.appearance == choice ? 2 : 0.7) }
                             Text(LocalizedStringKey(choice.rawValue)).font(.callout.weight(.medium)).foregroundStyle(CompanionStyle.ink)
                         }.padding(10).frame(maxWidth: .infinity)
-                            .background(preferences.appearance == choice ? CompanionStyle.accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 15))
+                            .background(preferences.appearance == choice ? CompanionStyle.edge.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }.buttonStyle(.plain).focusEffectDisabled().accessibilityLabel(Text(LocalizedStringKey(choice.rawValue)))
                         .accessibilityAddTraits(preferences.appearance == choice ? .isSelected : [])
                 }
@@ -368,41 +574,11 @@ struct ContentView: View {
                 Toggle("Glass in Dynamic Island", isOn: $preferences.islandGlass).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
             }
         }.companionCard()
-        HStack(spacing: 14) {
-            Image(systemName: "rectangle.topthird.inset.filled").font(.title2).foregroundStyle(CompanionStyle.accentInk)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Dynamic Island").font(.headline)
-                Text("Arrange buttons around a visual preview and choose your widget size.").font(.caption).foregroundStyle(CompanionStyle.muted)
-            }
-            Spacer()
-            Button("Edit layout") { viewModel.section = .dynamicIsland }.buttonStyle(CompanionButtonStyle(compact: true))
-        }.companionCard()
-        HStack(spacing: 18) {
-            CompanionCharacter(size: 86, avatar: preferences.avatar, animates: preferences.characterMotion && !preferences.usesReducedMotion)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(preferences.avatar.name).font(.headline)
-                Text(LocalizedStringKey(preferences.avatar.detail)).font(.caption).foregroundStyle(CompanionStyle.muted)
-            }
-            Spacer()
-            Button("Preview") { notch.show() }.buttonStyle(CompanionButtonStyle())
-        }
-        .companionCard()
-        CompanionTeamGallery(animates: preferences.characterMotion && !preferences.usesReducedMotion, onAda: { viewModel.section = .agentRoom })
-        Text("Chomp is always your main companion. Tap a team member to explore their movements.")
-            .font(.caption).foregroundStyle(CompanionStyle.muted)
         VStack(spacing: 20) {
             PreferenceRow("Compact active timer", detail: "Keep remaining time and controls close together.") {
                 Toggle("Compact active timer", isOn: $preferences.compactTimer).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
             }
             Divider()
-            PreferenceRow("Launch greeting", detail: "Your companion drops in, waves hello and settles into the island.") {
-                Toggle("Launch greeting", isOn: $preferences.launchGreeting).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
-            }
-            PreferenceRow("Introduction language", detail: "English by default. Choose Portuguese for the team's introduction.") {
-                Picker("Introduction language", selection: $preferences.introductionLanguage) {
-                    ForEach(CompanionIntroductionLanguage.allCases) { language in Text(language.name).tag(language) }
-                }.labelsHidden().frame(width: 190)
-            }
             PreferenceRow("Character motion", detail: "Use restrained expressions during focus and voice.") {
                 Toggle("Character motion", isOn: $preferences.characterMotion).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
             }
@@ -411,15 +587,6 @@ struct ContentView: View {
                 Toggle("Reduce Motion", isOn: $preferences.reduceMotion).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
             }
         }.companionCard()
-    }
-
-    private func quickCard(_ title: String, symbol: String, value: String, detail: String, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: symbol).font(.callout.weight(.semibold))
-            Text(value).font(.callout.weight(.medium)).foregroundStyle(CompanionStyle.accentInk)
-            Text(LocalizedStringKey(detail)).font(.caption).foregroundStyle(CompanionStyle.muted)
-            Button("Customize", action: action).buttonStyle(CompanionButtonStyle())
-        }.frame(maxWidth: .infinity, alignment: .leading).companionCard()
     }
 }
 
@@ -649,5 +816,146 @@ private struct WorkspaceNavigationStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.70 : 1)
             .animation(InterfaceMotion.feedback, value: hovered)
             .onHover { hovered = $0 }
+    }
+}
+
+private struct RitaNudgeSettings: View {
+    @ObservedObject var nudges: RitaStandNudges
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                AvatarView(persona: .rita, size: 24).padding(-6)
+                Text("Stand-up reminders").font(WorkspaceTypography.section)
+                Spacer()
+                Toggle("Stand-up reminders", isOn: $nudges.enabled).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+            }
+            Stepper(value: $nudges.thresholdMinutes, in: 20...120, step: 5) {
+                Text("Remind me after \(nudges.thresholdMinutes) min of continuous use")
+            }.disabled(!nudges.enabled)
+            Text("Rita reads only how long it has been since your last keyboard or mouse input on this Mac. A 5-minute pause counts as a break.")
+                .font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted)
+        }
+    }
+}
+
+/// Biblioteca: one native tab bar (results, shelf, downloads, file helpers) over a calm,
+/// Finder-like content area. Toni's character appears only in the empty state.
+private struct LibraryPage: View {
+    enum Tab: Hashable { case results, shelf, downloads, helpers }
+    @ObservedObject var files: FilesViewModel
+    @ObservedObject var artifacts: CompanionArtifactLibrary
+    let language: String
+    let openSource: (CompanionArtifact) -> Bool
+    @AppStorage("library.tab") private var tabName = "results"
+    @Environment(\.islandPreview) private var preview
+    private var en: Bool { language.hasPrefix("en") }
+    private var tab: Tab {
+        switch tabName { case "shelf": .shelf; case "downloads": .downloads; case "helpers": .helpers; default: .results }
+    }
+    private func title(_ tab: Tab) -> String {
+        switch tab {
+        case .results: en ? "Results" : "Resultados"
+        case .shelf: en ? "Shelf" : "Prateleira"
+        case .downloads: en ? "Downloads" : "Downloads"
+        case .helpers: en ? "Utilities" : "Utilitários"
+        }
+    }
+    private func name(_ tab: Tab) -> String {
+        switch tab { case .results: "results"; case .shelf: "shelf"; case .downloads: "downloads"; case .helpers: "helpers" }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Picker(en ? "Library section" : "Seção da biblioteca", selection: Binding(get: { tab }, set: { select($0) })) {
+                ForEach([Tab.results, .shelf, .downloads, .helpers], id: \.self) { Text(title($0)).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .frame(maxWidth: .infinity, alignment: .center)
+            switch tab {
+            case .results:
+                CompanionArtifactShelf(library: artifacts, language: language, openSource: openSource, showsHeader: false)
+            default:
+                FilesView(model: files, showsChrome: false)
+            }
+        }
+        .onAppear { select(tab) }
+    }
+
+    private func select(_ new: Tab) {
+        tabName = name(new)
+        switch new {
+        case .shelf: files.page = .shelf
+        case .downloads: files.page = .downloads
+        case .helpers: files.page = .helpers
+        case .results: break
+        }
+    }
+}
+
+/// Tool page header: a quiet card with the page's title, and the teammate who looks after
+/// the tool peeking over its edge (the same signature as the island and the Today page).
+private struct ToolPageHeading: View {
+    let title: String
+    let subtitle: String
+    let owner: LocalChatPersona
+    let en: Bool
+    let animates: Bool
+    /// The iPhone app's agent header: the owner's face in a disc of their colour,
+    /// a wash of that colour across the card, the title and who looks after it.
+    var body: some View {
+        let tint = CompanionStyle.agent(owner)
+        HStack(spacing: 12) {
+            AgentDisc(persona: owner, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 19, weight: .bold))
+                Text(subtitle).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+                HStack(spacing: 6) {
+                    Circle().fill(tint).frame(width: 7, height: 7)
+                    Text(en ? "With \(owner.title)" : "Com \(owner.title == "Rita" || owner.title == "Ada" || owner.title == "Elinor" ? "a" : "o") \(owner.title)")
+                        .font(WorkspaceTypography.caption.weight(.semibold))
+                }
+                .padding(.horizontal, 9).frame(height: 22)
+                .background(tint.opacity(0.14), in: Capsule())
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.03)], startPoint: .leading, endPoint: .trailing))
+                .background(HeyCardSurface(radius: 20, liveGlass: true))
+        }
+    }
+}
+
+/// The sections of Ajustes, as a row of capsules.
+private struct SettingsSectionBar: View {
+    @Binding var selection: String
+    let en: Bool
+    private var items: [(String, String, String)] {
+        [("general", en ? "General" : "Geral", "gearshape"),
+         ("voice", en ? "Chomp and voice" : "Chomp e voz", "waveform"),
+         ("appearance", en ? "Appearance" : "Aparência", "paintbrush"),
+         ("widget", en ? "Widget" : "Widget", "rectangle.topthird.inset.filled"),
+         ("input", en ? "Mouse and keyboard" : "Mouse e teclado", "computermouse"),
+         ("alerts", en ? "Alerts" : "Avisos", "bell")]
+    }
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(items, id: \.0) { id, title, symbol in
+                    let on = selection == id
+                    Button { selection = id } label: {
+                        Label(title, systemImage: symbol).font(.system(size: 12, weight: on ? .semibold : .regular))
+                            .foregroundStyle(on ? CompanionStyle.accentOnFill : CompanionStyle.ink)
+                            .padding(.horizontal, 12).frame(height: 30)
+                            .background(on ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(0.06)), in: Capsule())
+                            .contentShape(Capsule())
+                    }.buttonStyle(.plain).focusEffectDisabled()
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+        }
     }
 }

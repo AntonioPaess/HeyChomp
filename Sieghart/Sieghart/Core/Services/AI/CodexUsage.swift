@@ -2,7 +2,7 @@ import Combine
 import Darwin
 import Foundation
 
-struct CodexQuotaWindow: Decodable, Equatable, Sendable {
+struct CodexQuotaWindow: Codable, Equatable, Sendable {
     let usedPercent: Double?
     let windowDurationMins: Int?
     let resetsAt: TimeInterval?
@@ -26,7 +26,7 @@ struct CodexQuotaWindow: Decodable, Equatable, Sendable {
     }
 }
 
-struct CodexQuotaBucket: Decodable, Sendable {
+struct CodexQuotaBucket: Codable, Sendable {
     let limitId: String?
     var planType: String? = nil
     let primary: CodexQuotaWindow?
