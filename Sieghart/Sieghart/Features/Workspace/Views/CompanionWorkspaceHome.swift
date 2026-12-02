@@ -1140,7 +1140,7 @@ private struct ElinorBoard: View {
         ToolGroup(title: LocalizedStringKey(en ? "Cards" : "Cartões")) {
             HStack(spacing: 12) {
                 creditCard(name: "Nubank", last: "4821", bill: 2_140, limit: 6_000, due: en ? "Due Dec 5" : "Vence 5 dez",
-                           colors: [Color(red: 0.16, green: 0.25, blue: 0.34), Color(red: 0.30, green: 0.42, blue: 0.54)])
+                           colors: [Color(white: 0.16), Color(white: 0.30)])
                 creditCard(name: "Itaú Personnalité", last: "0937", bill: 1_380, limit: 12_000, due: en ? "Due Dec 12" : "Vence 12 dez",
                            colors: [Color(red: 0.10, green: 0.12, blue: 0.16), Color(red: 0.26, green: 0.28, blue: 0.34)])
             }

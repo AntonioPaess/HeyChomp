@@ -7,23 +7,25 @@ import SwiftUI
 // window: an agent's own colour is a ring around their face, nothing else.
 enum CompanionStyle {
     static let notchBlack = Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1)
-    static let background = adaptive(dark: (11, 17, 23), light: (230, 236, 242))
-    static let surface = adaptive(dark: (22, 31, 41), light: (248, 250, 252))
-    static let separator = adaptive(dark: (34, 46, 58), light: (212, 221, 230))
-    /// Ice: #A9D4F5 dark, #3472A8 light. Fills, switches, progress, charts and focus only.
-    static let accent = adaptive(dark: (169, 212, 245), light: (52, 114, 168), contrastDark: (205, 232, 252), contrastLight: (30, 82, 128))
-    /// Label on an accent fill (11:1 dark, 5.2:1 light).
-    static let accentOnFill = adaptive(dark: (8, 24, 38), light: (255, 255, 255), contrastDark: (4, 14, 24), contrastLight: (255, 255, 255))
-    static let accentInk = adaptive(dark: (226, 234, 242), light: (24, 36, 50))
-    /// Small metadata: 6.1:1 on the dark floor, 5.0:1 on the light floor.
-    static let muted = adaptive(dark: (127, 144, 162), light: (86, 101, 117), contrastDark: (176, 190, 204), contrastLight: (52, 64, 78))
-    static let sidebar = adaptive(dark: (14, 20, 28), light: (238, 243, 248))
+    // A single look (01/12): plain black, glass panels, one mint accent. The light
+    // values only matter if a view forces light; the app itself is always dark.
+    static let background = adaptive(dark: (0, 0, 0), light: (0, 0, 0))
+    static let surface = adaptive(dark: (22, 22, 24), light: (22, 22, 24))
+    static let separator = adaptive(dark: (44, 44, 48), light: (44, 44, 48))
+    /// Chomp's mint, the only accent. Fills, switches, progress, charts and focus.
+    static let accent = adaptive(dark: (62, 220, 154), light: (62, 220, 154), contrastDark: (111, 240, 184), contrastLight: (111, 240, 184))
+    /// Label on an accent fill (10.5:1).
+    static let accentOnFill = adaptive(dark: (4, 23, 15), light: (4, 23, 15))
+    static let accentInk = adaptive(dark: (235, 235, 240), light: (235, 235, 240))
+    /// Small metadata: 7.4:1 on black.
+    static let muted = adaptive(dark: (142, 142, 150), light: (142, 142, 150), contrastDark: (190, 190, 198), contrastLight: (190, 190, 198))
     /// Losses and overruns: a quiet rose, text only, never a fill.
-    static let negative = adaptive(dark: (236, 160, 168), light: (168, 52, 66))
-    static let ink = adaptive(dark: (238, 244, 250), light: (18, 32, 48))
-    static let edge = adaptive(dark: (200, 225, 255), light: (20, 40, 60))
+    static let negative = adaptive(dark: (236, 160, 168), light: (236, 160, 168))
+    static let sidebar = adaptive(dark: (10, 10, 12), light: (10, 10, 12))
+    static let ink = adaptive(dark: (245, 245, 247), light: (245, 245, 247))
+    static let edge = adaptive(dark: (255, 255, 255), light: (255, 255, 255))
     /// Off-state outline and knob of switches (3:1 non-text on every floor).
-    static let controlStroke = adaptive(dark: (112, 130, 150), light: (112, 126, 142), contrastDark: (160, 176, 192), contrastLight: (72, 86, 100))
+    static let controlStroke = adaptive(dark: (120, 120, 128), light: (120, 120, 128), contrastDark: (170, 170, 178), contrastLight: (170, 170, 178))
     /// Light/dark pair, with optional Increase Contrast variants (spec §2.3 and §7).
     private static func adaptive(dark: (Double, Double, Double), light: (Double, Double, Double),
                                  contrastDark: (Double, Double, Double)? = nil, contrastLight: (Double, Double, Double)? = nil) -> Color {
@@ -142,33 +144,10 @@ extension EnvironmentValues {
 /// colours, so the glass cards above it have something to refract. Opaque when the
 /// person asks macOS to reduce transparency.
 struct WorkspaceBackdrop: View {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    // Plain black (01/12). No photo, texture or coloured glows: the glass panels and the
+    // characters are what the eye lands on.
     var body: some View {
-        let strength = scheme == .dark ? 0.20 : 0.35
-        ZStack {
-            CompanionStyle.background
-            if !reduceTransparency {
-                GeometryReader { proxy in
-                    let w = proxy.size.width, h = proxy.size.height
-                    ZStack {
-                        // A frost texture, barely there, like the reference's photographic floor.
-                        Image("Weather-frost").resizable().interpolation(.medium).scaledToFill()
-                            .frame(width: w * 1.1, height: h * 1.1).position(x: w * 0.55, y: h * 0.5)
-                            .saturation(0.35).blur(radius: 6)
-                            .opacity(scheme == .dark ? 0.10 : 0.16)
-                            .blendMode(scheme == .dark ? .screen : .softLight)
-                        // Radial glows rather than blurred shapes: they stay soft in every renderer.
-                        glow((scheme == .dark ? CompanionStyle.accent : Color.white).opacity(strength), radius: w * 0.5).position(x: w * 0.78, y: -h * 0.05)
-                        glow(CompanionStyle.accent.opacity(strength * 0.5), radius: w * 0.42).position(x: w * 0.05, y: h * 1.05)
-                    }.clipped()
-                }
-            }
-        }.allowsHitTesting(false).accessibilityHidden(true)
-    }
-    private func glow(_ color: Color, radius: CGFloat) -> some View {
-        Circle().fill(RadialGradient(colors: [color, color.opacity(0)], center: .center, startRadius: 0, endRadius: radius))
-            .frame(width: radius * 2, height: radius * 2)
+        Color.black.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -469,15 +448,15 @@ struct HeyCardSurface: View {
             } else if liveGlass, #available(macOS 26, *) {
                 shape.fill(CompanionStyle.surface.opacity(scheme == .dark ? 0.35 : 0.45)).glassEffect(.regular, in: shape)
             } else {
-                shape.fill(LinearGradient(colors: [CompanionStyle.surface.opacity(scheme == .dark ? 0.78 : 0.82), CompanionStyle.surface.opacity(scheme == .dark ? 0.62 : 0.70)],
-                                          startPoint: .top, endPoint: .bottom))
+                // Static glass: a translucent veil over the black floor (live blur only on chrome).
+                shape.fill(LinearGradient(colors: [Color.white.opacity(0.085), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom))
             }
         }
         .overlay {
-            shape.strokeBorder(LinearGradient(colors: [CompanionStyle.edge.opacity(scheme == .dark ? 0.16 : 0.10), CompanionStyle.edge.opacity(scheme == .dark ? 0.06 : 0.05)],
+            shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
                                               startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
         }
-        .shadow(color: .black.opacity(scheme == .dark ? 0.28 : 0.04), radius: 14, y: 6)
+        .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
     }
 }
 

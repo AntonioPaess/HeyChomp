@@ -549,22 +549,7 @@ struct ContentView: View {
     @ViewBuilder private var appearanceSettings: some View {
 
         VStack(alignment: .leading, spacing: 18) {
-            Text("Appearance").font(.headline)
-            HStack(spacing: 14) {
-                ForEach(AppAppearance.allCases) { choice in
-                    Button { preferences.appearance = choice } label: {
-                        VStack(spacing: 9) {
-                            AppearanceThumbnail(appearance: choice)
-                                .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(preferences.appearance == choice ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.1), lineWidth: preferences.appearance == choice ? 2 : 0.7) }
-                            Text(LocalizedStringKey(choice.rawValue)).font(.callout.weight(.medium)).foregroundStyle(CompanionStyle.ink)
-                        }.padding(10).frame(maxWidth: .infinity)
-                            .background(preferences.appearance == choice ? CompanionStyle.edge.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }.buttonStyle(.plain).focusEffectDisabled().accessibilityLabel(Text(LocalizedStringKey(choice.rawValue)))
-                        .accessibilityAddTraits(preferences.appearance == choice ? .isSelected : [])
-                }
-            }
-            Text("Applies to HeyChomp’s windows and panels. Your Mac’s appearance stays unchanged.").font(.caption).foregroundStyle(CompanionStyle.muted)
-            Divider()
+            // One look only (01/12): plain black with glass panels. No light mode, no theme picker.
             Label("Liquid Glass", systemImage: "sparkles").font(.headline)
             Text("Optional translucent panels. Reduce Transparency always takes priority.").font(.caption).foregroundStyle(CompanionStyle.muted)
             PreferenceRow("Other windows and panels", detail: "Main app, menu-bar panel and data sheets.") {
