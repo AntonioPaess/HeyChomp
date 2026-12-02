@@ -24,29 +24,218 @@ struct CompanionWorkspaceHome: View {
     }
     private var locale: Locale { Locale(identifier: language) }
 
-    /// Hoje, in the iPhone app's language: a greeting, the team with live status, an ask
-    /// bar, Chomp's suggestion, Gantt's day and the conversations. Only real data.
+    @EnvironmentObject private var codex: CodexUsageViewModel
+    @Namespace private var zoom
+    @State private var opened: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Hoje (01/12, reference "Pinea" Season Overview): a thin title, the day's summary as a
+    /// 2×2 glass panel of numbers, the work in progress and the latest messages. Only real data;
+    /// an empty source shows "—" inside the same structure. A tile opens in place.
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .bottom, spacing: 24) {
-                greeting
-                Spacer(minLength: 16)
-                teamRow
-            }
-            AskChompBar(prompt: en ? "Ask Chomp" : "Pergunte ao Chomp", type: { open(.sig) }, speak: speak)
-            // Two columns on a wide window, one on a narrow one: no empty stretches.
+            VStack(alignment: .leading, spacing: 2) {
+                Text(en ? "Today" : "Hoje").font(.system(size: 44, weight: .thin)).foregroundStyle(CompanionStyle.ink)
+                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale)))
+                    .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+            }.cascade(0)
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 16) { mainColumn }.frame(minWidth: 400, maxWidth: .infinity)
-                    VStack(alignment: .leading, spacing: 16) { sideColumn }.frame(width: 280)
+                HStack(alignment: .top, spacing: 16) {
+                    summaryPanel.frame(minWidth: 560, maxWidth: .infinity)
+                    VStack(spacing: 16) { inProgress.cascade(5); recentMessages.cascade(6) }.frame(width: 360)
                 }
-                VStack(alignment: .leading, spacing: 16) { mainColumn; sideColumn }
+                VStack(spacing: 16) { summaryPanel; inProgress.cascade(5); recentMessages.cascade(6) }
             }
-            footer
         }
+        .overlay { if let opened { openedTile(opened) } }
         .task { await chat.prepare() }
         .sheet(isPresented: $workflow) { CompanionWorkflowComposer(runner: coordinator.workflows, language: language) }
         .sheet(isPresented: $tutorial) { CompanionVoiceTutorial(language: language) }
+    }
+
+    private var zoomAnimation: Animation { reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.16) }
+
+    // MARK: Day summary (2×2)
+
+    private var summaryPanel: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text(en ? "Day summary" : "Resumo do dia").font(.system(size: 22, weight: .light)).foregroundStyle(CompanionStyle.ink)
+                Spacer()
+                GlassIconButton(symbol: "arrow.up.right", label: en ? "Open conversations" : "Abrir conversas", action: openChat)
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+                ForEach(Array(["messages", "agents", "next", "quota"].enumerated()), id: \.element) { index, id in
+                    tile(id)
+                        .matchedGeometryEffect(id: id, in: zoom, isSource: opened != id)
+                        .opacity(opened == id ? 0 : 1)
+                        .onTapGesture { withAnimation(zoomAnimation) { opened = id } }
+                        .accessibilityAddTraits(.isButton)
+                        .cascade(index + 1)
+                }
+            }
+        }
+        .padding(20)
+        .glassPanel(radius: 28, live: true)
+    }
+
+    @ViewBuilder private func tile(_ id: String, large: Bool = false) -> some View {
+        switch id {
+        case "messages":
+            let hours = messagesByHour
+            let total = hours.reduce(0) { $0 + $1.count }
+            KPITile(label: en ? "Messages today" : "Mensagens hoje", symbol: "bubble.left", value: Double(total),
+                    chip: total > 0 ? (en ? "Active" : "Ativo") : (en ? "Quiet" : "Calmo"), chipOn: total > 0) {
+                AreaSpark(values: hours.map { Double($0.count) }, height: large ? 200 : 70)
+            }
+        case "agents":
+            let counts = agentLoad
+            let working = LocalChatPersona.allCases.filter(isWorking).count
+            KPITile(label: en ? "Agents working" : "Agentes trabalhando", symbol: "person.2", value: Double(working),
+                    chip: working > 0 ? (en ? "Now" : "Agora") : (en ? "Free" : "Livres"), chipOn: working > 0) {
+                Lollipops(values: counts.map { Double($0.1) }, labels: counts.map { $0.0.title }, highlight: counts.firstIndex { isWorking($0.0) },
+                          height: large ? 200 : 76)
+            }
+        case "next":
+            let next = notch.calendar.nextEvent
+            let minutes = next.map { Int($0.startDate.timeIntervalSinceNow / 60) }
+            KPITile(label: en ? "Next event" : "Próximo evento", symbol: "calendar", value: nil,
+                    text: next.map { $0.startDate.formatted(.dateTime.hour().minute().locale(locale)) } ?? "—",
+                    chip: minutes.map { $0 <= 0 ? (en ? "Now" : "Agora") : $0 < 60 ? (en ? "in \($0) min" : "em \($0) min") : (en ? "in \($0 / 60)h\(String(format: "%02d", $0 % 60))" : "em \($0 / 60)h\(String(format: "%02d", $0 % 60))") },
+                    chipOn: next != nil) {
+                DayDots(events: todayEvents, height: large ? 120 : 60)
+                if let title = next?.title { Text(title).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
+            }
+        default:
+            let weekly = codex.bucket?.secondary?.usedPercent ?? codex.bucket?.primary?.usedPercent
+            KPITile(label: en ? "AI quota" : "Cota de IA", symbol: "gauge.with.dots.needle.33percent", value: nil, text: "") {
+                HStack { Spacer(); ArcGauge(fraction: weekly.map { $0 / 100 }, caption: en ? "WEEKLY QUOTA" : "COTA SEMANAL", size: large ? 220 : 130); Spacer() }
+            }
+        }
+    }
+
+    /// A tile opened in place: it grows from its own position and closes back into it.
+    private func openedTile(_ id: String) -> some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture { withAnimation(zoomAnimation) { opened = nil } }
+            VStack(alignment: .leading, spacing: 14) {
+                tile(id, large: true)
+                HStack {
+                    Spacer()
+                    Button(en ? "Open" : "Abrir") { let target = id; withAnimation(zoomAnimation) { opened = nil }; go(target) }
+                        .buttonStyle(CapsuleActionStyle())
+                }
+            }
+            .padding(18)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(white: 0.07)))
+            .glassPanel(radius: 28)
+            .shadow(color: .black.opacity(0.7), radius: 40, y: 20)
+            .matchedGeometryEffect(id: id, in: zoom)
+            .frame(maxWidth: 720, maxHeight: 520)
+            .overlay(alignment: .topTrailing) {
+                GlassIconButton(symbol: "xmark", label: en ? "Close" : "Fechar") { withAnimation(zoomAnimation) { opened = nil } }.padding(14)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onExitCommand { withAnimation(zoomAnimation) { opened = nil } }
+    }
+
+    private func go(_ id: String) {
+        switch id {
+        case "next": openCalendar()
+        case "quota": settings()
+        default: openChat()
+        }
+    }
+
+    // MARK: Work in progress (reference "Work order")
+
+    private var inProgress: some View {
+        let task = coordinator.taskJournal.tasks.first { $0.state == .running } ?? coordinator.taskJournal.tasks.first { $0.state == .paused }
+        let steps = task?.workflow
+        let done = steps?.filter { $0.result != nil }.count ?? 0
+        let total = max(steps?.count ?? 4, 1)
+        let owner = steps?.first { $0.result == nil }?.persona ?? .sig
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(task.map { $0.stateTitle(english: en) } ?? (en ? "In progress" : "Em andamento")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                    Text(task?.request ?? (en ? "Nothing running" : "Nada rodando agora"))
+                        .font(.system(size: 18, weight: .light)).foregroundStyle(task == nil ? CompanionStyle.muted : CompanionStyle.ink).lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                if task != nil {
+                    HStack(spacing: 8) {
+                        AgentRingAvatar(persona: owner, size: 30)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(owner.title).font(.system(size: 12, weight: .medium))
+                            Text(CompanionTeamCopy.short(owner, en: en)).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                        }
+                    }
+                }
+            }
+            HStack {
+                Text(en ? "Steps \(done)/\(steps == nil ? 0 : total)" : "Passos \(done)/\(steps == nil ? 0 : total)").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                Spacer()
+                if task != nil { Text("\(Int(Double(done) / Double(total) * 100))%").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).monospacedDigit() }
+            }
+            SegmentedProgress(total: total, done: steps == nil ? 0 : done)
+        }
+        .padding(18)
+        .glassPanel(radius: 24)
+    }
+
+    // MARK: Recent messages
+
+    private var recentMessages: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(en ? "Recent messages" : "Mensagens recentes").font(.system(size: 20, weight: .light))
+                Spacer()
+                Button(en ? "View all" : "Ver todas", action: openChat).buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            }
+            let recent = Array(conversations.prefix(3))
+            if recent.isEmpty {
+                Text(en ? "No messages yet. Ask Chomp anything below." : "Nenhuma mensagem ainda. Peça qualquer coisa ao Chomp aqui embaixo.")
+                    .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+            }
+            ForEach(recent) { conversation in
+                Button { chat.select(conversation.id); room.page = .chat; openChat() } label: {
+                    HStack(spacing: 12) {
+                        AgentRingAvatar(persona: conversation.persona, size: 38)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(conversation.persona.title).font(.system(size: 14, weight: .medium)).foregroundStyle(CompanionStyle.ink)
+                            Text(conversation.messages.last(where: { $0.role == .assistant })?.text ?? conversation.title)
+                                .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 6)
+                        Text(Date.now.timeIntervalSince(conversation.updatedAt) < 60 ? (en ? "now" : "agora") : conversation.updatedAt.formatted(.relative(presentation: .numeric, unitsStyle: .narrow).locale(locale)))
+                            .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(PressScale()).focusEffectDisabled()
+            }
+        }
+        .padding(18)
+        .glassPanel(radius: 24)
+    }
+
+    // MARK: Data
+
+    private var messagesByHour: [(hour: Int, count: Int)] {
+        let calendar = Calendar.current, start = calendar.startOfDay(for: .now)
+        var counts = Array(repeating: 0, count: 24)
+        for conversation in chat.conversations { for message in conversation.messages where message.date >= start { counts[calendar.component(.hour, from: message.date)] += 1 } }
+        let now = calendar.component(.hour, from: .now)
+        return (0...max(now, 8)).map { ($0, counts[$0]) }
+    }
+    private var agentLoad: [(LocalChatPersona, Int)] {
+        let since = Date.now.addingTimeInterval(-7 * 86_400)
+        return [LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni].map { person in
+            (person, chat.conversations.filter { $0.persona == person }.reduce(0) { $0 + $1.messages.filter { $0.date >= since }.count })
+        }
+    }
+    private var todayEvents: [Date] {
+        notch.calendar.events.map(\.startDate).filter { Calendar.current.isDateInToday($0) }
     }
 
     @ViewBuilder private var mainColumn: some View {

@@ -571,3 +571,349 @@ extension View {
     /// The island's version of a card: the same frosted surface, a little tighter.
     func islandCard() -> some View { heyCard(padding: 14, radius: 18) }
 }
+
+// MARK: - Premium dashboard kit (01/12, reference "Pinea")
+
+extension View {
+    /// A floating glass panel over the black floor. Live Liquid Glass on macOS 26 for the few
+    /// large chrome panels; a static translucent veil elsewhere (and in renders).
+    func glassPanel(radius: CGFloat = 24, live: Bool = false) -> some View {
+        modifier(GlassPanelModifier(radius: radius, live: live))
+    }
+    /// Panels arrive one after another: 8 pt rise and a fade, ~40 ms apart.
+    func cascade(_ index: Int) -> some View { modifier(CascadeArrival(index: index)) }
+}
+
+struct GlassPanelModifier: ViewModifier {
+    var radius: CGFloat
+    var live: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.islandPreview) private var preview
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content.background {
+            Group {
+                if reduceTransparency { shape.fill(Color(white: 0.11)) }
+                else if live && !preview, #available(macOS 26, *) { shape.fill(Color.white.opacity(0.03)).glassEffect(.regular, in: shape) }
+                else { shape.fill(LinearGradient(colors: [Color.white.opacity(0.095), Color.white.opacity(0.045)], startPoint: .top, endPoint: .bottom)) }
+            }
+            .overlay { shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.20), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+        }
+    }
+}
+
+struct CascadeArrival: ViewModifier {
+    let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var shown = false
+    func body(content: Content) -> some View {
+        content.opacity(shown || preview ? 1 : 0).offset(y: shown || preview || reduceMotion ? 0 : 8)
+            .onAppear {
+                guard !preview else { return }
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.12).delay(Double(index) * 0.04)) { shown = true }
+            }
+    }
+}
+
+/// A number that rolls digit by digit up to its value when it appears or changes.
+struct CountingNumber: View {
+    let value: Double
+    var decimals = 0
+    var size: CGFloat = 48
+    var unit: String? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var shown: Double = 0
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(preview ? value : shown, format: .number.precision(.fractionLength(decimals)).grouping(.automatic))
+                .font(.system(size: size, weight: .thin)).monospacedDigit()
+                .contentTransition(.numericText(value: shown))
+                .fixedSize()
+            if let unit { Text(unit).font(.system(size: size * 0.34, weight: .regular)).foregroundStyle(CompanionStyle.muted) }
+        }
+        .foregroundStyle(CompanionStyle.ink)
+        .onAppear { roll(to: value) }
+        .onChange(of: value) { _, new in roll(to: new) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(value, format: .number.precision(.fractionLength(decimals))) + Text(unit.map { " \($0)" } ?? ""))
+    }
+    private func roll(to target: Double) {
+        if preview || reduceMotion { shown = target; return }
+        withAnimation(.smooth(duration: 0.9)) { shown = target }
+    }
+}
+
+/// A small status capsule in the accent ("No ritmo", "Subindo").
+struct DashChip: View {
+    let text: String
+    var on = true
+    var body: some View {
+        Text(text).font(.system(size: 12, weight: .medium))
+            .foregroundStyle(on ? CompanionStyle.accent : CompanionStyle.muted)
+            .padding(.horizontal, 10).frame(height: 24)
+            .background((on ? CompanionStyle.accent : Color.white).opacity(on ? 0.13 : 0.06), in: Capsule())
+    }
+}
+
+/// A round glass icon button (bell, expand ↗, more ⋯).
+struct GlassIconButton: View {
+    let symbol: String
+    let label: String
+    var size: CGFloat = 34
+    let action: () -> Void
+    @State private var hovered = false
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: size * 0.38, weight: .medium)).foregroundStyle(CompanionStyle.ink.opacity(0.9))
+                .frame(width: size, height: size)
+                .background(Circle().fill(Color.white.opacity(hovered ? 0.14 : 0.08)))
+                .overlay { Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 1) }
+        }
+        .buttonStyle(PressScale()).focusEffectDisabled()
+        .onHover { hovered = $0 }
+        .help(label).accessibilityLabel(label)
+    }
+}
+
+/// Buttons sink a little while pressed and spring back (interruptible).
+struct PressScale: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.spring(duration: 0.22, bounce: 0.35), value: configuration.isPressed)
+    }
+}
+
+/// A gauge on a 240° arc with fine ticks, filling up to its value.
+struct ArcGauge: View {
+    /// 0...1, or nil for "no data".
+    let fraction: Double?
+    let caption: String
+    var size: CGFloat = 150
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var drawn: Double = 0
+    private let span = 0.667
+    var body: some View {
+        ZStack {
+            ForEach(0..<41, id: \.self) { tick in
+                Capsule().fill(Color.white.opacity(tick % 5 == 0 ? 0.35 : 0.16))
+                    .frame(width: 1, height: tick % 5 == 0 ? 9 : 5)
+                    .offset(y: -size / 2 - 8)
+                    .rotationEffect(.degrees(-120 + Double(tick) * 6))
+            }
+            Circle().trim(from: 0, to: span).stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .rotationEffect(.degrees(150))
+            Circle().trim(from: 0, to: span * (preview ? min(max(fraction ?? 0, 0), 1) : drawn)).stroke(CompanionStyle.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .rotationEffect(.degrees(150))
+                .shadow(color: CompanionStyle.accent.opacity(0.45), radius: 8)
+            VStack(spacing: 2) {
+                if let fraction { CountingNumber(value: fraction * 100, size: size * 0.26, unit: "%") }
+                else { Text("—").font(.system(size: size * 0.26, weight: .thin)).foregroundStyle(CompanionStyle.muted) }
+                Text(caption).font(.system(size: 10, weight: .medium)).tracking(1.4).foregroundStyle(CompanionStyle.muted)
+            }.offset(y: size * 0.06)
+        }
+        .frame(width: size, height: size * 0.86)
+        .onAppear { fill() }
+        .onChange(of: fraction) { _, _ in fill() }
+    }
+    private func fill() {
+        let target = min(max(fraction ?? 0, 0), 1)
+        if preview || reduceMotion { drawn = target; return }
+        drawn = 0
+        withAnimation(.spring(duration: 1.1, bounce: 0.1).delay(0.15)) { drawn = target }
+    }
+}
+
+/// A KPI tile: grey label and tiny icon, a big thin number with its unit, a chip, a small chart.
+struct KPITile<Chart: View>: View {
+    let label: String
+    let symbol: String
+    let value: Double?
+    var decimals = 0
+    var unit: String? = nil
+    var text: String? = nil
+    var chip: String? = nil
+    var chipOn = true
+    @ViewBuilder var chart: Chart
+    @State private var hovered = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(label).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+                Spacer()
+                Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.muted)
+            }
+            HStack(alignment: .center) {
+                if let text { Text(text).font(.system(size: 44, weight: .thin)).monospacedDigit().foregroundStyle(CompanionStyle.ink) }
+                else if let value { CountingNumber(value: value, decimals: decimals, size: 44, unit: unit) }
+                else { Text("—").font(.system(size: 44, weight: .thin)).foregroundStyle(CompanionStyle.muted) }
+                Spacer(minLength: 6)
+                if let chip { DashChip(text: chip, on: chipOn) }
+            }
+            Spacer(minLength: 0)
+            chart
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 200, alignment: .topLeading)
+        .glassPanel(radius: 20)
+        .scaleEffect(hovered ? 1.012 : 1)
+        .shadow(color: .black.opacity(hovered ? 0.5 : 0), radius: 18, y: 10)
+        .animation(.spring(duration: 0.3, bounce: 0.2), value: hovered)
+        .onHover { hovered = $0 }
+    }
+}
+
+// MARK: - Minimal charts with their own entrance motion
+
+/// A soft area sparkline that draws itself from left to right.
+struct AreaSpark: View {
+    let values: [Double]
+    var height: CGFloat = 70
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var drawn: CGFloat = 0
+    var body: some View {
+        GeometryReader { proxy in
+            let points = Self.points(values, in: proxy.size)
+            ZStack {
+                Self.area(points, height: proxy.size.height)
+                    .fill(LinearGradient(colors: [CompanionStyle.accent.opacity(0.32), CompanionStyle.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .mask(alignment: .leading) { Rectangle().frame(width: proxy.size.width * (preview ? 1 : drawn)) }
+                Self.line(points).trim(from: 0, to: preview ? 1 : drawn)
+                    .stroke(values.allSatisfy({ $0 == 0 }) ? Color.white.opacity(0.18) : CompanionStyle.accent, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+            }
+        }
+        .frame(height: height)
+        .onAppear {
+            if preview || reduceMotion { drawn = 1 } else { withAnimation(.easeOut(duration: 1.1).delay(0.2)) { drawn = 1 } }
+        }
+        .accessibilityHidden(true)
+    }
+    static func points(_ values: [Double], in size: CGSize) -> [CGPoint] {
+        let data = values.count > 1 ? values : [0, values.first ?? 0]
+        let top = max(data.max() ?? 1, 1)
+        return data.enumerated().map { index, value in
+            CGPoint(x: size.width * CGFloat(index) / CGFloat(data.count - 1), y: size.height - 4 - (size.height - 10) * CGFloat(value / top))
+        }
+    }
+    static func line(_ points: [CGPoint]) -> Path {
+        Path { path in
+            guard let first = points.first else { return }
+            path.move(to: first)
+            for (previous, point) in zip(points, points.dropFirst()) {
+                let mid = (previous.x + point.x) / 2
+                path.addCurve(to: point, control1: CGPoint(x: mid, y: previous.y), control2: CGPoint(x: mid, y: point.y))
+            }
+        }
+    }
+    static func area(_ points: [CGPoint], height: CGFloat) -> Path {
+        var path = line(points)
+        if let last = points.last, let first = points.first {
+            path.addLine(to: CGPoint(x: last.x, y: height)); path.addLine(to: CGPoint(x: first.x, y: height)); path.closeSubpath()
+        }
+        return path
+    }
+}
+
+/// Lollipops (one per agent) under a dashed "max" line; the highlighted one is in the accent.
+struct Lollipops: View {
+    let values: [Double]
+    let labels: [String]
+    var highlight: Int? = nil
+    var height: CGFloat = 76
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var grown = false
+    var body: some View {
+        let top = max(values.max() ?? 1, 1)
+        VStack(spacing: 4) {
+            ZStack(alignment: .topLeading) {
+                Path { path in path.move(to: .zero); path.addLine(to: CGPoint(x: 1000, y: 0)) }
+                    .stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                    .frame(height: 1).clipped()
+                Text(verbatim: "Máx \(Int(top))").font(.system(size: 10, weight: .medium)).foregroundStyle(.black.opacity(0.8))
+                    .padding(.horizontal, 5).frame(height: 16).background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 4)).offset(y: -8)
+                HStack(alignment: .bottom) {
+                    ForEach(values.indices, id: \.self) { index in
+                        let on = index == highlight
+                        let fraction = max(values[index] / top, 0.12)
+                        VStack(spacing: 0) {
+                            Circle().fill(on ? CompanionStyle.accent : Color.white.opacity(0.85)).frame(width: on ? 11 : 8, height: on ? 11 : 8)
+                                .shadow(color: on ? CompanionStyle.accent.opacity(0.7) : .clear, radius: 6)
+                            Rectangle().fill(on ? CompanionStyle.accent : Color.white.opacity(0.55)).frame(width: 1.6)
+                        }
+                        .frame(height: (height - 6) * (grown || preview ? fraction : 0.05), alignment: .top)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .animation(reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.25).delay(0.15 + Double(index) * 0.05), value: grown)
+                    }
+                }
+            }.frame(height: height)
+            HStack { ForEach(labels.indices, id: \.self) { Text(labels[$0].prefix(1)).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity) } }
+        }
+        .onAppear { if preview || reduceMotion { grown = true } else { grown = true } }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Today's events as dots on a dotted 8h–22h line, with "now" marked.
+struct DayDots: View {
+    let events: [Date]
+    var height: CGFloat = 60
+    var body: some View {
+        GeometryReader { proxy in
+            let w = proxy.size.width, mid = proxy.size.height / 2
+            let x: (Date) -> CGFloat = { date in
+                let hour = Double(Calendar.current.component(.hour, from: date)) + Double(Calendar.current.component(.minute, from: date)) / 60
+                return w * CGFloat(min(max((hour - 8) / 14, 0), 1))
+            }
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<15, id: \.self) { column in
+                    ForEach(0..<3, id: \.self) { row in
+                        Circle().fill(Color.white.opacity(0.12)).frame(width: 2.5, height: 2.5)
+                            .position(x: w * CGFloat(column) / 14, y: mid + CGFloat(row - 1) * 14)
+                    }
+                }
+                Capsule().fill(Color.white.opacity(0.5)).frame(width: 1.5, height: proxy.size.height * 0.8).position(x: x(.now), y: mid)
+                ForEach(events, id: \.self) { date in
+                    Circle().fill(date < .now ? Color.white.opacity(0.4) : CompanionStyle.accent).frame(width: 9, height: 9)
+                        .shadow(color: CompanionStyle.accent.opacity(date < .now ? 0 : 0.6), radius: 5)
+                        .position(x: x(date), y: mid)
+                }
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Segmented progress ("Passos 3/4"): filled segments in the accent, the current one partial.
+struct SegmentedProgress: View {
+    let total: Int
+    let done: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var filled = false
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<max(total, 1), id: \.self) { index in
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.07))
+                    .overlay(alignment: .leading) {
+                        GeometryReader { proxy in
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(LinearGradient(colors: [CompanionStyle.accent.opacity(0.75), CompanionStyle.accent], startPoint: .leading, endPoint: .trailing))
+                                .frame(width: proxy.size.width * (filled || preview ? (index < done ? 1 : index == done && done > 0 && done < total ? 0.6 : 0) : 0))
+                                .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.1).delay(0.2 + Double(index) * 0.08), value: filled)
+                        }
+                    }
+                    .frame(height: 30)
+            }
+        }
+        .onAppear { filled = true }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(done) / \(total)")
+    }
+}

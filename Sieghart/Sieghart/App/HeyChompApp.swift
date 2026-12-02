@@ -71,8 +71,9 @@ struct HeyChompApp: App {
                 .environmentObject(aiUsage)
                 .environmentObject(notch.audio)
         }
-        .defaultSize(width: 1000, height: 680)
-        .windowToolbarStyle(.unifiedCompact)
+        .defaultSize(width: 1240, height: 800)
+        // Black floor edge to edge: no title bar, the traffic lights float over the sidebar.
+        .windowStyle(.hiddenTitleBar)
         .commands {
             // Settings live inside the main window (Ferramentas > Ajustes); ⌘, opens that page.
             CommandGroup(replacing: .appSettings) {

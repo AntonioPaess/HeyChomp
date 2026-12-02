@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 
 private enum UsagePeriod: String, CaseIterable { case today = "Today", week = "This week", month = "This month"
     var start: Date {
@@ -347,5 +348,179 @@ struct AntigravityAllowanceView: View {
             } else { Text("Reset time unavailable").font(.caption2) }
             if window.durationKnown != true { Text("Window duration not supplied by local server").font(.caption2).foregroundStyle(.secondary) }
         }
+    }
+}
+
+// MARK: - Uso de IA (01/12, reference "Pinea": numbers, Species Mix ring, Holiday Orders bars)
+
+/// Uso de IA as a dashboard: three numbers, a ring by provider, daily bars with today's
+/// balloon and the two Codex limits as arcs. Empty data keeps the same structure with "—".
+/// The full detail (models, projects, prices, connections) opens from "↗".
+struct AIUsageOverview: View {
+    let en: Bool
+    var onOpenRoom: (() -> Void)?
+    @EnvironmentObject private var codex: CodexUsageViewModel
+    @EnvironmentObject private var usage: AIUsageViewModel
+    @Environment(\.islandPreview) private var preview
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var days = 7
+    @State private var details = false
+    @State private var grown = false
+    private var since: Date { Calendar.current.date(byAdding: .day, value: -(days - 1), to: Calendar.current.startOfDay(for: .now)) ?? .now }
+    private var points: [AIUsagePoint] { usage.analytics.points.filter { $0.date >= since } }
+    private var total: Int64 { points.reduce(0) { $0 + $1.total } }
+    private var byProvider: [(AIProvider, Int64)] {
+        AIProvider.allCases.map { provider in (provider, points.filter { $0.provider == provider }.reduce(0) { $0 + $1.total }) }
+    }
+    private var byDay: [(Date, Int64)] {
+        let calendar = Calendar.current
+        return (0..<days).map { offset in
+            let day = calendar.date(byAdding: .day, value: offset, to: since) ?? since
+            return (day, points.filter { calendar.isDate($0.date, inSameDayAs: day) }.reduce(0) { $0 + $1.total })
+        }
+    }
+    private var costUSD: Double? {
+        let estimates = AIProvider.allCases.map { provider in usage.estimate(points.filter { $0.provider == provider }, provider: provider) }
+        guard estimates.contains(where: \.hasValue) else { return nil }
+        return estimates.reduce(0) { $0 + NSDecimalNumber(decimal: $1.usd).doubleValue }
+    }
+    private var sessions: Int { usage.analytics.work.filter { $0.startedAt >= since }.count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(en ? "AI usage" : "Uso de IA").font(.system(size: 44, weight: .thin))
+                    Text("Codex, Claude Code e Antigravity").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+                }
+                Spacer()
+                Menu {
+                    ForEach([1, 7, 30], id: \.self) { value in Button(label(value)) { withAnimation(.smooth) { days = value } } }
+                } label: {
+                    HStack(spacing: 6) { Text(label(days)); Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)) }
+                        .font(.system(size: 13)).foregroundStyle(CompanionStyle.ink)
+                        .padding(.horizontal, 14).frame(height: 34).glassPanel(radius: 17)
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                GlassIconButton(symbol: "arrow.up.right", label: en ? "Models, projects, prices and connections" : "Modelos, projetos, preços e conexões") { details = true }
+            }.cascade(0)
+            HStack(spacing: 14) {
+                KPITile(label: "Tokens", symbol: "number", value: total > 0 ? Double(total) / 1_000 : nil, decimals: 0, unit: "k",
+                        chip: total > 0 ? (en ? "Rising" : "Subindo") : nil) {
+                    AreaSpark(values: byDay.map { Double($0.1) }, height: 56)
+                }.cascade(1)
+                KPITile(label: en ? "Estimated cost" : "Custo estimado", symbol: "dollarsign", value: costUSD, decimals: 2, unit: "US$") {
+                    AreaSpark(values: byDay.map { Double($0.1) }, height: 56)
+                }.cascade(2)
+                KPITile(label: en ? "Sessions" : "Sessões", symbol: "terminal", value: sessions > 0 ? Double(sessions) : nil) {
+                    AreaSpark(values: byDay.map { day in Double(usage.analytics.work.filter { Calendar.current.isDate($0.startedAt, inSameDayAs: day.0) }.count) }, height: 56)
+                }.cascade(3)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 14) { providerRing.frame(width: 400); dailyBars }
+                VStack(spacing: 14) { providerRing; dailyBars }
+            }
+            limits.cascade(6)
+        }
+        .foregroundStyle(CompanionStyle.ink)
+        .onAppear { if preview || reduceMotion { grown = true } else { withAnimation(.spring(duration: 0.8, bounce: 0.15).delay(0.2)) { grown = true } } }
+        .sheet(isPresented: $details) {
+            VStack(spacing: 12) {
+                HStack { Spacer(); Button(en ? "Done" : "Concluído") { details = false }.buttonStyle(CompanionButtonStyle()) }
+                ScrollView { AIUsageView(showsHeader: false, onOpenRoom: onOpenRoom) }
+            }.padding(20).frame(width: 820, height: 640).background(Color.black)
+        }
+    }
+
+    private func label(_ value: Int) -> String { value == 1 ? (en ? "Today" : "Hoje") : en ? "\(value) days" : "\(value) dias" }
+
+    private var providerRing: some View {
+        let share = byProvider
+        let sum = max(share.reduce(0) { $0 + $1.1 }, 1)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(en ? "By provider" : "Por provedor").font(.system(size: 20, weight: .light))
+            Text(en ? "Tokens in the period" : "Tokens no período").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            HStack(spacing: 22) {
+                ZStack {
+                    ForEach(Array(share.enumerated()), id: \.offset) { index, item in
+                        let radius = 70 - CGFloat(index) * 16
+                        Circle().stroke(Color.white.opacity(0.06), lineWidth: 10).frame(width: radius * 2, height: radius * 2)
+                        Circle().trim(from: 0, to: grown ? CGFloat(Double(item.1) / Double(sum)) : 0)
+                            .stroke(index == 0 ? CompanionStyle.accent : Color.white.opacity(index == 1 ? 0.75 : 0.45), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .frame(width: radius * 2, height: radius * 2)
+                            .shadow(color: index == 0 ? CompanionStyle.accent.opacity(0.5) : .clear, radius: 6)
+                            .animation(reduceMotion ? nil : .spring(duration: 1.0, bounce: 0.1).delay(0.2 + Double(index) * 0.12), value: grown)
+                    }
+                    VStack(spacing: 0) {
+                        Text(total > 0 ? compact(total) : "—").font(.system(size: 22, weight: .light)).monospacedDigit()
+                        Text("TOKENS").font(.system(size: 9, weight: .medium)).tracking(1.4).foregroundStyle(CompanionStyle.muted)
+                    }
+                }.frame(width: 150, height: 150)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(share.enumerated()), id: \.offset) { index, item in
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 6) {
+                                Circle().fill(index == 0 ? CompanionStyle.accent : Color.white.opacity(index == 1 ? 0.75 : 0.45)).frame(width: 7, height: 7)
+                                Text(item.0.title).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                            }
+                            if total > 0 { CountingNumber(value: Double(item.1) * 100 / Double(sum), size: 26, unit: "%") }
+                            else { Text("—").font(.system(size: 26, weight: .thin)).foregroundStyle(CompanionStyle.muted) }
+                        }
+                    }
+                }
+            }.padding(.top, 10)
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassPanel(radius: 24).cascade(4)
+    }
+
+    private var dailyBars: some View {
+        let data = byDay
+        let today = data.last
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(en ? "Usage by day" : "Uso por dia").font(.system(size: 20, weight: .light))
+            Text(en ? "Tokens per day" : "Tokens por dia").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            Chart(Array(data.enumerated()), id: \.offset) { index, item in
+                BarMark(x: .value("Dia", item.0, unit: .day), y: .value("Tokens", grown ? max(Double(item.1), total > 0 ? 0 : 1) : 0), width: .fixed(days > 7 ? 6 : 12))
+                    .clipShape(Capsule())
+                    .foregroundStyle(index == data.count - 1 ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(Color.white.opacity(total > 0 ? 0.45 : 0.12)))
+                    .annotation(position: .top, spacing: 6) {
+                        if index == data.count - 1, let today, total > 0, grown {
+                            Text("\(en ? "Today" : "Hoje") · \(compact(today.1))").font(.system(size: 11, weight: .medium)).foregroundStyle(.black.opacity(0.85))
+                                .padding(.horizontal, 8).frame(height: 22).background(Color.white.opacity(0.9), in: Capsule())
+                        }
+                    }
+            }
+            .chartYScale(domain: 0...Double(max(data.map(\.1).max() ?? 1, 1)) * 1.25)
+            .chartYAxis(.hidden)
+            .chartXAxis { AxisMarks(values: .stride(by: .day, count: days > 7 ? 5 : 1)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)).foregroundStyle(CompanionStyle.muted) } }
+            .frame(height: 170).padding(.top, 8)
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassPanel(radius: 24).cascade(5)
+    }
+
+    private var limits: some View {
+        let primary = codex.bucket?.primary, secondary = codex.bucket?.secondary
+        let reset = (primary?.resetsAt ?? secondary?.resetsAt).map { Date(timeIntervalSince1970: $0).formatted(.dateTime.hour().minute()) }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(en ? "Limits" : "Limites").font(.system(size: 20, weight: .light))
+                Text("Codex").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                Spacer()
+                if let reset { DashChip(text: en ? "resets \(reset)" : "renova \(reset)") }
+            }
+            HStack {
+                Spacer()
+                ArcGauge(fraction: primary?.usedPercent.map { $0 / 100 }, caption: en ? "5-HOUR WINDOW" : "JANELA DE 5 H", size: 140)
+                Spacer()
+                ArcGauge(fraction: secondary?.usedPercent.map { $0 / 100 }, caption: en ? "WEEKLY" : "SEMANAL", size: 140)
+                Spacer()
+            }
+        }
+        .padding(18).glassPanel(radius: 24)
+    }
+
+    private func compact(_ value: Int64) -> String {
+        value >= 1_000_000 ? String(format: "%.1fM", Double(value) / 1_000_000) : value >= 1_000 ? "\(value / 1_000)k" : "\(value)"
     }
 }
