@@ -239,7 +239,7 @@ struct ContentView: View {
                 CompanionWorkspaceHome(room: notch.agentRoom, chat: notch.agentRoom.localChat, coordinator: notch.spatialAssistant,
                     language: activation.voiceLanguage, animates: preferences.characterMotion && !preferences.usesReducedMotion,
                     openChat: { viewModel.section = .agentRoom }, speak: { activation.toggleListening() }, settings: { viewModel.section = .settings },
-                    openCalendar: { viewModel.section = .calendar })
+                    openCalendar: { viewModel.section = .calendar }, openUsage: { viewModel.section = .aiLimits })
             case .calendar:
 
                 CalendarView(model: notch.calendar, events: notch.events).companionCard()
@@ -344,7 +344,7 @@ struct ContentView: View {
             }
         }
         // Places use the full width; a tool reads as one focused column, like a settings pane.
-        .frame(maxWidth: [.overview, .aiLimits].contains(viewModel.section) ? .infinity : AppSection.places.contains(viewModel.section) ? WorkspaceMetrics.contentWidth : WorkspaceMetrics.toolWidth, alignment: .leading)
+        .frame(maxWidth: [.overview, .aiLimits].contains(viewModel.section) ? .infinity : WorkspaceMetrics.contentWidth, alignment: .leading)
         .modifier(WorkspacePageArrival())
         .padding(WorkspaceMetrics.pageInset)
         .frame(maxWidth: .infinity, alignment: .top)
@@ -908,32 +908,26 @@ private struct ToolPageHeading: View {
     let owner: LocalChatPersona
     let en: Bool
     let animates: Bool
-    /// The iPhone app's agent header: the owner's face in a disc of their colour,
-    /// a wash of that colour across the card, the title and who looks after it.
+    /// A page title in the dashboard's language: large and thin, a grey line under it and,
+    /// on the right, a glass chip with the owner's face (their colour only in the ring).
     var body: some View {
-        let tint = CompanionStyle.wash(owner)
-        HStack(spacing: 12) {
-            AgentDisc(persona: owner, size: 44)
+        HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 19, weight: .bold))
-                Text(subtitle).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                Text(title).font(.system(size: 44, weight: .thin)).foregroundStyle(CompanionStyle.ink).lineLimit(1).minimumScaleFactor(0.7)
+                Text(subtitle).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
             }
             Spacer(minLength: 8)
-                HStack(spacing: 6) {
-                    Circle().fill(tint).frame(width: 7, height: 7)
-                    Text(en ? "With \(owner.title)" : "Com \(owner.title == "Rita" || owner.title == "Ada" || owner.title == "Elinor" ? "a" : "o") \(owner.title)")
-                        .font(WorkspaceTypography.caption.weight(.semibold))
-                }
-                .padding(.horizontal, 9).frame(height: 22)
-                .background(tint.opacity(0.14), in: Capsule())
+            HStack(spacing: 8) {
+                AgentRingAvatar(persona: owner, size: 28)
+                Text(en ? "With \(owner.title)" : "Com \(owner.title == "Rita" || owner.title == "Ada" || owner.title == "Elinor" ? "a" : "o") \(owner.title)")
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.ink)
+            }
+            .padding(.leading, 4).padding(.trailing, 14).frame(height: 36)
+            .glassPanel(radius: 18)
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.03)], startPoint: .leading, endPoint: .trailing))
-                .background(HeyCardSurface(radius: 20, liveGlass: true))
-        }
+        .padding(.bottom, 4)
+        .cascade(0)
     }
 }
 
@@ -956,9 +950,10 @@ private struct SettingsSectionBar: View {
                     let on = selection == id
                     Button { selection = id } label: {
                         Label(title, systemImage: symbol).font(.system(size: 12, weight: on ? .semibold : .regular))
-                            .foregroundStyle(on ? CompanionStyle.accentOnFill : CompanionStyle.ink)
+                            .foregroundStyle(on ? CompanionStyle.ink : CompanionStyle.ink.opacity(0.7))
                             .padding(.horizontal, 12).frame(height: 30)
-                            .background(on ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(0.06)), in: Capsule())
+                            .background(on ? Color.white.opacity(0.16) : Color.white.opacity(0.05), in: Capsule())
+                            .overlay { Capsule().strokeBorder(Color.white.opacity(on ? 0.18 : 0.06), lineWidth: 1) }
                             .contentShape(Capsule())
                     }.buttonStyle(.plain).focusEffectDisabled()
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)

@@ -408,21 +408,21 @@ struct AIUsageOverview: View {
             }.cascade(0)
             HStack(spacing: 14) {
                 KPITile(label: "Tokens", symbol: "number", value: total > 0 ? Double(total) / 1_000 : nil, decimals: 0, unit: "k",
-                        chip: total > 0 ? (en ? "Rising" : "Subindo") : nil, loading: loading) {
-                    AreaSpark(values: byDay.map { Double($0.1) }, height: 56)
+                        chip: total > 0 ? (en ? "Rising" : "Subindo") : nil, loading: loading, emptyText: en ? "No use yet" : "Sem uso ainda", minHeight: 150) {
+                    AreaSpark(values: byDay.map { Double($0.1) }, height: 40)
                 }.cascade(1)
-                KPITile(label: en ? "Estimated cost" : "Custo estimado", symbol: "dollarsign", value: costUSD, decimals: 2, unit: "US$", loading: loading) {
-                    AreaSpark(values: byDay.map { Double($0.1) }, height: 56)
+                KPITile(label: en ? "Estimated cost" : "Custo estimado", symbol: "dollarsign", value: costUSD, decimals: 2, unit: "US$", loading: loading, emptyText: en ? "No estimate yet" : "Sem estimativa", minHeight: 150) {
+                    AreaSpark(values: byDay.map { Double($0.1) }, height: 40)
                 }.cascade(2)
-                KPITile(label: en ? "Sessions" : "Sessões", symbol: "terminal", value: sessions > 0 ? Double(sessions) : nil, loading: loading) {
-                    AreaSpark(values: byDay.map { day in Double(usage.analytics.work.filter { Calendar.current.isDate($0.startedAt, inSameDayAs: day.0) }.count) }, height: 56)
+                KPITile(label: en ? "Sessions" : "Sessões", symbol: "terminal", value: sessions > 0 ? Double(sessions) : nil, loading: loading, emptyText: en ? "No sessions" : "Sem sessões", minHeight: 150) {
+                    AreaSpark(values: byDay.map { day in Double(usage.analytics.work.filter { Calendar.current.isDate($0.startedAt, inSameDayAs: day.0) }.count) }, height: 40)
                 }.cascade(3)
             }
+            // Everything fits the default window: ring, daily bars and the two limits side by side.
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 14) { providerRing.frame(width: 400); dailyBars }
-                VStack(spacing: 14) { providerRing; dailyBars }
+                HStack(alignment: .top, spacing: 14) { providerRing.frame(width: 340); dailyBars; limits.frame(width: 210).cascade(6) }
+                VStack(spacing: 14) { HStack(alignment: .top, spacing: 14) { providerRing; limits.frame(width: 210).cascade(6) }; dailyBars }
             }
-            limits.cascade(6)
         }
         .foregroundStyle(CompanionStyle.ink)
         .onAppear { if preview || reduceMotion { grown = true } else { withAnimation(.spring(duration: 0.8, bounce: 0.15).delay(0.2)) { grown = true } } }
@@ -445,7 +445,7 @@ struct AIUsageOverview: View {
             HStack(spacing: 22) {
                 ZStack {
                     ForEach(Array(share.enumerated()), id: \.offset) { index, item in
-                        let radius = 70 - CGFloat(index) * 16
+                        let radius = 62 - CGFloat(index) * 15
                         Circle().stroke(Color.white.opacity(0.06), lineWidth: 10).frame(width: radius * 2, height: radius * 2)
                         Circle().trim(from: 0, to: grown ? CGFloat(Double(item.1) / Double(sum)) : 0)
                             .stroke(index == 0 ? CompanionStyle.accent : Color.white.opacity(index == 1 ? 0.75 : 0.45), style: StrokeStyle(lineWidth: 10, lineCap: .round))
@@ -455,10 +455,11 @@ struct AIUsageOverview: View {
                             .animation(reduceMotion ? nil : .spring(duration: 1.0, bounce: 0.1).delay(0.2 + Double(index) * 0.12), value: grown)
                     }
                     VStack(spacing: 0) {
-                        Text(total > 0 ? compact(total) : "—").font(.system(size: 22, weight: .light)).monospacedDigit()
+                        Text(total > 0 ? compact(total) : (en ? "no use" : "sem uso")).font(.system(size: total > 0 ? 20 : 12, weight: .light)).monospacedDigit()
+                            .foregroundStyle(total > 0 ? CompanionStyle.ink : CompanionStyle.muted)
                         Text("TOKENS").font(.system(size: 9, weight: .medium)).tracking(1.4).foregroundStyle(CompanionStyle.muted)
                     }
-                }.frame(width: 150, height: 150)
+                }.frame(width: 132, height: 132)
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(share.enumerated()), id: \.offset) { index, item in
                         VStack(alignment: .leading, spacing: 0) {
@@ -466,8 +467,8 @@ struct AIUsageOverview: View {
                                 Circle().fill(index == 0 ? CompanionStyle.accent : Color.white.opacity(index == 1 ? 0.75 : 0.45)).frame(width: 7, height: 7)
                                 Text(item.0.title).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                             }
-                            if total > 0 { CountingNumber(value: Double(item.1) * 100 / Double(sum), size: 26, unit: "%") }
-                            else { Text("—").font(.system(size: 26, weight: .thin)).foregroundStyle(CompanionStyle.muted) }
+                            if total > 0 { CountingNumber(value: Double(item.1) * 100 / Double(sum), size: 24, unit: "%") }
+                            else { Text("0%").font(.system(size: 24, weight: .thin)).foregroundStyle(CompanionStyle.muted.opacity(0.6)) }
                         }
                     }
                 }
@@ -496,7 +497,13 @@ struct AIUsageOverview: View {
             .chartYScale(domain: 0...Double(max(data.map(\.1).max() ?? 1, 1)) * 1.25)
             .chartYAxis(.hidden)
             .chartXAxis { AxisMarks(values: .stride(by: .day, count: days > 7 ? 5 : 1)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)).foregroundStyle(CompanionStyle.muted) } }
-            .frame(height: 170).padding(.top, 8)
+            .frame(height: 150).padding(.top, 8)
+            .overlay {
+                if total == 0 && !loading {
+                    Text(en ? "No AI use in this period" : "Nenhum uso de IA neste período").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                        .padding(.horizontal, 12).frame(height: 28).glassPanel(radius: 14)
+                }
+            }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassPanel(radius: 24).cascade(5)
     }
@@ -504,20 +511,18 @@ struct AIUsageOverview: View {
     private var limits: some View {
         let primary = codex.bucket?.primary, secondary = codex.bucket?.secondary
         let reset = (primary?.resetsAt ?? secondary?.resetsAt).map { Date(timeIntervalSince1970: $0).formatted(.dateTime.hour().minute()) }
-        return VStack(alignment: .leading, spacing: 8) {
+        let empty = en ? "Connect Codex" : "Conecte o Codex"
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(en ? "Limits" : "Limites").font(.system(size: 20, weight: .light))
-                Text("Codex").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 Spacer()
                 if let reset { DashChip(text: en ? "resets \(reset)" : "renova \(reset)") }
             }
-            HStack {
-                Spacer()
-                ArcGauge(fraction: primary?.usedPercent.map { $0 / 100 }, caption: en ? "5-HOUR WINDOW" : "JANELA DE 5 H", size: 140)
-                Spacer()
-                ArcGauge(fraction: secondary?.usedPercent.map { $0 / 100 }, caption: en ? "WEEKLY" : "SEMANAL", size: 140)
-                Spacer()
-            }
+            Text("Codex").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            VStack(spacing: 4) {
+                ArcGauge(fraction: primary?.usedPercent.map { $0 / 100 }, caption: en ? "5 HOURS" : "5 HORAS", size: 104, emptyText: empty)
+                ArcGauge(fraction: secondary?.usedPercent.map { $0 / 100 }, caption: en ? "WEEKLY" : "SEMANAL", size: 104, emptyText: empty)
+            }.frame(maxWidth: .infinity).padding(.top, 8)
         }
         .padding(18).glassPanel(radius: 24)
     }

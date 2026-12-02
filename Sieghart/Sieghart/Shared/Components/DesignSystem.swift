@@ -109,7 +109,7 @@ struct WorkspacePageHeading: View {
     let subtitle: String
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 28, weight: .light)).tracking(-0.4)
+            Text(title).font(.system(size: 44, weight: .thin))
                 .foregroundStyle(CompanionStyle.ink)
             Text(subtitle).font(WorkspaceTypography.body).foregroundStyle(CompanionStyle.muted)
                 .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
@@ -308,8 +308,20 @@ extension View {
     /// two little hands gripping the border, a few motion ticks in their colour.
     /// One component for the app, the menu bar widget and the island (a HeyChomp signature).
     func perched(_ persona: LocalChatPersona, animates: Bool = false, size: CGFloat = 48, enabled: Bool = true) -> some View {
-        overlay(alignment: .topTrailing) {
-            if enabled {
+        modifier(PerchedOverlay(persona: persona, animates: animates, size: size, enabled: enabled))
+    }
+}
+
+/// In the main window (dashboard look) cards stay quiet; the peeks live in the island and menu.
+private struct PerchedOverlay: ViewModifier {
+    let persona: LocalChatPersona
+    let animates: Bool
+    let size: CGFloat
+    let enabled: Bool
+    @Environment(\.workspaceGlass) private var workspace
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topTrailing) {
+            if enabled && !workspace {
                 PeekingCharacter(persona: persona, animates: animates, size: size)
                     // The peek's bottom (the hands' line) sits on the card's top edge.
                     .offset(x: -16, y: -PeekingCharacter.edge(size))
@@ -406,7 +418,7 @@ struct ToolGroup<Content: View>: View {
             VStack(alignment: .leading, spacing: 10) { content }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(HeyCardSurface(radius: 14))
+                .background(HeyCardSurface(radius: 20))
         }
     }
 }
@@ -456,7 +468,7 @@ struct HeyCardSurface: View {
             shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
                                               startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
         }
-        .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
+        .shadow(color: .black.opacity(0.3), radius: 10, y: 5)
     }
 }
 
@@ -681,9 +693,11 @@ struct GlassIconButton: View {
 struct PressScale: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .animation(.spring(duration: 0.22, bounce: 0.35), value: configuration.isPressed)
+        // Squash while pressed, stretch back past rest and settle (squash & stretch, follow-through).
+        configuration.label
+            .scaleEffect(x: configuration.isPressed && !reduceMotion ? 1.03 : 1, y: configuration.isPressed && !reduceMotion ? 0.92 : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .animation(configuration.isPressed ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.5), value: configuration.isPressed)
     }
 }
 
@@ -693,6 +707,7 @@ struct ArcGauge: View {
     let fraction: Double?
     let caption: String
     var size: CGFloat = 150
+    var emptyText = "Sem leitura"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandPreview) private var preview
     @State private var drawn: Double = 0
@@ -712,7 +727,7 @@ struct ArcGauge: View {
                 .shadow(color: CompanionStyle.accent.opacity(0.45), radius: 8)
             VStack(spacing: 2) {
                 if let fraction { CountingNumber(value: fraction * 100, size: size * 0.26, unit: "%") }
-                else { Text("—").font(.system(size: size * 0.26, weight: .thin)).foregroundStyle(CompanionStyle.muted) }
+                else { Text(emptyText).font(.system(size: max(12, size * 0.1))).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center) }
                 Text(caption).font(.system(size: 10, weight: .medium)).tracking(1.4).foregroundStyle(CompanionStyle.muted)
             }.offset(y: size * 0.06)
         }
@@ -740,6 +755,9 @@ struct KPITile<Chart: View>: View {
     var chipOn = true
     /// While the first reading is on its way: the tile's own shape in grey (no "Loading…").
     var loading = false
+    /// Shown instead of a lone dash when there is nothing to count yet.
+    var emptyText = "Nada ainda"
+    var minHeight: CGFloat = 200
     @ViewBuilder var chart: Chart
     @State private var hovered = false
     var body: some View {
@@ -757,7 +775,7 @@ struct KPITile<Chart: View>: View {
             HStack(alignment: .center) {
                 if let text { Text(text).font(.system(size: 44, weight: .thin)).monospacedDigit().foregroundStyle(CompanionStyle.ink) }
                 else if let value { CountingNumber(value: value, decimals: decimals, size: 44, unit: unit) }
-                else { Text("—").font(.system(size: 44, weight: .thin)).foregroundStyle(CompanionStyle.muted) }
+                else { Text(emptyText).font(.system(size: 20, weight: .light)).foregroundStyle(CompanionStyle.muted).frame(height: 52, alignment: .center) }
                 Spacer(minLength: 6)
                 if let chip { DashChip(text: chip, on: chipOn) }
             }
@@ -766,7 +784,7 @@ struct KPITile<Chart: View>: View {
             }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 200, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
         .animation(.smooth(duration: 0.35), value: loading)
         .glassPanel(radius: 20)
         .scaleEffect(hovered ? 1.012 : 1)
@@ -782,6 +800,8 @@ struct KPITile<Chart: View>: View {
 struct AreaSpark: View {
     let values: [Double]
     var height: CGFloat = 70
+    /// The curve is quiet (white); only "now" (the last point) is in the accent.
+    var highlightsLast = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandPreview) private var preview
     @State private var drawn: CGFloat = 0
@@ -790,10 +810,16 @@ struct AreaSpark: View {
             let points = Self.points(values, in: proxy.size)
             ZStack {
                 Self.area(points, height: proxy.size.height)
-                    .fill(LinearGradient(colors: [CompanionStyle.accent.opacity(0.32), CompanionStyle.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [Color.white.opacity(0.14), Color.white.opacity(0)], startPoint: .top, endPoint: .bottom))
                     .mask(alignment: .leading) { Rectangle().frame(width: proxy.size.width * (preview ? 1 : drawn)) }
                 Self.line(points).trim(from: 0, to: preview ? 1 : drawn)
-                    .stroke(values.allSatisfy({ $0 == 0 }) ? Color.white.opacity(0.18) : CompanionStyle.accent, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                    .stroke(Color.white.opacity(values.allSatisfy({ $0 == 0 }) ? 0.18 : 0.7), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                if highlightsLast, let last = points.last, values.contains(where: { $0 > 0 }) {
+                    Circle().fill(CompanionStyle.accent).frame(width: 9, height: 9)
+                        .overlay { Circle().stroke(Color.black, lineWidth: 2) }
+                        .shadow(color: CompanionStyle.accent.opacity(0.7), radius: 6)
+                        .position(last).opacity(preview || drawn >= 1 ? 1 : 0)
+                }
             }
         }
         .frame(height: height)
@@ -831,7 +857,8 @@ struct AreaSpark: View {
 /// Lollipops (one per agent) under a dashed "max" line; the highlighted one is in the accent.
 struct Lollipops: View {
     let values: [Double]
-    let labels: [String]
+    /// One small face per lollipop (their colour only in the ring).
+    let faces: [LocalChatPersona]
     var highlight: Int? = nil
     var height: CGFloat = 76
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -861,7 +888,7 @@ struct Lollipops: View {
                     }
                 }
             }.frame(height: height)
-            HStack { ForEach(labels.indices, id: \.self) { Text(labels[$0].prefix(1)).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity) } }
+            HStack { ForEach(faces.indices, id: \.self) { AgentRingAvatar(persona: faces[$0], size: 18).frame(maxWidth: .infinity).help(faces[$0].title) } }
         }
         .onAppear { if preview || reduceMotion { grown = true } else { grown = true } }
         .accessibilityHidden(true)
