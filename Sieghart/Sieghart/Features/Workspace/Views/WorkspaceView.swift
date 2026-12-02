@@ -180,18 +180,18 @@ struct ContentView: View {
             Label {
                 Text(item.title(english: en))
             } icon: {
-                // Each tool's icon carries its owner's colour; the selected row is filled mint.
-                Image(systemName: item.symbol).foregroundStyle(selected ? CompanionStyle.accentOnFill : item.owner.map { CompanionStyle.agent($0) } ?? CompanionStyle.accent)
+                // Gelo: monochrome icons; the selected row is a quiet pill.
+                Image(systemName: item.symbol).foregroundStyle(selected ? CompanionStyle.ink : CompanionStyle.muted)
             }
             .font(.system(size: 13, weight: selected ? .semibold : .regular))
-            .foregroundStyle(selected ? CompanionStyle.accentOnFill : Color(nsColor: .labelColor))
+            .foregroundStyle(Color(nsColor: .labelColor))
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .listRowBackground(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(selected ? CompanionStyle.accent : Color.clear)
+                .fill(selected ? CompanionStyle.edge.opacity(0.10) : Color.clear)
                 .padding(.horizontal, 8)
         )
         .accessibilityLabel(item.title(english: en))
@@ -388,13 +388,13 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(person.title).font(.system(size: 12, weight: .semibold))
                     Text(CompanionTeamCopy.short(person, en: en)).font(.system(size: 10))
-                        .foregroundStyle(selected ? CompanionStyle.accentOnFill.opacity(0.75) : Color(nsColor: .secondaryLabelColor)).lineLimit(1)
+                        .foregroundStyle(Color(nsColor: .secondaryLabelColor)).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(selected ? CompanionStyle.accentOnFill : Color(nsColor: .labelColor))
+            .foregroundStyle(Color(nsColor: .labelColor))
             .padding(.horizontal, 6).padding(.vertical, 4)
-            .background(selected ? CompanionStyle.accent : CompanionStyle.agent(person).opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(selected ? CompanionStyle.edge.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -407,17 +407,17 @@ struct ContentView: View {
     private func sidebarButton(_ title: String, section: AppSection, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 9) {
-                // Each tool's icon carries its owner's colour; the selected row is filled mint.
+                // Gelo: monochrome icons; the selected row is a quiet pill.
                 Image(systemName: symbol).font(.system(size: 12, weight: .medium)).frame(width: 18)
-                    .foregroundStyle(selected ? CompanionStyle.accentOnFill : section.owner.map { CompanionStyle.agent($0) } ?? CompanionStyle.accent)
+                    .foregroundStyle(selected ? CompanionStyle.ink : CompanionStyle.muted)
                 Text(title)
                 Spacer()
             }
                 .font(.system(size: 12, weight: selected ? .semibold : .regular))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10).padding(.vertical, 6)
-                .foregroundStyle(selected ? CompanionStyle.accentOnFill : CompanionStyle.ink)
-                .background(selected ? CompanionStyle.accent : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .foregroundStyle(CompanionStyle.ink)
+                .background(selected ? CompanionStyle.edge.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .animation(systemReducedMotion || preferences.usesReducedMotion ? nil : InterfaceMotion.feedback, value: selected)
         }
         .buttonStyle(WorkspaceNavigationStyle())
@@ -461,7 +461,7 @@ struct ContentView: View {
                     .buttonStyle(CompanionButtonStyle(primary: activation.isConversing))
             }
             if activation.isConversing {
-                Label(LocalizedStringKey(activation.conversation.status), systemImage: "mic.fill").font(.caption).foregroundStyle(.green)
+                Label(LocalizedStringKey(activation.conversation.status), systemImage: "mic.fill").font(.caption).foregroundStyle(CompanionStyle.accent)
             } else if !activation.conversation.status.isEmpty {
                 Text(LocalizedStringKey(activation.conversation.status)).font(.caption).foregroundStyle(CompanionStyle.muted)
             }
@@ -666,7 +666,7 @@ private struct AppearanceThumbnail: View {
     }
     private func window(light: Bool) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 4) { ForEach([Color.red, .yellow, .green], id: \.self) { Circle().fill($0).frame(width: 5, height: 5) }; Spacer() }
+            HStack(spacing: 4) { ForEach([0.5, 0.35, 0.2], id: \.self) { Circle().fill(CompanionStyle.edge.opacity($0)).frame(width: 5, height: 5) }; Spacer() }
                 .padding(8).background(light ? Color(white: 0.91) : Color(white: 0.18))
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) { ForEach(0..<3) { _ in Capsule().fill(light ? Color(white: 0.75) : Color(white: 0.38)).frame(height: 3) } }.frame(width: 28)
@@ -903,7 +903,7 @@ private struct ToolPageHeading: View {
     /// The iPhone app's agent header: the owner's face in a disc of their colour,
     /// a wash of that colour across the card, the title and who looks after it.
     var body: some View {
-        let tint = CompanionStyle.agent(owner)
+        let tint = CompanionStyle.wash(owner)
         HStack(spacing: 12) {
             AgentDisc(persona: owner, size: 44)
             VStack(alignment: .leading, spacing: 2) {

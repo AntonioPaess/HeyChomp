@@ -139,7 +139,7 @@ struct CompanionWorkspaceHome: View {
         } label: {
             HStack(alignment: .center, spacing: 12) {
                 // Specialists carry a 3 x 16 pt marker in their own color; Chomp, the default voice, has none.
-                Capsule().fill(person == .sig ? Color.clear : CompanionStyle.agent(person)).frame(width: 3, height: 16)
+                Capsule().fill(person == .sig ? Color.clear : CompanionStyle.wash(person)).frame(width: 3, height: 16)
                     .accessibilityHidden(true)
                 AvatarView(persona: person, size: 28, speaking: isWorking(person), animates: false)
                     .padding(-6)
@@ -184,7 +184,7 @@ struct CompanionWorkspaceHome: View {
     private var greeting: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(subtitle).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted)
-            Text(verbatim: greetingLine).font(.system(size: 28, weight: .bold))
+            Text(verbatim: greetingLine).font(.system(size: 28, weight: .light))
         }
     }
 
@@ -287,7 +287,7 @@ struct CompanionTeamStrip: View {
                     .frame(height: 72).accessibilityHidden(true)
                 Text(person.title).font(WorkspaceTypography.body.weight(.semibold))
                 HStack(spacing: 4) {
-                    if isWorking(person) { Circle().fill(CompanionStyle.agent(person)).frame(width: 6, height: 6) }
+                    if isWorking(person) { Circle().fill(CompanionStyle.wash(person)).frame(width: 6, height: 6) }
                     Text(isWorking(person) ? (en ? "Working…" : "Trabalhando…") : CompanionTeamCopy.short(person, en: en))
                         .font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                 }
@@ -387,7 +387,7 @@ struct CompanionTeamPage: View {
     }
 
     private func card(_ person: LocalChatPersona) -> some View {
-        let isOn = person == selected, tint = CompanionStyle.agent(person), state = status(person)
+        let isOn = person == selected, tint = CompanionStyle.wash(person), state = status(person)
         return Button { if isOn && showsChat { open(person) } else { selected = person } } label: {
             VStack(spacing: 6) {
                 AgentDisc(persona: person, size: 62)
@@ -418,7 +418,7 @@ struct CompanionTeamPage: View {
 
     /// The agent screen: a soft wash of their color, the character, who they are and what they can do.
     private var agentScreen: some View {
-        let tint = CompanionStyle.agent(selected), state = status(selected)
+        let tint = CompanionStyle.wash(selected), state = status(selected)
         return VStack(spacing: 16) {
             VStack(spacing: 10) {
                 ZStack {
@@ -434,7 +434,7 @@ struct CompanionTeamPage: View {
                 .frame(width: 118, height: 118).clipShape(Circle())
                 .overlay(alignment: .topLeading) { if state.on { TypingDot().offset(x: 4, y: 4) } }
                 .animation(moving ? .spring(duration: 0.4, bounce: 0.3) : nil, value: selected)
-                Text(selected.title).font(.system(size: 26, weight: .bold))
+                Text(selected.title).font(.system(size: 26, weight: .light))
                 Text(String(profile.intro.prefix(typed)))
                     .font(.system(size: 14)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center)
                     .frame(maxWidth: 420, minHeight: 40, alignment: .top)
@@ -594,7 +594,7 @@ private struct HomeTodayCard: View {
             Text(event.startDate.formatted(.dateTime.hour().minute().locale(locale)))
                 .font(.system(size: 13, weight: isNext ? .semibold : .regular).monospacedDigit())
                 .foregroundStyle(isNext ? CompanionStyle.ink : CompanionStyle.muted).frame(width: 44, alignment: .leading)
-            Capsule().fill(isNext ? CompanionStyle.agent(.gantt) : CompanionStyle.edge.opacity(0.15)).frame(width: 2.5, height: 16)
+            Capsule().fill(isNext ? CompanionStyle.wash(.gantt) : CompanionStyle.edge.opacity(0.15)).frame(width: 2.5, height: 16)
             Text(verbatim: event.title).font(.system(size: 13, weight: isNext ? .semibold : .regular)).lineLimit(1)
                 .foregroundStyle(isNext ? CompanionStyle.ink : CompanionStyle.muted)
             Spacer(minLength: 8)
@@ -666,7 +666,7 @@ private struct BoardTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label).font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
-            Text(verbatim: value).font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(verbatim: value).font(.system(size: 24, weight: .thin).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
             if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
             Capsule().fill(tint).frame(width: 18, height: 3).padding(.top, 2)
         }.heyCard(padding: 12, radius: 14)
@@ -701,7 +701,7 @@ private struct BoardLink: View {
         Button { go(section) } label: {
             HStack(spacing: 12) {
                 Image(systemName: section.symbol).font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(section.owner.map { CompanionStyle.agent($0) } ?? CompanionStyle.accent)
+                    .foregroundStyle(section.owner.map { CompanionStyle.wash($0) } ?? CompanionStyle.accent)
                     .frame(width: 30, height: 30).background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(section.title(english: en)).font(.system(size: 13, weight: .semibold))
@@ -746,7 +746,7 @@ private struct GanttBoard: View {
     let en: Bool
     let locale: Locale
     let go: (AppSection) -> Void
-    private var tint: Color { CompanionStyle.agent(.gantt) }
+    private var tint: Color { CompanionStyle.wash(.gantt) }
     private var week: [Date] {
         let cal = Calendar.current, start = cal.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
         return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
@@ -829,13 +829,13 @@ private struct AdaBoard: View {
     var body: some View {
         let now = Date(), active = work.filter { $0.isCurrent(at: now) }.count
         HStack(spacing: 10) {
-            BoardTile(label: en ? "Active now" : "Ativas agora", value: "\(active)", tint: CompanionStyle.agent(.ada))
-            BoardTile(label: en ? "Projects" : "Projetos", value: "\(Set(work.map(\.project)).count)", tint: CompanionStyle.agent(.ada))
-            BoardTile(label: en ? "Code chats" : "Conversas de código", value: "\(chat.conversations.filter { $0.persona == .ada }.count)", tint: CompanionStyle.agent(.ada))
+            BoardTile(label: en ? "Active now" : "Ativas agora", value: "\(active)", tint: CompanionStyle.wash(.ada))
+            BoardTile(label: en ? "Projects" : "Projetos", value: "\(Set(work.map(\.project)).count)", tint: CompanionStyle.wash(.ada))
+            BoardTile(label: en ? "Code chats" : "Conversas de código", value: "\(chat.conversations.filter { $0.persona == .ada }.count)", tint: CompanionStyle.wash(.ada))
         }
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                ForEach([Color.red, .yellow, .green], id: \.self) { Circle().fill($0.opacity(0.8)).frame(width: 9, height: 9) }
+                ForEach([0.5, 0.35, 0.2], id: \.self) { Circle().fill(Color.white.opacity($0)).frame(width: 9, height: 9) }
                 Text(verbatim: "ada — ai work").font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.5)).padding(.leading, 6)
             }.padding(.bottom, 4)
             if work.isEmpty {
@@ -844,8 +844,8 @@ private struct AdaBoard: View {
                 ForEach(work) { item in
                     let live = item.isCurrent(at: now)
                     HStack(spacing: 10) {
-                        Text(verbatim: live ? "●" : "○").foregroundStyle(live ? Color(red: 0.24, green: 0.86, blue: 0.6) : .white.opacity(0.35))
-                        Text(verbatim: item.provider.title.lowercased()).foregroundStyle(Color(red: 0.55, green: 0.75, blue: 1))
+                        Text(verbatim: live ? "●" : "○").foregroundStyle(live ? CompanionStyle.accent : .white.opacity(0.35))
+                        Text(verbatim: item.provider.title.lowercased()).foregroundStyle(CompanionStyle.accent)
                         Text(verbatim: item.project).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
                         Spacer(minLength: 6)
                         Text(verbatim: item.model).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
@@ -908,7 +908,7 @@ private struct ChompBoard: View {
             ToolGroup(title: LocalizedStringKey(en ? "Who handled what · 7 days" : "Quem cuidou do quê · 7 dias")) {
                 Chart(weekRequests, id: \.0) { person, count in
                     BarMark(x: .value("Pedidos", count), y: .value("Agente", person.title))
-                        .foregroundStyle(CompanionStyle.agent(person)).cornerRadius(5)
+                        .foregroundStyle(CompanionStyle.wash(person)).cornerRadius(5)
                         .annotation(position: .trailing) { Text("\(count)").font(.system(size: 10).monospacedDigit()).foregroundStyle(CompanionStyle.muted) }
                 }
                 .chartXAxis(.hidden).frame(height: 170)
@@ -1020,19 +1020,19 @@ private enum BoardSample {
         return trend + sin(Double(i) / 3) * 380
     }
     static let categories: [Slice] = [
-        .init(name: "Mercado", symbol: "cart", amount: 1_180, budget: 1_400, color: Color(red: 0.24, green: 0.80, blue: 0.55)),
-        .init(name: "Casa", symbol: "house", amount: 1_650, budget: 1_700, color: Color(red: 0.42, green: 0.55, blue: 0.98)),
-        .init(name: "Transporte", symbol: "car", amount: 420, budget: 500, color: Color(red: 0.98, green: 0.66, blue: 0.24)),
-        .init(name: "Restaurantes", symbol: "fork.knife", amount: 610, budget: 450, color: Color(red: 0.96, green: 0.42, blue: 0.45)),
-        .init(name: "Lazer", symbol: "gamecontroller", amount: 280, budget: 400, color: Color(red: 0.70, green: 0.48, blue: 0.98)),
-        .init(name: "Assinaturas", symbol: "play.rectangle", amount: 190, budget: 200, color: Color(red: 0.40, green: 0.80, blue: 0.95)),
+        .init(name: "Mercado", symbol: "cart", amount: 1_180, budget: 1_400, color: CompanionStyle.accent.opacity(1.0)),
+        .init(name: "Casa", symbol: "house", amount: 1_650, budget: 1_700, color: CompanionStyle.accent.opacity(0.80)),
+        .init(name: "Transporte", symbol: "car", amount: 420, budget: 500, color: CompanionStyle.accent.opacity(0.62)),
+        .init(name: "Restaurantes", symbol: "fork.knife", amount: 610, budget: 450, color: CompanionStyle.accent.opacity(0.48)),
+        .init(name: "Lazer", symbol: "gamecontroller", amount: 280, budget: 400, color: CompanionStyle.accent.opacity(0.36)),
+        .init(name: "Assinaturas", symbol: "play.rectangle", amount: 190, budget: 200, color: CompanionStyle.accent.opacity(0.26)),
     ]
     static let cashflow: [(String, Double, Double)] = [("jun", 9_800, 7_400), ("jul", 9_800, 8_100), ("ago", 10_400, 7_200), ("set", 9_800, 7_900), ("out", 11_200, 8_300), ("nov", 9_800, 4_330)]
     static let investments: [(String, Double, Double, Color)] = [
-        ("Renda fixa", 21_400, 0.9, Color(red: 0.24, green: 0.80, blue: 0.55)),
-        ("Ações", 9_850, 2.4, Color(red: 0.42, green: 0.55, blue: 0.98)),
-        ("Fundos imobiliários", 6_300, 1.1, Color(red: 0.98, green: 0.66, blue: 0.24)),
-        ("Exterior", 4_120, -0.6, Color(red: 0.70, green: 0.48, blue: 0.98)),
+        ("Renda fixa", 21_400, 0.9, CompanionStyle.accent.opacity(1.0)),
+        ("Ações", 9_850, 2.4, CompanionStyle.accent.opacity(0.70)),
+        ("Fundos imobiliários", 6_300, 1.1, CompanionStyle.accent.opacity(0.48)),
+        ("Exterior", 4_120, -0.6, CompanionStyle.accent.opacity(0.30)),
     ]
     static let transactions: [Txn] = [
         .init(merchant: "Pão de Açúcar", category: "Mercado", symbol: "cart", amount: -212.40, daysAgo: 0),
@@ -1066,7 +1066,7 @@ private struct ElinorBoard: View {
     let locale: Locale
     let go: (AppSection) -> Void
     @EnvironmentObject private var aiUsage: AIUsageViewModel
-    private var tint: Color { CompanionStyle.agent(.elinor) }
+    private var tint: Color { CompanionStyle.wash(.elinor) }
 
     var body: some View {
         SampleBanner(text: en ? "Sample data — connect your bank and Apple Pay (coming) to see yours. AI costs below are real."
@@ -1076,7 +1076,7 @@ private struct ElinorBoard: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(en ? "Net worth" : "Patrimônio").font(.system(size: 11, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
-                    Text(verbatim: brl(BoardSample.netWorth.last?.y ?? 0, locale)).font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                    Text(verbatim: brl(BoardSample.netWorth.last?.y ?? 0, locale)).font(.system(size: 34, weight: .thin).monospacedDigit())
                 }
                 Spacer()
                 Label(en ? "+R$ 1.240 this month" : "+R$ 1.240 este mês", systemImage: "arrow.up.right").font(.system(size: 11, weight: .semibold))
@@ -1093,9 +1093,9 @@ private struct ElinorBoard: View {
         }.heyCard(padding: 16, radius: 20)
         HStack(spacing: 10) {
             BoardTile(label: en ? "Income" : "Receita", value: brl(9_800, locale), detail: en ? "November" : "Novembro", tint: CompanionStyle.accent)
-            BoardTile(label: en ? "Spending" : "Gastos", value: brl(4_330, locale), detail: en ? "44% of income" : "44% da receita", tint: Color(red: 0.96, green: 0.42, blue: 0.45))
+            BoardTile(label: en ? "Spending" : "Gastos", value: brl(4_330, locale), detail: en ? "44% of income" : "44% da receita", tint: CompanionStyle.accent.opacity(0.5))
             BoardTile(label: en ? "Saved" : "Economia", value: "56%", detail: brl(5_470, locale), tint: tint)
-            BoardTile(label: en ? "Invested" : "Investido", value: brl(41_670, locale), detail: "+1,3% " + (en ? "month" : "mês"), tint: Color(red: 0.42, green: 0.55, blue: 0.98))
+            BoardTile(label: en ? "Invested" : "Investido", value: brl(41_670, locale), detail: "+1,3% " + (en ? "month" : "mês"), tint: CompanionStyle.accent)
         }
         HStack(alignment: .top, spacing: 12) {
             ToolGroup(title: LocalizedStringKey(en ? "Spending by category" : "Gastos por categoria")) {
@@ -1113,7 +1113,7 @@ private struct ElinorBoard: View {
                                     Text(verbatim: slice.name).font(.system(size: 11))
                                     Spacer(minLength: 4)
                                     Text(verbatim: brl(slice.amount, locale)).font(.system(size: 11, weight: .semibold).monospacedDigit())
-                                        .foregroundStyle(slice.amount > slice.budget ? Color(red: 0.96, green: 0.42, blue: 0.45) : CompanionStyle.ink)
+                                        .foregroundStyle(slice.amount > slice.budget ? CompanionStyle.negative : CompanionStyle.ink)
                                 }
                                 GeometryReader { proxy in
                                     Capsule().fill(CompanionStyle.edge.opacity(0.08))
@@ -1131,7 +1131,7 @@ private struct ElinorBoard: View {
                         BarMark(x: .value("Mês", month), y: .value("Valor", spending)).foregroundStyle(by: .value("Tipo", en ? "Spending" : "Gastos")).position(by: .value("Tipo", en ? "Spending" : "Gastos")).cornerRadius(4)
                     }
                 }
-                .chartForegroundStyleScale([(en ? "Income" : "Receita"): CompanionStyle.accent, (en ? "Spending" : "Gastos"): Color(red: 0.96, green: 0.42, blue: 0.45)])
+                .chartForegroundStyleScale([(en ? "Income" : "Receita"): CompanionStyle.accent, (en ? "Spending" : "Gastos"): CompanionStyle.accent.opacity(0.35)])
                 .chartYAxis { AxisMarks(position: .leading) { value in AxisGridLine(); AxisValueLabel { if let v = value.as(Double.self) { Text(verbatim: "\(Int(v / 1000))k") } } } }
                 .chartLegend(position: .bottom, spacing: 6)
                 .frame(height: 170)
@@ -1140,7 +1140,7 @@ private struct ElinorBoard: View {
         ToolGroup(title: LocalizedStringKey(en ? "Cards" : "Cartões")) {
             HStack(spacing: 12) {
                 creditCard(name: "Nubank", last: "4821", bill: 2_140, limit: 6_000, due: en ? "Due Dec 5" : "Vence 5 dez",
-                           colors: [Color(red: 0.45, green: 0.16, blue: 0.70), Color(red: 0.62, green: 0.30, blue: 0.86)])
+                           colors: [Color(red: 0.16, green: 0.25, blue: 0.34), Color(red: 0.30, green: 0.42, blue: 0.54)])
                 creditCard(name: "Itaú Personnalité", last: "0937", bill: 1_380, limit: 12_000, due: en ? "Due Dec 12" : "Vence 12 dez",
                            colors: [Color(red: 0.10, green: 0.12, blue: 0.16), Color(red: 0.26, green: 0.28, blue: 0.34)])
             }
@@ -1158,7 +1158,7 @@ private struct ElinorBoard: View {
                         Spacer(minLength: 4)
                         Text(verbatim: brl(value, locale)).font(.system(size: 12, weight: .semibold).monospacedDigit())
                         Text(verbatim: String(format: "%+.1f%%", change)).font(.system(size: 10, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(change >= 0 ? CompanionStyle.accent : Color(red: 0.96, green: 0.42, blue: 0.45)).frame(width: 46, alignment: .trailing)
+                            .foregroundStyle(change >= 0 ? CompanionStyle.accent : CompanionStyle.negative).frame(width: 46, alignment: .trailing)
                     }
                 }
             }
@@ -1242,8 +1242,8 @@ private struct RitaBoard: View {
     let en: Bool
     @EnvironmentObject private var assistant: AssistantViewModel
     @Environment(\.colorScheme) private var scheme
-    private var tint: Color { CompanionStyle.agent(.rita) }
-    private let move = Color(red: 0.98, green: 0.24, blue: 0.40), exercise = Color(red: 0.62, green: 0.96, blue: 0.20), stand = Color(red: 0.25, green: 0.86, blue: 0.95)
+    private var tint: Color { CompanionStyle.wash(.rita) }
+    private let move = CompanionStyle.accent, exercise = CompanionStyle.accent.opacity(0.7), stand = CompanionStyle.accent.opacity(0.45)
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -1255,7 +1255,7 @@ private struct RitaBoard: View {
                     Circle().trim(from: 0, to: assistant.hasActiveSession ? 1 - assistant.pomodoroProgress : 0)
                         .stroke(tint, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 2) {
-                        Text(verbatim: assistant.pomodoroTimeLabel).font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+                        Text(verbatim: assistant.pomodoroTimeLabel).font(.system(size: 28, weight: .thin).monospacedDigit())
                         Text(verbatim: en ? "\(assistant.completedSessions) sessions today" : "\(assistant.completedSessions) sessões hoje").font(.system(size: 9)).foregroundStyle(CompanionStyle.muted)
                     }
                 }.frame(width: 124, height: 124)
@@ -1295,7 +1295,7 @@ private struct RitaBoard: View {
                               : "Passos, sono, coração e humor são exemplos até conectar o Apple Saúde (em breve). Foco e avisos são reais.")
         HStack(spacing: 10) {
             BoardTile(label: en ? "Steps" : "Passos", value: "4.870", detail: en ? "Goal 8.000" : "Meta 8.000", tint: exercise)
-            BoardTile(label: en ? "Sleep" : "Sono", value: "6h36", detail: en ? "Deep 1h12" : "Profundo 1h12", tint: Color(red: 0.42, green: 0.55, blue: 0.98))
+            BoardTile(label: en ? "Sleep" : "Sono", value: "6h36", detail: en ? "Deep 1h12" : "Profundo 1h12", tint: CompanionStyle.accent)
             BoardTile(label: en ? "Resting heart" : "Batimento em repouso", value: "61 bpm", detail: en ? "Normal" : "Normal", tint: move)
             BoardTile(label: en ? "Mindful" : "Mindfulness", value: "12 min", detail: en ? "3-day streak" : "3 dias seguidos", tint: tint)
         }
@@ -1311,7 +1311,7 @@ private struct RitaBoard: View {
             }
             ToolGroup(title: LocalizedStringKey(en ? "Sleep · 7 nights" : "Sono · 7 noites")) {
                 Chart(BoardSample.sleep) { point in
-                    BarMark(x: .value("Noite", point.x, unit: .day), y: .value("Horas", point.y)).foregroundStyle(Color(red: 0.42, green: 0.55, blue: 0.98).gradient).cornerRadius(5)
+                    BarMark(x: .value("Noite", point.x, unit: .day), y: .value("Horas", point.y)).foregroundStyle(CompanionStyle.accent.gradient).cornerRadius(5)
                 }
                 .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
                 .chartYAxis { AxisMarks(position: .leading) { value in AxisGridLine(); AxisValueLabel { if let v = value.as(Double.self) { Text(verbatim: "\(Int(v))h") } } } }
@@ -1367,7 +1367,7 @@ private struct ToniBoard: View {
     let go: (AppSection) -> Void
 
     var body: some View {
-        let tint = CompanionStyle.agent(.toni)
+        let tint = CompanionStyle.wash(.toni)
         HStack(spacing: 10) {
             BoardTile(label: en ? "Shelf" : "Prateleira", value: "\(files.shelf.count)", tint: tint)
             BoardTile(label: en ? "Downloads" : "Downloads", value: "\(files.recent.count)", tint: tint)

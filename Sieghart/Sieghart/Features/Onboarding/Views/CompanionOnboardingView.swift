@@ -80,7 +80,7 @@ struct CompanionOnboardingView: View {
                     OnboardingTeamCluster(animates: moves).scaleEffect(1.12).offset(y: 44).frame(width: 340, height: 440)
                     VStack(alignment: .leading, spacing: 16) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Bring your tools along").font(.system(size: 30, weight: .bold))
+                            Text("Bring your tools along").font(.system(size: 30, weight: .light))
                             Text("Give Chomp optional access to this Mac for a more complete, useful experience.")
                                 .font(.system(size: 15)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
                         }
@@ -143,7 +143,7 @@ struct CompanionOnboardingView: View {
 
     private func heading(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey? = nil) -> some View {
         VStack(spacing: 8) {
-            Text(title).font(.system(size: 30, weight: .bold)).multilineTextAlignment(.center)
+            Text(title).font(.system(size: 30, weight: .light)).multilineTextAlignment(.center)
             if let subtitle {
                 Text(subtitle).font(.system(size: 15)).foregroundStyle(CompanionStyle.muted)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 520)
@@ -263,7 +263,7 @@ private struct OnboardingTeamCluster: View {
     var body: some View {
         ZStack {
             Ellipse().fill(CompanionStyle.edge.opacity(0.06)).frame(width: 280, height: 60).blur(radius: 10).offset(y: 140)
-            Image(systemName: "sparkle").font(.system(size: 26, weight: .semibold)).foregroundStyle(Color(red: 0.16, green: 0.82, blue: 0.56)).offset(x: 6, y: -4)
+            Image(systemName: "sparkle").font(.system(size: 26, weight: .light)).foregroundStyle(Color(red: 0.16, green: 0.82, blue: 0.56)).offset(x: 6, y: -4)
             CompanionCharacter(size: 112, avatar: .gantt, animates: animates).offset(x: -70, y: -96)
             CompanionCharacter(size: 108, avatar: .toni, animates: animates).offset(x: 62, y: -100)
             CompanionCharacter(size: 118, avatar: .rita, animates: animates).offset(x: -96, y: 8)

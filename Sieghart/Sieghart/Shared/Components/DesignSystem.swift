@@ -1,28 +1,29 @@
 import AppKit
 import SwiftUI
 
-// HeyChomp visual system v5 ("quiet window, loud characters"); see
-// Design/Workflow/handoff-design-2026-11-11/visual-system-v5-arena-2026-11-13.md.
-// One accent per appearance, taken from Chomp's mint sparkle. Agent colors are
-// marks only (rings and markers), never text or fills.
+// HeyChomp visual system v6 "Gelo" (01/12/2026); see
+// Design/Concepts/redesign-minimalista-2026-12-01/. Graphite with ice blue, one
+// accent per appearance, glass cards. The characters are the only colour in the
+// window: an agent's own colour is a ring around their face, nothing else.
 enum CompanionStyle {
     static let notchBlack = Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1)
-    static let background = adaptive(dark: (30, 30, 30), light: (255, 255, 255))
-    static let surface = adaptive(dark: (37, 37, 37), light: (247, 247, 247))
-    static let separator = adaptive(dark: (52, 52, 52), light: (230, 230, 230))
-    /// Chomp's mint: #00945F light, #3EDC9A dark. Fills, switches, progress and rings only.
-    static let accent = adaptive(dark: (62, 220, 154), light: (0, 148, 95), contrastDark: (111, 240, 184), contrastLight: (0, 88, 58))
-    /// Label on an accent fill (4.85:1 light, 10.5:1 dark).
-    static let accentOnFill = adaptive(dark: (4, 23, 15), light: (0, 21, 12), contrastDark: (4, 23, 15), contrastLight: (255, 255, 255))
-    /// Text and glyphs that used to be tinted lavender are now plain primary content.
-    static let accentInk = adaptive(dark: (221, 221, 221), light: (38, 38, 38))
-    /// Small metadata: 7.0:1 on white and 6.4:1 on #1E1E1E.
-    static let muted = adaptive(dark: (160, 160, 160), light: (89, 89, 89), contrastDark: (200, 200, 200), contrastLight: (60, 60, 60))
-    static let sidebar = adaptive(dark: (40, 40, 40), light: (246, 246, 246))
-    static let ink = Color.primary
-    static let edge = adaptive(dark: (255, 255, 255), light: (0, 0, 0))
+    static let background = adaptive(dark: (11, 17, 23), light: (230, 236, 242))
+    static let surface = adaptive(dark: (22, 31, 41), light: (248, 250, 252))
+    static let separator = adaptive(dark: (34, 46, 58), light: (212, 221, 230))
+    /// Ice: #A9D4F5 dark, #3472A8 light. Fills, switches, progress, charts and focus only.
+    static let accent = adaptive(dark: (169, 212, 245), light: (52, 114, 168), contrastDark: (205, 232, 252), contrastLight: (30, 82, 128))
+    /// Label on an accent fill (11:1 dark, 5.2:1 light).
+    static let accentOnFill = adaptive(dark: (8, 24, 38), light: (255, 255, 255), contrastDark: (4, 14, 24), contrastLight: (255, 255, 255))
+    static let accentInk = adaptive(dark: (226, 234, 242), light: (24, 36, 50))
+    /// Small metadata: 6.1:1 on the dark floor, 5.0:1 on the light floor.
+    static let muted = adaptive(dark: (127, 144, 162), light: (86, 101, 117), contrastDark: (176, 190, 204), contrastLight: (52, 64, 78))
+    static let sidebar = adaptive(dark: (14, 20, 28), light: (238, 243, 248))
+    /// Losses and overruns: a quiet rose, text only, never a fill.
+    static let negative = adaptive(dark: (236, 160, 168), light: (168, 52, 66))
+    static let ink = adaptive(dark: (238, 244, 250), light: (18, 32, 48))
+    static let edge = adaptive(dark: (200, 225, 255), light: (20, 40, 60))
     /// Off-state outline and knob of switches (3:1 non-text on every floor).
-    static let controlStroke = adaptive(dark: (138, 138, 138), light: (122, 122, 122), contrastDark: (170, 170, 170), contrastLight: (89, 89, 89))
+    static let controlStroke = adaptive(dark: (112, 130, 150), light: (112, 126, 142), contrastDark: (160, 176, 192), contrastLight: (72, 86, 100))
     /// Light/dark pair, with optional Increase Contrast variants (spec §2.3 and §7).
     private static func adaptive(dark: (Double, Double, Double), light: (Double, Double, Double),
                                  contrastDark: (Double, Double, Double)? = nil, contrastLight: (Double, Double, Double)? = nil) -> Color {
@@ -33,10 +34,13 @@ enum CompanionStyle {
             return NSColor(srgbRed: rgb.0 / 255, green: rgb.1 / 255, blue: rgb.2 / 255, alpha: 1)
         })
     }
-    /// Agent mark colors (§3.2 of the spec). Never use for text.
+    /// What a screen owned by an agent is tinted with. In Gelo every wash is ice, so the
+    /// window stays monochrome and only the characters carry colour.
+    static func wash(_ persona: LocalChatPersona) -> Color { accent }
+    /// The agent's own colour: rings around their face and nothing else. Never text or fills.
     static func agent(_ persona: LocalChatPersona) -> Color {
         switch persona {
-        case .sig: accent
+        case .sig: adaptive(dark: (62, 220, 154), light: (0, 148, 95))
         case .rita: adaptive(dark: (219, 156, 246), light: (97, 33, 109))
         case .ada: adaptive(dark: (20, 151, 165), light: (11, 106, 135))
         case .gantt: adaptive(dark: (243, 227, 52), light: (119, 81, 19))
@@ -55,12 +59,15 @@ enum WorkspaceMetrics {
     /// Readable column for Hoje, Equipe and Biblioteca.
     static let readableWidth: CGFloat = 720
     static let cardInset: CGFloat = 12
-    static let cardRadius: CGFloat = 8
+    static let cardRadius: CGFloat = 14
 }
 
 enum WorkspaceTypography {
-    static let title = Font.system(size: 17, weight: .bold)
-    static let hero = Font.system(size: 17, weight: .bold)
+    static let title = Font.system(size: 17, weight: .semibold)
+    static let hero = Font.system(size: 17, weight: .semibold)
+    /// Numbers are the picture: large, thin, tabular.
+    static let metric = Font.system(size: 34, weight: .thin).monospacedDigit()
+    static let metricSmall = Font.system(size: 24, weight: .light).monospacedDigit()
     static let section = Font.system(size: 13, weight: .semibold)
     static let body = Font.system(size: 13)
     static let caption = Font.system(size: 11)
@@ -100,7 +107,7 @@ struct WorkspacePageHeading: View {
     let subtitle: String
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 24, weight: .bold))
+            Text(title).font(.system(size: 28, weight: .light)).tracking(-0.4)
                 .foregroundStyle(CompanionStyle.ink)
             Text(subtitle).font(WorkspaceTypography.body).foregroundStyle(CompanionStyle.muted)
                 .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
@@ -138,18 +145,23 @@ struct WorkspaceBackdrop: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var body: some View {
-        let strength = scheme == .dark ? 0.30 : 0.22
+        let strength = scheme == .dark ? 0.20 : 0.35
         ZStack {
             CompanionStyle.background
             if !reduceTransparency {
                 GeometryReader { proxy in
                     let w = proxy.size.width, h = proxy.size.height
-                    // Radial glows rather than blurred shapes: they stay soft in every renderer.
                     ZStack {
-                        glow(CompanionStyle.accent.opacity(strength), radius: w * 0.45).position(x: w * 0.12, y: h * 0.02)
-                        glow(CompanionStyle.agent(.toni).opacity(strength * 0.8), radius: w * 0.42).position(x: w * 0.95, y: h * 0.32)
-                        glow(CompanionStyle.agent(.elinor).opacity(strength * 0.55), radius: w * 0.40).position(x: w * 0.50, y: h * 1.0)
-                    }
+                        // A frost texture, barely there, like the reference's photographic floor.
+                        Image("Weather-frost").resizable().interpolation(.medium).scaledToFill()
+                            .frame(width: w * 1.1, height: h * 1.1).position(x: w * 0.55, y: h * 0.5)
+                            .saturation(0.35).blur(radius: 6)
+                            .opacity(scheme == .dark ? 0.10 : 0.16)
+                            .blendMode(scheme == .dark ? .screen : .softLight)
+                        // Radial glows rather than blurred shapes: they stay soft in every renderer.
+                        glow((scheme == .dark ? CompanionStyle.accent : Color.white).opacity(strength), radius: w * 0.5).position(x: w * 0.78, y: -h * 0.05)
+                        glow(CompanionStyle.accent.opacity(strength * 0.5), radius: w * 0.42).position(x: w * 0.05, y: h * 1.05)
+                    }.clipped()
                 }
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
@@ -392,8 +404,8 @@ struct OwnerSays: View {
             Text(text).font(.system(size: compact ? 11 : 12.5)).foregroundStyle(CompanionStyle.ink.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, compact ? 6 : 9)
-                .background { ChompSpeechBubble().fill(CompanionStyle.agent(persona).opacity(0.10)) }
-                .overlay { ChompSpeechBubble().stroke(CompanionStyle.agent(persona).opacity(0.22), lineWidth: 0.75) }
+                .background { ChompSpeechBubble().fill(CompanionStyle.edge.opacity(0.06)) }
+                .overlay { ChompSpeechBubble().stroke(CompanionStyle.edge.opacity(0.14), lineWidth: 0.75) }
         }
         .padding(.vertical, 4)
     }
@@ -462,10 +474,10 @@ struct HeyCardSurface: View {
             }
         }
         .overlay {
-            shape.strokeBorder(LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.16 : 0.7), CompanionStyle.edge.opacity(0.06)],
+            shape.strokeBorder(LinearGradient(colors: [CompanionStyle.edge.opacity(scheme == .dark ? 0.16 : 0.10), CompanionStyle.edge.opacity(scheme == .dark ? 0.06 : 0.05)],
                                               startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
         }
-        .shadow(color: .black.opacity(scheme == .dark ? 0.22 : 0.05), radius: 8, y: 4)
+        .shadow(color: .black.opacity(scheme == .dark ? 0.28 : 0.04), radius: 14, y: 6)
     }
 }
 
@@ -483,14 +495,14 @@ struct AgentDisc: View {
     var body: some View {
         let tint = CompanionStyle.agent(persona)
         Circle()
-            .fill(RadialGradient(colors: [tint.opacity(scheme == .dark ? 0.70 : 0.45), tint.opacity(scheme == .dark ? 0.22 : 0.14), tint.opacity(0.02)],
+            .fill(RadialGradient(colors: [CompanionStyle.edge.opacity(scheme == .dark ? 0.16 : 0.10), CompanionStyle.edge.opacity(0.04), CompanionStyle.edge.opacity(0.01)],
                                  center: UnitPoint(x: 0.5, y: 0.62), startRadius: 0, endRadius: size * 0.55))
             .overlay {
                 Image(nsImage: CompanionArtwork.portrait(for: persona.avatar)).resizable().interpolation(.high).scaledToFit()
                     .padding(size * 0.11).offset(y: size * 0.1)
             }
             .clipShape(Circle())
-            .overlay { Circle().strokeBorder(tint.opacity(0.45), lineWidth: 1) }
+            .overlay { Circle().strokeBorder(tint.opacity(0.85), lineWidth: max(1.5, size * 0.025)) }
             .frame(width: size, height: size)
             .accessibilityLabel(persona.title)
     }

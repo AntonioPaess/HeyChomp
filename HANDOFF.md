@@ -2,6 +2,12 @@
 
 > **Checkpoint de 30/11/2026 (Claude).** Este bloco prevalece. O bloco de 17/11 logo abaixo continua válido como descrição do que foi feito; as pendências dele foram atualizadas aqui.
 
+## Estado em 01/12 (noite) — visual Gelo
+
+- Trabalho na branch `design/visual-gelo` (worktree `.claude/worktrees/heychomp-visual-gelo`). O checkout principal é da sessão do motor de agentes (`feature/motor-de-agentes`).
+- Lote 1 aplicado: tokens Gelo no `DesignSystem.swift`, `wash()` monocromático em todas as views, cor do agente só no anel, barra lateral discreta, gráficos em gelo, widget ~15% menor. Testes 528/528. Aguardando aceite do usuário na prévia.
+- PCC: entitlement pronto em `Sieghart.PrivateCloud.entitlements`; o portal ainda não libera a capacidade para `com.heychomp.mac`.
+
 ## Estado em 01/12
 
 - **Ícone do Mac:** "Espiando" (Chomp, versão escura) no `AppIcon.appiconset` do `ProviderAssets.xcassets`. Build **126** instalado com Keep Awake preservado; reversão em `~/Library/Application Support/HeyChomp-reversao/HeyChomp-125.zip`.

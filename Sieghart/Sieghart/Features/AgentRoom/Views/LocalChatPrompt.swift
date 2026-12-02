@@ -93,7 +93,7 @@ struct LocalChatPrompt: View {
                         .font(AdaRoomTheme.titleFont(size: compact ? 12.5 : 15))
                         .foregroundStyle(AdaRoomTheme.assistantTextColor(for: colorScheme))
                     Circle()
-                        .fill(working ? CompanionStyle.accent : chat.readiness.available ? CompanionStyle.agent(conversation.persona) : Color.secondary.opacity(0.5))
+                        .fill(working ? CompanionStyle.accent : chat.readiness.available ? CompanionStyle.wash(conversation.persona) : Color.secondary.opacity(0.5))
                         .frame(width: 5.5, height: 5.5).accessibilityHidden(true)
                 }.accessibilityElement(children: .combine)
                     .accessibilityValue(working ? (en ? "Preparing reply" : "Preparando resposta") : chat.readiness.available ? (en ? "Ready" : "Pronto") : (en ? "Model unavailable" : "Modelo indisponível"))
@@ -311,7 +311,7 @@ struct LocalChatPrompt: View {
     }
     private var pickerLabel: some View {
         HStack(spacing: 5) {
-            Circle().fill(CompanionStyle.agent(conversation.persona)).frame(width: 6, height: 6)
+            Circle().fill(CompanionStyle.wash(conversation.persona)).frame(width: 6, height: 6)
             Text(conversation.title).lineLimit(1)
             Image(systemName: "chevron.up.chevron.down").font(.system(size: 8))
         }.font(AdaRoomTheme.badgeFont(size: 10)).foregroundStyle(CompanionStyle.ink.opacity(0.85))
