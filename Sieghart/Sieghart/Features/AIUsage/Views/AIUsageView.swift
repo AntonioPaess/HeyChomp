@@ -384,6 +384,8 @@ struct AIUsageOverview: View {
         guard estimates.contains(where: \.hasValue) else { return nil }
         return estimates.reduce(0) { $0 + NSDecimalNumber(decimal: $1.usd).doubleValue }
     }
+    /// First read still running and nothing saved yet: show the structure in grey.
+    private var loading: Bool { usage.hasPendingRead && usage.analytics.points.isEmpty }
     private var sessions: Int { usage.analytics.work.filter { $0.startedAt >= since }.count }
 
     var body: some View {
@@ -406,13 +408,13 @@ struct AIUsageOverview: View {
             }.cascade(0)
             HStack(spacing: 14) {
                 KPITile(label: "Tokens", symbol: "number", value: total > 0 ? Double(total) / 1_000 : nil, decimals: 0, unit: "k",
-                        chip: total > 0 ? (en ? "Rising" : "Subindo") : nil) {
+                        chip: total > 0 ? (en ? "Rising" : "Subindo") : nil, loading: loading) {
                     AreaSpark(values: byDay.map { Double($0.1) }, height: 56)
                 }.cascade(1)
-                KPITile(label: en ? "Estimated cost" : "Custo estimado", symbol: "dollarsign", value: costUSD, decimals: 2, unit: "US$") {
+                KPITile(label: en ? "Estimated cost" : "Custo estimado", symbol: "dollarsign", value: costUSD, decimals: 2, unit: "US$", loading: loading) {
                     AreaSpark(values: byDay.map { Double($0.1) }, height: 56)
                 }.cascade(2)
-                KPITile(label: en ? "Sessions" : "Sessões", symbol: "terminal", value: sessions > 0 ? Double(sessions) : nil) {
+                KPITile(label: en ? "Sessions" : "Sessões", symbol: "terminal", value: sessions > 0 ? Double(sessions) : nil, loading: loading) {
                     AreaSpark(values: byDay.map { day in Double(usage.analytics.work.filter { Calendar.current.isDate($0.startedAt, inSameDayAs: day.0) }.count) }, height: 56)
                 }.cascade(3)
             }

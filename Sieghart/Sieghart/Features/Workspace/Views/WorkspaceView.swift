@@ -7,6 +7,7 @@ struct ContentView: View {
     @FocusState private var focusedSection: AppSection?
     @State private var sidebarQuery = ""
     @AppStorage("workspace.sidebarExpanded") private var sidebarExpanded = true
+    @State private var paletteOpen = false
     @AppStorage("settings.tab") private var settingsTab = "general"
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @AppStorage("workspace.toolsExpanded") private var toolsExpanded = false
@@ -49,15 +50,36 @@ struct ContentView: View {
                 DashSidebar(section: $viewModel.section, expanded: $sidebarExpanded, en: en,
                             animates: preferences.characterMotion && !preferences.usesReducedMotion)
                 VStack(spacing: 14) {
-                    DashTopBar(en: en, search: $sidebarQuery, submit: runSearch, bell: { notch.show() })
+                    DashTopBar(en: en, search: $sidebarQuery, submit: runSearch, tasks: notch.spatialAssistant.taskJournal, profile: { viewModel.section = .settings }, openPalette: { paletteOpen = true })
                     pageContent
                 }
             }
             .padding(16).padding(.top, preview ? 0 : 20)
             if viewModel.section == .overview {
-                DashAskBar(en: en, type: { openChat(.sig) }, speak: { activation.toggleListening() })
+                DashAskBar(en: en, type: { paletteOpen = true }, speak: { activation.toggleListening() })
                     .padding(.bottom, 22).padding(.leading, sidebarExpanded ? 224 : 80)
             }
+            if paletteOpen {
+                CommandPalette(en: en, close: { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { paletteOpen = false } },
+                               go: { viewModel.section = $0 }, ask: { text in
+                                   let room = notch.agentRoom
+                                   Task { if await room.localChat.openPersona(.sig) != nil { room.localChat.draft = text; room.page = .chat; viewModel.section = .agentRoom } }
+                               }, newChat: { openChat(.sig) }, showCompanion: { notch.show() })
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                    .zIndex(20)
+            }
+        }
+        .animation(.spring(duration: 0.38, bounce: 0.12), value: viewModel.section)
+        .background {
+            // Global shortcuts, shown in tooltips and in the command menu.
+            Group {
+                Button("") { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { paletteOpen.toggle() } }.keyboardShortcut("k", modifiers: .command)
+                Button("") { viewModel.section = .overview }.keyboardShortcut("1", modifiers: .command)
+                Button("") { viewModel.section = .agentRoom }.keyboardShortcut("2", modifiers: .command)
+                Button("") { viewModel.section = .aiLimits }.keyboardShortcut("3", modifiers: .command)
+                Button("") { viewModel.section = .settings }.keyboardShortcut("4", modifiers: .command)
+                Button("") { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { paletteOpen = false } }.keyboardShortcut(.cancelAction).disabled(!paletteOpen)
+            }.opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
         }
         .frame(minWidth: 840, minHeight: 580)
         .tint(CompanionStyle.accentInk)
@@ -979,8 +1001,8 @@ struct DashSidebar: View {
                 if expanded { Text("HeyChomp").font(.system(size: 17, weight: .semibold)).foregroundStyle(CompanionStyle.ink).transition(.opacity) }
             }
             .padding(.horizontal, 8).padding(.bottom, 14)
-            row("today", title: en ? "Today" : "Hoje", symbol: "square.grid.2x2") { section = .overview }
-            row("chats", title: en ? "Conversations" : "Conversas", symbol: "bubble.left") { section = .agentRoom }
+            row("today", title: en ? "Today" : "Hoje", symbol: "square.grid.2x2", shortcut: "⌘1") { section = .overview }
+            row("chats", title: en ? "Conversations" : "Conversas", symbol: "bubble.left", shortcut: "⌘2") { section = .agentRoom }
             row("tools", title: en ? "Tools" : "Ferramentas", symbol: "wrench.and.screwdriver") { withAnimation(motion) { toolsOpen.toggle() } }
                 .overlay(alignment: .topLeading) {
                     if toolsOpen {
@@ -989,7 +1011,7 @@ struct DashSidebar: View {
                     }
                 }
                 .zIndex(10)
-            row("settings", title: en ? "Settings" : "Ajustes", symbol: "gearshape") { section = .settings }
+            row("settings", title: en ? "Settings" : "Ajustes", symbol: "gearshape", shortcut: "⌘4") { section = .settings }
             Spacer(minLength: 20)
             if expanded {
                 Text(en ? "TEAM" : "EQUIPE").font(.system(size: 10, weight: .medium)).tracking(1.4).foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
@@ -1019,7 +1041,7 @@ struct DashSidebar: View {
         .onChange(of: section) { _, _ in withAnimation(motion) { toolsOpen = false } }
     }
 
-    private func row(_ id: String, title: String, symbol: String, action: @escaping () -> Void) -> some View {
+    private func row(_ id: String, title: String, symbol: String, shortcut: String? = nil, action: @escaping () -> Void) -> some View {
         let on = selectedPlace == id || (id == "tools" && toolsOpen)
         return Button(action: action) {
             HStack(spacing: 12) {
@@ -1039,7 +1061,7 @@ struct DashSidebar: View {
             .contentShape(Capsule())
         }
         .buttonStyle(PressScale()).focusEffectDisabled()
-        .help(title).accessibilityLabel(title)
+        .help(shortcut.map { "\(title)  \($0)" } ?? title).accessibilityLabel(title)
         .accessibilityAddTraits(selectedPlace == id ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -1051,6 +1073,7 @@ struct DashSidebar: View {
                         Image(systemName: page.symbol).font(.system(size: 13)).frame(width: 20).foregroundStyle(CompanionStyle.muted)
                         Text(page.title(english: en)).font(.system(size: 13)).foregroundStyle(CompanionStyle.ink)
                         Spacer(minLength: 12)
+                        if page == .aiLimits { Text("⌘3").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted) }
                         if let owner = page.owner { AgentRingAvatar(persona: owner, size: 18) }
                     }
                     .padding(.horizontal, 10).frame(height: 32)
@@ -1070,7 +1093,13 @@ struct DashTopBar: View {
     let en: Bool
     @Binding var search: String
     let submit: () -> Void
-    let bell: () -> Void
+    @ObservedObject var tasks: CompanionTaskJournal
+    let profile: () -> Void
+    let openPalette: () -> Void
+    @State private var activityOpen = false
+    // Stale-while-revalidate: the last reading shows at once, a fresh one replaces it.
+    @AppStorage("dash.weather.temperature") private var savedTemperature: Double = .nan
+    @AppStorage("dash.weather.symbol") private var savedSymbol = ""
     @AppStorage("companion.userName") private var userName = ""
     @AppStorage("companion.userRole") private var userRole = ""
     @Environment(\.islandPreview) private var preview
@@ -1089,21 +1118,30 @@ struct DashTopBar: View {
                 Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                 TextField(en ? "Search pages or ask Chomp…" : "Buscar páginas ou pedir ao Chomp…", text: $search)
                     .textFieldStyle(.plain).font(.system(size: 14)).onSubmit(submit)
+                Button(action: openPalette) {
+                    Text("⌘K").font(.system(size: 11, weight: .medium)).foregroundStyle(CompanionStyle.muted)
+                        .padding(.horizontal, 7).frame(height: 22).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }.buttonStyle(.plain).help(en ? "Command menu  ⌘K" : "Menu de comandos  ⌘K")
             }
             .padding(.horizontal, 16).frame(height: 44).frame(maxWidth: 460)
             .glassPanel(radius: 22, live: true)
             Spacer(minLength: 12)
             TimelineView(.everyMinute) { context in
                 HStack(spacing: 6) {
-                    if let weather { Image(systemName: weather.symbol).symbolRenderingMode(.hierarchical); Text("\(Int(weather.temperature.rounded()))°") }
-                    if !city.isEmpty { Text(weather == nil ? city : "· \(city)").foregroundStyle(CompanionStyle.muted) }
+                    let temperature = weather?.temperature ?? savedTemperature
+                    if !temperature.isNaN {
+                        Image(systemName: weather?.symbol ?? (savedSymbol.isEmpty ? "thermometer.medium" : savedSymbol)).symbolRenderingMode(.hierarchical)
+                        Text("\(Int(temperature.rounded()))°").monospacedDigit()
+                    }
+                    if !city.isEmpty { Text(temperature.isNaN ? city : "· \(city)").foregroundStyle(CompanionStyle.muted) }
                     Text("· " + context.date.formatted(.dateTime.hour().minute())).foregroundStyle(CompanionStyle.muted).monospacedDigit()
                 }
                 .font(.system(size: 13)).foregroundStyle(CompanionStyle.ink)
                 .padding(.horizontal, 14).frame(height: 44).glassPanel(radius: 22, live: true)
             }
-            GlassIconButton(symbol: "bell", label: en ? "Show companion" : "Mostrar companheiro", size: 44, action: bell)
-            HStack(spacing: 10) {
+            GlassIconButton(symbol: tasks.tasks.contains { $0.state == .running || $0.state == .failed } ? "bell.badge" : "bell", label: en ? "Activity" : "Atividade", size: 44) { activityOpen.toggle() }
+                .popover(isPresented: $activityOpen, arrowEdge: .bottom) { activity }
+            Button(action: profile) { HStack(spacing: 10) {
                 Circle().fill(LinearGradient(colors: [Color.white.opacity(0.9), CompanionStyle.accent.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: 32, height: 32)
                     .overlay { Text(initials).font(.system(size: 12, weight: .semibold)).foregroundStyle(.black.opacity(0.75)) }
@@ -1114,12 +1152,36 @@ struct DashTopBar: View {
             }
             .padding(.leading, 6).padding(.trailing, 16).frame(height: 44)
             .glassPanel(radius: 22, live: true)
+            .contentShape(Capsule())
+            }.buttonStyle(PressScale()).focusEffectDisabled().help(en ? "Settings  ⌘4" : "Ajustes  ⌘4")
         }
         .task {
             guard !preview, weather == nil, !city.isEmpty else { return }
             let report = try? await VoiceWeatherService().report(to: VoiceWeatherQuery(city: city, future: false), language: en ? "en" : "pt-BR")
-            weather = report?.observation
+            if let observation = report?.observation {
+                withAnimation(.smooth) { weather = observation }
+                savedTemperature = observation.temperature; savedSymbol = observation.symbol
+            }
         }
+    }
+
+    /// The bell: what the team did lately (tasks), newest first.
+    private var activity: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(en ? "Activity" : "Atividade").font(.system(size: 15, weight: .medium))
+            let recent = Array(tasks.tasks.sorted { $0.updatedAt > $1.updatedAt }.prefix(6))
+            if recent.isEmpty { Text(en ? "Nothing new. Requests you give Chomp show up here." : "Nada novo. Os pedidos que você faz ao Chomp aparecem aqui.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
+            ForEach(recent) { task in
+                HStack(alignment: .top, spacing: 10) {
+                    Circle().fill(task.state == .running ? CompanionStyle.accent : task.state == .failed ? CompanionStyle.negative : Color.white.opacity(0.35)).frame(width: 7, height: 7).padding(.top, 5)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(task.request).font(.system(size: 13)).lineLimit(2)
+                        Text("\(task.stateTitle(english: en)) · \(task.updatedAt.formatted(.relative(presentation: .named)))").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+                    }
+                }
+            }
+        }
+        .padding(16).frame(width: 320, alignment: .leading)
     }
 }
 
@@ -1135,7 +1197,7 @@ struct DashAskBar: View {
             Text(en ? "Ask Chomp…" : "Pergunte ao Chomp…").font(.system(size: 15)).foregroundStyle(CompanionStyle.muted)
             Spacer(minLength: 20)
             Text("⌘K").font(.system(size: 11, weight: .medium)).foregroundStyle(CompanionStyle.muted)
-                .padding(.horizontal, 7).frame(height: 22).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+                .padding(.horizontal, 7).frame(height: 22).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             Button(action: speak) {
                 Image(systemName: "mic.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(CompanionStyle.accentOnFill)
                     .frame(width: 36, height: 36).background(CompanionStyle.accent, in: Circle())
@@ -1149,8 +1211,96 @@ struct DashAskBar: View {
         .onHover { hovered = $0 }
         .contentShape(Capsule())
         .onTapGesture(perform: type)
-        .keyboardShortcut("k", modifiers: .command)
+        .help(en ? "Ask Chomp  ⌘K" : "Pergunte ao Chomp  ⌘K")
+        .overlay(alignment: .bottom) {
+            // App Store 5.1.2: say when words can leave the Mac for an AI model.
+            Text(en ? "Messages may be sent to the AI model you chose, outside this Mac." : "As mensagens podem ir para o modelo de IA que você escolheu, fora deste Mac.")
+                .font(.system(size: 10)).foregroundStyle(CompanionStyle.muted.opacity(0.8))
+                .fixedSize().offset(y: 18)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(en ? "Ask Chomp" : "Pergunte ao Chomp")
+    }
+}
+
+/// ⌘K: one place to jump to any page or run an action. Typing filters; Return runs the first
+/// match, or sends the text to Chomp when nothing matches. Esc closes.
+struct CommandPalette: View {
+    let en: Bool
+    let close: () -> Void
+    let go: (AppSection) -> Void
+    let ask: (String) -> Void
+    let newChat: () -> Void
+    let showCompanion: () -> Void
+    @State private var query = ""
+    @State private var highlighted = 0
+    @FocusState private var focused: Bool
+    private struct Item: Identifiable { let id: String; let title: String; let symbol: String; let shortcut: String?; let run: () -> Void }
+    private var items: [Item] {
+        var list: [Item] = [
+            Item(id: "new", title: en ? "New conversation with Chomp" : "Nova conversa com o Chomp", symbol: "square.and.pencil", shortcut: nil, run: newChat),
+            Item(id: "companion", title: en ? "Show the companion" : "Mostrar o companheiro", symbol: "rectangle.topthird.inset.filled", shortcut: nil, run: showCompanion),
+        ]
+        let shortcuts: [AppSection: String] = [.overview: "⌘1", .agentRoom: "⌘2", .aiLimits: "⌘3", .settings: "⌘4"]
+        for page in [AppSection.overview, .agentRoom, .aiLimits, .settings, .calendar, .focus, .desktop, .displayPower, .keepAwake, .system, .files, .capture, .clipboard, .audio] {
+            list.append(Item(id: page.rawValue, title: page.title(english: en), symbol: page.symbol, shortcut: shortcuts[page]) { go(page) })
+        }
+        for person in [LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni] {
+            list.append(Item(id: "board-\(person.rawValue)", title: en ? "\(person.title)'s board" : "Painel de \(person.title)", symbol: "person.crop.circle", shortcut: nil) { go(.board(person)) })
+        }
+        let text = query.trimmingCharacters(in: .whitespaces)
+        return text.isEmpty ? list : list.filter { $0.title.localizedCaseInsensitiveContains(text) }
+    }
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.black.opacity(0.5).ignoresSafeArea().onTapGesture(perform: close)
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(CompanionStyle.muted)
+                    TextField(en ? "Go to a page, run an action or ask Chomp…" : "Ir para uma página, fazer uma ação ou pedir ao Chomp…", text: $query)
+                        .textFieldStyle(.plain).font(.system(size: 16)).focused($focused)
+                        .onSubmit(runHighlighted)
+                        .onKeyPress(.downArrow) { highlighted = min(highlighted + 1, max(items.count - 1, 0)); return .handled }
+                        .onKeyPress(.upArrow) { highlighted = max(highlighted - 1, 0); return .handled }
+                    Text("esc").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+                }
+                .padding(.horizontal, 18).frame(height: 54)
+                Divider().overlay(Color.white.opacity(0.08))
+                ScrollView {
+                    VStack(spacing: 2) {
+                        if items.isEmpty {
+                            row(Item(id: "ask", title: en ? "Ask Chomp: “\(query)”" : "Pedir ao Chomp: “\(query)”", symbol: "bubble.left", shortcut: "↩") { ask(query) }, on: true)
+                        }
+                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(item, on: index == highlighted) }
+                    }.padding(8)
+                }.frame(maxHeight: 340).scrollIndicators(.hidden)
+            }
+            .frame(width: 560)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(white: 0.08)))
+            .glassPanel(radius: 22)
+            .shadow(color: .black.opacity(0.7), radius: 40, y: 20)
+            .padding(.top, 120)
+        }
+        .onAppear { focused = true }
+        .onChange(of: query) { _, _ in highlighted = 0 }
+    }
+    private func runHighlighted() {
+        let list = items
+        if list.indices.contains(highlighted) { list[highlighted].run() }
+        else if !query.trimmingCharacters(in: .whitespaces).isEmpty { ask(query) }
+        close()
+    }
+    private func row(_ item: Item, on: Bool) -> some View {
+        Button { item.run(); close() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: item.symbol).frame(width: 20).foregroundStyle(CompanionStyle.muted)
+                Text(item.title).font(.system(size: 14)).foregroundStyle(CompanionStyle.ink)
+                Spacer()
+                if let shortcut = item.shortcut { Text(shortcut).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted) }
+            }
+            .padding(.horizontal, 12).frame(height: 38)
+            .background(on ? Color.white.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 }

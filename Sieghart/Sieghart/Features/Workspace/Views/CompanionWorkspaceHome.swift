@@ -27,6 +27,7 @@ struct CompanionWorkspaceHome: View {
     @EnvironmentObject private var codex: CodexUsageViewModel
     @Namespace private var zoom
     @State private var opened: String?
+    @State private var prepared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Hoje (01/12, reference "Pinea" Season Overview): a thin title, the day's summary as a
@@ -48,7 +49,7 @@ struct CompanionWorkspaceHome: View {
             }
         }
         .overlay { if let opened { openedTile(opened) } }
-        .task { await chat.prepare() }
+        .task { await chat.prepare(); withAnimation(.smooth) { prepared = true } }
         .sheet(isPresented: $workflow) { CompanionWorkflowComposer(runner: coordinator.workflows, language: language) }
         .sheet(isPresented: $tutorial) { CompanionVoiceTutorial(language: language) }
     }
@@ -85,14 +86,14 @@ struct CompanionWorkspaceHome: View {
             let hours = messagesByHour
             let total = hours.reduce(0) { $0 + $1.count }
             KPITile(label: en ? "Messages today" : "Mensagens hoje", symbol: "bubble.left", value: Double(total),
-                    chip: total > 0 ? (en ? "Active" : "Ativo") : (en ? "Quiet" : "Calmo"), chipOn: total > 0) {
+                    chip: total > 0 ? (en ? "Active" : "Ativo") : (en ? "Quiet" : "Calmo"), chipOn: total > 0, loading: !prepared && chat.conversations.isEmpty) {
                 AreaSpark(values: hours.map { Double($0.count) }, height: large ? 200 : 70)
             }
         case "agents":
             let counts = agentLoad
             let working = LocalChatPersona.allCases.filter(isWorking).count
             KPITile(label: en ? "Agents working" : "Agentes trabalhando", symbol: "person.2", value: Double(working),
-                    chip: working > 0 ? (en ? "Now" : "Agora") : (en ? "Free" : "Livres"), chipOn: working > 0) {
+                    chip: working > 0 ? (en ? "Now" : "Agora") : (en ? "Free" : "Livres"), chipOn: working > 0, loading: !prepared && chat.conversations.isEmpty) {
                 Lollipops(values: counts.map { Double($0.1) }, labels: counts.map { $0.0.title }, highlight: counts.firstIndex { isWorking($0.0) },
                           height: large ? 200 : 76)
             }
@@ -108,7 +109,7 @@ struct CompanionWorkspaceHome: View {
             }
         default:
             let weekly = codex.bucket?.secondary?.usedPercent ?? codex.bucket?.primary?.usedPercent
-            KPITile(label: en ? "AI quota" : "Cota de IA", symbol: "gauge.with.dots.needle.33percent", value: nil, text: "") {
+            KPITile(label: en ? "AI quota" : "Cota de IA", symbol: "gauge.with.dots.needle.33percent", value: nil, text: "", loading: codex.isRefreshing && codex.bucket == nil) {
                 HStack { Spacer(); ArcGauge(fraction: weekly.map { $0 / 100 }, caption: en ? "WEEKLY QUOTA" : "COTA SEMANAL", size: large ? 220 : 130); Spacer() }
             }
         }
@@ -193,9 +194,14 @@ struct CompanionWorkspaceHome: View {
                 Text(en ? "Recent messages" : "Mensagens recentes").font(.system(size: 20, weight: .light))
                 Spacer()
                 Button(en ? "View all" : "Ver todas", action: openChat).buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                    .padding(.vertical, 8).padding(.horizontal, 6).contentShape(Rectangle()).help(en ? "Conversations  ⌘2" : "Conversas  ⌘2")
             }
             let recent = Array(conversations.prefix(3))
-            if recent.isEmpty {
+            if !prepared && recent.isEmpty {
+                ForEach(0..<3, id: \.self) { _ in
+                    HStack(spacing: 12) { Circle().fill(Color.white.opacity(0.07)).frame(width: 38, height: 38); SkeletonLines(lines: 2, height: 8) }
+                }
+            } else if recent.isEmpty {
                 Text(en ? "No messages yet. Ask Chomp anything below." : "Nenhuma mensagem ainda. Peça qualquer coisa ao Chomp aqui embaixo.")
                     .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
             }

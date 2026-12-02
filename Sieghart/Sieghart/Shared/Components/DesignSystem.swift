@@ -738,6 +738,8 @@ struct KPITile<Chart: View>: View {
     var text: String? = nil
     var chip: String? = nil
     var chipOn = true
+    /// While the first reading is on its way: the tile's own shape in grey (no "Loading…").
+    var loading = false
     @ViewBuilder var chart: Chart
     @State private var hovered = false
     var body: some View {
@@ -747,6 +749,11 @@ struct KPITile<Chart: View>: View {
                 Spacer()
                 Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.muted)
             }
+            if loading {
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.07)).frame(width: 110, height: 40).padding(.vertical, 4)
+                Spacer(minLength: 0)
+                SkeletonLines(lines: 2, height: 8)
+            } else {
             HStack(alignment: .center) {
                 if let text { Text(text).font(.system(size: 44, weight: .thin)).monospacedDigit().foregroundStyle(CompanionStyle.ink) }
                 else if let value { CountingNumber(value: value, decimals: decimals, size: 44, unit: unit) }
@@ -756,9 +763,11 @@ struct KPITile<Chart: View>: View {
             }
             Spacer(minLength: 0)
             chart
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 200, alignment: .topLeading)
+        .animation(.smooth(duration: 0.35), value: loading)
         .glassPanel(radius: 20)
         .scaleEffect(hovered ? 1.012 : 1)
         .shadow(color: .black.opacity(hovered ? 0.5 : 0), radius: 18, y: 10)
@@ -836,7 +845,7 @@ struct Lollipops: View {
                     .stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
                     .frame(height: 1).clipped()
                 Text(verbatim: "Máx \(Int(top))").font(.system(size: 10, weight: .medium)).foregroundStyle(.black.opacity(0.8))
-                    .padding(.horizontal, 5).frame(height: 16).background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 4)).offset(y: -8)
+                    .padding(.horizontal, 5).frame(height: 16).background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous)).offset(y: -8)
                 HStack(alignment: .bottom) {
                     ForEach(values.indices, id: \.self) { index in
                         let on = index == highlight
