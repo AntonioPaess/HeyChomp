@@ -105,7 +105,7 @@ struct RunningNowSection: View {
 
     private var timerRow: some View {
         HStack(spacing: 10) {
-            Capsule().fill(CompanionStyle.agent(.rita)).frame(width: 3, height: 16).accessibilityHidden(true)
+            Capsule().fill(CompanionStyle.wash(.rita)).frame(width: 3, height: 16).accessibilityHidden(true)
             Image(systemName: assistant.activeTimerMode.symbol).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey(assistant.activityTitle)).font(WorkspaceTypography.body)
@@ -183,8 +183,8 @@ struct RitaNudgeRow: View {
                     Button("Later") { nudges.later() }.buttonStyle(.plain).modifier(ChompPill())
                 }
                 .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 7)
-                .background(CompanionStyle.agent(.rita).opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CompanionStyle.agent(.rita).opacity(0.28), lineWidth: 0.75) }
+                .background(CompanionStyle.wash(.rita).opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CompanionStyle.wash(.rita).opacity(0.28), lineWidth: 0.75) }
                 // Rita leaves the team row and peeks over her own card.
                 .perched(.rita, animates: true, size: 42)
             }

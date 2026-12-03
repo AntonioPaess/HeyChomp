@@ -114,7 +114,7 @@ struct NotchWidgetView: View {
                     AgentRingAvatar(persona: pageOwner, size: 30)
                     Text(pageTitle).font(.system(size: 20, weight: .semibold))
                     if pageOwner != .sig || notch.presentation != .tools {
-                        let en = activation.voiceLanguage.hasPrefix("en"), tint = CompanionStyle.agent(pageOwner)
+                        let en = activation.voiceLanguage.hasPrefix("en"), tint = CompanionStyle.wash(pageOwner)
                         HStack(spacing: 5) {
                             Circle().fill(tint).frame(width: 6, height: 6)
                             Text(en ? "With \(pageOwner.title)" : "Com \([.rita, .ada, .elinor].contains(pageOwner) ? "a" : "o") \(pageOwner.title)")
@@ -240,7 +240,7 @@ struct NotchWidgetView: View {
     }
 
     private func floatingButton(_ symbol: String, label: String, owner: LocalChatPersona, action: @escaping () -> Void) -> some View {
-        let tint = CompanionStyle.agent(owner)
+        let tint = CompanionStyle.wash(owner)
         return Button(action: action) {
             Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.92))
                 .offset(y: 2)
@@ -290,7 +290,7 @@ struct NotchWidgetView: View {
     private var workingAgentsLine: some View {
         HStack(spacing: 4) {
             ForEach(Array(workingAgents.prefix(3)), id: \.self) { person in
-                Circle().fill(CompanionStyle.agent(person)).frame(width: 6, height: 6)
+                Circle().fill(CompanionStyle.wash(person)).frame(width: 6, height: 6)
             }
             Text(workingAgents.map(\.title).joined(separator: ", ") + (activation.voiceLanguage.hasPrefix("en") ? " working" : " trabalhando"))
                 .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
@@ -465,7 +465,7 @@ struct NotchWidgetView: View {
 
     /// A tool tile in its owner's colour, with the owner's small face in the corner.
     private func toolTile(_ name: String, subtitle: String, symbol: String, avatar: CompanionAvatar? = nil, owner: LocalChatPersona = .sig, action: @escaping () -> Void) -> some View {
-        let tint = CompanionStyle.agent(owner)
+        let tint = CompanionStyle.wash(owner)
         return CompanionInteraction(action: action) {
             VStack(spacing: 10) {
                 Group {
@@ -479,9 +479,7 @@ struct NotchWidgetView: View {
             }
             .frame(maxWidth: .infinity).padding(.vertical, 14).padding(.horizontal, 6)
             .background {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(LinearGradient(colors: [tint.opacity(0.14), tint.opacity(0.03)], startPoint: .top, endPoint: .bottom))
-                    .background(HeyCardSurface(radius: 18))
+                HeyCardSurface(radius: 18)
             }
             .overlay(alignment: .topTrailing) { if avatar == nil { AgentRingAvatar(persona: owner, size: 18).padding(8) } }
         }.accessibilityLabel("\(name). \(subtitle)")
@@ -823,7 +821,7 @@ private struct IslandSignatureGlow: View {
     @State private var breathe = false
     private var strength: Double { (home ? 1 : 0.35) * (active ? 1.3 : 1) }
     var body: some View {
-        let mint = CompanionStyle.agent(.sig)
+        let mint = CompanionStyle.wash(.sig)
         ZStack(alignment: .bottom) {
             // Clay sheen, like light on Chomp's body, from the upper left.
             EllipticalGradient(stops: [.init(color: .white.opacity(0.06), location: 0), .init(color: .white.opacity(0.02), location: 0.45), .init(color: .clear, location: 1)],
@@ -935,8 +933,10 @@ private struct IslandToolGlyph: View {
     var body: some View {
         let light = scheme == .light
         Image(systemName: symbol).font(.system(size: 20, weight: .medium)).symbolRenderingMode(.monochrome)
-            .foregroundStyle(light ? Color.white : tint)
+            // Monochrome glass glyph (01/12): the window stays black, white and glass.
+            .foregroundStyle(light ? Color.white : CompanionStyle.ink.opacity(0.92))
             .frame(width: 42, height: 42)
-            .background(light ? tint : tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(light ? tint : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(light ? 0 : 0.12), lineWidth: 1) }
     }
 }

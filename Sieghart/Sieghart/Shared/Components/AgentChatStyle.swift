@@ -15,9 +15,8 @@ struct AgentChatBackground: View {
     @Environment(\.islandPreview) private var preview
 
     var body: some View {
-        RoundedRectangle(cornerRadius: WorkspaceMetrics.cardRadius, style: .continuous)
-            .fill(CompanionStyle.surface)
-            .overlay(RoundedRectangle(cornerRadius: WorkspaceMetrics.cardRadius).stroke(CompanionStyle.edge.opacity(0.075)))
+        // The chat sits on the black floor; its frame (glass or not) comes from the page.
+        Color.clear
     }
 }
 
@@ -35,20 +34,20 @@ struct AgentChatBubble: View {
                 if message.role == .user {
                     Spacer(minLength: 42)
                     Text(verbatim: message.text)
-                        .font(AdaRoomTheme.bodyFont(size: 13))
-                        .foregroundStyle(AdaRoomTheme.userTextColor(for: scheme))
+                        .font(.system(size: 14))
+                        .foregroundStyle(CompanionStyle.ink)
+                        .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
-                        .background {
-                            let bubbleShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            bubbleShape.fill(CompanionStyle.accent)
-                        }
+                        // Your words: a quiet glass pill on the right (no colour fill).
+                        .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         .overlay {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
                                 .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7)
                         }
+                        .frame(maxWidth: 520, alignment: .trailing)
                         
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
@@ -67,17 +66,9 @@ struct AgentChatBubble: View {
                                 AgentMarkdownView(markdown: disclosure.visibleReply)
                             }
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background {
-                            let bubbleShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            bubbleShape.fill(scheme == .dark ? Color.white.opacity(0.035) : Color.black.opacity(0.025))
-                        }
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(scheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.05), lineWidth: 0.7)
-                        }
-                        .shadow(color: .black.opacity(scheme == .dark ? 0.18 : 0.05), radius: 6, y: 2)
+                        // The reply is plain, readable text, like a document (no bubble).
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 4)
                     }
                     Spacer(minLength: 16)
                 }
@@ -98,7 +89,7 @@ struct AgentTypingDots: View {
                 Circle()
                     .fill(
                         LinearGradient(
-                            colors: [AdaRoomTheme.auroraCyan, AdaRoomTheme.auroraViolet],
+                            colors: [Color.white.opacity(0.9), Color.white.opacity(0.5)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )

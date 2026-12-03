@@ -1,28 +1,31 @@
 import AppKit
 import SwiftUI
 
-// HeyChomp visual system v5 ("quiet window, loud characters"); see
-// Design/Workflow/handoff-design-2026-11-11/visual-system-v5-arena-2026-11-13.md.
-// One accent per appearance, taken from Chomp's mint sparkle. Agent colors are
-// marks only (rings and markers), never text or fills.
+// HeyChomp visual system v6 "Gelo" (01/12/2026); see
+// Design/Concepts/redesign-minimalista-2026-12-01/. Graphite with ice blue, one
+// accent per appearance, glass cards. The characters are the only colour in the
+// window: an agent's own colour is a ring around their face, nothing else.
 enum CompanionStyle {
     static let notchBlack = Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1)
-    static let background = adaptive(dark: (30, 30, 30), light: (255, 255, 255))
-    static let surface = adaptive(dark: (37, 37, 37), light: (247, 247, 247))
-    static let separator = adaptive(dark: (52, 52, 52), light: (230, 230, 230))
-    /// Chomp's mint: #00945F light, #3EDC9A dark. Fills, switches, progress and rings only.
-    static let accent = adaptive(dark: (62, 220, 154), light: (0, 148, 95), contrastDark: (111, 240, 184), contrastLight: (0, 88, 58))
-    /// Label on an accent fill (4.85:1 light, 10.5:1 dark).
-    static let accentOnFill = adaptive(dark: (4, 23, 15), light: (0, 21, 12), contrastDark: (4, 23, 15), contrastLight: (255, 255, 255))
-    /// Text and glyphs that used to be tinted lavender are now plain primary content.
-    static let accentInk = adaptive(dark: (221, 221, 221), light: (38, 38, 38))
-    /// Small metadata: 7.0:1 on white and 6.4:1 on #1E1E1E.
-    static let muted = adaptive(dark: (160, 160, 160), light: (89, 89, 89), contrastDark: (200, 200, 200), contrastLight: (60, 60, 60))
-    static let sidebar = adaptive(dark: (40, 40, 40), light: (246, 246, 246))
-    static let ink = Color.primary
-    static let edge = adaptive(dark: (255, 255, 255), light: (0, 0, 0))
+    // A single look (01/12): plain black, glass panels, one mint accent. The light
+    // values only matter if a view forces light; the app itself is always dark.
+    static let background = adaptive(dark: (0, 0, 0), light: (0, 0, 0))
+    static let surface = adaptive(dark: (22, 22, 24), light: (22, 22, 24))
+    static let separator = adaptive(dark: (44, 44, 48), light: (44, 44, 48))
+    /// Chomp's mint, the only accent. Fills, switches, progress, charts and focus.
+    static let accent = adaptive(dark: (62, 220, 154), light: (62, 220, 154), contrastDark: (111, 240, 184), contrastLight: (111, 240, 184))
+    /// Label on an accent fill (10.5:1).
+    static let accentOnFill = adaptive(dark: (4, 23, 15), light: (4, 23, 15))
+    static let accentInk = adaptive(dark: (235, 235, 240), light: (235, 235, 240))
+    /// Small metadata: 7.4:1 on black.
+    static let muted = adaptive(dark: (142, 142, 150), light: (142, 142, 150), contrastDark: (190, 190, 198), contrastLight: (190, 190, 198))
+    /// Losses and overruns: a quiet rose, text only, never a fill.
+    static let negative = adaptive(dark: (236, 160, 168), light: (236, 160, 168))
+    static let sidebar = adaptive(dark: (10, 10, 12), light: (10, 10, 12))
+    static let ink = adaptive(dark: (245, 245, 247), light: (245, 245, 247))
+    static let edge = adaptive(dark: (255, 255, 255), light: (255, 255, 255))
     /// Off-state outline and knob of switches (3:1 non-text on every floor).
-    static let controlStroke = adaptive(dark: (138, 138, 138), light: (122, 122, 122), contrastDark: (170, 170, 170), contrastLight: (89, 89, 89))
+    static let controlStroke = adaptive(dark: (120, 120, 128), light: (120, 120, 128), contrastDark: (170, 170, 178), contrastLight: (170, 170, 178))
     /// Light/dark pair, with optional Increase Contrast variants (spec §2.3 and §7).
     private static func adaptive(dark: (Double, Double, Double), light: (Double, Double, Double),
                                  contrastDark: (Double, Double, Double)? = nil, contrastLight: (Double, Double, Double)? = nil) -> Color {
@@ -33,10 +36,13 @@ enum CompanionStyle {
             return NSColor(srgbRed: rgb.0 / 255, green: rgb.1 / 255, blue: rgb.2 / 255, alpha: 1)
         })
     }
-    /// Agent mark colors (§3.2 of the spec). Never use for text.
+    /// What a screen owned by an agent is tinted with. In Gelo every wash is ice, so the
+    /// window stays monochrome and only the characters carry colour.
+    static func wash(_ persona: LocalChatPersona) -> Color { accent }
+    /// The agent's own colour: rings around their face and nothing else. Never text or fills.
     static func agent(_ persona: LocalChatPersona) -> Color {
         switch persona {
-        case .sig: accent
+        case .sig: adaptive(dark: (62, 220, 154), light: (0, 148, 95))
         case .rita: adaptive(dark: (219, 156, 246), light: (97, 33, 109))
         case .ada: adaptive(dark: (20, 151, 165), light: (11, 106, 135))
         case .gantt: adaptive(dark: (243, 227, 52), light: (119, 81, 19))
@@ -55,12 +61,15 @@ enum WorkspaceMetrics {
     /// Readable column for Hoje, Equipe and Biblioteca.
     static let readableWidth: CGFloat = 720
     static let cardInset: CGFloat = 12
-    static let cardRadius: CGFloat = 8
+    static let cardRadius: CGFloat = 14
 }
 
 enum WorkspaceTypography {
-    static let title = Font.system(size: 17, weight: .bold)
-    static let hero = Font.system(size: 17, weight: .bold)
+    static let title = Font.system(size: 17, weight: .semibold)
+    static let hero = Font.system(size: 17, weight: .semibold)
+    /// Numbers are the picture: large, thin, tabular.
+    static let metric = Font.system(size: 34, weight: .thin).monospacedDigit()
+    static let metricSmall = Font.system(size: 24, weight: .light).monospacedDigit()
     static let section = Font.system(size: 13, weight: .semibold)
     static let body = Font.system(size: 13)
     static let caption = Font.system(size: 11)
@@ -100,7 +109,7 @@ struct WorkspacePageHeading: View {
     let subtitle: String
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 24, weight: .bold))
+            Text(title).font(.system(size: 44, weight: .thin))
                 .foregroundStyle(CompanionStyle.ink)
             Text(subtitle).font(WorkspaceTypography.body).foregroundStyle(CompanionStyle.muted)
                 .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
@@ -135,28 +144,10 @@ extension EnvironmentValues {
 /// colours, so the glass cards above it have something to refract. Opaque when the
 /// person asks macOS to reduce transparency.
 struct WorkspaceBackdrop: View {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    // Plain black (01/12). No photo, texture or coloured glows: the glass panels and the
+    // characters are what the eye lands on.
     var body: some View {
-        let strength = scheme == .dark ? 0.30 : 0.22
-        ZStack {
-            CompanionStyle.background
-            if !reduceTransparency {
-                GeometryReader { proxy in
-                    let w = proxy.size.width, h = proxy.size.height
-                    // Radial glows rather than blurred shapes: they stay soft in every renderer.
-                    ZStack {
-                        glow(CompanionStyle.accent.opacity(strength), radius: w * 0.45).position(x: w * 0.12, y: h * 0.02)
-                        glow(CompanionStyle.agent(.toni).opacity(strength * 0.8), radius: w * 0.42).position(x: w * 0.95, y: h * 0.32)
-                        glow(CompanionStyle.agent(.elinor).opacity(strength * 0.55), radius: w * 0.40).position(x: w * 0.50, y: h * 1.0)
-                    }
-                }
-            }
-        }.allowsHitTesting(false).accessibilityHidden(true)
-    }
-    private func glow(_ color: Color, radius: CGFloat) -> some View {
-        Circle().fill(RadialGradient(colors: [color, color.opacity(0)], center: .center, startRadius: 0, endRadius: radius))
-            .frame(width: radius * 2, height: radius * 2)
+        Color.black.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -317,8 +308,20 @@ extension View {
     /// two little hands gripping the border, a few motion ticks in their colour.
     /// One component for the app, the menu bar widget and the island (a HeyChomp signature).
     func perched(_ persona: LocalChatPersona, animates: Bool = false, size: CGFloat = 48, enabled: Bool = true) -> some View {
-        overlay(alignment: .topTrailing) {
-            if enabled {
+        modifier(PerchedOverlay(persona: persona, animates: animates, size: size, enabled: enabled))
+    }
+}
+
+/// In the main window (dashboard look) cards stay quiet; the peeks live in the island and menu.
+private struct PerchedOverlay: ViewModifier {
+    let persona: LocalChatPersona
+    let animates: Bool
+    let size: CGFloat
+    let enabled: Bool
+    @Environment(\.workspaceGlass) private var workspace
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topTrailing) {
+            if enabled && !workspace {
                 PeekingCharacter(persona: persona, animates: animates, size: size)
                     // The peek's bottom (the hands' line) sits on the card's top edge.
                     .offset(x: -16, y: -PeekingCharacter.edge(size))
@@ -392,8 +395,8 @@ struct OwnerSays: View {
             Text(text).font(.system(size: compact ? 11 : 12.5)).foregroundStyle(CompanionStyle.ink.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, compact ? 6 : 9)
-                .background { ChompSpeechBubble().fill(CompanionStyle.agent(persona).opacity(0.10)) }
-                .overlay { ChompSpeechBubble().stroke(CompanionStyle.agent(persona).opacity(0.22), lineWidth: 0.75) }
+                .background { ChompSpeechBubble().fill(CompanionStyle.edge.opacity(0.06)) }
+                .overlay { ChompSpeechBubble().stroke(CompanionStyle.edge.opacity(0.14), lineWidth: 0.75) }
         }
         .padding(.vertical, 4)
     }
@@ -415,7 +418,7 @@ struct ToolGroup<Content: View>: View {
             VStack(alignment: .leading, spacing: 10) { content }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(HeyCardSurface(radius: 14))
+                .background(HeyCardSurface(radius: 20))
         }
     }
 }
@@ -457,15 +460,15 @@ struct HeyCardSurface: View {
             } else if liveGlass, #available(macOS 26, *) {
                 shape.fill(CompanionStyle.surface.opacity(scheme == .dark ? 0.35 : 0.45)).glassEffect(.regular, in: shape)
             } else {
-                shape.fill(LinearGradient(colors: [CompanionStyle.surface.opacity(scheme == .dark ? 0.78 : 0.82), CompanionStyle.surface.opacity(scheme == .dark ? 0.62 : 0.70)],
-                                          startPoint: .top, endPoint: .bottom))
+                // Static glass: a translucent veil over the black floor (live blur only on chrome).
+                shape.fill(LinearGradient(colors: [Color.white.opacity(0.085), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom))
             }
         }
         .overlay {
-            shape.strokeBorder(LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.16 : 0.7), CompanionStyle.edge.opacity(0.06)],
+            shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
                                               startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
         }
-        .shadow(color: .black.opacity(scheme == .dark ? 0.22 : 0.05), radius: 8, y: 4)
+        .shadow(color: .black.opacity(0.3), radius: 10, y: 5)
     }
 }
 
@@ -483,14 +486,14 @@ struct AgentDisc: View {
     var body: some View {
         let tint = CompanionStyle.agent(persona)
         Circle()
-            .fill(RadialGradient(colors: [tint.opacity(scheme == .dark ? 0.70 : 0.45), tint.opacity(scheme == .dark ? 0.22 : 0.14), tint.opacity(0.02)],
+            .fill(RadialGradient(colors: [CompanionStyle.edge.opacity(scheme == .dark ? 0.16 : 0.10), CompanionStyle.edge.opacity(0.04), CompanionStyle.edge.opacity(0.01)],
                                  center: UnitPoint(x: 0.5, y: 0.62), startRadius: 0, endRadius: size * 0.55))
             .overlay {
                 Image(nsImage: CompanionArtwork.portrait(for: persona.avatar)).resizable().interpolation(.high).scaledToFit()
                     .padding(size * 0.11).offset(y: size * 0.1)
             }
             .clipShape(Circle())
-            .overlay { Circle().strokeBorder(tint.opacity(0.45), lineWidth: 1) }
+            .overlay { Circle().strokeBorder(tint.opacity(0.85), lineWidth: max(1.5, size * 0.025)) }
             .frame(width: size, height: size)
             .accessibilityLabel(persona.title)
     }
@@ -579,4 +582,386 @@ struct CapsuleActionStyle: ButtonStyle {
 extension View {
     /// The island's version of a card: the same frosted surface, a little tighter.
     func islandCard() -> some View { heyCard(padding: 14, radius: 18) }
+}
+
+// MARK: - Premium dashboard kit (01/12, reference "Pinea")
+
+extension View {
+    /// A floating glass panel over the black floor. Live Liquid Glass on macOS 26 for the few
+    /// large chrome panels; a static translucent veil elsewhere (and in renders).
+    func glassPanel(radius: CGFloat = 24, live: Bool = false) -> some View {
+        modifier(GlassPanelModifier(radius: radius, live: live))
+    }
+    /// Panels arrive one after another: 8 pt rise and a fade, ~40 ms apart.
+    func cascade(_ index: Int) -> some View { modifier(CascadeArrival(index: index)) }
+}
+
+struct GlassPanelModifier: ViewModifier {
+    var radius: CGFloat
+    var live: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.islandPreview) private var preview
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content.background {
+            Group {
+                if reduceTransparency { shape.fill(Color(white: 0.11)) }
+                else if live && !preview, #available(macOS 26, *) { shape.fill(Color.white.opacity(0.03)).glassEffect(.regular, in: shape) }
+                else { shape.fill(LinearGradient(colors: [Color.white.opacity(0.095), Color.white.opacity(0.045)], startPoint: .top, endPoint: .bottom)) }
+            }
+            .overlay { shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.20), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+        }
+    }
+}
+
+struct CascadeArrival: ViewModifier {
+    let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var shown = false
+    func body(content: Content) -> some View {
+        content.opacity(shown || preview ? 1 : 0).offset(y: shown || preview || reduceMotion ? 0 : 8)
+            .onAppear {
+                guard !preview else { return }
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.12).delay(Double(index) * 0.04)) { shown = true }
+            }
+    }
+}
+
+/// A number that rolls digit by digit up to its value when it appears or changes.
+struct CountingNumber: View {
+    let value: Double
+    var decimals = 0
+    var size: CGFloat = 48
+    var unit: String? = nil
+    /// Large values as "1,4 mi" / "1.4M" so any number fits the tile.
+    var compact = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var shown: Double = 0
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Group {
+                if compact { Text(preview ? value : shown, format: .number.notation(.compactName).precision(.fractionLength(0...1))) }
+                else { Text(preview ? value : shown, format: .number.precision(.fractionLength(decimals)).grouping(.automatic)) }
+            }
+                .font(.system(size: size, weight: .thin)).monospacedDigit()
+                .contentTransition(.numericText(value: shown))
+                .lineLimit(1).minimumScaleFactor(0.3)
+                .layoutPriority(1)
+            if let unit { Text(unit).font(.system(size: size * 0.34, weight: .regular)).foregroundStyle(CompanionStyle.muted).lineLimit(1).fixedSize() }
+        }
+        .foregroundStyle(CompanionStyle.ink)
+        .onAppear { roll(to: value) }
+        .onChange(of: value) { _, new in roll(to: new) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(value, format: .number.precision(.fractionLength(decimals))) + Text(unit.map { " \($0)" } ?? ""))
+    }
+    private func roll(to target: Double) {
+        if preview || reduceMotion { shown = target; return }
+        withAnimation(.smooth(duration: 0.9)) { shown = target }
+    }
+}
+
+/// A small status capsule in the accent ("No ritmo", "Subindo").
+struct DashChip: View {
+    let text: String
+    var on = true
+    var body: some View {
+        Text(text).font(.system(size: 12, weight: .medium))
+            .foregroundStyle(on ? CompanionStyle.accent : CompanionStyle.muted)
+            .padding(.horizontal, 10).frame(height: 24)
+            .background((on ? CompanionStyle.accent : Color.white).opacity(on ? 0.13 : 0.06), in: Capsule())
+    }
+}
+
+/// A round glass icon button (bell, expand ↗, more ⋯).
+struct GlassIconButton: View {
+    let symbol: String
+    let label: String
+    var size: CGFloat = 34
+    let action: () -> Void
+    @State private var hovered = false
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: size * 0.38, weight: .medium)).foregroundStyle(CompanionStyle.ink.opacity(0.9))
+                .frame(width: size, height: size)
+                .background(Circle().fill(Color.white.opacity(hovered ? 0.14 : 0.08)))
+                .overlay { Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 1) }
+        }
+        .buttonStyle(PressScale()).focusEffectDisabled()
+        .onHover { hovered = $0 }
+        .help(label).accessibilityLabel(label)
+    }
+}
+
+/// Buttons sink a little while pressed and spring back (interruptible).
+struct PressScale: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        // Squash while pressed, stretch back past rest and settle (squash & stretch, follow-through).
+        configuration.label
+            .scaleEffect(x: configuration.isPressed && !reduceMotion ? 1.03 : 1, y: configuration.isPressed && !reduceMotion ? 0.92 : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .animation(configuration.isPressed ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.5), value: configuration.isPressed)
+    }
+}
+
+/// A gauge on a 240° arc with fine ticks, filling up to its value.
+struct ArcGauge: View {
+    /// 0...1, or nil for "no data".
+    let fraction: Double?
+    let caption: String
+    var size: CGFloat = 150
+    var emptyText = "Sem leitura"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var drawn: Double = 0
+    private let span = 0.667
+    var body: some View {
+        ZStack {
+            ForEach(0..<41, id: \.self) { tick in
+                Capsule().fill(Color.white.opacity(tick % 5 == 0 ? 0.35 : 0.16))
+                    .frame(width: 1, height: tick % 5 == 0 ? 9 : 5)
+                    .offset(y: -size / 2 - 8)
+                    .rotationEffect(.degrees(-120 + Double(tick) * 6))
+            }
+            Circle().trim(from: 0, to: span).stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .rotationEffect(.degrees(150))
+            Circle().trim(from: 0, to: span * (preview ? min(max(fraction ?? 0, 0), 1) : drawn)).stroke(CompanionStyle.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .rotationEffect(.degrees(150))
+                .shadow(color: CompanionStyle.accent.opacity(0.45), radius: 8)
+            Group {
+                if let fraction { CountingNumber(value: fraction * 100, size: size * 0.24, unit: "%") }
+                else { Text(emptyText).font(.system(size: max(11, size * 0.09))).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).frame(width: size * 0.62) }
+            }
+        }
+        .frame(width: size, height: size)
+        .overlay(alignment: .bottom) {
+            // The caption sits in the arc's open gap, below the stroke, never on it.
+            Text(caption).font(.system(size: 9.5, weight: .medium)).tracking(1.2).foregroundStyle(CompanionStyle.muted)
+                .lineLimit(1).minimumScaleFactor(0.6).frame(width: size * 0.78).offset(y: 2)
+        }
+        .padding(.bottom, 4)
+        .onAppear { fill() }
+        .onChange(of: fraction) { _, _ in fill() }
+    }
+    private func fill() {
+        let target = min(max(fraction ?? 0, 0), 1)
+        if preview || reduceMotion { drawn = target; return }
+        drawn = 0
+        withAnimation(.spring(duration: 1.1, bounce: 0.1).delay(0.15)) { drawn = target }
+    }
+}
+
+/// A KPI tile: grey label and tiny icon, a big thin number with its unit, a chip, a small chart.
+struct KPITile<Chart: View>: View {
+    let label: String
+    let symbol: String
+    let value: Double?
+    var decimals = 0
+    var unit: String? = nil
+    var text: String? = nil
+    var chip: String? = nil
+    var chipOn = true
+    /// While the first reading is on its way: the tile's own shape in grey (no "Loading…").
+    var loading = false
+    /// Shown instead of a lone dash when there is nothing to count yet.
+    var emptyText = "Nada ainda"
+    var minHeight: CGFloat = 200
+    var compact = false
+    @ViewBuilder var chart: Chart
+    @State private var hovered = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(label).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
+                Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.muted)
+            }
+            if loading {
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.07)).frame(width: 110, height: 40).padding(.vertical, 4)
+                Spacer(minLength: 0)
+                SkeletonLines(lines: 2, height: 8)
+            } else {
+            HStack(alignment: .center) {
+                if let text { Text(text).font(.system(size: 44, weight: .thin)).monospacedDigit().foregroundStyle(CompanionStyle.ink).lineLimit(1).minimumScaleFactor(0.3) }
+                else if let value { CountingNumber(value: value, decimals: decimals, size: 44, unit: unit, compact: compact) }
+                else { Text(emptyText).font(.system(size: 20, weight: .light)).foregroundStyle(CompanionStyle.muted).frame(height: 52, alignment: .center) }
+                Spacer(minLength: 6)
+                if let chip { DashChip(text: chip, on: chipOn).fixedSize() }
+            }
+            Spacer(minLength: 0)
+            chart
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity, alignment: .topLeading)
+        .animation(.smooth(duration: 0.35), value: loading)
+        .glassPanel(radius: 20)
+        .scaleEffect(hovered ? 1.012 : 1)
+        .shadow(color: .black.opacity(hovered ? 0.5 : 0), radius: 18, y: 10)
+        .animation(.spring(duration: 0.3, bounce: 0.2), value: hovered)
+        .onHover { hovered = $0 }
+    }
+}
+
+// MARK: - Minimal charts with their own entrance motion
+
+/// A soft area sparkline that draws itself from left to right.
+struct AreaSpark: View {
+    let values: [Double]
+    var height: CGFloat = 70
+    /// The curve is quiet (white); only "now" (the last point) is in the accent.
+    var highlightsLast = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var drawn: CGFloat = 0
+    var body: some View {
+        GeometryReader { proxy in
+            let points = Self.points(values, in: proxy.size)
+            ZStack {
+                Self.area(points, height: proxy.size.height)
+                    .fill(LinearGradient(colors: [Color.white.opacity(0.14), Color.white.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .mask(alignment: .leading) { Rectangle().frame(width: proxy.size.width * (preview ? 1 : drawn)) }
+                Self.line(points).trim(from: 0, to: preview ? 1 : drawn)
+                    .stroke(Color.white.opacity(values.allSatisfy({ $0 == 0 }) ? 0.18 : 0.7), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                if highlightsLast, let last = points.last, values.contains(where: { $0 > 0 }) {
+                    Circle().fill(CompanionStyle.accent).frame(width: 9, height: 9)
+                        .overlay { Circle().stroke(Color.black, lineWidth: 2) }
+                        .shadow(color: CompanionStyle.accent.opacity(0.7), radius: 6)
+                        .position(last).opacity(preview || drawn >= 1 ? 1 : 0)
+                }
+            }
+        }
+        .frame(height: height)
+        .onAppear {
+            if preview || reduceMotion { drawn = 1 } else { withAnimation(.easeOut(duration: 1.1).delay(0.2)) { drawn = 1 } }
+        }
+        .accessibilityHidden(true)
+    }
+    static func points(_ values: [Double], in size: CGSize) -> [CGPoint] {
+        let data = values.count > 1 ? values : [0, values.first ?? 0]
+        let top = max(data.max() ?? 1, 1)
+        return data.enumerated().map { index, value in
+            CGPoint(x: size.width * CGFloat(index) / CGFloat(data.count - 1), y: size.height - 4 - (size.height - 10) * CGFloat(value / top))
+        }
+    }
+    static func line(_ points: [CGPoint]) -> Path {
+        Path { path in
+            guard let first = points.first else { return }
+            path.move(to: first)
+            for (previous, point) in zip(points, points.dropFirst()) {
+                let mid = (previous.x + point.x) / 2
+                path.addCurve(to: point, control1: CGPoint(x: mid, y: previous.y), control2: CGPoint(x: mid, y: point.y))
+            }
+        }
+    }
+    static func area(_ points: [CGPoint], height: CGFloat) -> Path {
+        var path = line(points)
+        if let last = points.last, let first = points.first {
+            path.addLine(to: CGPoint(x: last.x, y: height)); path.addLine(to: CGPoint(x: first.x, y: height)); path.closeSubpath()
+        }
+        return path
+    }
+}
+
+/// Lollipops (one per agent) under a dashed "max" line; the highlighted one is in the accent.
+struct Lollipops: View {
+    let values: [Double]
+    /// One small face per lollipop (their colour only in the ring).
+    let faces: [LocalChatPersona]
+    var highlight: Int? = nil
+    var height: CGFloat = 76
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var grown = false
+    var body: some View {
+        let top = max(values.max() ?? 1, 1)
+        VStack(spacing: 4) {
+            ZStack(alignment: .topLeading) {
+                Path { path in path.move(to: .zero); path.addLine(to: CGPoint(x: 1000, y: 0)) }
+                    .stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                    .frame(height: 1).clipped()
+                Text(verbatim: "Máx \(Int(top))").font(.system(size: 10, weight: .medium)).foregroundStyle(.black.opacity(0.8))
+                    .padding(.horizontal, 5).frame(height: 16).background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous)).offset(y: -8)
+                HStack(alignment: .bottom) {
+                    ForEach(values.indices, id: \.self) { index in
+                        let on = index == highlight
+                        let fraction = max(values[index] / top, 0.12)
+                        VStack(spacing: 0) {
+                            Circle().fill(on ? CompanionStyle.accent : Color.white.opacity(0.85)).frame(width: on ? 11 : 8, height: on ? 11 : 8)
+                                .shadow(color: on ? CompanionStyle.accent.opacity(0.7) : .clear, radius: 6)
+                            Rectangle().fill(on ? CompanionStyle.accent : Color.white.opacity(0.55)).frame(width: 1.6)
+                        }
+                        .frame(height: (height - 6) * (grown || preview ? fraction : 0.05), alignment: .top)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .animation(reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.25).delay(0.15 + Double(index) * 0.05), value: grown)
+                    }
+                }
+            }.frame(height: height)
+            HStack { ForEach(faces.indices, id: \.self) { AgentRingAvatar(persona: faces[$0], size: 18).frame(maxWidth: .infinity).help(faces[$0].title) } }
+        }
+        .onAppear { if preview || reduceMotion { grown = true } else { grown = true } }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Today's events as dots on a dotted 8h–22h line, with "now" marked.
+struct DayDots: View {
+    let events: [Date]
+    var height: CGFloat = 60
+    var body: some View {
+        GeometryReader { proxy in
+            let w = proxy.size.width, mid = proxy.size.height / 2
+            let x: (Date) -> CGFloat = { date in
+                let hour = Double(Calendar.current.component(.hour, from: date)) + Double(Calendar.current.component(.minute, from: date)) / 60
+                return w * CGFloat(min(max((hour - 8) / 14, 0), 1))
+            }
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<15, id: \.self) { column in
+                    ForEach(0..<3, id: \.self) { row in
+                        Circle().fill(Color.white.opacity(0.12)).frame(width: 2.5, height: 2.5)
+                            .position(x: w * CGFloat(column) / 14, y: mid + CGFloat(row - 1) * 14)
+                    }
+                }
+                Capsule().fill(Color.white.opacity(0.5)).frame(width: 1.5, height: proxy.size.height * 0.8).position(x: x(.now), y: mid)
+                ForEach(events, id: \.self) { date in
+                    Circle().fill(date < .now ? Color.white.opacity(0.4) : CompanionStyle.accent).frame(width: 9, height: 9)
+                        .shadow(color: CompanionStyle.accent.opacity(date < .now ? 0 : 0.6), radius: 5)
+                        .position(x: x(date), y: mid)
+                }
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Segmented progress ("Passos 3/4"): filled segments in the accent, the current one partial.
+struct SegmentedProgress: View {
+    let total: Int
+    let done: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandPreview) private var preview
+    @State private var filled = false
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<max(total, 1), id: \.self) { index in
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.07))
+                    .overlay(alignment: .leading) {
+                        GeometryReader { proxy in
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(LinearGradient(colors: [CompanionStyle.accent.opacity(0.75), CompanionStyle.accent], startPoint: .leading, endPoint: .trailing))
+                                .frame(width: proxy.size.width * (filled || preview ? (index < done ? 1 : index == done && done > 0 && done < total ? 0.6 : 0) : 0))
+                                .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.1).delay(0.2 + Double(index) * 0.08), value: filled)
+                        }
+                    }
+                    .frame(height: 30)
+            }
+        }
+        .onAppear { filled = true }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(done) / \(total)")
+    }
 }

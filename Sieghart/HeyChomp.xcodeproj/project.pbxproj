@@ -493,6 +493,7 @@
 		C60C68E2833D82DA5D7367E2 /* KeepAwakeInlineCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C08525C9E15DB5E325EBCCCF /* KeepAwakeInlineCard.swift */; };
 		C9851B65CCE7674DC70ED9F2 /* CompanionConversationRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6DC43A4B84EDA166250F997 /* CompanionConversationRouting.swift */; };
 		CAD8A96B5E0E50459269B6E8 /* ProductPolishTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEDA5A962B72F0AB843DE9A4 /* ProductPolishTests.swift */; };
+		B7F1C0DE0000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B7F1C0DE0000000000000002 /* InfoPlist.strings */; };
 		9B4CEA0723159A36DF447D5F /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = DC3BA8B9145E562101A771B3 /* Localizable.strings */; };
 /* End PBXBuildFile section */
 
@@ -792,11 +793,14 @@
 		C08525C9E15DB5E325EBCCCF /* KeepAwakeInlineCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwakeInlineCard.swift; sourceTree = "<group>"; };
 		C6DC43A4B84EDA166250F997 /* CompanionConversationRouting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionConversationRouting.swift; sourceTree = "<group>"; };
 		CEDA5A962B72F0AB843DE9A4 /* ProductPolishTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductPolishTests.swift; sourceTree = "<group>"; };
+		B7F1C0DE0000000000000003 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "Sieghart/Shared/Resources/en.lproj/InfoPlist.strings"; sourceTree = SOURCE_ROOT; };
+		B7F1C0DE0000000000000004 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "Sieghart/Shared/Resources/pt-BR.lproj/InfoPlist.strings"; sourceTree = SOURCE_ROOT; };
 		4269245B8C8DFE0952C2EEDB /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "Sieghart/Shared/Resources/en.lproj/Localizable.strings"; sourceTree = SOURCE_ROOT; };
 		13145B337C263B5D64914217 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "Sieghart/Shared/Resources/pt-BR.lproj/Localizable.strings"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
+		B7F1C0DE0000000000000002 /* InfoPlist.strings */ = {isa = PBXVariantGroup; children = (B7F1C0DE0000000000000003 /* en */, B7F1C0DE0000000000000004 /* pt-BR */,); name = InfoPlist.strings; sourceTree = "<group>"; };
 		DC3BA8B9145E562101A771B3 /* Localizable.strings */ = {isa = PBXVariantGroup; children = (4269245B8C8DFE0952C2EEDB /* en */, 13145B337C263B5D64914217 /* pt-BR */,); name = Localizable.strings; sourceTree = "<group>"; };
 /* End PBXVariantGroup section */
 
@@ -824,6 +828,7 @@
 			sourceTree = "<group>";
 			children = (
 				DC3BA8B9145E562101A771B3 /* Localizable.strings */,
+				B7F1C0DE0000000000000002 /* InfoPlist.strings */,
 				A10000000000000000000004 /* Sieghart */,
 				A10000000000000000000006 /* Products */,
 				C156052F04525D0F710673CF /* Tests */,
@@ -1992,6 +1997,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9B4CEA0723159A36DF447D5F /* Localizable.strings in Resources */,
+				B7F1C0DE0000000000000001 /* InfoPlist.strings in Resources */,
 				A10000000000000000000050 /* ProviderAssets.xcassets in Resources */,
 				C60000000000000000000001 /* CompanionMotion-LICENSE.txt in Resources */,
 				A10000000000000000000060 /* ModelTokenPrices.json in Resources */,

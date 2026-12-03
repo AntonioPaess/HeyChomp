@@ -12,6 +12,8 @@ struct CompanionWorkspaceHome: View {
     let speak: () -> Void
     let settings: () -> Void
     var openCalendar: () -> Void = {}
+    var openUsage: () -> Void = {}
+    var onZoom: (Bool) -> Void = { _ in }
     @State private var hoveredConversation: String?
     @EnvironmentObject private var notch: NotchWidgetViewModel
     @EnvironmentObject private var assistant: AssistantViewModel
@@ -24,29 +26,261 @@ struct CompanionWorkspaceHome: View {
     }
     private var locale: Locale { Locale(identifier: language) }
 
-    /// Hoje, in the iPhone app's language: a greeting, the team with live status, an ask
-    /// bar, Chomp's suggestion, Gantt's day and the conversations. Only real data.
+    @EnvironmentObject private var codex: CodexUsageViewModel
+    @Namespace private var zoom
+    @State private var opened: String?
+    @State private var prepared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Hoje (01/12, reference "Pinea" Season Overview): a thin title, the day's summary as a
+    /// 2×2 glass panel of numbers, the work in progress and the latest messages. Only real data;
+    /// an empty source shows "—" inside the same structure. A tile opens in place.
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .bottom, spacing: 24) {
-                greeting
-                Spacer(minLength: 16)
-                teamRow
-            }
-            AskChompBar(prompt: en ? "Ask Chomp" : "Pergunte ao Chomp", type: { open(.sig) }, speak: speak)
-            // Two columns on a wide window, one on a narrow one: no empty stretches.
+            VStack(alignment: .leading, spacing: 2) {
+                Text(en ? "Today" : "Hoje").font(.system(size: 44, weight: .thin)).foregroundStyle(CompanionStyle.ink)
+                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale)))
+                    .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+            }.cascade(0)
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 16) { mainColumn }.frame(minWidth: 400, maxWidth: .infinity)
-                    VStack(alignment: .leading, spacing: 16) { sideColumn }.frame(width: 280)
+                HStack(alignment: .top, spacing: 16) {
+                    summaryPanel.frame(minWidth: 560, maxWidth: .infinity)
+                    VStack(spacing: 16) { inProgress.cascade(5); recentMessages.cascade(6) }.frame(width: 360)
                 }
-                VStack(alignment: .leading, spacing: 16) { mainColumn; sideColumn }
+                VStack(spacing: 16) { summaryPanel; inProgress.cascade(5); recentMessages.cascade(6) }
             }
-            footer
         }
-        .task { await chat.prepare() }
+        .overlay { if let opened { openedTile(opened) } }
+        .onChange(of: opened) { _, value in onZoom(value != nil) }
+        .task { await chat.prepare(); withAnimation(.smooth) { prepared = true } }
         .sheet(isPresented: $workflow) { CompanionWorkflowComposer(runner: coordinator.workflows, language: language) }
         .sheet(isPresented: $tutorial) { CompanionVoiceTutorial(language: language) }
+    }
+
+    // Exaggeration + follow-through: the tile overshoots a little and settles.
+    private var zoomAnimation: Animation { reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.48, bounce: 0.24) }
+
+    // MARK: Day summary (2×2)
+
+    private var summaryPanel: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text(en ? "Day summary" : "Resumo do dia").font(.system(size: 22, weight: .light)).foregroundStyle(CompanionStyle.ink)
+                Spacer()
+                GlassIconButton(symbol: "arrow.up.right", label: en ? "Open conversations" : "Abrir conversas", action: openChat)
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+                ForEach(Array(["messages", "agents", "next", "quota"].enumerated()), id: \.element) { index, id in
+                    // Anticipation: the press squashes the tile, then it grows from its own place.
+                    Button { withAnimation(zoomAnimation) { opened = id } } label: { tile(id).frame(height: 214) }
+                        .buttonStyle(PressScale()).focusEffectDisabled()
+                        .matchedGeometryEffect(id: id, in: zoom, isSource: opened != id)
+                        .opacity(opened == id ? 0 : 1)
+                        .cascade(index + 1)
+                }
+            }
+        }
+        .padding(20)
+        .glassPanel(radius: 28, live: true)
+    }
+
+    @ViewBuilder private func tile(_ id: String, large: Bool = false) -> some View {
+        switch id {
+        case "messages":
+            let hours = messagesByHour
+            let total = hours.reduce(0) { $0 + $1.count }
+            KPITile(label: en ? "Messages today" : "Mensagens hoje", symbol: "bubble.left", value: Double(total),
+                    chip: total > 0 ? (en ? "Active" : "Ativo") : (en ? "Quiet" : "Calmo"), chipOn: total > 0, loading: !prepared && chat.conversations.isEmpty) {
+                AreaSpark(values: hours.map { Double($0.count) }, height: large ? 200 : 70)
+            }
+        case "agents":
+            let counts = agentLoad
+            let working = LocalChatPersona.allCases.filter(isWorking).count
+            KPITile(label: en ? "Agents working" : "Agentes trabalhando", symbol: "person.2", value: Double(working),
+                    chip: working > 0 ? (en ? "Now" : "Agora") : (en ? "Free" : "Livres"), chipOn: working > 0, loading: !prepared && chat.conversations.isEmpty) {
+                Lollipops(values: counts.map { Double($0.1) }, faces: counts.map(\.0), highlight: counts.firstIndex { isWorking($0.0) },
+                          height: large ? 200 : 76)
+            }
+        case "next":
+            let next = notch.calendar.nextEvent
+            let minutes = next.map { Int($0.startDate.timeIntervalSinceNow / 60) }
+            let today = next.map { Calendar.current.isDateInToday($0.startDate) } ?? false
+            let later = notch.calendar.events.first { $0.startDate > Calendar.current.startOfDay(for: .now).addingTimeInterval(86_400) }
+            KPITile(label: en ? "Next event" : "Próximo evento", symbol: "calendar", value: nil,
+                    text: today ? next.map { $0.startDate.formatted(.dateTime.hour().minute().locale(locale)) } : nil,
+                    chip: minutes.map { $0 <= 0 ? (en ? "Now" : "Agora") : $0 < 60 ? (en ? "in \($0) min" : "em \($0) min") : (en ? "in \($0 / 60)h\(String(format: "%02d", $0 % 60))" : "em \($0 / 60)h\(String(format: "%02d", $0 % 60))") },
+                    chipOn: next != nil, emptyText: en ? "Nothing today" : "Sem eventos hoje") {
+                if today {
+                    DayDots(events: todayEvents, height: large ? 120 : 60)
+                    if let title = next?.title { Text(title).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
+                } else if let later {
+                    // Empty today: say when the next day with something is.
+                    HStack(spacing: 10) {
+                        VStack(spacing: 0) {
+                            Text(later.startDate.formatted(.dateTime.weekday(.abbreviated).locale(locale)).uppercased()).font(.system(size: 9, weight: .medium)).tracking(1).foregroundStyle(CompanionStyle.accent)
+                            Text(later.startDate.formatted(.dateTime.day().locale(locale))).font(.system(size: 20, weight: .light))
+                        }.frame(width: 44, height: 46).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(later.title).font(.system(size: 13)).lineLimit(1)
+                            Text(later.startDate.formatted(.dateTime.hour().minute().locale(locale))).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+                        }
+                    }
+                } else {
+                    Label(en ? "Your calendar is free" : "Agenda livre nos próximos dias", systemImage: "sun.max").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                }
+            }
+        default:
+            let weekly = codex.bucket?.secondary?.usedPercent ?? codex.bucket?.primary?.usedPercent
+            KPITile(label: en ? "AI quota" : "Cota de IA", symbol: "gauge.with.dots.needle.33percent", value: nil, text: "", loading: codex.isRefreshing && codex.bucket == nil) {
+                HStack { Spacer(); ArcGauge(fraction: weekly.map { $0 / 100 }, caption: en ? "WEEKLY QUOTA" : "COTA SEMANAL", size: large ? 220 : 130,
+                                            emptyText: en ? "Connect Codex\nin AI usage" : "Conecte o Codex\nem Uso de IA"); Spacer() }
+            }
+        }
+    }
+
+    /// A tile opened in place: it grows from its own position and closes back into it.
+    private func openedTile(_ id: String) -> some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture { withAnimation(zoomAnimation) { opened = nil } }
+            VStack(alignment: .leading, spacing: 14) {
+                tile(id, large: true)
+                HStack {
+                    Spacer()
+                    Button(en ? "Open" : "Abrir") { let target = id; withAnimation(zoomAnimation) { opened = nil }; go(target) }
+                        .buttonStyle(CapsuleActionStyle())
+                }
+            }
+            .padding(18)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(white: 0.07)))
+            .glassPanel(radius: 28)
+            .shadow(color: .black.opacity(0.7), radius: 40, y: 20)
+            .matchedGeometryEffect(id: id, in: zoom)
+            .frame(maxWidth: 720, maxHeight: 520)
+            .overlay(alignment: .topTrailing) {
+                GlassIconButton(symbol: "xmark", label: en ? "Close" : "Fechar") { withAnimation(zoomAnimation) { opened = nil } }.padding(14)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onExitCommand { withAnimation(zoomAnimation) { opened = nil } }
+    }
+
+    private func go(_ id: String) {
+        switch id {
+        case "next": openCalendar()
+        case "quota": openUsage()
+        default: openChat()
+        }
+    }
+
+    // MARK: Work in progress (reference "Work order")
+
+    private var inProgress: some View {
+        let task = coordinator.taskJournal.tasks.first { $0.state == .running } ?? coordinator.taskJournal.tasks.first { $0.state == .paused }
+        let steps = task?.workflow
+        let done = steps?.filter { $0.result != nil }.count ?? 0
+        let total = max(steps?.count ?? 1, 1)
+        let owner = steps?.first { $0.result == nil }?.persona ?? .sig
+        return VStack(alignment: .leading, spacing: 14) {
+            if let task {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(task.stateTitle(english: en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                        Text(task.request).font(.system(size: 18, weight: .light)).foregroundStyle(CompanionStyle.ink).lineLimit(2)
+                    }
+                    Spacer(minLength: 8)
+                    HStack(spacing: 8) {
+                        AgentRingAvatar(persona: owner, size: 30)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(owner.title).font(.system(size: 12, weight: .medium))
+                            Text(CompanionTeamCopy.short(owner, en: en)).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                        }
+                    }
+                }
+                HStack {
+                    Text(en ? "Steps \(done)/\(total)" : "Passos \(done)/\(total)").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                    Spacer()
+                    Text("\(Int(Double(done) / Double(total) * 100))%").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).monospacedDigit()
+                }
+                SegmentedProgress(total: total, done: done)
+            } else {
+                // Empty: the team is free, and the next step is one click away.
+                HStack(spacing: 12) {
+                    HStack(spacing: -8) {
+                        ForEach([LocalChatPersona.sig, .ada, .rita], id: \.self) { AgentRingAvatar(persona: $0, size: 30) }
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(en ? "No agent working" : "Nenhum agente trabalhando").font(.system(size: 17, weight: .light))
+                        Text(en ? "Give the team something to do." : "Dê algo para a equipe fazer.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                    }
+                }
+                Button { open(.sig) } label: {
+                    Label(en ? "Ask Chomp" : "Pedir algo ao Chomp", systemImage: "sparkles").font(.system(size: 13, weight: .medium))
+                        .frame(maxWidth: .infinity).frame(height: 38)
+                        .foregroundStyle(CompanionStyle.accentOnFill)
+                        .background(CompanionStyle.accent, in: Capsule())
+                }.buttonStyle(PressScale()).focusEffectDisabled()
+            }
+        }
+        .padding(18)
+        .glassPanel(radius: 24)
+    }
+
+    // MARK: Recent messages
+
+    private var recentMessages: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(en ? "Recent messages" : "Mensagens recentes").font(.system(size: 20, weight: .light))
+                Spacer()
+                Button(en ? "View all" : "Ver todas", action: openChat).buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                    .padding(.vertical, 8).padding(.horizontal, 6).contentShape(Rectangle()).help(en ? "Conversations  ⌘2" : "Conversas  ⌘2")
+            }
+            let recent = Array(conversations.prefix(3))
+            if !prepared && recent.isEmpty {
+                ForEach(0..<3, id: \.self) { _ in
+                    HStack(spacing: 12) { Circle().fill(Color.white.opacity(0.07)).frame(width: 38, height: 38); SkeletonLines(lines: 2, height: 8) }
+                }
+            } else if recent.isEmpty {
+                Text(en ? "No messages yet. Ask Chomp anything below." : "Nenhuma mensagem ainda. Peça qualquer coisa ao Chomp aqui embaixo.")
+                    .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+            }
+            ForEach(recent) { conversation in
+                Button { chat.select(conversation.id); room.page = .chat; openChat() } label: {
+                    HStack(spacing: 12) {
+                        AgentRingAvatar(persona: conversation.persona, size: 38)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(conversation.persona.title).font(.system(size: 14, weight: .medium)).foregroundStyle(CompanionStyle.ink)
+                            Text(conversation.messages.last(where: { $0.role == .assistant })?.text ?? conversation.title)
+                                .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 6)
+                        Text(Date.now.timeIntervalSince(conversation.updatedAt) < 60 ? (en ? "now" : "agora") : conversation.updatedAt.formatted(.relative(presentation: .numeric, unitsStyle: .narrow).locale(locale)))
+                            .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(PressScale()).focusEffectDisabled()
+            }
+        }
+        .padding(18)
+        .glassPanel(radius: 24)
+    }
+
+    // MARK: Data
+
+    private var messagesByHour: [(hour: Int, count: Int)] {
+        let calendar = Calendar.current, start = calendar.startOfDay(for: .now)
+        var counts = Array(repeating: 0, count: 24)
+        for conversation in chat.conversations { for message in conversation.messages where message.date >= start { counts[calendar.component(.hour, from: message.date)] += 1 } }
+        let now = calendar.component(.hour, from: .now)
+        return (0...max(now, 8)).map { ($0, counts[$0]) }
+    }
+    private var agentLoad: [(LocalChatPersona, Int)] {
+        let since = Date.now.addingTimeInterval(-7 * 86_400)
+        return [LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni].map { person in
+            (person, chat.conversations.filter { $0.persona == person }.reduce(0) { $0 + $1.messages.filter { $0.date >= since }.count })
+        }
+    }
+    private var todayEvents: [Date] {
+        notch.calendar.events.map(\.startDate).filter { Calendar.current.isDateInToday($0) }
     }
 
     @ViewBuilder private var mainColumn: some View {
@@ -139,7 +373,7 @@ struct CompanionWorkspaceHome: View {
         } label: {
             HStack(alignment: .center, spacing: 12) {
                 // Specialists carry a 3 x 16 pt marker in their own color; Chomp, the default voice, has none.
-                Capsule().fill(person == .sig ? Color.clear : CompanionStyle.agent(person)).frame(width: 3, height: 16)
+                Capsule().fill(person == .sig ? Color.clear : CompanionStyle.wash(person)).frame(width: 3, height: 16)
                     .accessibilityHidden(true)
                 AvatarView(persona: person, size: 28, speaking: isWorking(person), animates: false)
                     .padding(-6)
@@ -184,7 +418,7 @@ struct CompanionWorkspaceHome: View {
     private var greeting: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(subtitle).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted)
-            Text(verbatim: greetingLine).font(.system(size: 28, weight: .bold))
+            Text(verbatim: greetingLine).font(.system(size: 28, weight: .light))
         }
     }
 
@@ -287,7 +521,7 @@ struct CompanionTeamStrip: View {
                     .frame(height: 72).accessibilityHidden(true)
                 Text(person.title).font(WorkspaceTypography.body.weight(.semibold))
                 HStack(spacing: 4) {
-                    if isWorking(person) { Circle().fill(CompanionStyle.agent(person)).frame(width: 6, height: 6) }
+                    if isWorking(person) { Circle().fill(CompanionStyle.wash(person)).frame(width: 6, height: 6) }
                     Text(isWorking(person) ? (en ? "Working…" : "Trabalhando…") : CompanionTeamCopy.short(person, en: en))
                         .font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                 }
@@ -387,7 +621,7 @@ struct CompanionTeamPage: View {
     }
 
     private func card(_ person: LocalChatPersona) -> some View {
-        let isOn = person == selected, tint = CompanionStyle.agent(person), state = status(person)
+        let isOn = person == selected, tint = CompanionStyle.wash(person), state = status(person)
         return Button { if isOn && showsChat { open(person) } else { selected = person } } label: {
             VStack(spacing: 6) {
                 AgentDisc(persona: person, size: 62)
@@ -400,12 +634,12 @@ struct CompanionTeamPage: View {
             .frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 6)
             .background {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(LinearGradient(colors: [tint.opacity(0.18), tint.opacity(0.04)], startPoint: .top, endPoint: .bottom))
+                    .fill(Color.white.opacity(isOn ? 0.05 : 0))
                     .background(HeyCardSurface(radius: 16))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(isOn ? tint : .clear, lineWidth: 2)
+                    .strokeBorder(isOn ? Color.white.opacity(0.35) : .clear, lineWidth: 1.5)
             }
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .scaleEffect(isOn && moving ? 1.02 : 1)
@@ -418,11 +652,11 @@ struct CompanionTeamPage: View {
 
     /// The agent screen: a soft wash of their color, the character, who they are and what they can do.
     private var agentScreen: some View {
-        let tint = CompanionStyle.agent(selected), state = status(selected)
+        let tint = CompanionStyle.wash(selected), state = status(selected)
         return VStack(spacing: 16) {
             VStack(spacing: 10) {
                 ZStack {
-                    Circle().fill(RadialGradient(colors: [tint.opacity(0.35), tint.opacity(0.06), .clear], center: UnitPoint(x: 0.5, y: 0.6), startRadius: 0, endRadius: 70))
+                    Circle().fill(RadialGradient(colors: [Color.white.opacity(0.12), Color.white.opacity(0.03), .clear], center: UnitPoint(x: 0.5, y: 0.6), startRadius: 0, endRadius: 70))
                         .overlay { Circle().strokeBorder(tint.opacity(0.4), lineWidth: 1) }
                         .frame(width: 118, height: 118)
                     ForEach([selected], id: \.self) { person in
@@ -434,7 +668,7 @@ struct CompanionTeamPage: View {
                 .frame(width: 118, height: 118).clipShape(Circle())
                 .overlay(alignment: .topLeading) { if state.on { TypingDot().offset(x: 4, y: 4) } }
                 .animation(moving ? .spring(duration: 0.4, bounce: 0.3) : nil, value: selected)
-                Text(selected.title).font(.system(size: 26, weight: .bold))
+                Text(selected.title).font(.system(size: 26, weight: .light))
                 Text(String(profile.intro.prefix(typed)))
                     .font(.system(size: 14)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center)
                     .frame(maxWidth: 420, minHeight: 40, alignment: .top)
@@ -594,7 +828,7 @@ private struct HomeTodayCard: View {
             Text(event.startDate.formatted(.dateTime.hour().minute().locale(locale)))
                 .font(.system(size: 13, weight: isNext ? .semibold : .regular).monospacedDigit())
                 .foregroundStyle(isNext ? CompanionStyle.ink : CompanionStyle.muted).frame(width: 44, alignment: .leading)
-            Capsule().fill(isNext ? CompanionStyle.agent(.gantt) : CompanionStyle.edge.opacity(0.15)).frame(width: 2.5, height: 16)
+            Capsule().fill(isNext ? CompanionStyle.wash(.gantt) : CompanionStyle.edge.opacity(0.15)).frame(width: 2.5, height: 16)
             Text(verbatim: event.title).font(.system(size: 13, weight: isNext ? .semibold : .regular)).lineLimit(1)
                 .foregroundStyle(isNext ? CompanionStyle.ink : CompanionStyle.muted)
             Spacer(minLength: 8)
@@ -664,12 +898,16 @@ private struct BoardTile: View {
     var detail: String = ""
     var tint: Color = CompanionStyle.accent
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
-            Text(verbatim: value).font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
-            if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
-            Capsule().fill(tint).frame(width: 18, height: 3).padding(.top, 2)
-        }.heyCard(padding: 12, radius: 14)
+        // The dashboard's number tile: grey label, a large thin number, a grey line under it.
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.75)
+            Text(verbatim: value).font(.system(size: 36, weight: .thin).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.35)
+            Spacer(minLength: 0)
+            Text(verbatim: detail.isEmpty ? " " : detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        // Every tile in a row has the same size, whatever its number.
+        .padding(16).frame(maxWidth: .infinity, minHeight: 118, maxHeight: 118, alignment: .topLeading)
+        .glassPanel(radius: 20)
     }
 }
 
@@ -701,7 +939,7 @@ private struct BoardLink: View {
         Button { go(section) } label: {
             HStack(spacing: 12) {
                 Image(systemName: section.symbol).font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(section.owner.map { CompanionStyle.agent($0) } ?? CompanionStyle.accent)
+                    .foregroundStyle(section.owner.map { CompanionStyle.wash($0) } ?? CompanionStyle.accent)
                     .frame(width: 30, height: 30).background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(section.title(english: en)).font(.system(size: 13, weight: .semibold))
@@ -746,7 +984,7 @@ private struct GanttBoard: View {
     let en: Bool
     let locale: Locale
     let go: (AppSection) -> Void
-    private var tint: Color { CompanionStyle.agent(.gantt) }
+    private var tint: Color { CompanionStyle.wash(.gantt) }
     private var week: [Date] {
         let cal = Calendar.current, start = cal.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
         return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
@@ -829,13 +1067,13 @@ private struct AdaBoard: View {
     var body: some View {
         let now = Date(), active = work.filter { $0.isCurrent(at: now) }.count
         HStack(spacing: 10) {
-            BoardTile(label: en ? "Active now" : "Ativas agora", value: "\(active)", tint: CompanionStyle.agent(.ada))
-            BoardTile(label: en ? "Projects" : "Projetos", value: "\(Set(work.map(\.project)).count)", tint: CompanionStyle.agent(.ada))
-            BoardTile(label: en ? "Code chats" : "Conversas de código", value: "\(chat.conversations.filter { $0.persona == .ada }.count)", tint: CompanionStyle.agent(.ada))
+            BoardTile(label: en ? "Active now" : "Ativas agora", value: "\(active)", tint: CompanionStyle.wash(.ada))
+            BoardTile(label: en ? "Projects" : "Projetos", value: "\(Set(work.map(\.project)).count)", tint: CompanionStyle.wash(.ada))
+            BoardTile(label: en ? "Code chats" : "Conversas de código", value: "\(chat.conversations.filter { $0.persona == .ada }.count)", tint: CompanionStyle.wash(.ada))
         }
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                ForEach([Color.red, .yellow, .green], id: \.self) { Circle().fill($0.opacity(0.8)).frame(width: 9, height: 9) }
+                ForEach([0.5, 0.35, 0.2], id: \.self) { Circle().fill(Color.white.opacity($0)).frame(width: 9, height: 9) }
                 Text(verbatim: "ada — ai work").font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.5)).padding(.leading, 6)
             }.padding(.bottom, 4)
             if work.isEmpty {
@@ -844,8 +1082,8 @@ private struct AdaBoard: View {
                 ForEach(work) { item in
                     let live = item.isCurrent(at: now)
                     HStack(spacing: 10) {
-                        Text(verbatim: live ? "●" : "○").foregroundStyle(live ? Color(red: 0.24, green: 0.86, blue: 0.6) : .white.opacity(0.35))
-                        Text(verbatim: item.provider.title.lowercased()).foregroundStyle(Color(red: 0.55, green: 0.75, blue: 1))
+                        Text(verbatim: live ? "●" : "○").foregroundStyle(live ? CompanionStyle.accent : .white.opacity(0.35))
+                        Text(verbatim: item.provider.title.lowercased()).foregroundStyle(CompanionStyle.accent)
                         Text(verbatim: item.project).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
                         Spacer(minLength: 6)
                         Text(verbatim: item.model).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
@@ -908,7 +1146,7 @@ private struct ChompBoard: View {
             ToolGroup(title: LocalizedStringKey(en ? "Who handled what · 7 days" : "Quem cuidou do quê · 7 dias")) {
                 Chart(weekRequests, id: \.0) { person, count in
                     BarMark(x: .value("Pedidos", count), y: .value("Agente", person.title))
-                        .foregroundStyle(CompanionStyle.agent(person)).cornerRadius(5)
+                        .foregroundStyle(CompanionStyle.wash(person)).cornerRadius(5)
                         .annotation(position: .trailing) { Text("\(count)").font(.system(size: 10).monospacedDigit()).foregroundStyle(CompanionStyle.muted) }
                 }
                 .chartXAxis(.hidden).frame(height: 170)
@@ -1020,19 +1258,19 @@ private enum BoardSample {
         return trend + sin(Double(i) / 3) * 380
     }
     static let categories: [Slice] = [
-        .init(name: "Mercado", symbol: "cart", amount: 1_180, budget: 1_400, color: Color(red: 0.24, green: 0.80, blue: 0.55)),
-        .init(name: "Casa", symbol: "house", amount: 1_650, budget: 1_700, color: Color(red: 0.42, green: 0.55, blue: 0.98)),
-        .init(name: "Transporte", symbol: "car", amount: 420, budget: 500, color: Color(red: 0.98, green: 0.66, blue: 0.24)),
-        .init(name: "Restaurantes", symbol: "fork.knife", amount: 610, budget: 450, color: Color(red: 0.96, green: 0.42, blue: 0.45)),
-        .init(name: "Lazer", symbol: "gamecontroller", amount: 280, budget: 400, color: Color(red: 0.70, green: 0.48, blue: 0.98)),
-        .init(name: "Assinaturas", symbol: "play.rectangle", amount: 190, budget: 200, color: Color(red: 0.40, green: 0.80, blue: 0.95)),
+        .init(name: "Mercado", symbol: "cart", amount: 1_180, budget: 1_400, color: CompanionStyle.accent.opacity(1.0)),
+        .init(name: "Casa", symbol: "house", amount: 1_650, budget: 1_700, color: Color.white.opacity(0.80)),
+        .init(name: "Transporte", symbol: "car", amount: 420, budget: 500, color: Color.white.opacity(0.62)),
+        .init(name: "Restaurantes", symbol: "fork.knife", amount: 610, budget: 450, color: Color.white.opacity(0.48)),
+        .init(name: "Lazer", symbol: "gamecontroller", amount: 280, budget: 400, color: Color.white.opacity(0.36)),
+        .init(name: "Assinaturas", symbol: "play.rectangle", amount: 190, budget: 200, color: Color.white.opacity(0.26)),
     ]
     static let cashflow: [(String, Double, Double)] = [("jun", 9_800, 7_400), ("jul", 9_800, 8_100), ("ago", 10_400, 7_200), ("set", 9_800, 7_900), ("out", 11_200, 8_300), ("nov", 9_800, 4_330)]
     static let investments: [(String, Double, Double, Color)] = [
-        ("Renda fixa", 21_400, 0.9, Color(red: 0.24, green: 0.80, blue: 0.55)),
-        ("Ações", 9_850, 2.4, Color(red: 0.42, green: 0.55, blue: 0.98)),
-        ("Fundos imobiliários", 6_300, 1.1, Color(red: 0.98, green: 0.66, blue: 0.24)),
-        ("Exterior", 4_120, -0.6, Color(red: 0.70, green: 0.48, blue: 0.98)),
+        ("Renda fixa", 21_400, 0.9, CompanionStyle.accent.opacity(1.0)),
+        ("Ações", 9_850, 2.4, Color.white.opacity(0.70)),
+        ("Fundos imobiliários", 6_300, 1.1, Color.white.opacity(0.48)),
+        ("Exterior", 4_120, -0.6, Color.white.opacity(0.30)),
     ]
     static let transactions: [Txn] = [
         .init(merchant: "Pão de Açúcar", category: "Mercado", symbol: "cart", amount: -212.40, daysAgo: 0),
@@ -1066,7 +1304,7 @@ private struct ElinorBoard: View {
     let locale: Locale
     let go: (AppSection) -> Void
     @EnvironmentObject private var aiUsage: AIUsageViewModel
-    private var tint: Color { CompanionStyle.agent(.elinor) }
+    private var tint: Color { CompanionStyle.wash(.elinor) }
 
     var body: some View {
         SampleBanner(text: en ? "Sample data — connect your bank and Apple Pay (coming) to see yours. AI costs below are real."
@@ -1076,7 +1314,7 @@ private struct ElinorBoard: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(en ? "Net worth" : "Patrimônio").font(.system(size: 11, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
-                    Text(verbatim: brl(BoardSample.netWorth.last?.y ?? 0, locale)).font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                    Text(verbatim: brl(BoardSample.netWorth.last?.y ?? 0, locale)).font(.system(size: 34, weight: .thin).monospacedDigit())
                 }
                 Spacer()
                 Label(en ? "+R$ 1.240 this month" : "+R$ 1.240 este mês", systemImage: "arrow.up.right").font(.system(size: 11, weight: .semibold))
@@ -1084,8 +1322,8 @@ private struct ElinorBoard: View {
             }
             Chart(BoardSample.netWorth) { point in
                 AreaMark(x: .value("Dia", point.x), yStart: .value("Base", 47_600), yEnd: .value("Valor", point.y))
-                    .foregroundStyle(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0.02)], startPoint: .top, endPoint: .bottom)).interpolationMethod(.catmullRom)
-                LineMark(x: .value("Dia", point.x), y: .value("Valor", point.y)).foregroundStyle(tint).interpolationMethod(.catmullRom).lineStyle(StrokeStyle(lineWidth: 2.5))
+                    .foregroundStyle(LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0)], startPoint: .top, endPoint: .bottom)).interpolationMethod(.catmullRom)
+                LineMark(x: .value("Dia", point.x), y: .value("Valor", point.y)).foregroundStyle(Color.white.opacity(0.75)).interpolationMethod(.catmullRom).lineStyle(StrokeStyle(lineWidth: 2))
             }
             .chartYScale(domain: 47_600...49_800).chartYAxis(.hidden)
             .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
@@ -1093,9 +1331,9 @@ private struct ElinorBoard: View {
         }.heyCard(padding: 16, radius: 20)
         HStack(spacing: 10) {
             BoardTile(label: en ? "Income" : "Receita", value: brl(9_800, locale), detail: en ? "November" : "Novembro", tint: CompanionStyle.accent)
-            BoardTile(label: en ? "Spending" : "Gastos", value: brl(4_330, locale), detail: en ? "44% of income" : "44% da receita", tint: Color(red: 0.96, green: 0.42, blue: 0.45))
+            BoardTile(label: en ? "Spending" : "Gastos", value: brl(4_330, locale), detail: en ? "44% of income" : "44% da receita", tint: CompanionStyle.accent.opacity(0.5))
             BoardTile(label: en ? "Saved" : "Economia", value: "56%", detail: brl(5_470, locale), tint: tint)
-            BoardTile(label: en ? "Invested" : "Investido", value: brl(41_670, locale), detail: "+1,3% " + (en ? "month" : "mês"), tint: Color(red: 0.42, green: 0.55, blue: 0.98))
+            BoardTile(label: en ? "Invested" : "Investido", value: brl(41_670, locale), detail: "+1,3% " + (en ? "month" : "mês"), tint: CompanionStyle.accent)
         }
         HStack(alignment: .top, spacing: 12) {
             ToolGroup(title: LocalizedStringKey(en ? "Spending by category" : "Gastos por categoria")) {
@@ -1110,10 +1348,10 @@ private struct ElinorBoard: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     Image(systemName: slice.symbol).font(.system(size: 10)).foregroundStyle(slice.color).frame(width: 14)
-                                    Text(verbatim: slice.name).font(.system(size: 11))
+                                    Text(verbatim: slice.name).font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.75)
                                     Spacer(minLength: 4)
-                                    Text(verbatim: brl(slice.amount, locale)).font(.system(size: 11, weight: .semibold).monospacedDigit())
-                                        .foregroundStyle(slice.amount > slice.budget ? Color(red: 0.96, green: 0.42, blue: 0.45) : CompanionStyle.ink)
+                                    Text(verbatim: brl(slice.amount, locale)).font(.system(size: 11, weight: .semibold).monospacedDigit()).lineLimit(1).fixedSize()
+                                        .foregroundStyle(slice.amount > slice.budget ? CompanionStyle.negative : CompanionStyle.ink)
                                 }
                                 GeometryReader { proxy in
                                     Capsule().fill(CompanionStyle.edge.opacity(0.08))
@@ -1131,7 +1369,7 @@ private struct ElinorBoard: View {
                         BarMark(x: .value("Mês", month), y: .value("Valor", spending)).foregroundStyle(by: .value("Tipo", en ? "Spending" : "Gastos")).position(by: .value("Tipo", en ? "Spending" : "Gastos")).cornerRadius(4)
                     }
                 }
-                .chartForegroundStyleScale([(en ? "Income" : "Receita"): CompanionStyle.accent, (en ? "Spending" : "Gastos"): Color(red: 0.96, green: 0.42, blue: 0.45)])
+                .chartForegroundStyleScale([(en ? "Income" : "Receita"): Color.white.opacity(0.7), (en ? "Spending" : "Gastos"): Color.white.opacity(0.22)])
                 .chartYAxis { AxisMarks(position: .leading) { value in AxisGridLine(); AxisValueLabel { if let v = value.as(Double.self) { Text(verbatim: "\(Int(v / 1000))k") } } } }
                 .chartLegend(position: .bottom, spacing: 6)
                 .frame(height: 170)
@@ -1140,7 +1378,7 @@ private struct ElinorBoard: View {
         ToolGroup(title: LocalizedStringKey(en ? "Cards" : "Cartões")) {
             HStack(spacing: 12) {
                 creditCard(name: "Nubank", last: "4821", bill: 2_140, limit: 6_000, due: en ? "Due Dec 5" : "Vence 5 dez",
-                           colors: [Color(red: 0.45, green: 0.16, blue: 0.70), Color(red: 0.62, green: 0.30, blue: 0.86)])
+                           colors: [Color(white: 0.16), Color(white: 0.30)])
                 creditCard(name: "Itaú Personnalité", last: "0937", bill: 1_380, limit: 12_000, due: en ? "Due Dec 12" : "Vence 12 dez",
                            colors: [Color(red: 0.10, green: 0.12, blue: 0.16), Color(red: 0.26, green: 0.28, blue: 0.34)])
             }
@@ -1154,11 +1392,11 @@ private struct ElinorBoard: View {
                 ForEach(BoardSample.investments, id: \.0) { name, value, change, color in
                     HStack(spacing: 8) {
                         Circle().fill(color).frame(width: 8, height: 8)
-                        Text(verbatim: name).font(.system(size: 12))
+                        Text(verbatim: name).font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.75)
                         Spacer(minLength: 4)
                         Text(verbatim: brl(value, locale)).font(.system(size: 12, weight: .semibold).monospacedDigit())
                         Text(verbatim: String(format: "%+.1f%%", change)).font(.system(size: 10, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(change >= 0 ? CompanionStyle.accent : Color(red: 0.96, green: 0.42, blue: 0.45)).frame(width: 46, alignment: .trailing)
+                            .foregroundStyle(change >= 0 ? CompanionStyle.accent : CompanionStyle.negative).frame(width: 46, alignment: .trailing)
                     }
                 }
             }
@@ -1242,67 +1480,65 @@ private struct RitaBoard: View {
     let en: Bool
     @EnvironmentObject private var assistant: AssistantViewModel
     @Environment(\.colorScheme) private var scheme
-    private var tint: Color { CompanionStyle.agent(.rita) }
-    private let move = Color(red: 0.98, green: 0.24, blue: 0.40), exercise = Color(red: 0.62, green: 0.96, blue: 0.20), stand = Color(red: 0.25, green: 0.86, blue: 0.95)
+    private var tint: Color { CompanionStyle.wash(.rita) }
+    private let move = CompanionStyle.accent, exercise = Color.white.opacity(0.7), stand = Color.white.opacity(0.4)
 
     var body: some View {
+        // Three equal tiles (same height, same width), like the dashboard's number tiles.
         HStack(alignment: .top, spacing: 12) {
             // Focus (real).
             VStack(spacing: 10) {
-                Text(en ? "Focus · real" : "Foco · real").font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+                tileLabel(en ? "Focus · real" : "Foco · real")
                 ZStack {
-                    Circle().stroke(CompanionStyle.edge.opacity(0.08), lineWidth: 10)
+                    Circle().stroke(Color.white.opacity(0.08), lineWidth: 9)
                     Circle().trim(from: 0, to: assistant.hasActiveSession ? 1 - assistant.pomodoroProgress : 0)
-                        .stroke(tint, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
+                        .stroke(CompanionStyle.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 2) {
-                        Text(verbatim: assistant.pomodoroTimeLabel).font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
-                        Text(verbatim: en ? "\(assistant.completedSessions) sessions today" : "\(assistant.completedSessions) sessões hoje").font(.system(size: 9)).foregroundStyle(CompanionStyle.muted)
-                    }
-                }.frame(width: 124, height: 124)
+                        Text(verbatim: assistant.pomodoroTimeLabel).font(.system(size: 26, weight: .thin).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5)
+                        Text(verbatim: en ? "\(assistant.completedSessions) sessions today" : "\(assistant.completedSessions) sessões hoje").font(.system(size: 9)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                    }.padding(.horizontal, 12)
+                }.frame(width: 112, height: 112)
                 HStack(spacing: 6) {
                     Button { if assistant.hasActiveSession { assistant.togglePomodoro() } else { assistant.startFocusSession() } } label: {
                         Text(assistant.isRunning ? (en ? "Pause" : "Pausar") : assistant.hasActiveSession ? (en ? "Resume" : "Retomar") : (en ? "Start" : "Iniciar")).modifier(ChompPill(primary: true))
                     }
                     if assistant.hasActiveSession { Button { assistant.resetPomodoro() } label: { Text(en ? "End" : "Encerrar").modifier(ChompPill()) } }
-                }.buttonStyle(.plain).focusEffectDisabled()
+                }.buttonStyle(PressScale()).focusEffectDisabled()
             }
-            .frame(maxWidth: .infinity).heyCard(padding: 14, radius: 18)
-            // Activity rings (sample).
-            VStack(alignment: .leading, spacing: 10) {
-                Text(en ? "Activity · sample" : "Atividade · exemplo").font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
-                HStack(spacing: 14) {
-                    ZStack {
-                        ring(0.78, move, 112); ring(0.55, exercise, 84); ring(0.83, stand, 56)
-                    }.frame(width: 124, height: 124)
-                    VStack(alignment: .leading, spacing: 8) {
-                        ringLegend(en ? "Move" : "Movimento", "390/500 kcal", move)
-                        ringLegend(en ? "Exercise" : "Exercício", "16/30 min", exercise)
-                        ringLegend(en ? "Stand" : "Em pé", "10/12 h", stand)
-                    }
+            .ritaTile()
+            // Activity rings (sample): rings on top, the three numbers in a row under them.
+            VStack(spacing: 10) {
+                tileLabel(en ? "Activity · sample" : "Atividade · exemplo")
+                ZStack { ring(0.78, move, 104); ring(0.55, exercise, 78); ring(0.83, stand, 52) }.frame(width: 112, height: 112)
+                HStack(spacing: 8) {
+                    ringLegend(en ? "Move" : "Mover", "390", move)
+                    ringLegend(en ? "Exercise" : "Exercício", "16 min", exercise)
+                    ringLegend(en ? "Stand" : "Em pé", "10 h", stand)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading).heyCard(padding: 14, radius: 18)
+            .ritaTile()
             // The day's arc (real clock) and the stand-up reminder (real).
             VStack(alignment: .leading, spacing: 8) {
-                Text(en ? "Your day" : "Seu dia").font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
-                DayArc(tint: tint).frame(height: 76)
+                tileLabel(en ? "Your day" : "Seu dia")
+                DayArc(tint: CompanionStyle.accent).frame(height: 70)
+                Spacer(minLength: 0)
                 ToolToggleRow(title: LocalizedStringKey(en ? "Stand-up reminder" : "Aviso para levantar"),
-                              status: LocalizedStringKey(en ? "Every \(nudges.thresholdMinutes) min of continuous use" : "A cada \(nudges.thresholdMinutes) min de uso contínuo"), isOn: $nudges.enabled)
+                              status: LocalizedStringKey(en ? "Every \(nudges.thresholdMinutes) min of use" : "A cada \(nudges.thresholdMinutes) min de uso"), isOn: $nudges.enabled)
             }
-            .frame(maxWidth: .infinity, alignment: .leading).heyCard(padding: 14, radius: 18)
+            .ritaTile()
         }
         SampleBanner(text: en ? "Steps, sleep, heart and mood are samples until Apple Health is connected (coming). Focus and reminders are real."
                               : "Passos, sono, coração e humor são exemplos até conectar o Apple Saúde (em breve). Foco e avisos são reais.")
         HStack(spacing: 10) {
             BoardTile(label: en ? "Steps" : "Passos", value: "4.870", detail: en ? "Goal 8.000" : "Meta 8.000", tint: exercise)
-            BoardTile(label: en ? "Sleep" : "Sono", value: "6h36", detail: en ? "Deep 1h12" : "Profundo 1h12", tint: Color(red: 0.42, green: 0.55, blue: 0.98))
+            BoardTile(label: en ? "Sleep" : "Sono", value: "6h36", detail: en ? "Deep 1h12" : "Profundo 1h12", tint: CompanionStyle.accent)
             BoardTile(label: en ? "Resting heart" : "Batimento em repouso", value: "61 bpm", detail: en ? "Normal" : "Normal", tint: move)
             BoardTile(label: en ? "Mindful" : "Mindfulness", value: "12 min", detail: en ? "3-day streak" : "3 dias seguidos", tint: tint)
         }
         HStack(alignment: .top, spacing: 12) {
             ToolGroup(title: LocalizedStringKey(en ? "Steps · 7 days" : "Passos · 7 dias")) {
                 Chart(BoardSample.steps) { point in
-                    BarMark(x: .value("Dia", point.x, unit: .day), y: .value("Passos", point.y)).foregroundStyle(exercise.gradient).cornerRadius(5)
+                    BarMark(x: .value("Dia", point.x, unit: .day), y: .value("Passos", point.y)).foregroundStyle(Color.white.opacity(0.45)).cornerRadius(5)
                     RuleMark(y: .value("Meta", 8_000)).foregroundStyle(CompanionStyle.muted.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 }
                 .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
@@ -1311,7 +1547,7 @@ private struct RitaBoard: View {
             }
             ToolGroup(title: LocalizedStringKey(en ? "Sleep · 7 nights" : "Sono · 7 noites")) {
                 Chart(BoardSample.sleep) { point in
-                    BarMark(x: .value("Noite", point.x, unit: .day), y: .value("Horas", point.y)).foregroundStyle(Color(red: 0.42, green: 0.55, blue: 0.98).gradient).cornerRadius(5)
+                    BarMark(x: .value("Noite", point.x, unit: .day), y: .value("Horas", point.y)).foregroundStyle(Color.white.opacity(0.45)).cornerRadius(5)
                 }
                 .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
                 .chartYAxis { AxisMarks(position: .leading) { value in AxisGridLine(); AxisValueLabel { if let v = value.as(Double.self) { Text(verbatim: "\(Int(v))h") } } } }
@@ -1351,10 +1587,21 @@ private struct RitaBoard: View {
         }.frame(width: size, height: size)
     }
     private func ringLegend(_ title: String, _ value: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: title).font(.system(size: 10, weight: .semibold)).foregroundStyle(color)
-            Text(verbatim: value).font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+        VStack(spacing: 1) {
+            HStack(spacing: 4) { Circle().fill(color).frame(width: 6, height: 6); Text(verbatim: title).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
+            Text(verbatim: value).font(.system(size: 13, weight: .light).monospacedDigit()).lineLimit(1)
         }
+        .frame(maxWidth: .infinity).minimumScaleFactor(0.7)
+    }
+    private func tileLabel(_ text: String) -> some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private extension View {
+    /// Rita's top tiles: same width and height, glass, padded.
+    func ritaTile() -> some View {
+        padding(14).frame(maxWidth: .infinity, minHeight: 230, maxHeight: 230, alignment: .top).glassPanel(radius: 20)
     }
 }
 
@@ -1367,7 +1614,7 @@ private struct ToniBoard: View {
     let go: (AppSection) -> Void
 
     var body: some View {
-        let tint = CompanionStyle.agent(.toni)
+        let tint = CompanionStyle.wash(.toni)
         HStack(spacing: 10) {
             BoardTile(label: en ? "Shelf" : "Prateleira", value: "\(files.shelf.count)", tint: tint)
             BoardTile(label: en ? "Downloads" : "Downloads", value: "\(files.recent.count)", tint: tint)

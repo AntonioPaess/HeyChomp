@@ -84,11 +84,75 @@ private struct ReviewChrome<Content: View>: View {
         let sensor=SensorViewModel(reader:CatalogSensor()),gestures=ImpactGestureCoordinator(assistant:assistant,notch:notch)
         let codex=CodexUsageViewModel(defaults:defaults,load:{throw CocoaError(.fileReadNoSuchFile)})
         let usage=AIUsageViewModel(defaults:defaults,readClaude:{nil},readAntigravity:{nil},read:{_ in nil})
+        // Review-only sample usage so the charts can be judged with data (the app shows only real data).
+        var samples:[AIUsagePoint]=[]
+        let shape:[Double]=[0.35,0.55,0.42,0.7,0.5,0.62,0.9]
+        for (day,level) in shape.enumerated() {
+            let date=Calendar.current.date(byAdding:.day,value:day-6,to:Date())!
+            for (provider,share) in [(AIProvider.codex,0.48),(.claude,0.32),(.antigravity,0.20)] {
+                let tokens=Int64(200_000*level*share)
+                samples.append(AIUsagePoint(id:"\(day)-\(provider.rawValue)",provider:provider,date:date,model:"gpt-5",project:"HeyChomp",input:tokens*3/4,output:tokens/4,cached:0))
+            }
+        }
+        let demoUsage=AIUsageViewModel(defaults:defaults,readClaude:{nil},readAntigravity:{nil},initialAnalytics:AIAnalytics(points:samples,work:(0..<23).map { AIWork(id:"w\($0)",provider:.codex,model:"gpt-5",project:"HeyChomp",startedAt:Date().addingTimeInterval(-Double($0)*20_000),lastSeen:Date(),output:1_000) }),read:{_ in nil})
+        let demoDefaults=UserDefaults(suiteName:"review.codex.demo")!; demoDefaults.set(true,forKey:"integrations.codexUsage")
+        let demoCodex=CodexUsageViewModel(defaults:demoDefaults,load:{ CodexUsageResponse(rateLimits:CodexQuotaBucket(limitId:"codex",primary:CodexQuotaWindow(usedPercent:38,windowDurationMins:300,resetsAt:Date().addingTimeInterval(9_000).timeIntervalSince1970),secondary:CodexQuotaWindow(usedPercent:62,windowDurationMins:10_080,resetsAt:Date().addingTimeInterval(300_000).timeIntervalSince1970)),rateLimitsByLimitId:nil) })
+        Task { await demoCodex.refresh(force:true) }
+        RunLoop.current.run(until:Date().addingTimeInterval(1))
         func root(scrollable:Bool)->some View {
             ContentView(scrollable:scrollable)
                 .environmentObject(assistant).environmentObject(notch).environmentObject(preferences)
                 .environmentObject(activation).environmentObject(sensor).environmentObject(gestures)
-                .environmentObject(codex).environmentObject(usage).environmentObject(audio)
+                .environmentObject(demoCodex).environmentObject(demoUsage).environmentObject(audio)
+        }
+        if CommandLine.arguments.contains("--render-dash") {
+            // Today and AI usage in the live shell, plus timed frames of their entrance and of a tile opening in place.
+            let out=URL(fileURLWithPath:CommandLine.arguments.last!,isDirectory:true)
+            try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)
+            preferences.appearance = .dark
+            UserDefaults.standard.set(true, forKey:"workspace.sidebarExpanded")
+            for section in [AppSection.overview, .aiLimits] {
+                let size=NSSize(width:1280,height:820)
+                let window=NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:[.borderless],backing:.buffered,defer:false)
+                window.appearance=NSAppearance(named:.darkAqua)
+                let host=NSHostingView(rootView:ContentView(initialSection:section,scrollable:true)
+                    .environmentObject(assistant).environmentObject(notch).environmentObject(preferences)
+                    .environmentObject(activation).environmentObject(sensor).environmentObject(gestures)
+                    .environmentObject(demoCodex).environmentObject(demoUsage).environmentObject(audio)
+                    .environment(\.locale,Locale(identifier:"pt-BR")).frame(width:size.width,height:size.height))
+                host.frame=NSRect(origin:.zero,size:size); window.contentView=host
+                window.orderFrontRegardless(); host.layoutSubtreeIfNeeded()
+                var frame=0; var frames:[(String,NSBitmapImageRep)]=[]
+                func capture(_ seconds:Double) throws {
+                    let end=Date().addingTimeInterval(seconds)
+                    while Date()<end {
+                        RunLoop.current.run(until:Date().addingTimeInterval(1.0/20))
+                        let rep=host.bitmapImageRepForCachingDisplay(in:host.bounds)!
+                        host.cacheDisplay(in:host.bounds,to:rep)
+                        frames.append((String(format:"%@-%03d",section == .overview ? "hoje" : "ia",frame),rep)); frame+=1
+                    }
+                }
+                func click(_ x:CGFloat,_ y:CGFloat) {
+                    let point=NSPoint(x:x,y:size.height-y)
+                    for type in [NSEvent.EventType.leftMouseDown,.leftMouseUp] {
+                        if let event=NSEvent.mouseEvent(with:type,location:point,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:window.windowNumber,context:nil,eventNumber:0,clickCount:1,pressure:1) { window.sendEvent(event) }
+                    }
+                }
+                try capture(2.6)
+                RunLoop.current.run(until:Date().addingTimeInterval(2.5))
+                let still=host.bitmapImageRepForCachingDisplay(in:host.bounds)!; host.cacheDisplay(in:host.bounds,to:still)
+                try still.representation(using:.png,properties:[:])!.write(to:out.appendingPathComponent(section == .overview ? "hoje.png" : "ia.png"))
+                if section == .overview {
+                    click(CGFloat(ProcessInfo.processInfo.environment["TILE_X"].flatMap(Double.init) ?? 420), CGFloat(ProcessInfo.processInfo.environment["TILE_Y"].flatMap(Double.init) ?? 300))
+                    try capture(1.6)
+                    click(1200, 640)
+                    try capture(1.2)
+                }
+                for (name,rep) in frames { try rep.representation(using:.jpeg,properties:[.compressionFactor:0.85])!.write(to:out.appendingPathComponent(name+".jpg")) }
+                window.orderOut(nil)
+                print("PASS: dash \(section.rawValue)")
+            }
+            NSApp.terminate(nil)
         }
         if CommandLine.arguments.contains("--render-tools") {
             let out=URL(fileURLWithPath:CommandLine.arguments.last!,isDirectory:true)

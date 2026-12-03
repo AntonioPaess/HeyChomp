@@ -4,8 +4,9 @@ import SwiftUI
 enum AppAppearance: String, CaseIterable, Identifiable {
     case system = "System", light = "Light", dark = "Dark"
     var id: String { rawValue }
-    var colorScheme: ColorScheme? { self == .light ? .light : self == .dark ? .dark : nil }
-    var nativeAppearance: NSAppearance? { self == .light ? NSAppearance(named: .aqua) : self == .dark ? NSAppearance(named: .darkAqua) : nil }
+    /// HeyChomp has a single look (black with glass), whatever was saved before.
+    var colorScheme: ColorScheme? { .dark }
+    var nativeAppearance: NSAppearance? { NSAppearance(named: .darkAqua) }
 }
 
 enum WidgetSize: String, CaseIterable, Identifiable {
