@@ -13,6 +13,7 @@ struct CompanionWorkspaceHome: View {
     let settings: () -> Void
     var openCalendar: () -> Void = {}
     var openUsage: () -> Void = {}
+    var onZoom: (Bool) -> Void = { _ in }
     @State private var hoveredConversation: String?
     @EnvironmentObject private var notch: NotchWidgetViewModel
     @EnvironmentObject private var assistant: AssistantViewModel
@@ -50,6 +51,7 @@ struct CompanionWorkspaceHome: View {
             }
         }
         .overlay { if let opened { openedTile(opened) } }
+        .onChange(of: opened) { _, value in onZoom(value != nil) }
         .task { await chat.prepare(); withAnimation(.smooth) { prepared = true } }
         .sheet(isPresented: $workflow) { CompanionWorkflowComposer(runner: coordinator.workflows, language: language) }
         .sheet(isPresented: $tutorial) { CompanionVoiceTutorial(language: language) }
@@ -70,7 +72,7 @@ struct CompanionWorkspaceHome: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
                 ForEach(Array(["messages", "agents", "next", "quota"].enumerated()), id: \.element) { index, id in
                     // Anticipation: the press squashes the tile, then it grows from its own place.
-                    Button { withAnimation(zoomAnimation) { opened = id } } label: { tile(id) }
+                    Button { withAnimation(zoomAnimation) { opened = id } } label: { tile(id).frame(height: 214) }
                         .buttonStyle(PressScale()).focusEffectDisabled()
                         .matchedGeometryEffect(id: id, in: zoom, isSource: opened != id)
                         .opacity(opened == id ? 0 : 1)
@@ -898,11 +900,13 @@ private struct BoardTile: View {
     var body: some View {
         // The dashboard's number tile: grey label, a large thin number, a grey line under it.
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
-            Text(verbatim: value).font(.system(size: 38, weight: .thin).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
-            if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
+            Text(label).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.75)
+            Text(verbatim: value).font(.system(size: 36, weight: .thin).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.35)
+            Spacer(minLength: 0)
+            Text(verbatim: detail.isEmpty ? " " : detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        // Every tile in a row has the same size, whatever its number.
+        .padding(16).frame(maxWidth: .infinity, minHeight: 118, maxHeight: 118, alignment: .topLeading)
         .glassPanel(radius: 20)
     }
 }
@@ -1344,9 +1348,9 @@ private struct ElinorBoard: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     Image(systemName: slice.symbol).font(.system(size: 10)).foregroundStyle(slice.color).frame(width: 14)
-                                    Text(verbatim: slice.name).font(.system(size: 11))
+                                    Text(verbatim: slice.name).font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.75)
                                     Spacer(minLength: 4)
-                                    Text(verbatim: brl(slice.amount, locale)).font(.system(size: 11, weight: .semibold).monospacedDigit())
+                                    Text(verbatim: brl(slice.amount, locale)).font(.system(size: 11, weight: .semibold).monospacedDigit()).lineLimit(1).fixedSize()
                                         .foregroundStyle(slice.amount > slice.budget ? CompanionStyle.negative : CompanionStyle.ink)
                                 }
                                 GeometryReader { proxy in
@@ -1388,7 +1392,7 @@ private struct ElinorBoard: View {
                 ForEach(BoardSample.investments, id: \.0) { name, value, change, color in
                     HStack(spacing: 8) {
                         Circle().fill(color).frame(width: 8, height: 8)
-                        Text(verbatim: name).font(.system(size: 12))
+                        Text(verbatim: name).font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.75)
                         Spacer(minLength: 4)
                         Text(verbatim: brl(value, locale)).font(.system(size: 12, weight: .semibold).monospacedDigit())
                         Text(verbatim: String(format: "%+.1f%%", change)).font(.system(size: 10, weight: .semibold).monospacedDigit())
@@ -1480,50 +1484,48 @@ private struct RitaBoard: View {
     private let move = CompanionStyle.accent, exercise = Color.white.opacity(0.7), stand = Color.white.opacity(0.4)
 
     var body: some View {
+        // Three equal tiles (same height, same width), like the dashboard's number tiles.
         HStack(alignment: .top, spacing: 12) {
             // Focus (real).
             VStack(spacing: 10) {
-                Text(en ? "Focus · real" : "Foco · real").font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+                tileLabel(en ? "Focus · real" : "Foco · real")
                 ZStack {
-                    Circle().stroke(CompanionStyle.edge.opacity(0.08), lineWidth: 10)
+                    Circle().stroke(Color.white.opacity(0.08), lineWidth: 9)
                     Circle().trim(from: 0, to: assistant.hasActiveSession ? 1 - assistant.pomodoroProgress : 0)
-                        .stroke(tint, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
+                        .stroke(CompanionStyle.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 2) {
-                        Text(verbatim: assistant.pomodoroTimeLabel).font(.system(size: 28, weight: .thin).monospacedDigit())
-                        Text(verbatim: en ? "\(assistant.completedSessions) sessions today" : "\(assistant.completedSessions) sessões hoje").font(.system(size: 9)).foregroundStyle(CompanionStyle.muted)
-                    }
-                }.frame(width: 124, height: 124)
+                        Text(verbatim: assistant.pomodoroTimeLabel).font(.system(size: 26, weight: .thin).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5)
+                        Text(verbatim: en ? "\(assistant.completedSessions) sessions today" : "\(assistant.completedSessions) sessões hoje").font(.system(size: 9)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                    }.padding(.horizontal, 12)
+                }.frame(width: 112, height: 112)
                 HStack(spacing: 6) {
                     Button { if assistant.hasActiveSession { assistant.togglePomodoro() } else { assistant.startFocusSession() } } label: {
                         Text(assistant.isRunning ? (en ? "Pause" : "Pausar") : assistant.hasActiveSession ? (en ? "Resume" : "Retomar") : (en ? "Start" : "Iniciar")).modifier(ChompPill(primary: true))
                     }
                     if assistant.hasActiveSession { Button { assistant.resetPomodoro() } label: { Text(en ? "End" : "Encerrar").modifier(ChompPill()) } }
-                }.buttonStyle(.plain).focusEffectDisabled()
+                }.buttonStyle(PressScale()).focusEffectDisabled()
             }
-            .frame(maxWidth: .infinity).heyCard(padding: 14, radius: 18)
-            // Activity rings (sample).
-            VStack(alignment: .leading, spacing: 10) {
-                Text(en ? "Activity · sample" : "Atividade · exemplo").font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
-                HStack(spacing: 14) {
-                    ZStack {
-                        ring(0.78, move, 112); ring(0.55, exercise, 84); ring(0.83, stand, 56)
-                    }.frame(width: 124, height: 124)
-                    VStack(alignment: .leading, spacing: 8) {
-                        ringLegend(en ? "Move" : "Movimento", "390/500 kcal", move)
-                        ringLegend(en ? "Exercise" : "Exercício", "16/30 min", exercise)
-                        ringLegend(en ? "Stand" : "Em pé", "10/12 h", stand)
-                    }
+            .ritaTile()
+            // Activity rings (sample): rings on top, the three numbers in a row under them.
+            VStack(spacing: 10) {
+                tileLabel(en ? "Activity · sample" : "Atividade · exemplo")
+                ZStack { ring(0.78, move, 104); ring(0.55, exercise, 78); ring(0.83, stand, 52) }.frame(width: 112, height: 112)
+                HStack(spacing: 8) {
+                    ringLegend(en ? "Move" : "Mover", "390", move)
+                    ringLegend(en ? "Exercise" : "Exercício", "16 min", exercise)
+                    ringLegend(en ? "Stand" : "Em pé", "10 h", stand)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading).heyCard(padding: 14, radius: 18)
+            .ritaTile()
             // The day's arc (real clock) and the stand-up reminder (real).
             VStack(alignment: .leading, spacing: 8) {
-                Text(en ? "Your day" : "Seu dia").font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
-                DayArc(tint: tint).frame(height: 76)
+                tileLabel(en ? "Your day" : "Seu dia")
+                DayArc(tint: CompanionStyle.accent).frame(height: 70)
+                Spacer(minLength: 0)
                 ToolToggleRow(title: LocalizedStringKey(en ? "Stand-up reminder" : "Aviso para levantar"),
-                              status: LocalizedStringKey(en ? "Every \(nudges.thresholdMinutes) min of continuous use" : "A cada \(nudges.thresholdMinutes) min de uso contínuo"), isOn: $nudges.enabled)
+                              status: LocalizedStringKey(en ? "Every \(nudges.thresholdMinutes) min of use" : "A cada \(nudges.thresholdMinutes) min de uso"), isOn: $nudges.enabled)
             }
-            .frame(maxWidth: .infinity, alignment: .leading).heyCard(padding: 14, radius: 18)
+            .ritaTile()
         }
         SampleBanner(text: en ? "Steps, sleep, heart and mood are samples until Apple Health is connected (coming). Focus and reminders are real."
                               : "Passos, sono, coração e humor são exemplos até conectar o Apple Saúde (em breve). Foco e avisos são reais.")
@@ -1585,10 +1587,21 @@ private struct RitaBoard: View {
         }.frame(width: size, height: size)
     }
     private func ringLegend(_ title: String, _ value: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: title).font(.system(size: 10, weight: .semibold)).foregroundStyle(color)
-            Text(verbatim: value).font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+        VStack(spacing: 1) {
+            HStack(spacing: 4) { Circle().fill(color).frame(width: 6, height: 6); Text(verbatim: title).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
+            Text(verbatim: value).font(.system(size: 13, weight: .light).monospacedDigit()).lineLimit(1)
         }
+        .frame(maxWidth: .infinity).minimumScaleFactor(0.7)
+    }
+    private func tileLabel(_ text: String) -> some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private extension View {
+    /// Rita's top tiles: same width and height, glass, padded.
+    func ritaTile() -> some View {
+        padding(14).frame(maxWidth: .infinity, minHeight: 230, maxHeight: 230, alignment: .top).glassPanel(radius: 20)
     }
 }
 

@@ -634,16 +634,22 @@ struct CountingNumber: View {
     var decimals = 0
     var size: CGFloat = 48
     var unit: String? = nil
+    /// Large values as "1,4 mi" / "1.4M" so any number fits the tile.
+    var compact = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandPreview) private var preview
     @State private var shown: Double = 0
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(preview ? value : shown, format: .number.precision(.fractionLength(decimals)).grouping(.automatic))
+            Group {
+                if compact { Text(preview ? value : shown, format: .number.notation(.compactName).precision(.fractionLength(0...1))) }
+                else { Text(preview ? value : shown, format: .number.precision(.fractionLength(decimals)).grouping(.automatic)) }
+            }
                 .font(.system(size: size, weight: .thin)).monospacedDigit()
                 .contentTransition(.numericText(value: shown))
-                .fixedSize()
-            if let unit { Text(unit).font(.system(size: size * 0.34, weight: .regular)).foregroundStyle(CompanionStyle.muted) }
+                .lineLimit(1).minimumScaleFactor(0.3)
+                .layoutPriority(1)
+            if let unit { Text(unit).font(.system(size: size * 0.34, weight: .regular)).foregroundStyle(CompanionStyle.muted).lineLimit(1).fixedSize() }
         }
         .foregroundStyle(CompanionStyle.ink)
         .onAppear { roll(to: value) }
@@ -725,13 +731,18 @@ struct ArcGauge: View {
             Circle().trim(from: 0, to: span * (preview ? min(max(fraction ?? 0, 0), 1) : drawn)).stroke(CompanionStyle.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                 .rotationEffect(.degrees(150))
                 .shadow(color: CompanionStyle.accent.opacity(0.45), radius: 8)
-            VStack(spacing: 2) {
-                if let fraction { CountingNumber(value: fraction * 100, size: size * 0.26, unit: "%") }
-                else { Text(emptyText).font(.system(size: max(12, size * 0.1))).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center) }
-                Text(caption).font(.system(size: 10, weight: .medium)).tracking(1.4).foregroundStyle(CompanionStyle.muted)
-            }.offset(y: size * 0.06)
+            Group {
+                if let fraction { CountingNumber(value: fraction * 100, size: size * 0.24, unit: "%") }
+                else { Text(emptyText).font(.system(size: max(11, size * 0.09))).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).frame(width: size * 0.62) }
+            }
         }
-        .frame(width: size, height: size * 0.86)
+        .frame(width: size, height: size)
+        .overlay(alignment: .bottom) {
+            // The caption sits in the arc's open gap, below the stroke, never on it.
+            Text(caption).font(.system(size: 9.5, weight: .medium)).tracking(1.2).foregroundStyle(CompanionStyle.muted)
+                .lineLimit(1).minimumScaleFactor(0.6).frame(width: size * 0.78).offset(y: 2)
+        }
+        .padding(.bottom, 4)
         .onAppear { fill() }
         .onChange(of: fraction) { _, _ in fill() }
     }
@@ -758,13 +769,14 @@ struct KPITile<Chart: View>: View {
     /// Shown instead of a lone dash when there is nothing to count yet.
     var emptyText = "Nada ainda"
     var minHeight: CGFloat = 200
+    var compact = false
     @ViewBuilder var chart: Chart
     @State private var hovered = false
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(label).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
-                Spacer()
+                Text(label).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
                 Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.muted)
             }
             if loading {
@@ -773,18 +785,18 @@ struct KPITile<Chart: View>: View {
                 SkeletonLines(lines: 2, height: 8)
             } else {
             HStack(alignment: .center) {
-                if let text { Text(text).font(.system(size: 44, weight: .thin)).monospacedDigit().foregroundStyle(CompanionStyle.ink) }
-                else if let value { CountingNumber(value: value, decimals: decimals, size: 44, unit: unit) }
+                if let text { Text(text).font(.system(size: 44, weight: .thin)).monospacedDigit().foregroundStyle(CompanionStyle.ink).lineLimit(1).minimumScaleFactor(0.3) }
+                else if let value { CountingNumber(value: value, decimals: decimals, size: 44, unit: unit, compact: compact) }
                 else { Text(emptyText).font(.system(size: 20, weight: .light)).foregroundStyle(CompanionStyle.muted).frame(height: 52, alignment: .center) }
                 Spacer(minLength: 6)
-                if let chip { DashChip(text: chip, on: chipOn) }
+                if let chip { DashChip(text: chip, on: chipOn).fixedSize() }
             }
             Spacer(minLength: 0)
             chart
             }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity, alignment: .topLeading)
         .animation(.smooth(duration: 0.35), value: loading)
         .glassPanel(radius: 20)
         .scaleEffect(hovered ? 1.012 : 1)

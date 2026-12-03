@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var sidebarQuery = ""
     @AppStorage("workspace.sidebarExpanded") private var sidebarExpanded = true
     @State private var paletteOpen = false
+    @State private var homeZoomed = false
     @AppStorage("settings.tab") private var settingsTab = "general"
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @AppStorage("workspace.toolsExpanded") private var toolsExpanded = false
@@ -31,7 +32,8 @@ struct ContentView: View {
             if preferences.onboardingComplete { workspace }
             else { CompanionOnboardingView(clipboard: notch.clipboard, onFinish: { notch.showWelcome() }, prepareVoice: { await activation.prepareVoiceAccess() }, showCompanion: { notch.show() }) }
         }
-        .frame(minWidth: 840, minHeight: 660)
+        // An iPad-like canvas: wide enough for the floating sidebar and two columns of panels.
+        .frame(minWidth: 1100, minHeight: 720)
         .preferredColorScheme(preferences.appearance.colorScheme)
         .environment(\.workspaceGlass, true)
         .environment(\.islandReduceMotion, preferences.usesReducedMotion)
@@ -55,7 +57,7 @@ struct ContentView: View {
                 }
             }
             .padding(16).padding(.top, preview ? 0 : 20)
-            if viewModel.section == .overview {
+            if viewModel.section == .overview && !homeZoomed {
                 DashAskBar(en: en, type: { paletteOpen = true }, speak: { activation.toggleListening() })
                     .padding(.bottom, 22).padding(.leading, sidebarExpanded ? 224 : 80)
             }
@@ -81,7 +83,7 @@ struct ContentView: View {
                 Button("") { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { paletteOpen = false } }.keyboardShortcut(.cancelAction).disabled(!paletteOpen)
             }.opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
         }
-        .frame(minWidth: 840, minHeight: 580)
+        .frame(minWidth: 1100, minHeight: 720)
         .tint(CompanionStyle.accentInk)
         .font(WorkspaceTypography.body)
         .buttonStyle(.bordered)
@@ -98,7 +100,7 @@ struct ContentView: View {
 
     private var pageContent: some View {
         Group {
-            if scrollable { ScrollView { page.padding(.bottom, viewModel.section == .overview ? 90 : 0) }.scrollIndicators(.hidden) }
+            if scrollable && viewModel.section != .agentRoom { ScrollView { page.padding(.bottom, viewModel.section == .overview ? 90 : 0) }.scrollIndicators(.hidden) }
             else { page }
         }
         .id(viewModel.section)
@@ -224,7 +226,7 @@ struct ContentView: View {
 
     private var page: some View {
         VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) {
-            if viewModel.section == .aiLimits {
+            if [.aiLimits, .agentRoom].contains(viewModel.section) {
             } else if let owner = viewModel.section.owner {
                 ToolPageHeading(title: viewModel.section.title(english: en), subtitle: viewModel.section.subtitle(english: en), owner: owner,
                                 en: en, animates: preferences.characterMotion && !preferences.usesReducedMotion)
@@ -239,7 +241,8 @@ struct ContentView: View {
                 CompanionWorkspaceHome(room: notch.agentRoom, chat: notch.agentRoom.localChat, coordinator: notch.spatialAssistant,
                     language: activation.voiceLanguage, animates: preferences.characterMotion && !preferences.usesReducedMotion,
                     openChat: { viewModel.section = .agentRoom }, speak: { activation.toggleListening() }, settings: { viewModel.section = .settings },
-                    openCalendar: { viewModel.section = .calendar }, openUsage: { viewModel.section = .aiLimits })
+                    openCalendar: { viewModel.section = .calendar }, openUsage: { viewModel.section = .aiLimits },
+                    onZoom: { zoomed in withAnimation(.spring(duration: 0.3)) { homeZoomed = zoomed } })
             case .calendar:
 
                 CalendarView(model: notch.calendar, events: notch.events).companionCard()
@@ -944,7 +947,13 @@ private struct SettingsSectionBar: View {
          ("alerts", en ? "Alerts" : "Avisos", "bell")]
     }
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        // All tabs in one row when they fit; otherwise a row that scrolls with no visible bar.
+        ViewThatFits(in: .horizontal) {
+            tabs
+            ScrollView(.horizontal) { tabs }.scrollIndicators(.never)
+        }
+    }
+    private var tabs: some View {
             HStack(spacing: 6) {
                 ForEach(items, id: \.0) { id, title, symbol in
                     let on = selection == id
@@ -959,7 +968,6 @@ private struct SettingsSectionBar: View {
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
             }
-        }
     }
 }
 
@@ -998,14 +1006,14 @@ struct DashSidebar: View {
             .padding(.horizontal, 8).padding(.bottom, 14)
             row("today", title: en ? "Today" : "Hoje", symbol: "square.grid.2x2", shortcut: "⌘1") { section = .overview }
             row("chats", title: en ? "Conversations" : "Conversas", symbol: "bubble.left", shortcut: "⌘2") { section = .agentRoom }
-            row("tools", title: en ? "Tools" : "Ferramentas", symbol: "wrench.and.screwdriver") { withAnimation(motion) { toolsOpen.toggle() } }
-                .overlay(alignment: .topLeading) {
-                    if toolsOpen {
-                        toolsMenu.offset(x: (expanded ? 196 : 60) + 14, y: -8)
-                            .transition(.asymmetric(insertion: .scale(scale: 0.92, anchor: .topLeading).combined(with: .opacity), removal: .opacity))
-                    }
-                }
-                .zIndex(10)
+            row("tools", title: en ? "Tools" : "Ferramentas", symbol: "wrench.and.screwdriver", chevron: true) {
+                withAnimation(motion) { if !expanded { expanded = true; toolsOpen = true } else { toolsOpen.toggle() } }
+            }
+            // The tools open inside the column, under their item: nothing covers the page.
+            if toolsOpen && expanded {
+                ScrollView { toolsMenu }.scrollIndicators(.hidden).frame(maxHeight: 360)
+                    .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+            }
             row("settings", title: en ? "Settings" : "Ajustes", symbol: "gearshape", shortcut: "⌘4") { section = .settings }
             Spacer(minLength: 20)
             if expanded {
@@ -1033,16 +1041,20 @@ struct DashSidebar: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .glassPanel(radius: 24, live: true)
         .animation(motion, value: selectedPlace)
-        .onChange(of: section) { _, _ in withAnimation(motion) { toolsOpen = false } }
+        .onAppear { if selectedPlace == "tools" { toolsOpen = true } }
     }
 
-    private func row(_ id: String, title: String, symbol: String, shortcut: String? = nil, action: @escaping () -> Void) -> some View {
+    private func row(_ id: String, title: String, symbol: String, shortcut: String? = nil, chevron: Bool = false, action: @escaping () -> Void) -> some View {
         let on = selectedPlace == id || (id == "tools" && toolsOpen)
         return Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: symbol).font(.system(size: 15, weight: .regular)).frame(width: 22)
                 if expanded { Text(title).font(.system(size: 14)).lineLimit(1).transition(.opacity) }
                 Spacer(minLength: 0)
+                if chevron && expanded {
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
+                        .rotationEffect(.degrees(toolsOpen ? 90 : 0))
+                }
             }
             .foregroundStyle(on ? CompanionStyle.ink : CompanionStyle.ink.opacity(0.72))
             .padding(.horizontal, 11).frame(height: 40)
@@ -1061,25 +1073,21 @@ struct DashSidebar: View {
     }
 
     private var toolsMenu: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 1) {
             ForEach(Self.toolPages) { page in
                 Button { section = page } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: page.symbol).font(.system(size: 13)).frame(width: 20).foregroundStyle(CompanionStyle.muted)
-                        Text(page.title(english: en)).font(.system(size: 13)).foregroundStyle(CompanionStyle.ink)
-                        Spacer(minLength: 12)
-                        if page == .aiLimits { Text("⌘3").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted) }
-                        if let owner = page.owner { AgentRingAvatar(persona: owner, size: 18) }
+                        Image(systemName: page.symbol).font(.system(size: 12)).frame(width: 18).foregroundStyle(section == page ? CompanionStyle.ink : CompanionStyle.muted)
+                        Text(page.title(english: en)).font(.system(size: 13)).foregroundStyle(section == page ? CompanionStyle.ink : CompanionStyle.ink.opacity(0.75)).lineLimit(1)
+                        Spacer(minLength: 4)
+                        if page == .aiLimits { Text("⌘3").font(.system(size: 10)).foregroundStyle(CompanionStyle.muted) }
                     }
-                    .padding(.horizontal, 10).frame(height: 32)
-                    .background(section == page ? Color.white.opacity(0.12) : .clear, in: Capsule())
+                    .padding(.leading, 22).padding(.trailing, 10).frame(height: 30)
+                    .background(section == page ? Color.white.opacity(0.10) : .clear, in: Capsule())
                     .contentShape(Capsule())
                 }.buttonStyle(PressScale()).focusEffectDisabled()
             }
         }
-        .padding(8).frame(width: 240)
-        .glassPanel(radius: 20, live: true)
-        .shadow(color: .black.opacity(0.6), radius: 24, y: 12)
     }
 }
 

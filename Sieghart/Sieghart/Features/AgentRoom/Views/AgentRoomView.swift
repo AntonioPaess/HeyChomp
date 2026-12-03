@@ -257,74 +257,84 @@ struct WorkspaceConversations: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            list.frame(width: 310)
+        // Like the reference chat apps: a roster of conversations on the left and the chat
+        // filling the rest of the window. No page title, nothing scrolls but the lists.
+        HStack(alignment: .top, spacing: 14) {
+            list.frame(width: 300)
             conversation
         }
-        .frame(minHeight: 600, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .task { if !preview { await chat.prepare() } }
         .sheet(isPresented: $settings) { AdaChatSettingsView(chat: chat) }
     }
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(CompanionStyle.muted)
-                    TextField(en ? "Search conversations" : "Buscar conversas", text: $query).textFieldStyle(.plain)
-                }
-                .padding(.horizontal, 12).frame(height: 32)
-                .background(CompanionStyle.edge.opacity(0.05), in: Capsule())
-                Button { Task { _ = await chat.create(); room.page = .chat } } label: {
-                    Image(systemName: "square.and.pencil").font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.accent)
-                        .frame(width: 32, height: 32).background(CompanionStyle.edge.opacity(0.05), in: Circle())
-                }.buttonStyle(.plain).focusEffectDisabled().help(en ? "New conversation" : "Nova conversa")
-                Button { settings = true } label: {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 12, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
-                        .frame(width: 32, height: 32).background(CompanionStyle.edge.opacity(0.05), in: Circle())
-                }.buttonStyle(.plain).focusEffectDisabled()
-                    .help(en ? "Conversation settings · model and GitHub" : "Configurações das conversas · modelo e GitHub")
+            HStack {
+                Text(en ? "Conversations" : "Conversas").font(.system(size: 20, weight: .light))
+                Spacer()
+                Menu {
+                    ForEach([LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni], id: \.self) { persona in
+                        Button(en ? "New with \(persona.title)" : "Nova com \(persona.title)") { Task { _ = await chat.create(persona); room.page = .chat } }
+                    }
+                    Divider()
+                    Button(en ? "Model and GitHub…" : "Modelo e GitHub…") { settings = true }
+                } label: {
+                    Image(systemName: "square.and.pencil").font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.ink)
+                        .frame(width: 32, height: 32).background(Color.white.opacity(0.08), in: Circle())
+                        .overlay { Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75) }
+                } primaryAction: { Task { _ = await chat.create(); room.page = .chat } }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .help(en ? "New conversation (hold for an agent)" : "Nova conversa (segure para escolher o agente)")
             }
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                TextField(en ? "Search" : "Buscar", text: $query).textFieldStyle(.plain).font(.system(size: 13))
+            }
+            .padding(.horizontal, 12).frame(height: 32)
+            .background(Color.white.opacity(0.06), in: Capsule())
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    ForEach(items) { row($0) }
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(item).cascade(min(index, 8)) }
                     if items.isEmpty {
-                        OwnerSays(persona: .sig, text: LocalizedStringKey(query.isEmpty
-                            ? (en ? "No conversations yet. Say hi and we'll start one." : "Nenhuma conversa ainda. Diga oi e a gente começa.")
-                            : (en ? "Nothing matches that search." : "Nada combina com essa busca.")))
-                            .padding(.top, 8)
+                        Text(query.isEmpty
+                             ? (en ? "No conversations yet. Start one with the pencil above." : "Nenhuma conversa ainda. Comece uma no lápis acima.")
+                             : (en ? "Nothing matches that search." : "Nada combina com essa busca."))
+                            .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).padding(.top, 12)
                     }
                 }
             }.scrollIndicators(.hidden)
         }
-        .heyCard(padding: 10, radius: 20)
-        .frame(maxHeight: 640)
+        .padding(14)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .glassPanel(radius: 24, live: true)
     }
 
     private func row(_ item: LocalChatConversation) -> some View {
         let isOn = chat.selected?.id == item.id
+        let working = chat.generatingID == item.id
         return Button { chat.select(item.id); room.page = .chat } label: {
-            HStack(alignment: .top, spacing: 10) {
-                faces(item.persona).padding(.top, 2)
+            HStack(alignment: .center, spacing: 10) {
+                AgentRingAvatar(persona: item.persona, size: 34, working: working ? true : nil)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(item.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                        if item.pinned == true { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(CompanionStyle.muted) }
+                        Text(item.persona.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                        if item.pinned == true { Image(systemName: "pin.fill").font(.system(size: 8)).foregroundStyle(CompanionStyle.muted) }
                         Spacer(minLength: 4)
                         Text(item.updatedAt.formatted(.dateTime.hour().minute().locale(locale)))
                             .font(.system(size: 10).monospacedDigit()).foregroundStyle(CompanionStyle.muted)
                     }
-                    Text(AdaThoughtDisclosure.parse(item.messages.last?.text ?? (en ? "Start a conversation" : "Comece uma conversa")).visibleReply)
-                        .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).lineLimit(2)
+                    Text(working ? (en ? "Working…" : "Trabalhando…") : item.title)
+                        .font(.system(size: 12)).foregroundStyle(working ? CompanionStyle.accent : CompanionStyle.muted).lineLimit(1)
                 }
             }
-            .padding(.horizontal, 10).padding(.vertical, 9)
+            .padding(.horizontal, 10).frame(height: 54)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isOn ? CompanionStyle.accent.opacity(0.14) : hovered == item.id ? CompanionStyle.edge.opacity(0.05) : .clear,
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(isOn ? Color.white.opacity(0.12) : hovered == item.id ? Color.white.opacity(0.05) : .clear,
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).focusEffectDisabled()
+        .buttonStyle(PressScale()).focusEffectDisabled()
         .onHover { hovered = $0 ? item.id : nil }
         .contextMenu {
             Button(item.pinned == true ? (en ? "Unpin" : "Desafixar") : (en ? "Pin" : "Fixar")) { Task { await chat.setPinned(item.id, item.pinned != true) } }
@@ -355,7 +365,7 @@ struct WorkspaceConversations: View {
                 }.frame(maxWidth: .infinity, minHeight: 560)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .top)
-        .heyCard(padding: 12, radius: 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.horizontal, 4)
     }
 }

@@ -407,8 +407,8 @@ struct AIUsageOverview: View {
                 GlassIconButton(symbol: "arrow.up.right", label: en ? "Models, projects, prices and connections" : "Modelos, projetos, preços e conexões") { details = true }
             }.cascade(0)
             HStack(spacing: 14) {
-                KPITile(label: "Tokens", symbol: "number", value: total > 0 ? Double(total) / 1_000 : nil, decimals: 0, unit: "k",
-                        chip: total > 0 ? (en ? "Rising" : "Subindo") : nil, loading: loading, emptyText: en ? "No use yet" : "Sem uso ainda", minHeight: 150) {
+                KPITile(label: "Tokens", symbol: "number", value: total > 0 ? Double(total) : nil, decimals: 0,
+                        chip: total > 0 ? (en ? "Rising" : "Subindo") : nil, loading: loading, emptyText: en ? "No use yet" : "Sem uso ainda", minHeight: 150, compact: true) {
                     AreaSpark(values: byDay.map { Double($0.1) }, height: 40)
                 }.cascade(1)
                 KPITile(label: en ? "Estimated cost" : "Custo estimado", symbol: "dollarsign", value: costUSD, decimals: 2, unit: "US$", loading: loading, emptyText: en ? "No estimate yet" : "Sem estimativa", minHeight: 150) {
@@ -418,6 +418,7 @@ struct AIUsageOverview: View {
                     AreaSpark(values: byDay.map { day in Double(usage.analytics.work.filter { Calendar.current.isDate($0.startedAt, inSameDayAs: day.0) }.count) }, height: 40)
                 }.cascade(3)
             }
+            .frame(height: 160)
             // Everything fits the default window: ring, daily bars and the two limits side by side.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 14) { providerRing.frame(width: 340); dailyBars; limits.frame(width: 210).cascade(6) }
@@ -528,6 +529,6 @@ struct AIUsageOverview: View {
     }
 
     private func compact(_ value: Int64) -> String {
-        value >= 1_000_000 ? String(format: "%.1fM", Double(value) / 1_000_000) : value >= 1_000 ? "\(value / 1_000)k" : "\(value)"
+        Double(value).formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(Locale(identifier: en ? "en" : "pt-BR")))
     }
 }

@@ -90,7 +90,7 @@ struct LocalChatPrompt: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     Text(conversation.persona.title)
-                        .font(AdaRoomTheme.titleFont(size: compact ? 12.5 : 15))
+                        .font(.system(size: compact ? 12.5 : 16, weight: .semibold)).lineLimit(1).fixedSize()
                         .foregroundStyle(AdaRoomTheme.assistantTextColor(for: colorScheme))
                     Circle()
                         .fill(working ? CompanionStyle.accent : chat.readiness.available ? CompanionStyle.wash(conversation.persona) : Color.secondary.opacity(0.5))
@@ -102,6 +102,7 @@ struct LocalChatPrompt: View {
                     .foregroundStyle(CompanionStyle.muted)
                     .lineLimit(1)
             }
+            .layoutPriority(1)
             Spacer(minLength: 4)
             picker
             Button {
@@ -130,7 +131,8 @@ struct LocalChatPrompt: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        LazyVStack(alignment: .leading, spacing: 8) { rows }.padding(.vertical, 2)
+                        LazyVStack(alignment: .leading, spacing: 14) { rows }.padding(.vertical, 8)
+                            .frame(maxWidth: 760).frame(maxWidth: .infinity)
                     }
                     .onChange(of: conversation.messages) { _, _ in if followsReply { proxy.scrollTo("chat-bottom", anchor: .bottom) } }
                     .onChange(of: conversation.id) { _, _ in scrollToSelection(proxy) }
@@ -294,7 +296,7 @@ struct LocalChatPrompt: View {
     private var picker: some View {
         Group {
             if preview {
-                pickerLabel.frame(maxWidth: 190)
+                pickerLabel
             } else {
                 Menu {
                     ForEach(chat.conversations) { value in Button(value.title) { chat.select(value.id) } }
@@ -305,50 +307,54 @@ struct LocalChatPrompt: View {
                         }
                     }
                     Button("Delete this conversation", role: .destructive) { Task { await chat.delete(conversation.id) } }
-                } label: { pickerLabel }.menuStyle(.borderlessButton).frame(maxWidth: 190)
+                } label: { pickerLabel }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
             }
         }
     }
     private var pickerLabel: some View {
-        HStack(spacing: 5) {
-            Circle().fill(CompanionStyle.wash(conversation.persona)).frame(width: 6, height: 6)
-            Text(conversation.title).lineLimit(1)
-            Image(systemName: "chevron.up.chevron.down").font(.system(size: 8))
-        }.font(AdaRoomTheme.badgeFont(size: 10)).foregroundStyle(CompanionStyle.ink.opacity(0.85))
-            .padding(.horizontal, 9).padding(.vertical, 4)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay { Capsule().strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 0.75) }
+        Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.ink.opacity(0.85))
+            .frame(width: 32, height: 32)
+            .background(Color.white.opacity(0.07), in: Circle())
+            .overlay { Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75) }
+            .help(en ? "Conversations and options" : "Conversas e opções")
     }
     private var composer: some View {
-        HStack(spacing: 8) {
-            Button {
-                let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-                panel.allowedContentTypes = [.pdf, .plainText, .sourceCode, .json, .commaSeparatedText]
-                if panel.runModal() == .OK, let url = panel.url { Task { await chat.attach(url, to: conversation.id) } }
-            } label: { Image(systemName: "paperclip") }.buttonStyle(.plain).disabled(working).help(en ? "Attach document" : "Anexar documento")
+        // Like the reference chat apps: a rounded glass box, the text on top and the controls under it.
+        VStack(alignment: .leading, spacing: 8) {
             if preview {
                 Text(chat.drafts[conversation.id].flatMap { $0.isEmpty ? nil : $0 } ?? promptPlaceholder)
-                    .font(AdaRoomTheme.bodyFont(size: 13)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.system(size: 14)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 AgentChatComposer(text: Binding(get: { chat.drafts[conversation.id] ?? "" }, set: { chat.drafts[conversation.id] = $0 }),
                     focusID: conversation.id, placeholder: promptPlaceholder) { chat.send(to: conversation.id) }
-                    .frame(height: 28)
+                    .frame(minHeight: 30)
             }
-            if working {
-                Button { chat.stop() } label: { Image(systemName: "stop.fill").font(.system(size: 11)) }
-                    .buttonStyle(AgentChatSendStyle()).help(en ? "Stop reply" : "Interromper resposta").accessibilityLabel(en ? "Stop reply" : "Interromper resposta")
-            } else {
-                Button { chat.send(to: conversation.id) } label: { Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)) }
-                    .buttonStyle(AgentChatSendStyle()).disabled(!chat.canSend).opacity(chat.canSend ? 1 : 0.4)
-                    .help(chat.generatingID == nil ? (en ? "Send message" : "Enviar mensagem") : (en ? "Another conversation is replying. Wait or stop that reply." : "Outra conversa está respondendo. Aguarde ou interrompa a resposta."))
-                    .accessibilityLabel(en ? "Send message to \(conversation.persona.title)" : "Enviar mensagem para \(conversation.persona.title)")
+            HStack(spacing: 10) {
+                Button {
+                    let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
+                    panel.allowedContentTypes = [.pdf, .plainText, .sourceCode, .json, .commaSeparatedText]
+                    if panel.runModal() == .OK, let url = panel.url { Task { await chat.attach(url, to: conversation.id) } }
+                } label: {
+                    Image(systemName: "plus").font(.system(size: 13, weight: .semibold)).frame(width: 30, height: 30)
+                        .background(Color.white.opacity(0.07), in: Circle())
+                }.buttonStyle(PressScale()).disabled(working).help(en ? "Attach document" : "Anexar documento")
+                Text(en ? chat.modelName : chat.modelName.replacingOccurrences(of: "On this Mac", with: "Neste Mac"))
+                    .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                Spacer(minLength: 8)
+                if working {
+                    Button { chat.stop() } label: { Image(systemName: "stop.fill").font(.system(size: 11)) }
+                        .buttonStyle(AgentChatSendStyle()).help(en ? "Stop reply" : "Interromper resposta").accessibilityLabel(en ? "Stop reply" : "Interromper resposta")
+                } else {
+                    Button { chat.send(to: conversation.id) } label: { Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)) }
+                        .buttonStyle(AgentChatSendStyle()).disabled(!chat.canSend).opacity(chat.canSend ? 1 : 0.4)
+                        .help(chat.generatingID == nil ? (en ? "Send message  ↩" : "Enviar mensagem  ↩") : (en ? "Another conversation is replying. Wait or stop that reply." : "Outra conversa está respondendo. Aguarde ou interrompa a resposta."))
+                        .accessibilityLabel(en ? "Send message to \(conversation.persona.title)" : "Enviar mensagem para \(conversation.persona.title)")
+                }
             }
-        }.padding(.horizontal, 11).padding(.vertical, 6)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .strokeBorder(AdaRoomTheme.subtleBorderGradient(for: colorScheme, isUser: false), lineWidth: 0.95)
-            }
+        }
+        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
+        .glassPanel(radius: 22, live: !compact)
+        .frame(maxWidth: compact ? .infinity : 760).frame(maxWidth: .infinity)
             // While a reply is prepared, the specialist climbs onto the composer and works there.
             .perched(conversation.persona, animates: active && !reduceMotion, size: 40, enabled: working && !compact && !preview)
             .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.3), value: working)
