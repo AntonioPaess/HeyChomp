@@ -514,6 +514,9 @@
 		CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */; };
 		CE5956D75BBD24F5D3F9A382 /* ModelRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DDF9C210798018DB21782B /* ModelRouter.swift */; };
 		C34E44CCB07336C6CD1703F3 /* ModelRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DDF9C210798018DB21782B /* ModelRouter.swift */; };
+		C1469B3C5D87549BAA2EAE2F /* EngineGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C58588523F5127A3FE3B6D59 /* EngineGateTests.swift */; };
+		C81AFB156CE433AF6B51F497 /* ActionGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */; };
+		CCAA544C3B192CBABE7EFA73 /* ActionGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -827,6 +830,8 @@
 		C403911CB760F965F52BD866 /* EngineHandoffTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineHandoffTests.swift; sourceTree = "<group>"; };
 		C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineRouterTests.swift; sourceTree = "<group>"; };
 		C5DDF9C210798018DB21782B /* ModelRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelRouter.swift; sourceTree = "<group>"; };
+		C58588523F5127A3FE3B6D59 /* EngineGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineGateTests.swift; sourceTree = "<group>"; };
+		C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionGate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1771,6 +1776,7 @@
 				C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */,
 				C3CE7A7E44356C213ACF29F3 /* EngineFailureTests.swift */,
 				C969C931A0A15020F79FEEA3 /* EngineFallbackTests.swift */,
+				C58588523F5127A3FE3B6D59 /* EngineGateTests.swift */,
 				C403911CB760F965F52BD866 /* EngineHandoffTests.swift */,
 				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
 				CCE2397808A5FACC0643F827 /* EngineUsageTests.swift */,
@@ -1964,6 +1970,7 @@
 			isa = PBXGroup;
 			sourceTree = "<group>";
 			children = (
+				C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */,
 				C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */,
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
 				CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */,
@@ -2069,6 +2076,7 @@
 			files = (
 				B68545C9A2840F9920432C94 /* HeyChompApp.swift in Sources */,
 				BC7BA7E6E5AB19E606D24FCF /* ResidentAppDelegate.swift in Sources */,
+				C81AFB156CE433AF6B51F497 /* ActionGate.swift in Sources */,
 				C0C8F32CEA402DD26D5C6BBD /* EngineTypes.swift in Sources */,
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
 				C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */,
@@ -2278,6 +2286,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CCAA544C3B192CBABE7EFA73 /* ActionGate.swift in Sources */,
 				C39A6C3DC7A16D43309B8124 /* EngineTypes.swift in Sources */,
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
 				C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */,
@@ -2526,6 +2535,7 @@
 				CF6EDFDD60E479AC595F360A /* EngineCatalogTests.swift in Sources */,
 				C4253BD1F4771C56168D10AB /* EngineFailureTests.swift in Sources */,
 				C9285E3328FF020279522A42 /* EngineFallbackTests.swift in Sources */,
+				C1469B3C5D87549BAA2EAE2F /* EngineGateTests.swift in Sources */,
 				C10DFF4D9C85BD5996A4908D /* EngineHandoffTests.swift in Sources */,
 				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
 				CAB644A4C2B772FD98C963CD /* EngineUsageTests.swift in Sources */,

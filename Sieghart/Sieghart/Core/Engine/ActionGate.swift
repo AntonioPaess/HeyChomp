@@ -1,0 +1,106 @@
+import Foundation
+
+enum ActionKind: String, Codable, Sendable {
+  case read, screenRead, write, send, delete, publish, spend, shell, screenControl
+}
+
+struct ActionRequest: Codable, Sendable, Equatable {
+  var agent: AgentRef
+  var tool: String
+  var kind: ActionKind
+  var target: String
+  var summary: String
+  var idempotencyKey: String
+  var userInitiated: Bool
+  var background: Bool
+  var requestedAt: Date
+}
+
+enum ActionDecision: Codable, Sendable, Equatable {
+  case allow, ask, deny(String)
+}
+
+enum AccessLevel: String, Codable, Sendable {
+  case askAlways, readAllowed, allowed
+}
+
+struct GateState: Codable, Sendable, Equatable {
+  var levels: [String: AccessLevel]
+  var standingGrants: Set<String>
+  var completedKeys: Set<String>
+}
+
+/// Ponto de extensão: a tese de segurança (Aegis) entra como outra política.
+protocol ActionPolicy: Sendable {
+  func decide(_ request: ActionRequest, state: GateState) -> ActionDecision
+}
+
+struct SimpleActionPolicy: ActionPolicy {
+  func decide(_ request: ActionRequest, state: GateState) -> ActionDecision {
+    if state.completedKeys.contains(request.idempotencyKey) {
+      return .deny("Ação já executada (chave \(request.idempotencyKey)).")
+    }
+    if request.kind == .spend { return .ask }
+    if request.kind == .screenRead && request.userInitiated { return .allow }
+    if state.standingGrants.contains(Self.grantKey(request.agent.id, request.tool)) {
+      return .allow
+    }
+    switch state.levels[request.agent.id] ?? .askAlways {
+    case .allowed:
+      return .allow
+    case .readAllowed:
+      return request.kind == .read || request.kind == .screenRead ? .allow : .ask
+    case .askAlways:
+      return .ask
+    }
+  }
+
+  static func grantKey(_ agentID: String, _ tool: String) -> String { "\(agentID)|\(tool)" }
+}
+
+actor ActionGate {
+  static let backgroundTimeout: TimeInterval = 1800
+
+  private let policy: any ActionPolicy
+  private var state: GateState
+  private let now: @Sendable () -> Date
+  private var queue: [ActionRequest] = []
+
+  init(policy: any ActionPolicy, state: GateState, now: @Sendable @escaping () -> Date) {
+    self.policy = policy
+    self.state = state
+    self.now = now
+  }
+
+  func check(_ request: ActionRequest) -> ActionDecision {
+    let decision = policy.decide(request, state: state)
+    if decision == .ask,
+      !queue.contains(where: { $0.idempotencyKey == request.idempotencyKey })
+    {
+      queue.append(request)
+    }
+    return decision
+  }
+
+  func answer(_ request: ActionRequest, allow: Bool, always: Bool) {
+    queue.removeAll { $0.idempotencyKey == request.idempotencyKey }
+    if allow && always && request.kind != .spend {
+      state.standingGrants.insert(SimpleActionPolicy.grantKey(request.agent.id, request.tool))
+    }
+  }
+
+  func markCompleted(_ key: String) {
+    state.completedKeys.insert(key)
+  }
+
+  func expireStale() -> [ActionRequest] {
+    let limit = now().addingTimeInterval(-Self.backgroundTimeout)
+    let expired = queue.filter { $0.background && $0.requestedAt < limit }
+    queue.removeAll { $0.background && $0.requestedAt < limit }
+    return expired
+  }
+
+  func pending() -> [ActionRequest] { queue }
+
+  func snapshot() -> GateState { state }
+}
