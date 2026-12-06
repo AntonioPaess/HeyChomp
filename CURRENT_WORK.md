@@ -693,3 +693,4 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 - 06/12/2026: motor Task 4 — UsageHeadroom, troca preventiva por folga de uso e UsageReadGate (ritmo de leitura), testes G31.11-13.
 - Motor de agentes, Task 5: HandoffPack (pacote de contexto da troca com teto, corte por Character e SecretRedactor), testes G31.14-17.
 - Motor de agentes, Task 5 (correção): passos com efeito e frase de não repetição reservados e nunca cortados.
+- Motor de agentes, Task 6: ModelRouter (KeywordTriage, RoutingTable, plano por tipo/escolha/overrides/offline), testes G31.18-22; tabela embutida como literal Swift (RoutingTable.default) pois o script só registra ModelTokenPrices.json como recurso.

@@ -511,6 +511,9 @@
 		C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */; };
 		C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */; };
 		C10DFF4D9C85BD5996A4908D /* EngineHandoffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C403911CB760F965F52BD866 /* EngineHandoffTests.swift */; };
+		CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */; };
+		CE5956D75BBD24F5D3F9A382 /* ModelRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DDF9C210798018DB21782B /* ModelRouter.swift */; };
+		C34E44CCB07336C6CD1703F3 /* ModelRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DDF9C210798018DB21782B /* ModelRouter.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -822,6 +825,8 @@
 		CCE2397808A5FACC0643F827 /* EngineUsageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineUsageTests.swift; sourceTree = "<group>"; };
 		CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandoffPack.swift; sourceTree = "<group>"; };
 		C403911CB760F965F52BD866 /* EngineHandoffTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineHandoffTests.swift; sourceTree = "<group>"; };
+		C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineRouterTests.swift; sourceTree = "<group>"; };
+		C5DDF9C210798018DB21782B /* ModelRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelRouter.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1767,6 +1772,7 @@
 				C3CE7A7E44356C213ACF29F3 /* EngineFailureTests.swift */,
 				C969C931A0A15020F79FEEA3 /* EngineFallbackTests.swift */,
 				C403911CB760F965F52BD866 /* EngineHandoffTests.swift */,
+				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
 				CCE2397808A5FACC0643F827 /* EngineUsageTests.swift */,
 				C0AFF1937B327B57C51A0E00 /* ExchangeQuoteTests.swift */,
 				C5900A79D34BC416D118C6FF /* ExpandedHistoryTests.swift */,
@@ -1961,6 +1967,7 @@
 				C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */,
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
 				CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */,
+				C5DDF9C210798018DB21782B /* ModelRouter.swift */,
 				CB45AE3435510C60D4950551 /* ProviderCatalog.swift */,
 				C607A3B7675FF283DA3AF982 /* RestLedger.swift */,
 				C686B9504F090CB73F886EB8 /* UsageHeadroom.swift */,
@@ -2065,6 +2072,7 @@
 				C0C8F32CEA402DD26D5C6BBD /* EngineTypes.swift in Sources */,
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
 				C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */,
+				CE5956D75BBD24F5D3F9A382 /* ModelRouter.swift in Sources */,
 				CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */,
 				CEDE346FAF621E5B7E6577A7 /* RestLedger.swift in Sources */,
 				C4F26D49894A12C7A24A139C /* UsageHeadroom.swift in Sources */,
@@ -2273,6 +2281,7 @@
 				C39A6C3DC7A16D43309B8124 /* EngineTypes.swift in Sources */,
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
 				C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */,
+				C34E44CCB07336C6CD1703F3 /* ModelRouter.swift in Sources */,
 				CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */,
 				C2335BE901D2F8CE07099698 /* RestLedger.swift in Sources */,
 				CE41A0277AF81BCD163FBCF7 /* UsageHeadroom.swift in Sources */,
@@ -2518,6 +2527,7 @@
 				C4253BD1F4771C56168D10AB /* EngineFailureTests.swift in Sources */,
 				C9285E3328FF020279522A42 /* EngineFallbackTests.swift in Sources */,
 				C10DFF4D9C85BD5996A4908D /* EngineHandoffTests.swift in Sources */,
+				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
 				CAB644A4C2B772FD98C963CD /* EngineUsageTests.swift in Sources */,
 				C35C6B4F0EDD93FC3350E679 /* ExchangeQuoteTests.swift in Sources */,
 				CDA1F3AB8921F5B7394ED52F /* ExpandedHistoryTests.swift in Sources */,
