@@ -18,6 +18,15 @@ extension LogicTests {
         (400, "I can't help with that", .refusal),
         (nil, "max_tokens reached", .outputLimit),
         (500, "boom", .unknown),
+        (503, "service unavailable", .overloaded),
+        (408, "request timeout", .timeout),
+        (504, "gateway", .timeout),
+        (403, "forbidden", .authentication),
+        (429, "You've hit your usage limit", .usageLimit),
+        (nil, "Invalid credentials", .authentication),
+        (nil, "erro de rede", .network),
+        (nil, "Connection refused", .network),
+        (nil, "predefined value was shredded", .unknown),
       ]
       for (status, message, cause) in cases {
         let failure = FailureClassifier.classify(statusCode: status, message: message, resetsAt: reset)

@@ -42,12 +42,12 @@ enum FailureClassifier {
     if has(m, ["rate limit", "rate_limit", "too many requests", "limite de taxa"]) { return .rateLimit }
     if has(m, ["overloaded", "sobrecarreg"]) { return .overloaded }
     if has(m, ["invalid x-api-key", "unauthorized", "invalid api key", "authentication",
-               "not logged in", "login required", "não autenticado", "autenticação"]) {
+               "credentials", "not logged in", "login required", "não autenticado", "autenticação"]) {
       return .authentication
     }
     if has(m, ["timed out", "timeout", "tempo esgotado"]) { return .timeout }
     if has(m, ["could not connect", "connection", "network", "offline", "unreachable",
-               "sem conexão", "rede"]) {
+               "sem conexão", "erro de rede", "falha de rede", "falha na rede"]) {
       return .network
     }
     if has(m, ["failed to start", "failed to launch", "falha ao iniciar", "no such file"]) {
