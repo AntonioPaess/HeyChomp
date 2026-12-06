@@ -502,6 +502,9 @@
 		CF6EDFDD60E479AC595F360A /* EngineCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */; };
 		CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB45AE3435510C60D4950551 /* ProviderCatalog.swift */; };
 		CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB45AE3435510C60D4950551 /* ProviderCatalog.swift */; };
+		C9285E3328FF020279522A42 /* EngineFallbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C969C931A0A15020F79FEEA3 /* EngineFallbackTests.swift */; };
+		CEDE346FAF621E5B7E6577A7 /* RestLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = C607A3B7675FF283DA3AF982 /* RestLedger.swift */; };
+		C2335BE901D2F8CE07099698 /* RestLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = C607A3B7675FF283DA3AF982 /* RestLedger.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -807,6 +810,8 @@
 		C3CE7A7E44356C213ACF29F3 /* EngineFailureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineFailureTests.swift; sourceTree = "<group>"; };
 		C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineCatalogTests.swift; sourceTree = "<group>"; };
 		CB45AE3435510C60D4950551 /* ProviderCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderCatalog.swift; sourceTree = "<group>"; };
+		C969C931A0A15020F79FEEA3 /* EngineFallbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineFallbackTests.swift; sourceTree = "<group>"; };
+		C607A3B7675FF283DA3AF982 /* RestLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestLedger.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1750,6 +1755,7 @@
 				C9D9A73A5B7552244F484AB0 /* DockSpacesTests.swift */,
 				C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */,
 				C3CE7A7E44356C213ACF29F3 /* EngineFailureTests.swift */,
+				C969C931A0A15020F79FEEA3 /* EngineFallbackTests.swift */,
 				C0AFF1937B327B57C51A0E00 /* ExchangeQuoteTests.swift */,
 				C5900A79D34BC416D118C6FF /* ExpandedHistoryTests.swift */,
 				C92BFCD6ABB32D2C76943FE6 /* InputGuardsTests.swift */,
@@ -1943,6 +1949,7 @@
 				C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */,
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
 				CB45AE3435510C60D4950551 /* ProviderCatalog.swift */,
+				C607A3B7675FF283DA3AF982 /* RestLedger.swift */,
 			);
 		};
 /* End PBXGroup section */
@@ -2044,6 +2051,7 @@
 				C0C8F32CEA402DD26D5C6BBD /* EngineTypes.swift in Sources */,
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
 				CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */,
+				CEDE346FAF621E5B7E6577A7 /* RestLedger.swift in Sources */,
 				B7431AF15CA274FFD1C58A31 /* KeyboardShortcuts.swift in Sources */,
 				BE0376B7D51B17FE2CD932E5 /* NotchGeometry.swift in Sources */,
 				BD3F41B261687BF95D9F61C3 /* TimerModels.swift in Sources */,
@@ -2249,6 +2257,7 @@
 				C39A6C3DC7A16D43309B8124 /* EngineTypes.swift in Sources */,
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
 				CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */,
+				C2335BE901D2F8CE07099698 /* RestLedger.swift in Sources */,
 				CE703DFB4380A39DC32B1E90 /* KeyboardShortcuts.swift in Sources */,
 				C674D77E44E7A4B87D7803BF /* NotchGeometry.swift in Sources */,
 				C45D2565BB747A0883092EA0 /* TimerModels.swift in Sources */,
@@ -2489,6 +2498,7 @@
 				C2C7414855B5A1BCA1ED2FBE /* DockSpacesTests.swift in Sources */,
 				CF6EDFDD60E479AC595F360A /* EngineCatalogTests.swift in Sources */,
 				C4253BD1F4771C56168D10AB /* EngineFailureTests.swift in Sources */,
+				C9285E3328FF020279522A42 /* EngineFallbackTests.swift in Sources */,
 				C35C6B4F0EDD93FC3350E679 /* ExchangeQuoteTests.swift in Sources */,
 				CDA1F3AB8921F5B7394ED52F /* ExpandedHistoryTests.swift in Sources */,
 				C40310182DE403BB832EBDF9 /* InputGuardsTests.swift in Sources */,
