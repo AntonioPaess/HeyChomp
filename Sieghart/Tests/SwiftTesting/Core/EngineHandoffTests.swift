@@ -32,6 +32,14 @@ extension LogicTests {
         #expect(pack.count <= HandoffPack.budget(contextTokens: tokens), "\(tokens)")
         #expect(pack.contains("[id: m299]"))
       }
+      let failure = ProviderFailure(cause: .usageLimit, message: "x", resetsAt: nil)
+      let effects = (0..<3).map {
+        CompletedStep(tool: "mail", summary: "envio \($0)", idempotencyKey: "tiny-\($0)", hadEffect: true)
+      }
+      let tiny = HandoffPack.build(
+        input(entries: entries, steps: effects, interrupted: (codex, failure), tokens: 1_000))
+      #expect(tiny.contains("Não repita passos com efeito; confira o estado antes de continuar"))
+      for i in 0..<3 { #expect(tiny.contains("tiny-\(i)")) }
     }
 
     @Test("G31.15 mensagem gigante é cortada no meio com marcador e id")
@@ -57,6 +65,23 @@ extension LogicTests {
         "Não repita passos com efeito; confira o estado antes de continuar",
       ] {
         #expect(pack.contains(piece), "\(piece)")
+      }
+    }
+
+    @Test("G31.16 muitos passos com efeito nunca são cortados")
+    func manySteps() {
+      let steps = (0..<40).map {
+        CompletedStep(
+          tool: "t\($0)", summary: String(repeating: "r", count: 100), idempotencyKey: "key-\($0)",
+          hadEffect: $0 % 2 == 0)
+      }
+      let entries = (0..<300).map { entry("m\($0)", String(repeating: "a", count: 1000), $0) }
+      let failure = ProviderFailure(cause: .network, message: "x", resetsAt: nil)
+      for tokens in [272_000, 32_768, 1_000] {
+        let pack = HandoffPack.build(
+          input(entries: entries, steps: steps, interrupted: (codex, failure), tokens: tokens))
+        #expect(pack.contains("Não repita passos com efeito; confira o estado antes de continuar"))
+        for i in stride(from: 0, to: 40, by: 2) { #expect(pack.contains("key-\(i)"), "\(tokens) \(i)") }
       }
     }
 
