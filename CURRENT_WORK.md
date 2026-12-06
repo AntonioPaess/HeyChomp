@@ -688,3 +688,4 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 - 06/12/2026: motor Task 1 — tipos da fronteira (EngineTypes) e FailureClassifier com testes G31.01-03.
 - 06/12/2026: motor Task 1 (correção) — classificador sem falso positivo "rede" em "credentials"; testes fixam mapeamentos extras.
 - 06/12/2026: motor Task 2 — ProviderCatalog (detecção de provedores instalados) e SystemEngineEnvironment, testes G31.04-06.
+- 06/12/2026: motor Task 2 (correção) — FoundationModels no macOS 27 e PATH ampliado do ambiente real.

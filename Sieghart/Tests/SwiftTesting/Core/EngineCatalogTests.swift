@@ -38,6 +38,13 @@ extension LogicTests {
       #expect(find(.gemini, in: list)?.availability == .needsLogin)
       #expect(find(.grok, in: list)?.availability == .notInstalled)
       #expect(find(.grok, in: list)?.executable == nil)
+      let merged = SystemEngineEnvironment.mergedSearchPath(
+        environmentPATH: "/usr/bin:/bin:/opt/homebrew/bin", home: "/Users/t")
+      #expect(merged.first == "/usr/bin")
+      #expect(merged.filter { $0 == "/opt/homebrew/bin" }.count == 1)
+      #expect(merged.contains("/Users/t/.local/bin"))
+      #expect(merged.contains("/Users/t/.bun/bin"))
+      #expect(merged.contains("/Users/t/.npm-global/bin"))
       #expect(find(.codex, in: list)?.capabilities.contextWindowTokens == 272_000)
       #expect(find(.claudeCode, in: list)?.capabilities.contextWindowTokens == 200_000)
       #expect(find(.gemini, in: list)?.capabilities.contextWindowTokens == 1_000_000)

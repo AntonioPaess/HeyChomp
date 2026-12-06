@@ -176,9 +176,25 @@ struct SystemEngineEnvironment: EngineEnvironment {
 
   var homeDirectory: String { NSHomeDirectory() }
 
+  /// O app é aberto pelo LaunchServices, que entrega um PATH mínimo; por isso as
+  /// pastas usuais de CLIs entram depois das do ambiente.
   var searchPath: [String] {
-    (ProcessInfo.processInfo.environment["PATH"] ?? "")
-      .split(separator: ":").map(String.init)
+    Self.mergedSearchPath(
+      environmentPATH: ProcessInfo.processInfo.environment["PATH"] ?? "",
+      home: homeDirectory)
+  }
+
+  static func mergedSearchPath(environmentPATH: String, home: String) -> [String] {
+    let extras = [
+      "/opt/homebrew/bin", "/usr/local/bin", home + "/.local/bin",
+      home + "/.bun/bin", home + "/.npm-global/bin",
+    ]
+    var result: [String] = []
+    for entry in environmentPATH.split(separator: ":").map(String.init) + extras
+    where !entry.isEmpty && !result.contains(entry) {
+      result.append(entry)
+    }
+    return result
   }
 
   func isExecutable(_ path: String) -> Bool {
@@ -210,8 +226,10 @@ struct SystemEngineEnvironment: EngineEnvironment {
   }
 
   var macOSSupportsFoundationModels: Bool {
-    ProcessInfo.processInfo.isOperatingSystemAtLeast(
-      OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0))
+    // O app só usa FoundationModels a partir do macOS 27. A disponibilidade do Apple
+    // Intelligence em si é checada depois, pelo driver da Apple.
+    if #available(macOS 27.0, *) { return true }
+    return false
   }
 
   var pccEntitled: Bool { false }
