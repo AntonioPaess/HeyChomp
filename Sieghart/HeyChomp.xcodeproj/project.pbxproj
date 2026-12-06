@@ -499,6 +499,9 @@
 		C39A6C3DC7A16D43309B8124 /* EngineTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */; };
 		C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */; };
 		C4253BD1F4771C56168D10AB /* EngineFailureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CE7A7E44356C213ACF29F3 /* EngineFailureTests.swift */; };
+		CF6EDFDD60E479AC595F360A /* EngineCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */; };
+		CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB45AE3435510C60D4950551 /* ProviderCatalog.swift */; };
+		CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB45AE3435510C60D4950551 /* ProviderCatalog.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -802,6 +805,8 @@
 		C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTypes.swift; sourceTree = "<group>"; };
 		C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FailureClassifier.swift; sourceTree = "<group>"; };
 		C3CE7A7E44356C213ACF29F3 /* EngineFailureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineFailureTests.swift; sourceTree = "<group>"; };
+		C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineCatalogTests.swift; sourceTree = "<group>"; };
+		CB45AE3435510C60D4950551 /* ProviderCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderCatalog.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1743,6 +1748,7 @@
 				C25711004E8B4C99B6A5E53A /* DesktopTests.swift */,
 				C2655714E19D279684A8337D /* DisplayPowerTests.swift */,
 				C9D9A73A5B7552244F484AB0 /* DockSpacesTests.swift */,
+				C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */,
 				C3CE7A7E44356C213ACF29F3 /* EngineFailureTests.swift */,
 				C0AFF1937B327B57C51A0E00 /* ExchangeQuoteTests.swift */,
 				C5900A79D34BC416D118C6FF /* ExpandedHistoryTests.swift */,
@@ -1930,12 +1936,13 @@
 			);
 		};
 		C021F94C982C318ABF873A64 /* Engine */ = {
-			isa = PBXGroup;
 			path = Engine;
+			isa = PBXGroup;
 			sourceTree = "<group>";
 			children = (
 				C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */,
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
+				CB45AE3435510C60D4950551 /* ProviderCatalog.swift */,
 			);
 		};
 /* End PBXGroup section */
@@ -2036,6 +2043,7 @@
 				BC7BA7E6E5AB19E606D24FCF /* ResidentAppDelegate.swift in Sources */,
 				C0C8F32CEA402DD26D5C6BBD /* EngineTypes.swift in Sources */,
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
+				CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */,
 				B7431AF15CA274FFD1C58A31 /* KeyboardShortcuts.swift in Sources */,
 				BE0376B7D51B17FE2CD932E5 /* NotchGeometry.swift in Sources */,
 				BD3F41B261687BF95D9F61C3 /* TimerModels.swift in Sources */,
@@ -2240,6 +2248,7 @@
 			files = (
 				C39A6C3DC7A16D43309B8124 /* EngineTypes.swift in Sources */,
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
+				CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */,
 				CE703DFB4380A39DC32B1E90 /* KeyboardShortcuts.swift in Sources */,
 				C674D77E44E7A4B87D7803BF /* NotchGeometry.swift in Sources */,
 				C45D2565BB747A0883092EA0 /* TimerModels.swift in Sources */,
@@ -2478,6 +2487,7 @@
 				C32D9D27B429D23C98803B41 /* DesktopTests.swift in Sources */,
 				C0850788EF690C00BB05259D /* DisplayPowerTests.swift in Sources */,
 				C2C7414855B5A1BCA1ED2FBE /* DockSpacesTests.swift in Sources */,
+				CF6EDFDD60E479AC595F360A /* EngineCatalogTests.swift in Sources */,
 				C4253BD1F4771C56168D10AB /* EngineFailureTests.swift in Sources */,
 				C35C6B4F0EDD93FC3350E679 /* ExchangeQuoteTests.swift in Sources */,
 				CDA1F3AB8921F5B7394ED52F /* ExpandedHistoryTests.swift in Sources */,
