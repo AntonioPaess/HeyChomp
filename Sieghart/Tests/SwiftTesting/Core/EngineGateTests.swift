@@ -88,7 +88,7 @@ extension LogicTests {
       #expect(await gate.pending() == [fg])
     }
 
-    @Test("G31.28 negar remove o pedido e não concede; spend nunca vira concessão")
+    @Test("G31.27b negar remove o pedido e não concede; spend nunca vira concessão")
     func denyAndSpend() async {
       let gate = ActionGate(policy: SimpleActionPolicy(), state: state(), now: { self.t0 })
       let pay = request(.spend, tool: "pay", key: "p")
