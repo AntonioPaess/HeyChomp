@@ -695,3 +695,4 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 - Motor de agentes, Task 5 (correção): passos com efeito e frase de não repetição reservados e nunca cortados.
 - Motor de agentes, Task 6: ModelRouter (KeywordTriage, RoutingTable, plano por tipo/escolha/overrides/offline), testes G31.18-22; tabela embutida como literal Swift (RoutingTable.default) pois o script só registra ModelTokenPrices.json como recurso.
 - Motor de agentes, Task 7: ActionGate e SimpleActionPolicy (padrão perguntar, concessão por ferramenta, idempotência, expiração de 30 min em segundo plano), testes G31.23-28.
+- Motor de agentes, Task 8: FinishCheck (veredito JSON tolerante, prompt cortado, prazo de 30 s com task group), testes G31.28-30.
