@@ -88,15 +88,42 @@ extension LogicTests {
       #expect(await gate.pending() == [fg])
     }
 
-    @Test("G31.27b negar remove o pedido e não concede; spend nunca vira concessão")
-    func denyAndSpend() async {
+    private struct AllowAll: ActionPolicy {
+      func decide(_ request: ActionRequest, state: GateState) -> ActionDecision { .allow }
+    }
+
+    @Test("G31.27b resposta só vale para pedido pendente; spend nunca vira concessão nem passa livre")
+    func answerAndSpendGuards() async {
       let gate = ActionGate(policy: SimpleActionPolicy(), state: state(), now: { self.t0 })
+      // (a) pedido nunca enfileirado: sem concessão
+      let ghost = request(.shell, tool: "rm_all", key: "ghost")
+      await gate.answer(ghost, allow: true, always: true)
+      #expect(await gate.snapshot().standingGrants.isEmpty)
+      #expect(await gate.check(request(.shell, tool: "rm_all", key: "g2")) == .ask)
+      // (b) negar remove o pendente e não concede
+      let mail = request(.send, tool: "send_email", key: "m")
+      #expect(await gate.check(mail) == .ask)
+      await gate.answer(mail, allow: false, always: false)
+      #expect(await gate.pending().count == 1)  // só o g2 acima
+      #expect(await gate.snapshot().standingGrants.isEmpty)
+      // spend com "sempre" não cria concessão
       let pay = request(.spend, tool: "pay", key: "p")
       #expect(await gate.check(pay) == .ask)
       await gate.answer(pay, allow: true, always: true)
-      #expect(await gate.pending().isEmpty)
       #expect(await gate.snapshot().standingGrants.isEmpty)
-      #expect(await gate.check(request(.spend, tool: "pay", key: "q")) == .ask)
+      // (c) política que libera tudo não libera spend
+      let open = ActionGate(policy: AllowAll(), state: state(), now: { self.t0 })
+      let spend = request(.spend, tool: "pay", key: "s")
+      #expect(await open.check(spend) == .ask)
+      #expect(await open.pending() == [spend])
+      #expect(await open.check(request(.write, key: "w")) == .allow)
+      // (d) chave concluída em spend continua negada
+      await gate.markCompleted("done")
+      guard case .deny(let reason) = await gate.check(request(.spend, key: "done")) else {
+        Issue.record("esperava deny")
+        return
+      }
+      #expect(reason.contains("já executada"))
     }
   }
 

@@ -73,7 +73,9 @@ actor ActionGate {
   }
 
   func check(_ request: ActionRequest) -> ActionDecision {
-    let decision = policy.decide(request, state: state)
+    var decision = policy.decide(request, state: state)
+    // Defesa em profundidade: nenhuma política libera gasto sozinha.
+    if request.kind == .spend && decision == .allow { decision = .ask }
     if decision == .ask,
       !queue.contains(where: { $0.idempotencyKey == request.idempotencyKey })
     {
@@ -83,9 +85,11 @@ actor ActionGate {
   }
 
   func answer(_ request: ActionRequest, allow: Bool, always: Bool) {
-    queue.removeAll { $0.idempotencyKey == request.idempotencyKey }
-    if allow && always && request.kind != .spend {
-      state.standingGrants.insert(SimpleActionPolicy.grantKey(request.agent.id, request.tool))
+    guard let index = queue.firstIndex(where: { $0.idempotencyKey == request.idempotencyKey })
+    else { return }
+    let stored = queue.remove(at: index)
+    if allow && always && stored.kind != .spend {
+      state.standingGrants.insert(SimpleActionPolicy.grantKey(stored.agent.id, stored.tool))
     }
   }
 
