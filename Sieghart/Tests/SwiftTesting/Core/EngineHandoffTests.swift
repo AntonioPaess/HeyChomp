@@ -68,7 +68,7 @@ extension LogicTests {
       }
     }
 
-    @Test("G31.16 muitos passos com efeito nunca são cortados")
+    @Test("G31.16b muitos passos com efeito nunca são cortados")
     func manySteps() {
       let steps = (0..<40).map {
         CompletedStep(
@@ -83,6 +83,15 @@ extension LogicTests {
         #expect(pack.contains("Não repita passos com efeito; confira o estado antes de continuar"))
         for i in stride(from: 0, to: 40, by: 2) { #expect(pack.contains("key-\(i)"), "\(tokens) \(i)") }
       }
+    }
+
+    @Test("G31.16c chaves de OpenRouter, Google, xAI e bearer minúsculo são removidas")
+    func providerKeyShapes() {
+      let redacted = "chave [segredo removido] fim"
+      #expect(SecretRedactor.redact("chave sk-or-v1-0123456789abcdef0123456789abcdef fim") == redacted)
+      #expect(SecretRedactor.redact("chave AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q fim") == redacted)
+      #expect(SecretRedactor.redact("chave xai-AbCdEf0123456789GhIjKlMn fim") == redacted)
+      #expect(SecretRedactor.redact("chave bearer eyJhbGciOiJIUzI1NiJ9.abc.def fim") == redacted)
     }
 
     @Test("G31.17 segredos são removidos")

@@ -27,9 +27,11 @@ struct HandoffInput: Sendable {
 
 enum SecretRedactor {
   private static let patterns: [NSRegularExpression] = [
-    "sk-ant-[A-Za-z0-9_-]+", "sk-proj-[A-Za-z0-9_-]+", "sk-[A-Za-z0-9]{20,}",
+    // `sk-or-` vem antes do `sk-` genérico, que não pega o hífen de `sk-or-v1-…`.
+    "sk-ant-[A-Za-z0-9_-]+", "sk-proj-[A-Za-z0-9_-]+", "sk-or-[A-Za-z0-9_-]+", "sk-[A-Za-z0-9]{20,}",
     "ghp_[A-Za-z0-9]{20,}", "github_pat_[A-Za-z0-9_]{20,}", "xox[bpas]-[A-Za-z0-9-]+",
-    "AKIA[0-9A-Z]{16}", "Bearer [A-Za-z0-9._~+/=-]{10,}",
+    "AKIA[0-9A-Z]{16}", "AIza[0-9A-Za-z_-]{30,}", "xai-[A-Za-z0-9]{20,}",
+    "(?i)bearer [A-Za-z0-9._~+/=-]{10,}",
   ].compactMap { try? NSRegularExpression(pattern: $0) }
 
   static func redact(_ text: String) -> String {

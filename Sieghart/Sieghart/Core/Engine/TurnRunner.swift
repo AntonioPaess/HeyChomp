@@ -8,6 +8,8 @@ enum EngineEvent: Codable, Sendable, Equatable {
   case switched(from: ModelRef, to: ModelRef, cause: FailureCause)
   case waiting(reason: String, until: Date)
   case permission(ActionRequest)
+  /// Ferramenta negada sem resposta do usuário (cartão em segundo plano que expirou).
+  case denied(ActionRequest, reason: String)
   case finished(String, FinishVerdict)
   case failed(String)
 }
@@ -20,6 +22,9 @@ actor TurnRunner {
   /// Esperas seguidas sem modelo pronto antes de desistir (protege contra um `sleep`
   /// que volta cedo e um relógio parado).
   static let maxWaits = 8
+  /// Espera antes da nova tentativa curta no mesmo modelo (rede, timeout, falha ao iniciar).
+  static let shortRetryDelay: Duration = .seconds(3)
+  static let expiredReason = "O pedido expirou: ninguém respondeu ao cartão em 30 min."
 
   private let drivers: [ProviderID: any ProviderDriver]
   private let gate: ActionGate
@@ -28,7 +33,26 @@ actor TurnRunner {
   private let sleep: @Sendable (Duration) async -> Void
   private let contextWindow: @Sendable (ModelRef) -> Int
   private(set) var ledger: RestLedger
-  private var permissionWaiters: [String: CheckedContinuation<(allow: Bool, always: Bool), Never>] = [:]
+  private var permissionWaiters: [String: Waiter] = [:]
+  private var nextWaiterToken: UInt64 = 0
+
+  private struct PermissionAnswer: Sendable {
+    var allow: Bool
+    var always: Bool
+    var expired: Bool
+  }
+
+  private struct Waiter {
+    var token: UInt64
+    var continuation: CheckedContinuation<PermissionAnswer, Never>
+    /// Prazo do cartão de pedido em segundo plano.
+    var timer: Task<Void, Never>?
+
+    func resume(_ answer: PermissionAnswer) {
+      timer?.cancel()
+      continuation.resume(returning: answer)
+    }
+  }
 
   init(
     drivers: [ProviderID: any ProviderDriver], gate: ActionGate, judge: (any FinishJudge)?,
@@ -63,7 +87,19 @@ actor TurnRunner {
 
   /// Resposta do usuário ao cartão de permissão da chave `key`.
   func respond(_ key: String, allow: Bool, always: Bool) async {
-    permissionWaiters.removeValue(forKey: key)?.resume(returning: (allow, always))
+    permissionWaiters.removeValue(forKey: key)?.resume(
+      PermissionAnswer(allow: allow, always: always, expired: false))
+  }
+
+  /// Fim do descanso manual de um modelo (por exemplo, depois de entrar de novo na conta).
+  func release(_ model: ModelRef) {
+    ledger.release(model)
+  }
+
+  private func expirePermission(_ key: String, token: UInt64) {
+    guard permissionWaiters[key]?.token == token else { return }
+    permissionWaiters.removeValue(forKey: key)?.resume(
+      PermissionAnswer(allow: false, always: false, expired: true))
   }
 
   // MARK: Turn
@@ -74,8 +110,8 @@ actor TurnRunner {
   }
 
   private enum Attempt {
-    case finished(String)
     /// `unconfirmed`: ferramentas liberadas sem `stepCompleted` correspondente.
+    case finished(String, unconfirmed: [ActionRequest])
     case failed(ProviderFailure, produced: Bool, unconfirmed: [ActionRequest])
     case cancelled
   }
@@ -102,6 +138,8 @@ actor TurnRunner {
     var continuations = 0
     var producedInTurn = false
     var lastAnswer: String?
+    /// Modelos que já tiveram a nova tentativa curta neste turno.
+    var retried: Set<ModelRef> = []
     let maxSwitches = 2 * plan.order.count
 
     while true {
@@ -110,9 +148,11 @@ actor TurnRunner {
       case .cancelled:
         return .failed(Self.cancelledMessage)
 
-      case .finished(let text):
+      case .finished(let text, let unconfirmed):
         producedInTurn = true
         lastAnswer = text
+        // Liberada sem confirmação: a continuação não pode repeti-la.
+        await settleUnconfirmed(unconfirmed, steps: &steps)
         ledger.recordSuccess(current)
         guard let judge else { return .finished(text, .done) }
         let result = await FinishCheck.run(
@@ -128,6 +168,13 @@ actor TurnRunner {
 
       case .failed(let failure, let produced, let unconfirmed):
         if produced { producedInTurn = true }
+        // Rede, timeout ou falha ao iniciar sem nada feito: uma nova tentativa curta no
+        // mesmo modelo antes de trocar. Com texto ou passo, troca direto (sem repetir efeitos).
+        if Self.retriesShortly(failure.cause), !produced, !retried.contains(current) {
+          retried.insert(current)
+          await sleep(Self.shortRetryDelay)
+          continue
+        }
         guard failure.cause.switchesModel else {
           return .failed("\(Self.name(current)) parou (\(failure.cause.rawValue)): \(failure.message)")
         }
@@ -136,17 +183,7 @@ actor TurnRunner {
           return .failed("Muitas trocas de modelo neste turno. Tente de novo mais tarde.")
         }
         switches += 1
-        // Liberada sem confirmação: pode ter rodado. Repetição fica negada e o
-        // reserva recebe o passo como "em dúvida".
-        for request in unconfirmed {
-          await gate.markCompleted(request.idempotencyKey)
-          steps.append(
-            CompletedStep(
-              tool: request.tool,
-              summary:
-                "\(request.tool) — pode ter sido executado (sem confirmação); confira o estado antes de continuar",
-              idempotencyKey: request.idempotencyKey, hadEffect: true))
-        }
+        await settleUnconfirmed(unconfirmed, steps: &steps)
         var next = plan.modelAfterFailure(of: current, ledger: ledger, now: clock())
         if next == nil {
           switch await pickModel(plan, emit: emit) {
@@ -171,6 +208,24 @@ actor TurnRunner {
         current = next
       }
     }
+  }
+
+  /// Ferramenta liberada sem confirmação pode ter rodado: a repetição fica negada
+  /// (todo tipo, leitura inclusive) e o passo entra como "em dúvida".
+  private func settleUnconfirmed(_ unconfirmed: [ActionRequest], steps: inout [CompletedStep]) async {
+    for request in unconfirmed {
+      await gate.markCompleted(request.idempotencyKey)
+      steps.append(
+        CompletedStep(
+          tool: request.tool,
+          summary:
+            "\(request.tool) — pode ter sido executado (sem confirmação); confira o estado antes de continuar",
+          idempotencyKey: request.idempotencyKey, hadEffect: true))
+    }
+  }
+
+  private static func retriesShortly(_ cause: FailureCause) -> Bool {
+    cause == .network || cause == .timeout || cause == .startFailure
   }
 
   private func attempt(
@@ -203,7 +258,7 @@ actor TurnRunner {
         unconfirmed.removeAll { $0.idempotencyKey == step.idempotencyKey }
         if step.hadEffect { await gate.markCompleted(step.idempotencyKey) }
       case .finished(let text):
-        return .finished(text)
+        return .finished(text, unconfirmed: unconfirmed)
       case .failed(let failure):
         return .failed(failure, produced: produced, unconfirmed: unconfirmed)
       }
@@ -229,20 +284,37 @@ actor TurnRunner {
     case .ask:
       let answer = await waitForAnswer(request, emit: emit)
       await gate.answer(request, allow: answer.allow, always: answer.always)
+      if answer.expired { emit(.denied(request, reason: Self.expiredReason)) }
       await driver.toolResult(key, allowed: answer.allow)
       return answer.allow
     }
   }
 
+  /// Pedido do usuário espera a resposta; pedido em segundo plano expira em
+  /// `ActionGate.backgroundTimeout` e vira "negado".
   private func waitForAnswer(
     _ request: ActionRequest, emit: @Sendable (EngineEvent) -> Void
-  ) async -> (allow: Bool, always: Bool) {
+  ) async -> PermissionAnswer {
     let key = request.idempotencyKey
-    if Task.isCancelled { return (false, false) }
+    if Task.isCancelled { return PermissionAnswer(allow: false, always: false, expired: false) }
     return await withTaskCancellationHandler {
-      await withCheckedContinuation { (continuation: CheckedContinuation<(allow: Bool, always: Bool), Never>) in
+      await withCheckedContinuation { (continuation: CheckedContinuation<PermissionAnswer, Never>) in
+        nextWaiterToken += 1
+        let token = nextWaiterToken
+        var timer: Task<Void, Never>?
+        if request.background {
+          let sleep = self.sleep
+          // Criado depois de guardar o cartão: o prazo só corre quando o ator fica livre.
+          timer = Task {
+            await sleep(.seconds(ActionGate.backgroundTimeout))
+            if Task.isCancelled { return }
+            await self.expirePermission(key, token: token)
+          }
+        }
         // Um cartão antigo com a mesma chave vira "negado".
-        permissionWaiters.updateValue(continuation, forKey: key)?.resume(returning: (false, false))
+        permissionWaiters.updateValue(
+          Waiter(token: token, continuation: continuation, timer: timer), forKey: key)?
+          .resume(PermissionAnswer(allow: false, always: false, expired: false))
         emit(.permission(request))
       }
     } onCancel: {

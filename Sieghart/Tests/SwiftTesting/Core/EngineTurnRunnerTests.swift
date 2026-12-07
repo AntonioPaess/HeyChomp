@@ -136,6 +136,22 @@ extension LogicTests {
       #expect(claudeDriver.inputs.first?.userText == "envie o relatório")
     }
 
+    @Test("G31.31b falha de rede tenta de novo no mesmo modelo antes de trocar")
+    func shortRetryOnNetwork() async {
+      let network = ProviderFailure(cause: .network, message: "offline", resetsAt: nil)
+      let codexDriver = ScriptedDriver(.codex, [[.failed(network)], [.text("ok"), .finished("ok")]])
+      let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("não devia")]])
+      let clock = ManualClock(Self.t0)
+      let runner = makeRunner([codexDriver, claudeDriver], clock: clock)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: []))
+      #expect(events == [.started(codex), .text("ok"), .finished("ok", .done)])
+      #expect(codexDriver.inputs.count == 2)
+      #expect(claudeDriver.inputs.isEmpty)
+      #expect(clock.sleeps == [.seconds(3)])
+      #expect(await runner.ledger.restingUntil(codex, now: clock.now) == nil)
+    }
+
     @Test("G31.32 falha no meio do turno passa o pacote com os passos feitos")
     func handoffMidTurn() async {
       let step = CompletedStep(
@@ -190,6 +206,22 @@ extension LogicTests {
       #expect(Self.isTerminal(events.last!) && Self.isTerminal(authEvents.last!))
     }
 
+    @Test("G31.33b liberar o modelo depois de novo login encerra o descanso de autenticação")
+    func releaseEndsAuthRest() async {
+      let auth = ProviderFailure(cause: .authentication, message: "401", resetsAt: nil)
+      let codexDriver = ScriptedDriver(.codex, [[.failed(auth)], [.finished("de volta")]])
+      let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("reserva")]])
+      let runner = makeRunner([codexDriver, claudeDriver])
+      let plan = FallbackPlan(primary: codex, backups: [claude])
+      let first = await collect(runner.run(request(), plan: plan, transcript: []))
+      #expect(first.contains(.switched(from: codex, to: claude, cause: .authentication)))
+      let resting = await collect(runner.run(request(), plan: plan, transcript: []))
+      #expect(resting.first == .started(claude))
+      await runner.release(codex)
+      let back = await collect(runner.run(request(), plan: plan, transcript: []))
+      #expect(back == [.started(codex), .finished("de volta", .done)])
+    }
+
     @Test("G31.34 ação com efeito passa pela tomada e repetição é negada")
     func gateAndIdempotency() async {
       let step = CompletedStep(
@@ -241,6 +273,30 @@ extension LogicTests {
       #expect(await actionGate.pending().isEmpty)
     }
 
+    @Test("G31.34c cartão de pedido em segundo plano expira e vira negado")
+    func backgroundCardExpires() async {
+      var background = sendRequest("kb")
+      background.background = true
+      let driver = ScriptedDriver(.codex, [[.toolRequest(background), .finished("sem envio")]])
+      let clock = ManualClock(Self.t0)
+      let actionGate = gate()
+      let runner = makeRunner([driver], clock: clock, gate: actionGate)
+      // Ninguém responde ao cartão.
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
+      #expect(events.contains(.permission(background)))
+      let denials = events.compactMap { event -> String? in
+        if case .denied(let denied, let reason) = event, denied == background { return reason }
+        return nil
+      }
+      #expect(denials.count == 1)
+      #expect(denials.first?.contains("expirou") == true)
+      #expect(driver.results == ["kb:false"])
+      #expect(clock.sleeps == [.seconds(ActionGate.backgroundTimeout)])
+      #expect(await actionGate.pending().isEmpty)
+      #expect(events.last == .finished("sem envio", .done))
+    }
+
     @Test("G31.35 recusa do modelo não troca de modelo")
     func refusalDoesNotSwitch() async {
       let refusal = ProviderFailure(cause: .refusal, message: "I can't help with that", resetsAt: nil)
@@ -278,6 +334,31 @@ extension LogicTests {
         loopRunner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
       #expect(looping.inputs.count == 3)
       #expect(loopEvents.last == .finished("de novo", .continue))
+    }
+
+    @Test("G31.36c ferramenta liberada sem confirmação não se repete na continuação")
+    func unconfirmedToolAcrossContinuation() async {
+      let judge = SequenceJudge([
+        #"{"verdict":"continue","missing":"confirmar o envio"}"#, #"{"verdict":"done"}"#,
+      ])
+      let driver = ScriptedDriver(
+        .codex,
+        [[.toolRequest(sendRequest("k")), .finished("parte 1")],
+         [.toolRequest(sendRequest("k")), .finished("parte 2")]])
+      let actionGate = gate()
+      let runner = makeRunner([driver], judge: judge, gate: actionGate)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: [])
+      ) { event in
+        if case .permission(let asked) = event {
+          await runner.respond(asked.idempotencyKey, allow: true, always: false)
+        }
+      }
+      let cards = events.filter { if case .permission = $0 { return true } else { return false } }
+      #expect(cards.count == 1)
+      #expect(driver.results == ["k:true", "k:false"])
+      #expect(await actionGate.snapshot().completedKeys.contains("k"))
+      #expect(events.last == .finished("parte 2", .done))
     }
 
     @Test("G31.36b troca durante a continuação leva o pedido original no pacote")
