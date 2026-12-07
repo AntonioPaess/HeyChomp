@@ -16,6 +16,17 @@ extension LogicTests {
       func judge(prompt: String) async throws -> String { throw Boom() }
     }
 
+    struct DeafJudge: FinishJudge {
+      func judge(prompt: String) async throws -> String {
+        await withCheckedContinuation { (c: CheckedContinuation<String, Never>) in
+          DispatchQueue.global().async {
+            Thread.sleep(forTimeInterval: 2)
+            c.resume(returning: #"{"verdict":"continue"}"#)
+          }
+        }
+      }
+    }
+
     struct FixedJudge: FinishJudge {
       let answer: String
       func judge(prompt: String) async throws -> String { answer }
@@ -44,6 +55,12 @@ extension LogicTests {
       let failing = await FinishCheck.run(
         request: "a", answer: "b", steps: [], judge: ThrowingJudge(), timeout: .milliseconds(50))
       #expect(failing == FinishResult(verdict: .done, missing: nil))
+      let clock = ContinuousClock()
+      let start = clock.now
+      let deaf = await FinishCheck.run(
+        request: "a", answer: "b", steps: [], judge: DeafJudge(), timeout: .milliseconds(50))
+      #expect(deaf == FinishResult(verdict: .done, missing: nil))
+      #expect(clock.now - start < .seconds(1))
       let ok = await FinishCheck.run(
         request: "a", answer: "b", steps: [],
         judge: FixedJudge(answer: #"{"verdict":"continue","missing":"m"}"#))

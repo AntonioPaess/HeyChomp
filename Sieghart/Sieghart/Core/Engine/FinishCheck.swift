@@ -12,6 +12,7 @@ struct FinishResult: Codable, Sendable, Equatable {
   var missing: String?
 }
 
+/// Implementations should honor cancellation; `FinishCheck.run` enforces its deadline even if they do not.
 protocol FinishJudge: Sendable {
   func judge(prompt: String) async throws -> String
 }
@@ -102,15 +103,49 @@ enum FinishCheck {
     timeout: Duration = .seconds(30)
   ) async -> FinishResult {
     let text = prompt(request: request, answer: answer, steps: steps)
-    let result: FinishResult? = try? await withThrowingTaskGroup(of: FinishResult?.self) { group in
-      group.addTask { parse(try await judge.judge(prompt: text)) }
-      group.addTask {
-        try await Task.sleep(for: timeout)
-        return nil
+    let race = FinishRace()
+    return await withCheckedContinuation { (continuation: CheckedContinuation<FinishResult, Never>) in
+      race.install(continuation)
+      let judgeTask = Task {
+        let result = (try? await judge.judge(prompt: text)).map { parse($0) }
+        race.finish(result ?? FinishResult(verdict: .done, missing: nil))
       }
-      defer { group.cancelAll() }
-      return try await group.next() ?? nil
+      let timer = Task {
+        try? await Task.sleep(for: timeout)
+        if !Task.isCancelled { race.finish(FinishResult(verdict: .done, missing: nil)) }
+      }
+      race.onFinish { judgeTask.cancel(); timer.cancel() }
     }
-    return result ?? FinishResult(verdict: .done, missing: nil)
+  }
+}
+
+/// Resume a continuation exactly once, with whichever side finishes first.
+private final class FinishRace: @unchecked Sendable {
+  private let lock = NSLock()
+  private var continuation: CheckedContinuation<FinishResult, Never>?
+  private var cleanup: (() -> Void)?
+  private var result: FinishResult?
+  private var done = false
+
+  func install(_ continuation: CheckedContinuation<FinishResult, Never>) {
+    lock.lock(); self.continuation = continuation; lock.unlock()
+  }
+
+  func onFinish(_ cleanup: @escaping () -> Void) {
+    lock.lock()
+    if done { lock.unlock(); cleanup() } else { self.cleanup = cleanup; lock.unlock() }
+  }
+
+  func finish(_ value: FinishResult) {
+    lock.lock()
+    if done { lock.unlock(); return }
+    done = true
+    let continuation = self.continuation
+    let cleanup = self.cleanup
+    self.continuation = nil
+    self.cleanup = nil
+    lock.unlock()
+    cleanup?()
+    continuation?.resume(returning: value)
   }
 }
