@@ -61,6 +61,15 @@ extension LogicTests {
         request: "a", answer: "b", steps: [], judge: DeafJudge(), timeout: .milliseconds(50))
       #expect(deaf == FinishResult(verdict: .done, missing: nil))
       #expect(clock.now - start < .seconds(1))
+      let cancelStart = clock.now
+      let caller = Task {
+        await FinishCheck.run(
+          request: "a", answer: "b", steps: [], judge: SlowJudge(), timeout: .seconds(30))
+      }
+      try? await Task.sleep(for: .milliseconds(50))
+      caller.cancel()
+      #expect(await caller.value == FinishResult(verdict: .done, missing: nil))
+      #expect(clock.now - cancelStart < .seconds(1))
       let ok = await FinishCheck.run(
         request: "a", answer: "b", steps: [],
         judge: FixedJudge(answer: #"{"verdict":"continue","missing":"m"}"#))

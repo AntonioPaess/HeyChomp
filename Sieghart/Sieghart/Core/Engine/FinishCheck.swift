@@ -104,7 +104,8 @@ enum FinishCheck {
   ) async -> FinishResult {
     let text = prompt(request: request, answer: answer, steps: steps)
     let race = FinishRace()
-    return await withCheckedContinuation { (continuation: CheckedContinuation<FinishResult, Never>) in
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { (continuation: CheckedContinuation<FinishResult, Never>) in
       race.install(continuation)
       let judgeTask = Task {
         let result = (try? await judge.judge(prompt: text)).map { parse($0) }
@@ -115,6 +116,9 @@ enum FinishCheck {
         if !Task.isCancelled { race.finish(FinishResult(verdict: .done, missing: nil)) }
       }
       race.onFinish { judgeTask.cancel(); timer.cancel() }
+      }
+    } onCancel: {
+      race.finish(FinishResult(verdict: .done, missing: nil))
     }
   }
 }
@@ -128,7 +132,15 @@ private final class FinishRace: @unchecked Sendable {
   private var done = false
 
   func install(_ continuation: CheckedContinuation<FinishResult, Never>) {
-    lock.lock(); self.continuation = continuation; lock.unlock()
+    lock.lock()
+    if done {
+      let value = result ?? FinishResult(verdict: .done, missing: nil)
+      lock.unlock()
+      continuation.resume(returning: value)
+    } else {
+      self.continuation = continuation
+      lock.unlock()
+    }
   }
 
   func onFinish(_ cleanup: @escaping () -> Void) {
@@ -140,6 +152,7 @@ private final class FinishRace: @unchecked Sendable {
     lock.lock()
     if done { lock.unlock(); return }
     done = true
+    result = value
     let continuation = self.continuation
     let cleanup = self.cleanup
     self.continuation = nil
