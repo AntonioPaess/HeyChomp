@@ -215,6 +215,32 @@ extension LogicTests {
       #expect(await actionGate.snapshot().completedKeys == ["k2"])
     }
 
+    @Test("G31.34b ferramenta liberada sem confirmação não se repete depois da troca")
+    func unconfirmedToolAfterSwitch() async {
+      let usage = ProviderFailure(cause: .usageLimit, message: "usage limit", resetsAt: nil)
+      let codexDriver = ScriptedDriver(.codex, [[.toolRequest(sendRequest("k")), .failed(usage)]])
+      let claudeDriver = ScriptedDriver(
+        .claudeCode, [[.toolRequest(sendRequest("k")), .finished("ok")]])
+      let actionGate = gate()
+      let runner = makeRunner([codexDriver, claudeDriver], gate: actionGate)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: [])
+      ) { event in
+        if case .permission(let asked) = event {
+          await runner.respond(asked.idempotencyKey, allow: true, always: false)
+        }
+      }
+      let cards = events.filter { if case .permission = $0 { return true } else { return false } }
+      #expect(cards.count == 1)
+      #expect(codexDriver.results == ["k:true"])
+      #expect(claudeDriver.results == ["k:false"])
+      let handoff = claudeDriver.inputs.first?.handoff ?? ""
+      #expect(handoff.contains("[chave: k]"))
+      #expect(handoff.contains("pode ter sido executado"))
+      #expect(events.last == .finished("ok", .done))
+      #expect(await actionGate.pending().isEmpty)
+    }
+
     @Test("G31.35 recusa do modelo não troca de modelo")
     func refusalDoesNotSwitch() async {
       let refusal = ProviderFailure(cause: .refusal, message: "I can't help with that", resetsAt: nil)
@@ -252,6 +278,24 @@ extension LogicTests {
         loopRunner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
       #expect(looping.inputs.count == 3)
       #expect(loopEvents.last == .finished("de novo", .continue))
+    }
+
+    @Test("G31.36b troca durante a continuação leva o pedido original no pacote")
+    func switchDuringContinuation() async {
+      let judge = SequenceJudge([
+        #"{"verdict":"continue","missing":"anexar o PDF"}"#, #"{"verdict":"done"}"#,
+      ])
+      let rate = ProviderFailure(cause: .rateLimit, message: "429", resetsAt: nil)
+      let codexDriver = ScriptedDriver(.codex, [[.finished("parte 1")], [.failed(rate)]])
+      let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("parte 2")]])
+      let runner = makeRunner([codexDriver, claudeDriver], judge: judge)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: []))
+      let input = claudeDriver.inputs.first
+      #expect(input?.userText == "Continue: anexar o PDF")
+      #expect(input?.handoff?.contains("envie o relatório") == true)
+      #expect(input?.handoff?.contains("parte 1") == true)
+      #expect(events.last == .finished("parte 2", .done))
     }
   }
 }

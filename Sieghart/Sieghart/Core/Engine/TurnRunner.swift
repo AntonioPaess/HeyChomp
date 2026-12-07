@@ -75,7 +75,8 @@ actor TurnRunner {
 
   private enum Attempt {
     case finished(String)
-    case failed(ProviderFailure, produced: Bool)
+    /// `unconfirmed`: ferramentas liberadas sem `stepCompleted` correspondente.
+    case failed(ProviderFailure, produced: Bool, unconfirmed: [ActionRequest])
     case cancelled
   }
 
@@ -99,6 +100,8 @@ actor TurnRunner {
     var steps: [CompletedStep] = []
     var switches = 0
     var continuations = 0
+    var producedInTurn = false
+    var lastAnswer: String?
     let maxSwitches = 2 * plan.order.count
 
     while true {
@@ -108,6 +111,8 @@ actor TurnRunner {
         return .failed(Self.cancelledMessage)
 
       case .finished(let text):
+        producedInTurn = true
+        lastAnswer = text
         ledger.recordSuccess(current)
         guard let judge else { return .finished(text, .done) }
         let result = await FinishCheck.run(
@@ -121,7 +126,8 @@ actor TurnRunner {
           model: current, instructions: instructions, handoff: nil,
           userText: "Continue: \(result.missing ?? "")", workingDirectory: workingDirectory)
 
-      case .failed(let failure, let produced):
+      case .failed(let failure, let produced, let unconfirmed):
+        if produced { producedInTurn = true }
         guard failure.cause.switchesModel else {
           return .failed("\(Self.name(current)) parou (\(failure.cause.rawValue)): \(failure.message)")
         }
@@ -130,6 +136,17 @@ actor TurnRunner {
           return .failed("Muitas trocas de modelo neste turno. Tente de novo mais tarde.")
         }
         switches += 1
+        // Liberada sem confirmação: pode ter rodado. Repetição fica negada e o
+        // reserva recebe o passo como "em dúvida".
+        for request in unconfirmed {
+          await gate.markCompleted(request.idempotencyKey)
+          steps.append(
+            CompletedStep(
+              tool: request.tool,
+              summary:
+                "\(request.tool) — pode ter sido executado (sem confirmação); confira o estado antes de continuar",
+              idempotencyKey: request.idempotencyKey, hadEffect: true))
+        }
         var next = plan.modelAfterFailure(of: current, ledger: ledger, now: clock())
         if next == nil {
           switch await pickModel(plan, emit: emit) {
@@ -140,10 +157,12 @@ actor TurnRunner {
         guard let next else { return .failed(Self.cancelledMessage) }
         if next != current { emit(.switched(from: current, to: next, cause: failure.cause)) }
         emit(.started(next))
-        if produced || !steps.isEmpty {
+        if producedInTurn || !steps.isEmpty || continuations > 0 {
+          var summary = "Pedido original: \(request.text)"
+          if let lastAnswer { summary += "\nÚltima resposta: \(lastAnswer)" }
           input.handoff = HandoffPack.build(
             HandoffInput(
-              summary: nil, entries: transcript, openPlan: [], changedFiles: [], commands: [],
+              summary: summary, entries: transcript, openPlan: [], changedFiles: [], commands: [],
               steps: steps, interrupted: (current, failure),
               targetContextTokens: contextWindow(next)))
         }
@@ -162,9 +181,10 @@ actor TurnRunner {
         ProviderFailure(
           cause: .startFailure, message: "Sem driver para \(input.model.provider.rawValue).",
           resetsAt: nil),
-        produced: false)
+        produced: false, unconfirmed: [])
     }
     var produced = false
+    var unconfirmed: [ActionRequest] = []
     for await event in driver.run(input) {
       if Task.isCancelled { return .cancelled }
       switch event {
@@ -172,21 +192,26 @@ actor TurnRunner {
         produced = true
         emit(.text(text))
       case .toolRequest(let request):
-        if await handleTool(request, driver: driver, emit: emit) { produced = true }
+        if await handleTool(request, driver: driver, emit: emit) {
+          produced = true
+          unconfirmed.removeAll { $0.idempotencyKey == request.idempotencyKey }
+          unconfirmed.append(request)
+        }
       case .stepCompleted(let step):
         produced = true
         steps.append(step)
+        unconfirmed.removeAll { $0.idempotencyKey == step.idempotencyKey }
         if step.hadEffect { await gate.markCompleted(step.idempotencyKey) }
       case .finished(let text):
         return .finished(text)
       case .failed(let failure):
-        return .failed(failure, produced: produced)
+        return .failed(failure, produced: produced, unconfirmed: unconfirmed)
       }
     }
     if Task.isCancelled { return .cancelled }
     return .failed(
       ProviderFailure(cause: .unknown, message: "O modelo encerrou sem concluir o turno.", resetsAt: nil),
-      produced: produced)
+      produced: produced, unconfirmed: unconfirmed)
   }
 
   /// Devolve se a ferramenta foi liberada.
