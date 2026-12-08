@@ -528,6 +528,9 @@
 		CC12AF3A715D7C14E9BEEFC1 /* EngineIOTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE627B408DB64BB060813307 /* EngineIOTests.swift */; };
 		CB0F9A22265896E135D3B1C2 /* EngineIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2D7E2D84CAAB87EFD62D07 /* EngineIO.swift */; };
 		CF5D440D55FF747AD0749425 /* EngineIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2D7E2D84CAAB87EFD62D07 /* EngineIO.swift */; };
+		CD4DC64671BEECB9A5BF1FB5 /* OpenAICompatibleDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6D44AD97C888ED78968DFFA /* OpenAICompatibleDriver.swift */; };
+		CB59F034B3E1049C8357D251 /* OpenAICompatibleDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6D44AD97C888ED78968DFFA /* OpenAICompatibleDriver.swift */; };
+		C6865632A188F6FA3807D06A /* EngineOpenAIDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C64FAFD8F264C6AF85E99C4A /* EngineOpenAIDriverTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -850,6 +853,8 @@
 		CDCC1E878132305E887AE345 /* TurnRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnRunner.swift; sourceTree = "<group>"; };
 		CE627B408DB64BB060813307 /* EngineIOTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineIOTests.swift; sourceTree = "<group>"; };
 		CB2D7E2D84CAAB87EFD62D07 /* EngineIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineIO.swift; sourceTree = "<group>"; };
+		C6D44AD97C888ED78968DFFA /* OpenAICompatibleDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAICompatibleDriver.swift; sourceTree = "<group>"; };
+		C64FAFD8F264C6AF85E99C4A /* EngineOpenAIDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineOpenAIDriverTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1798,6 +1803,7 @@
 				C58588523F5127A3FE3B6D59 /* EngineGateTests.swift */,
 				C403911CB760F965F52BD866 /* EngineHandoffTests.swift */,
 				CE627B408DB64BB060813307 /* EngineIOTests.swift */,
+				C64FAFD8F264C6AF85E99C4A /* EngineOpenAIDriverTests.swift */,
 				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
 				C5AF01C720C974C1DE50ED4B /* EngineTurnRunnerTests.swift */,
 				CCE2397808A5FACC0643F827 /* EngineUsageTests.swift */,
@@ -1998,6 +2004,7 @@
 				C0E16D6E0221A336E40096E5 /* FinishCheck.swift */,
 				CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */,
 				C5DDF9C210798018DB21782B /* ModelRouter.swift */,
+				C6D44AD97C888ED78968DFFA /* OpenAICompatibleDriver.swift */,
 				CB45AE3435510C60D4950551 /* ProviderCatalog.swift */,
 				CA3CD51F78AC6B075105F759 /* ProviderDriver.swift */,
 				C607A3B7675FF283DA3AF982 /* RestLedger.swift */,
@@ -2108,6 +2115,7 @@
 				CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */,
 				C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */,
 				CE5956D75BBD24F5D3F9A382 /* ModelRouter.swift in Sources */,
+				CD4DC64671BEECB9A5BF1FB5 /* OpenAICompatibleDriver.swift in Sources */,
 				CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */,
 				CE90329FFAB23E307B39A58F /* ProviderDriver.swift in Sources */,
 				CEDE346FAF621E5B7E6577A7 /* RestLedger.swift in Sources */,
@@ -2322,6 +2330,7 @@
 				C195B60436366D3914CED242 /* FinishCheck.swift in Sources */,
 				C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */,
 				C34E44CCB07336C6CD1703F3 /* ModelRouter.swift in Sources */,
+				CB59F034B3E1049C8357D251 /* OpenAICompatibleDriver.swift in Sources */,
 				CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */,
 				C863EC78B93120AD0639AEF3 /* ProviderDriver.swift in Sources */,
 				C2335BE901D2F8CE07099698 /* RestLedger.swift in Sources */,
@@ -2572,6 +2581,7 @@
 				C1469B3C5D87549BAA2EAE2F /* EngineGateTests.swift in Sources */,
 				C10DFF4D9C85BD5996A4908D /* EngineHandoffTests.swift in Sources */,
 				CC12AF3A715D7C14E9BEEFC1 /* EngineIOTests.swift in Sources */,
+				C6865632A188F6FA3807D06A /* EngineOpenAIDriverTests.swift in Sources */,
 				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
 				CEEF17CDC7F717370FA38FB7 /* EngineTurnRunnerTests.swift in Sources */,
 				CAB644A4C2B772FD98C963CD /* EngineUsageTests.swift in Sources */,
