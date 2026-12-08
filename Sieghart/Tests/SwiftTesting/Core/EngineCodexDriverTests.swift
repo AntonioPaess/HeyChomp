@@ -44,12 +44,14 @@ final class ScriptedCodexProcess: EngineProcess, @unchecked Sendable {
   private let script: Script
   private let lock = NSLock()
   private var _started: [(String, [String])] = []
+  private var _environments: [[String: String]] = []
   private var _handles: [Handle] = []
 
   init(script: @escaping Script) { self.script = script }
 
   var started: [(String, [String])] { lock.withLock { _started } }
   var handles: [Handle] { lock.withLock { _handles } }
+  var environments: [[String: String]] { lock.withLock { _environments } }
 
   func start(
     executable: String, arguments: [String], environment: [String: String], workingDirectory: String?
@@ -57,6 +59,7 @@ final class ScriptedCodexProcess: EngineProcess, @unchecked Sendable {
     let handle = Handle(script: script)
     lock.withLock {
       _started.append((executable, arguments))
+      _environments.append(environment)
       _handles.append(handle)
     }
     return handle
@@ -130,6 +133,22 @@ private func failure(_ events: [DriverEvent]) -> ProviderFailure? {
 
 private let codexPath = "/opt/homebrew/bin/codex"
 
+/// Contador com trava para roteiros que mudam de comportamento entre processos.
+private final class Counter: @unchecked Sendable {
+  private let lock = NSLock()
+  private var value = 0
+  func next() -> Int { lock.withLock { value += 1; return value } }
+}
+
+/// Espera, com limite, até a condição valer (efeitos assíncronos do driver).
+private func eventually(_ condition: () -> Bool) async -> Bool {
+  for _ in 0..<5000 {
+    if condition() { return true }
+    await Task.yield()
+  }
+  return condition()
+}
+
 extension LogicTests {
   @Suite(.tags(.engine))
   struct EngineCodexDriverTests {
@@ -158,6 +177,28 @@ extension LogicTests {
       // Segundo turno reaproveita o mesmo processo.
       #expect(await collect(driver, input()) == [.text("Ol"), .text("á"), .finished("Olá")])
       #expect(process.started.count == 1)
+    }
+
+    @Test("G32.12b ambiente do processo: PATH fixo, lista permitida e nenhuma chave")
+    func processEnvironment() async throws {
+      let parent = [
+        "HOME": "/Users/teste", "USER": "teste", "CODEX_HOME": "/Users/teste/.codex",
+        "OPENAI_API_KEY": "sk-segredo", "PATH": "/caminho/do/pai", "GITHUB_TOKEN": "ghp_x",
+      ]
+      let process = ScriptedCodexProcess(script: codexScript(afterTurn: [completed]))
+      let driver = CodexDriver(executable: codexPath, process: process, parentEnvironment: parent)
+      _ = await collect(driver, input())
+      let env = try #require(process.environments.first)
+      #expect(
+        env["PATH"]
+          == "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:"
+          + "/Users/teste/.local/bin:/Users/teste/.npm-global/bin:/Users/teste/.bun/bin")
+      #expect(env["CODEX_HOME"] == "/Users/teste/.codex")
+      #expect(env["HOME"] == "/Users/teste")
+      #expect(env["USER"] == "teste")
+      #expect(env["OPENAI_API_KEY"] == nil)
+      #expect(env["GITHUB_TOKEN"] == nil)
+      #expect(CodexDriver.environment(parent: [:])["CODEX_HOME"] == nil)
     }
 
     @Test("G32.13 sem conta vira authentication")
@@ -268,6 +309,18 @@ extension LogicTests {
       #expect(interrupt?["params"]["turnId"] == .string("u1"))
     }
 
+    @Test("G32.15c resposta longa que fala de rate limit é resposta normal")
+    func longAnswerIsNotLimit() async {
+      let answer =
+        "Adicionei a rate limit middleware no servidor. Se o cliente passar do teto, "
+        + "a API responde 429 e pede para try again at 2:30 PM. "
+        + String(repeating: "Detalhes da implementação e dos testes. ", count: 12)
+      let process = ScriptedCodexProcess(script: codexScript(afterTurn: [delta(answer), completed]))
+      let driver = CodexDriver(executable: codexPath, process: process)
+      #expect(answer.count > 400)
+      #expect(await collect(driver, input()) == [.text(answer), .finished(answer)])
+    }
+
     @Test("G32.16 processo que cai no meio vira network")
     func processDies() async {
       let process = ScriptedCodexProcess(
@@ -281,6 +334,36 @@ extension LogicTests {
       // O próximo turno sobe um processo novo.
       _ = await collect(driver, input())
       #expect(process.started.count == 2)
+    }
+
+    @Test("G32.16c handshake travado e cancelado não prende o driver")
+    func hungHandshakeCancelled() async throws {
+      let starts = Counter()
+      let normal = codexScript(afterTurn: [delta("Ol"), completed])
+      let process = ScriptedCodexProcess(script: { packet in
+        if packet["method"] == .string("initialize") && starts.next() == 1 { return [] }
+        return normal(packet)
+      })
+      let driver = CodexDriver(executable: codexPath, process: process)
+      let first = Task { await collect(driver, input()) }
+      #expect(await eventually { process.handles.first?.written.isEmpty == false })
+      first.cancel()
+      #expect(await first.value == [])
+      #expect(await eventually { process.handles.first?.terminated == true })
+
+      #expect(await collect(driver, input()) == [.text("Ol"), .finished("Ol")])
+      #expect(process.started.count == 2)
+    }
+
+    @Test("G32.16d handshake sem resposta no prazo vira timeout e derruba o processo")
+    func handshakeTimeout() async throws {
+      let process = ScriptedCodexProcess(script: { _ in [] })
+      let driver = CodexDriver(
+        executable: codexPath, process: process, sleep: { _ in })
+      let events = await collect(driver, input())
+      #expect(events.count == 1)
+      #expect(failure(events)?.cause == .timeout)
+      #expect(process.handles.first?.terminated == true)
     }
   }
 }

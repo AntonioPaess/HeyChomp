@@ -27,6 +27,11 @@ actor CodexDriver: ProviderDriver {
   private let process: any EngineProcess
   private let clock: @Sendable () -> Date
   private let calendar: Calendar
+  private let sleep: @Sendable (Duration) async -> Void
+  private let parentEnvironment: [String: String]
+
+  /// Prazo para cada resposta de pedido (handshake, thread/start, turn/start).
+  static let replyTimeout: Duration = .seconds(30)
 
   private var handle: (any EngineProcessHandle)?
   private var generation = 0
@@ -34,17 +39,36 @@ actor CodexDriver: ProviderDriver {
   private var connecting: Task<Void, Error>?
   private var nextID = 0
   private var pending: [String: CheckedContinuation<AgentJSON, Error>] = [:]
+  private var timers: [String: Task<Void, Never>] = [:]
   private var sinks: [String: AsyncStream<AgentJSON>.Continuation] = [:]
   private var approvals: [String: Approval] = [:]
 
   init(
     executable: String, process: any EngineProcess,
-    clock: @Sendable @escaping () -> Date = Date.init, calendar: Calendar = .current
+    clock: @Sendable @escaping () -> Date = Date.init, calendar: Calendar = .current,
+    sleep: @Sendable @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+    parentEnvironment: [String: String] = ProcessInfo.processInfo.environment
   ) {
     self.executable = executable
     self.process = process
     self.clock = clock
     self.calendar = calendar
+    self.sleep = sleep
+    self.parentEnvironment = parentEnvironment
+  }
+
+  /// Ambiente do app-server: PATH fixo e só variáveis não secretas da lista.
+  /// Tokens e chaves de API nunca são copiados.
+  static func environment(parent: [String: String]) -> [String: String] {
+    let home = parent["HOME"] ?? NSHomeDirectory()
+    var result = [
+      "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:"
+        + "\(home)/.local/bin:\(home)/.npm-global/bin:\(home)/.bun/bin"
+    ]
+    for key in ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "SHELL", "CODEX_HOME"] {
+      if let value = parent[key] { result[key] = value }
+    }
+    return result
   }
 
   // MARK: ProviderDriver
@@ -66,6 +90,8 @@ actor CodexDriver: ProviderDriver {
     guard let approval = approvals.removeValue(forKey: key) else { return }
     let result: AgentJSON
     if approval.method == "item/permissions/requestApproval" {
+      // Formato de concessão (eco das permissões pedidas, escopo do turno) NÃO verificado
+      // contra um Codex real; a recusa repete o formato de `CodexCodingAgent`.
       result = .object([
         "permissions": allowed ? approval.permissions : .object([:]), "scope": .string("turn"),
       ])
@@ -77,9 +103,7 @@ actor CodexDriver: ProviderDriver {
 
   /// Encerra o app-server (ao fechar o app).
   func shutdown() async {
-    let current = handle
-    reset()
-    await current?.terminate()
+    await abandon()
   }
 
   // MARK: Turno
@@ -103,11 +127,11 @@ actor CodexDriver: ProviderDriver {
       }
       threadID = id
     } catch let error as Failure {
-      return Task.isCancelled ? nil : .failed(error.failure)
+      return await cancelledOr(.failed(error.failure))
     } catch {
-      return Task.isCancelled ? nil : .failed(Self.failure("Falha de rede com o Codex."))
+      return await cancelledOr(.failed(Self.failure("Falha de rede com o Codex.")))
     }
-    if Task.isCancelled { return nil }
+    if Task.isCancelled { return await cancelledOr(nil) }
 
     // Registra antes do turn/start: as notificações do turno podem vir logo atrás da resposta.
     sinks[threadID] = sink
@@ -123,9 +147,9 @@ actor CodexDriver: ProviderDriver {
         ]))
       turnID = turn["turn"]["id"].string
     } catch let error as Failure {
-      return Task.isCancelled ? nil : .failed(error.failure)
+      return await cancelledOr(.failed(error.failure))
     } catch {
-      return Task.isCancelled ? nil : .failed(Self.failure("Falha de rede com o Codex."))
+      return await cancelledOr(.failed(Self.failure("Falha de rede com o Codex.")))
     }
 
     var text = TurnText()
@@ -271,24 +295,56 @@ actor CodexDriver: ProviderDriver {
     approvals = approvals.filter { $0.value.threadID != threadID }
   }
 
+  /// Cancelado antes de existir um turno no servidor (handshake, thread/start, turn/start):
+  /// derruba o processo, que pode estar travado, para o próximo turno subir outro.
+  private func cancelledOr(_ event: DriverEvent?) async -> DriverEvent? {
+    guard Task.isCancelled else { return event }
+    await abandon()
+    return nil
+  }
+
+  /// Esquece o processo atual e o encerra.
+  private func abandon() async {
+    let current = handle
+    reset()
+    await current?.terminate()
+  }
+
   // MARK: Conexão
 
   private func ensureConnected() async throws {
-    if connected, handle != nil { return }
-    if let connecting { return try await connecting.value }
-    let task = Task { try await self.connect() }
-    connecting = task
-    defer { connecting = nil }
-    try await task.value
+    while true {
+      if connected, handle != nil { return }
+      let task: Task<Void, Error>
+      if let connecting {
+        task = connecting
+      } else {
+        task = Task { try await self.connect() }
+        connecting = task
+      }
+      do {
+        // O cancelamento de quem espera chega à conexão (que derruba o processo).
+        try await withTaskCancellationHandler {
+          try await task.value
+        } onCancel: {
+          task.cancel()
+        }
+        if connecting == task { connecting = nil }
+        return
+      } catch {
+        if connecting == task { connecting = nil }
+        // Conexão compartilhada cancelada por outro turno: este tenta de novo.
+        guard error is CancellationError, !Task.isCancelled else { throw error }
+      }
+    }
   }
 
   private func connect() async throws {
     let started: any EngineProcessHandle
     do {
-      // Só HOME: o Codex acha o próprio login; o app não lê PATH nem tokens.
       started = try process.start(
         executable: executable, arguments: ["app-server", "--listen", "stdio://"],
-        environment: ["HOME": NSHomeDirectory()], workingDirectory: nil)
+        environment: Self.environment(parent: parentEnvironment), workingDirectory: nil)
     } catch {
       throw Failure(failure: Self.failure("Falha ao iniciar o Codex."))
     }
@@ -335,7 +391,7 @@ actor CodexDriver: ProviderDriver {
     if method == nil {
       // Resposta a um pedido nosso.
       let id = Self.idText(packet["id"])
-      guard let waiter = pending.removeValue(forKey: id) else { return }
+      guard let waiter = resolve(id) else { return }
       if packet["error"] != .null {
         let message = SecretRedactor.redact(
           Self.clip(packet["error"]["message"].string ?? "O Codex rejeitou o pedido.", 500))
@@ -372,6 +428,8 @@ actor CodexDriver: ProviderDriver {
     connected = false
     let waiters = pending
     pending.removeAll()
+    for timer in timers.values { timer.cancel() }
+    timers.removeAll()
     for waiter in waiters.values {
       waiter.resume(throwing: Failure(failure: Self.failure("O Codex fechou a conexão (falha de rede).")))
     }
@@ -390,17 +448,49 @@ actor CodexDriver: ProviderDriver {
     let packet: AgentJSON = .object([
       "id": .string(id), "method": .string(method), "params": params,
     ])
-    return try await withCheckedThrowingContinuation { waiter in
-      pending[id] = waiter
-      Task { await self.deliver(packet, id: id) }
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { waiter in
+        pending[id] = waiter
+        if Task.isCancelled {
+          resolve(id)?.resume(throwing: CancellationError())
+          return
+        }
+        timers[id] = Task { [sleep] in
+          await sleep(Self.replyTimeout)
+          guard !Task.isCancelled else { return }
+          await self.timedOut(id)
+        }
+        Task { await self.deliver(packet, id: id) }
+      }
+    } onCancel: {
+      Task { await self.cancelRequest(id) }
     }
+  }
+
+  /// Tira o pedido da espera e para o seu cronômetro.
+  @discardableResult
+  private func resolve(_ id: String) -> CheckedContinuation<AgentJSON, Error>? {
+    timers.removeValue(forKey: id)?.cancel()
+    return pending.removeValue(forKey: id)
+  }
+
+  private func cancelRequest(_ id: String) {
+    resolve(id)?.resume(throwing: CancellationError())
+  }
+
+  /// Sem resposta no prazo: o app-server é considerado travado e é derrubado.
+  private func timedOut(_ id: String) async {
+    guard let waiter = resolve(id) else { return }
+    waiter.resume(
+      throwing: Failure(failure: Self.failure("Tempo esgotado esperando resposta do Codex.")))
+    await abandon()
   }
 
   private func deliver(_ packet: AgentJSON, id: String) async {
     do {
       try await send(packet)
     } catch {
-      pending.removeValue(forKey: id)?.resume(
+      resolve(id)?.resume(
         throwing: Failure(failure: Self.failure("Falha de rede ao escrever no Codex.")))
     }
   }
@@ -439,11 +529,13 @@ actor CodexDriver: ProviderDriver {
 
   /// Limite que chega como resposta comum (spec §7.3): só a mensagem final conta.
   private func limitFailure(_ final: String) -> ProviderFailure? {
+    // Resposta longa é conversa normal, não aviso de limite.
+    guard final.count <= 400 else { return nil }
     let lower = final.lowercased()
     let cause: FailureCause
     if lower.contains("usage limit") {
       cause = .usageLimit
-    } else if lower.contains("rate limit") || lower.contains("try again at") {
+    } else if lower.contains("rate limit") {
       cause = .rateLimit
     } else {
       return nil
