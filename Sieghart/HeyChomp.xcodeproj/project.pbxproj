@@ -547,6 +547,9 @@
 		CE5684A58F6ADD9F5C143E66 /* CodexEngineUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6E2B74BFB092F123B739D3D /* CodexEngineUsage.swift */; };
 		C9A65B7FFB99DDCAA066902C /* UsageSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B0AD53C37433B7BB422DFB /* UsageSource.swift */; };
 		C332A9DDB885A9BA4C8A6F92 /* CodexEngineUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6E2B74BFB092F123B739D3D /* CodexEngineUsage.swift */; };
+		C0192DFE3511AA61FEFA16D9 /* AppleEngineDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A5F9F2793242EC998725ED /* AppleEngineDriver.swift */; };
+		C57FD4AE4D5D296B2E97E6EE /* AppleEngineDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A5F9F2793242EC998725ED /* AppleEngineDriver.swift */; };
+		C0E85918E5122BF13A30F8CB /* EngineAppleDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6558CA5011E345C4F40C75F /* EngineAppleDriverTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -881,6 +884,8 @@
 		CE8FA1F1E1E32F2EAEC41156 /* EngineUsageSourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineUsageSourceTests.swift; sourceTree = "<group>"; };
 		C6E2B74BFB092F123B739D3D /* CodexEngineUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexEngineUsage.swift; sourceTree = "<group>"; };
 		C0B0AD53C37433B7BB422DFB /* UsageSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageSource.swift; sourceTree = "<group>"; };
+		C3A5F9F2793242EC998725ED /* AppleEngineDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleEngineDriver.swift; sourceTree = "<group>"; };
+		C6558CA5011E345C4F40C75F /* EngineAppleDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineAppleDriverTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -991,6 +996,7 @@
 				BDA0AAC8A1688EFB4C22B898 /* AgentRPCProcess.swift */,
 				BC4513357715C2371F2D8A78 /* AppleChatEligibility.swift */,
 				CDEADB7F51F4F60A5FE79ADA /* AppleDocumentAnswerService.swift */,
+				C3A5F9F2793242EC998725ED /* AppleEngineDriver.swift */,
 				BCCFF3B39E93266E82E7C727 /* AppleLocalChatEngine.swift */,
 				C6E87520450225D689358524 /* AppleSpatialContentService.swift */,
 				C8F44520404F32B2E1166253 /* BackgroundResearchAgent.swift */,
@@ -1824,6 +1830,7 @@
 				C25711004E8B4C99B6A5E53A /* DesktopTests.swift */,
 				C2655714E19D279684A8337D /* DisplayPowerTests.swift */,
 				C9D9A73A5B7552244F484AB0 /* DockSpacesTests.swift */,
+				C6558CA5011E345C4F40C75F /* EngineAppleDriverTests.swift */,
 				C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */,
 				C8F60BC7283601B11A7C4F90 /* EngineClaudeDriverTests.swift */,
 				C6A927B8B9FC9BAADDD03067 /* EngineCodexDriverTests.swift */,
@@ -2174,6 +2181,7 @@
 				B8979A95D4B6EBA975733EDA /* AgentRPCProcess.swift in Sources */,
 				B4BB751D1B744CAA45543EED /* AppleChatEligibility.swift in Sources */,
 				CD094D7C30C6002CE6527CBB /* AppleDocumentAnswerService.swift in Sources */,
+				C0192DFE3511AA61FEFA16D9 /* AppleEngineDriver.swift in Sources */,
 				B78A9A960D4EDD9135726315 /* AppleLocalChatEngine.swift in Sources */,
 				C8BDC4D4B6214869F67C658F /* AppleSpatialContentService.swift in Sources */,
 				CE5BD2DAE28A96329A8C79E4 /* BackgroundResearchAgent.swift in Sources */,
@@ -2395,6 +2403,7 @@
 				C78BD01B3B2BF384DC7CD3C8 /* AgentRPCProcess.swift in Sources */,
 				CAF2C6A4D467541C9780A5FF /* AppleChatEligibility.swift in Sources */,
 				CCCAF6E8350447E18E439801 /* AppleDocumentAnswerService.swift in Sources */,
+				C57FD4AE4D5D296B2E97E6EE /* AppleEngineDriver.swift in Sources */,
 				C6F71FB4459A7CA073150A60 /* AppleLocalChatEngine.swift in Sources */,
 				CEAE35B4B5AE16C19D82C634 /* AppleSpatialContentService.swift in Sources */,
 				C3A9F7078D147A87350AE883 /* BackgroundResearchAgent.swift in Sources */,
@@ -2622,6 +2631,7 @@
 				C32D9D27B429D23C98803B41 /* DesktopTests.swift in Sources */,
 				C0850788EF690C00BB05259D /* DisplayPowerTests.swift in Sources */,
 				C2C7414855B5A1BCA1ED2FBE /* DockSpacesTests.swift in Sources */,
+				C0E85918E5122BF13A30F8CB /* EngineAppleDriverTests.swift in Sources */,
 				CF6EDFDD60E479AC595F360A /* EngineCatalogTests.swift in Sources */,
 				C738B92286C74609C0D624F1 /* EngineClaudeDriverTests.swift in Sources */,
 				C6638FAC802F08A9EEE0E7C2 /* EngineCodexDriverTests.swift in Sources */,
