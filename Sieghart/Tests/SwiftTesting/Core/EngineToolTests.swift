@@ -1,0 +1,292 @@
+import Foundation
+import Testing
+
+extension LogicTests {
+  @Suite(.tags(.engine), .timeLimit(.minutes(1)))
+  struct EngineToolTests {
+    private static let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    private static let agent = AgentRef(role: .bot, id: "bot1", project: nil)
+
+    /// Executor que conta as chamadas e devolve um texto fixo.
+    final class FakeExecutor: ToolExecutor, @unchecked Sendable {
+      private let lock = NSLock()
+      private var _calls: [String] = []
+      private let text: String
+      private let confirmed: Bool?
+      init(text: String = "feito", confirmed: Bool? = nil) {
+        self.text = text
+        self.confirmed = confirmed
+      }
+      var calls: [String] { lock.withLock { _calls } }
+      func execute(
+        _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
+      ) async -> ToolOutcome {
+        lock.withLock { _calls.append(name) }
+        return ToolOutcome(text: text, confirmed: confirmed)
+      }
+    }
+
+    final class Box<T: Sendable>: @unchecked Sendable {
+      private let lock = NSLock()
+      private var _items: [T] = []
+      func add(_ item: T) { lock.withLock { _items.append(item) } }
+      var items: [T] { lock.withLock { _items } }
+    }
+
+    private static func spec(_ name: String, effect: ActionKind?) -> EngineToolSpec {
+      EngineToolSpec(
+        name: name, description: name, parameters: .object(["type": .string("object")]),
+        effect: effect)
+    }
+
+    private func session(
+      turnID: String = "t1", specs: [EngineToolSpec], history: [TranscriptEntry] = [],
+      executor: FakeExecutor = FakeExecutor(), requests: Box<ActionRequest> = Box(),
+      steps: Box<CompletedStep> = Box(), allow: Bool = true,
+      userInitiated: @Sendable @escaping (EngineToolSpec, String) -> Bool = { _, _ in false }
+    ) -> ToolSession {
+      ToolSession(
+        turnID: turnID, specs: specs, agent: Self.agent, userText: "pedido", history: history,
+        executor: executor,
+        authorize: { request in
+          requests.add(request)
+          return allow
+        },
+        record: { steps.add($0) }, userInitiated: userInitiated)
+    }
+
+    @Test("G33.01 ferramenta sem efeito executa sem pedir permissão")
+    func readOnlyRuns() async {
+      let requests = Box<ActionRequest>()
+      let executor = FakeExecutor(text: "resultado")
+      let tools = session(
+        specs: [Self.spec("note.read", effect: nil)], executor: executor, requests: requests)
+      let result = await tools.call("note.read", argumentsJSON: "{}")
+      #expect(result == "resultado")
+      #expect(requests.items.isEmpty)
+      #expect(executor.calls == ["note.read"])
+    }
+
+    @Test("G33.02 ferramenta com efeito negada não executa")
+    func deniedDoesNotRun() async {
+      let executor = FakeExecutor()
+      let tools = session(
+        specs: [Self.spec("mail.send", effect: .send)], executor: executor, allow: false)
+      let result = await tools.call("mail.send", argumentsJSON: "{\"target\":\"ana\"}")
+      #expect(result == "Negado pelo usuário.")
+      #expect(executor.calls.isEmpty)
+    }
+
+    @Test("G33.03 décima terceira chamada atinge o limite")
+    func callLimit() async {
+      let executor = FakeExecutor()
+      let tools = session(specs: [Self.spec("note.read", effect: nil)], executor: executor)
+      for _ in 0..<ToolSession.maxCalls {
+        #expect(await tools.call("note.read", argumentsJSON: "{}") == "feito")
+      }
+      #expect(
+        await tools.call("note.read", argumentsJSON: "{}")
+          == "Limite de ferramentas deste turno atingido.")
+      #expect(executor.calls.count == 12)
+    }
+
+    @Test("G33.04 chave de idempotência não depende da tentativa")
+    func stableKey() async {
+      let requests = Box<ActionRequest>()
+      let specs = [Self.spec("mail.send", effect: .send)]
+      let first = session(specs: specs, requests: requests)
+      let second = session(specs: specs, requests: requests)
+      _ = await first.call("mail.send", argumentsJSON: "{\"a\":1,\"b\":[true,null],\"c\":\"x\"}")
+      _ = await second.call("mail.send", argumentsJSON: "{\"c\":\"x\",\"b\":[true,null],\"a\":1}")
+      let keys = requests.items.map(\.idempotencyKey)
+      #expect(keys.count == 2)
+      #expect(keys[0] == keys[1])
+      #expect(keys[0].hasPrefix("tool|t1|mail.send|"))
+      let other = session(turnID: "t2", specs: specs, requests: requests)
+      _ = await other.call("mail.send", argumentsJSON: "{\"a\":1,\"b\":[true,null],\"c\":\"x\"}")
+      #expect(requests.items[2].idempotencyKey != keys[0])
+    }
+
+    @Test("G33.05 segredo na saída é mascarado")
+    func outputRedacted() async {
+      let tools = session(
+        specs: [Self.spec("screen.read", effect: nil)],
+        executor: FakeExecutor(text: "token sk-abc123def456ghi789jkl"))
+      let result = await tools.call("screen.read", argumentsJSON: "{}")
+      #expect(!result.contains("sk-abc123"))
+      #expect(result.contains("[segredo removido]"))
+    }
+
+    @Test("G33.06 history_search encontra sem acento")
+    func historySearch() async {
+      let history = [
+        TranscriptEntry(id: "e1", role: "user", text: "Reunião com Ana", date: Self.t0),
+        TranscriptEntry(id: "e2", role: "assistant", text: "Outra coisa", date: Self.t0),
+      ]
+      let tools = session(specs: [], history: history)
+      let found = await tools.call("history_search", argumentsJSON: "{\"query\":\"reuniao\"}")
+      #expect(found.contains("[e1] user: Reunião com Ana"))
+      #expect(!found.contains("e2"))
+      #expect(await tools.call("history_read", argumentsJSON: "{\"id\":\"e2\"}") == "Outra coisa")
+      #expect(
+        await tools.call("history_read", argumentsJSON: "{\"id\":\"zz\"}") == "Entrada não encontrada.")
+    }
+
+    @Test("G33.06b nome desconhecido, JSON inválido e repetição com efeito")
+    func edgeCases() async {
+      let executor = FakeExecutor()
+      let steps = Box<CompletedStep>()
+      let tools = session(
+        specs: [Self.spec("mail.send", effect: .send)], executor: executor, steps: steps)
+      #expect(await tools.call("nada", argumentsJSON: "{}") == "Ferramenta desconhecida: nada.")
+      #expect(await tools.call("mail.send", argumentsJSON: "[1]") == "Argumentos inválidos para mail.send.")
+      #expect(await tools.call("mail.send", argumentsJSON: "{\"a\":1}") == "feito")
+      #expect(await tools.call("mail.send", argumentsJSON: "{\"a\":1}") == "Ação já executada.")
+      #expect(executor.calls.count == 1)
+      #expect(steps.items.count == 1 && steps.items[0].hadEffect)
+    }
+
+    @Test("G33.06c efeito não confirmado não conta como feito")
+    func unconfirmedEffect() async {
+      let steps = Box<CompletedStep>()
+      let tools = session(
+        specs: [Self.spec("mail.send", effect: .send)],
+        executor: FakeExecutor(text: "falhou", confirmed: false), steps: steps)
+      _ = await tools.call("mail.send", argumentsJSON: "{}")
+      #expect(steps.items.map(\.hadEffect) == [false])
+    }
+
+    @Test("G33.06d detector de pedido do usuário marca o ActionRequest")
+    func userInitiatedDetector() async {
+      let requests = Box<ActionRequest>()
+      let tools = session(
+        specs: [Self.spec("screen.read", effect: .screenRead)], requests: requests,
+        userInitiated: { spec, _ in spec.effect == .screenRead })
+      _ = await tools.call("screen.read", argumentsJSON: "{}")
+      #expect(requests.items.first?.userInitiated == true)
+      let plain = Box<ActionRequest>()
+      let other = session(specs: [Self.spec("screen.read", effect: .screenRead)], requests: plain)
+      _ = await other.call("screen.read", argumentsJSON: "{}")
+      #expect(plain.items.first?.userInitiated == false)
+    }
+
+    // MARK: Runner
+
+    struct FakeProvider: ToolProvider {
+      let toolSpecs: [EngineToolSpec]
+      let executor: any ToolExecutor
+      func specs(for agent: AgentRef) async -> [EngineToolSpec] { toolSpecs }
+    }
+
+    /// Driver que grava a sessão recebida, roda um roteiro e, opcionalmente, chama uma ferramenta.
+    final class ToolDriver: ProviderDriver, @unchecked Sendable {
+      let provider: ProviderID
+      private let lock = NSLock()
+      private var _inputs: [DriverTurnInput] = []
+      private let script: [DriverEvent]
+      private let callTool: (name: String, args: String)?
+      private var _toolResults: [String] = []
+      init(_ provider: ProviderID, script: [DriverEvent], callTool: (name: String, args: String)? = nil) {
+        self.provider = provider
+        self.script = script
+        self.callTool = callTool
+      }
+      var inputs: [DriverTurnInput] { lock.withLock { _inputs } }
+      var toolResults: [String] { lock.withLock { _toolResults } }
+      func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
+        lock.withLock { _inputs.append(input) }
+        let callTool = callTool
+        let script = script
+        return AsyncStream { continuation in
+          let task = Task {
+            if let callTool, let tools = input.tools {
+              let result = await tools.call(callTool.name, argumentsJSON: callTool.args)
+              lock.withLock { _toolResults.append(result) }
+            }
+            for event in script { continuation.yield(event) }
+            continuation.finish()
+          }
+          continuation.onTermination = { _ in task.cancel() }
+        }
+      }
+      func toolResult(_ key: String, allowed: Bool) async {}
+    }
+
+    private func gate() -> ActionGate {
+      ActionGate(
+        policy: SimpleActionPolicy(),
+        state: GateState(levels: [:], standingGrants: [], completedKeys: []), now: { Self.t0 })
+    }
+
+    private func runner(
+      _ drivers: [any ProviderDriver], gate: ActionGate, tools: (any ToolProvider)?
+    ) -> TurnRunner {
+      TurnRunner(
+        drivers: Dictionary(uniqueKeysWithValues: drivers.map { ($0.provider, $0) }),
+        gate: gate, judge: nil, clock: { Self.t0 }, sleep: { _ in try? await Task.sleep(for: .seconds(3600)) }, tools: tools)
+    }
+
+    private func routeRequest() -> RouteRequest {
+      RouteRequest(text: "faça", agent: Self.agent, isVoice: false, online: true, userChoice: nil)
+    }
+
+    @Test("G33.07 runner passa a mesma sessão a reserva")
+    func sameSessionAcrossBackup() async {
+      let codex = ModelRef(provider: .codex, model: "gpt", account: nil)
+      let claude = ModelRef(provider: .claudeCode, model: "sonnet", account: nil)
+      let primary = ToolDriver(
+        .codex,
+        script: [
+          .text("começo"),
+          .failed(ProviderFailure(cause: .network, message: "caiu", resetsAt: nil)),
+        ])
+      let backup = ToolDriver(.claudeCode, script: [.finished("ok")])
+      let provider = FakeProvider(toolSpecs: [Self.spec("note.read", effect: nil)], executor: FakeExecutor())
+      let runner = runner([primary, backup], gate: gate(), tools: provider)
+      var events: [EngineEvent] = []
+      for await event in runner.run(
+        routeRequest(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: [])
+      {
+        events.append(event)
+      }
+      #expect(events.last == .finished("ok", .done), "\(events)")
+      let first = primary.inputs.first?.tools
+      let second = backup.inputs.first?.tools
+      #expect(first != nil)
+      #expect(first === second)
+      #expect(first?.turnID == second?.turnID)
+      #expect(first?.specs.map(\.name).contains("history_search") == true)
+    }
+
+    @Test("G33.08 ferramenta com efeito no runner usa o cartão")
+    func toolUsesPermissionCard() async {
+      let codex = ModelRef(provider: .codex, model: "gpt", account: nil)
+      let executor = FakeExecutor()
+      let driver = ToolDriver(
+        .codex, script: [.finished("pronto")], callTool: ("mail.send", "{\"target\":\"ana\"}"))
+      let provider = FakeProvider(toolSpecs: [Self.spec("mail.send", effect: .send)], executor: executor)
+      let actionGate = gate()
+      let runner = runner([driver], gate: actionGate, tools: provider)
+      var events: [EngineEvent] = []
+      for await event in runner.run(
+        routeRequest(), plan: FallbackPlan(primary: codex, backups: []), transcript: [])
+      {
+        events.append(event)
+        if case .permission(let asked) = event {
+          await runner.respond(asked.idempotencyKey, allow: true, always: false)
+        }
+      }
+      let cards = events.compactMap { event -> ActionRequest? in
+        if case .permission(let request) = event { return request }
+        return nil
+      }
+      #expect(cards.count == 1, "\(events)")
+      #expect(cards.first?.tool == "mail.send" && cards.first?.target == "ana")
+      #expect(driver.toolResults == ["feito"])
+      #expect(executor.calls == ["mail.send"])
+      #expect(events.last == .finished("pronto", .done))
+      #expect(await actionGate.snapshot().completedKeys.count == 1)
+      #expect(await actionGate.pending().isEmpty)
+    }
+  }
+}

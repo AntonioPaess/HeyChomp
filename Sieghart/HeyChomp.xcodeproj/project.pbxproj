@@ -555,6 +555,9 @@
 		C3CC983033A9E47DD868011B /* EngineChatGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6BD3DDCD91699000F9844A7 /* EngineChatGenerator.swift */; };
 		C28C7C32EC4D3A8983582035 /* EngineHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB87DC69599A869F92599A5C /* EngineHost.swift */; };
 		CFB699396A5B51A61CC68C68 /* EngineHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF8D4A7505A464317887FEF /* EngineHostTests.swift */; };
+		CCF57889EFC6F59D59CB8D25 /* ToolCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8300A8C8BF4F285649D1282 /* ToolCatalog.swift */; };
+		CC3B1F0396951E80230AA897 /* ToolCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8300A8C8BF4F285649D1282 /* ToolCatalog.swift */; };
+		C62E9607A959344161B143FC /* EngineToolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7767B818C2CD855048780F /* EngineToolTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -894,6 +897,8 @@
 		C6BD3DDCD91699000F9844A7 /* EngineChatGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineChatGenerator.swift; sourceTree = "<group>"; };
 		CB87DC69599A869F92599A5C /* EngineHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineHost.swift; sourceTree = "<group>"; };
 		CEF8D4A7505A464317887FEF /* EngineHostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineHostTests.swift; sourceTree = "<group>"; };
+		C8300A8C8BF4F285649D1282 /* ToolCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolCatalog.swift; sourceTree = "<group>"; };
+		CA7767B818C2CD855048780F /* EngineToolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineToolTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1854,6 +1859,7 @@
 				C64FAFD8F264C6AF85E99C4A /* EngineOpenAIDriverTests.swift */,
 				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
 				C3CFCA1D63C78BB3FEB32180 /* EngineSecretsTests.swift */,
+				CA7767B818C2CD855048780F /* EngineToolTests.swift */,
 				C5AF01C720C974C1DE50ED4B /* EngineTurnRunnerTests.swift */,
 				CE8FA1F1E1E32F2EAEC41156 /* EngineUsageSourceTests.swift */,
 				CCE2397808A5FACC0643F827 /* EngineUsageTests.swift */,
@@ -2061,6 +2067,7 @@
 				CB45AE3435510C60D4950551 /* ProviderCatalog.swift */,
 				CA3CD51F78AC6B075105F759 /* ProviderDriver.swift */,
 				C607A3B7675FF283DA3AF982 /* RestLedger.swift */,
+				C8300A8C8BF4F285649D1282 /* ToolCatalog.swift */,
 				CDCC1E878132305E887AE345 /* TurnRunner.swift */,
 				C686B9504F090CB73F886EB8 /* UsageHeadroom.swift */,
 				C0B0AD53C37433B7BB422DFB /* UsageSource.swift */,
@@ -2176,6 +2183,7 @@
 				CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */,
 				CE90329FFAB23E307B39A58F /* ProviderDriver.swift in Sources */,
 				CEDE346FAF621E5B7E6577A7 /* RestLedger.swift in Sources */,
+				CCF57889EFC6F59D59CB8D25 /* ToolCatalog.swift in Sources */,
 				C6C2E98CB053FE452536396C /* TurnRunner.swift in Sources */,
 				C4F26D49894A12C7A24A139C /* UsageHeadroom.swift in Sources */,
 				C7C57FA97D8F7899558C9A12 /* UsageSource.swift in Sources */,
@@ -2400,6 +2408,7 @@
 				CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */,
 				C863EC78B93120AD0639AEF3 /* ProviderDriver.swift in Sources */,
 				C2335BE901D2F8CE07099698 /* RestLedger.swift in Sources */,
+				CC3B1F0396951E80230AA897 /* ToolCatalog.swift in Sources */,
 				C42809E5F1DE2BD12B0DA282 /* TurnRunner.swift in Sources */,
 				CE41A0277AF81BCD163FBCF7 /* UsageHeadroom.swift in Sources */,
 				C9A65B7FFB99DDCAA066902C /* UsageSource.swift in Sources */,
@@ -2660,6 +2669,7 @@
 				C6865632A188F6FA3807D06A /* EngineOpenAIDriverTests.swift in Sources */,
 				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
 				CFC1DF896D3F3991DD412BDB /* EngineSecretsTests.swift in Sources */,
+				C62E9607A959344161B143FC /* EngineToolTests.swift in Sources */,
 				CEEF17CDC7F717370FA38FB7 /* EngineTurnRunnerTests.swift in Sources */,
 				C5542CDD7A7FE9B206855028 /* EngineUsageSourceTests.swift in Sources */,
 				CAB644A4C2B772FD98C963CD /* EngineUsageTests.swift in Sources */,

@@ -39,6 +39,7 @@ actor TurnRunner {
   private let usage: GatedUsage?
   /// Fuso da hora mostrada no texto de espera.
   private let timeZone: TimeZone
+  private let tools: (any ToolProvider)?
   private(set) var ledger: RestLedger
   private var permissionWaiters: [String: Waiter] = [:]
   private var nextWaiterToken: UInt64 = 0
@@ -66,7 +67,8 @@ actor TurnRunner {
     clock: @Sendable @escaping () -> Date, sleep: @Sendable @escaping (Duration) async -> Void,
     contextWindow: @Sendable @escaping (ModelRef) -> Int = { _ in 32_768 },
     ledger: RestLedger = RestLedger(), idleTimeout: Duration = TurnRunner.defaultIdleTimeout,
-    usage: GatedUsage? = nil, timeZone: TimeZone = .current
+    usage: GatedUsage? = nil, timeZone: TimeZone = .current,
+    tools: (any ToolProvider)? = nil
   ) {
     self.drivers = drivers
     self.gate = gate
@@ -78,6 +80,7 @@ actor TurnRunner {
     self.idleTimeout = idleTimeout
     self.usage = usage
     self.timeZone = timeZone
+    self.tools = tools
   }
 
   nonisolated func run(
@@ -132,7 +135,8 @@ actor TurnRunner {
   /// Devolve o evento final; os demais saem por `emit`.
   private func execute(
     _ request: RouteRequest, plan: FallbackPlan, transcript: [TranscriptEntry],
-    instructions: String, workingDirectory: String?, emit: @Sendable (EngineEvent) -> Void
+    instructions: String, workingDirectory: String?,
+    emit: @Sendable @escaping (EngineEvent) -> Void
   ) async -> EngineEvent {
     var current: ModelRef
     // Uso lido só na fronteira do turno; as trocas dentro do turno seguem o registro.
@@ -143,9 +147,13 @@ actor TurnRunner {
     }
     emit(.started(current))
 
+    // Passos das ferramentas do turno chegam por aqui e entram em `steps` após cada tentativa.
+    let toolSteps = StepBox()
+    let session = await makeToolSession(
+      request, transcript: transcript, toolSteps: toolSteps, emit: emit)
     var input = DriverTurnInput(
       model: current, agent: request.agent, instructions: instructions, handoff: nil,
-      userText: request.text, workingDirectory: workingDirectory)
+      userText: request.text, workingDirectory: workingDirectory, tools: session)
     var steps: [CompletedStep] = []
     var switches = 0
     var continuations = 0
@@ -157,7 +165,9 @@ actor TurnRunner {
 
     while true {
       if Task.isCancelled { return .failed(Self.cancelledMessage) }
-      switch await attempt(input, steps: &steps, emit: emit) {
+      let result = await attempt(input, steps: &steps, emit: emit)
+      steps += toolSteps.drain()
+      switch result {
       case .cancelled:
         return .failed(Self.cancelledMessage)
 
@@ -177,7 +187,8 @@ actor TurnRunner {
         continuations += 1
         input = DriverTurnInput(
           model: current, agent: request.agent, instructions: instructions, handoff: nil,
-          userText: "Continue: \(result.missing ?? "")", workingDirectory: workingDirectory)
+          userText: "Continue: \(result.missing ?? "")", workingDirectory: workingDirectory,
+          tools: session)
 
       case .failed(let failure, let produced, let unconfirmed):
         if produced { producedInTurn = true }
@@ -220,6 +231,54 @@ actor TurnRunner {
         input.model = next
         current = next
       }
+    }
+  }
+
+  /// Passos gravados pelas ferramentas da sessão, à espera de entrar na lista do turno.
+  private final class StepBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [CompletedStep] = []
+    func append(_ step: CompletedStep) { lock.withLock { items.append(step) } }
+    func drain() -> [CompletedStep] {
+      lock.withLock {
+        defer { items = [] }
+        return items
+      }
+    }
+  }
+
+  private func makeToolSession(
+    _ request: RouteRequest, transcript: [TranscriptEntry], toolSteps: StepBox,
+    emit: @Sendable @escaping (EngineEvent) -> Void
+  ) async -> ToolSession? {
+    guard let tools else { return nil }
+    let specs = await tools.specs(for: request.agent)
+    let gate = self.gate
+    return ToolSession(
+      turnID: UUID().uuidString, specs: specs, agent: request.agent, userText: request.text,
+      history: transcript, executor: tools.executor,
+      authorize: { [weak self] action in
+        guard let self else { return false }
+        return await self.authorizeTool(action, emit: emit)
+      },
+      record: { step in
+        toolSteps.append(step)
+        if step.hadEffect { await gate.markCompleted(step.idempotencyKey) }
+      })
+  }
+
+  /// Mesma tomada e mesmo cartão das ferramentas dos drivers. Devolve se foi liberada.
+  private func authorizeTool(
+    _ request: ActionRequest, emit: @Sendable (EngineEvent) -> Void
+  ) async -> Bool {
+    switch await gate.check(request) {
+    case .allow: return true
+    case .deny: return false
+    case .ask:
+      let answer = await waitForAnswer(request, emit: emit)
+      await gate.answer(request, allow: answer.allow, always: answer.always)
+      if answer.expired { emit(.denied(request, reason: Self.expiredReason)) }
+      return answer.allow
     }
   }
 
@@ -381,21 +440,9 @@ actor TurnRunner {
   private func handleTool(
     _ request: ActionRequest, driver: any ProviderDriver, emit: @Sendable (EngineEvent) -> Void
   ) async -> Bool {
-    let key = request.idempotencyKey
-    switch await gate.check(request) {
-    case .allow:
-      await driver.toolResult(key, allowed: true)
-      return true
-    case .deny:
-      await driver.toolResult(key, allowed: false)
-      return false
-    case .ask:
-      let answer = await waitForAnswer(request, emit: emit)
-      await gate.answer(request, allow: answer.allow, always: answer.always)
-      if answer.expired { emit(.denied(request, reason: Self.expiredReason)) }
-      await driver.toolResult(key, allowed: answer.allow)
-      return answer.allow
-    }
+    let allowed = await authorizeTool(request, emit: emit)
+    await driver.toolResult(request.idempotencyKey, allowed: allowed)
+    return allowed
   }
 
   /// Pedido do usuário espera a resposta; pedido em segundo plano expira em

@@ -10,6 +10,14 @@ struct DriverTurnInput: Sendable, Equatable {
   var handoff: String?
   var userText: String
   var workingDirectory: String?
+  /// Ferramentas do turno (a mesma sessão em todas as tentativas); `nil` sem ferramentas.
+  var tools: ToolSession? = nil
+
+  static func == (lhs: DriverTurnInput, rhs: DriverTurnInput) -> Bool {
+    lhs.model == rhs.model && lhs.agent == rhs.agent && lhs.instructions == rhs.instructions
+      && lhs.handoff == rhs.handoff && lhs.userText == rhs.userText
+      && lhs.workingDirectory == rhs.workingDirectory && lhs.tools === rhs.tools
+  }
 }
 
 /// Eventos que um driver de provedor emite durante um turno.
