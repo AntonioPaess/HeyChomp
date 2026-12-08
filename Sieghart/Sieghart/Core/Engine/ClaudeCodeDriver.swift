@@ -16,6 +16,7 @@ struct ClaudeCodeDriver: ProviderDriver {
 
   init(
     executable: String, process: any EngineProcess,
+    // Reservado para o cálculo de horários de liberação.
     clock: @Sendable @escaping () -> Date = Date.init,
     parentEnvironment: [String: String] = ProcessInfo.processInfo.environment
   ) {
@@ -77,6 +78,8 @@ struct ClaudeCodeDriver: ProviderDriver {
   ) async -> DriverEvent {
     do {
       try await handle.write(prompt(input))
+      // `claude -p` lê o stdin até o EOF.
+      await handle.closeInput()
     } catch {
       return .failed(failure("Falha de rede ao escrever no Claude Code."))
     }

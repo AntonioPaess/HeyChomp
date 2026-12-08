@@ -10,6 +10,7 @@ private final class RecordingProcess: EngineProcess, @unchecked Sendable {
     private let lock = NSLock()
     private var _written: [String] = []
     private var _terminated = false
+    private var _events: [String] = []
 
     init(lines output: [String], hold: Bool) {
       (lines, continuation) = AsyncStream<String>.makeStream(bufferingPolicy: .unbounded)
@@ -19,7 +20,15 @@ private final class RecordingProcess: EngineProcess, @unchecked Sendable {
 
     var written: [String] { lock.withLock { _written } }
     var terminated: Bool { lock.withLock { _terminated } }
-    func write(_ line: String) async throws { lock.withLock { _written.append(line) } }
+    /// Ordem de `write` e `closeInput`.
+    var events: [String] { lock.withLock { _events } }
+    func write(_ line: String) async throws {
+      lock.withLock {
+        _written.append(line)
+        _events.append("write")
+      }
+    }
+    func closeInput() async { lock.withLock { _events.append("close") } }
     func terminate() async {
       lock.withLock { _terminated = true }
       continuation.finish()
@@ -102,6 +111,7 @@ extension LogicTests {
       let handle = try #require(process.handles.first)
       #expect(handle.written.count == 1)
       #expect(handle.written[0].contains("Seja breve.") && handle.written[0].contains("oi"))
+      #expect(handle.events == ["write", "close"])
       #expect(handle.terminated)
     }
 

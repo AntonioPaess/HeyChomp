@@ -22,6 +22,9 @@ protocol EngineProcess: Sendable {
 protocol EngineProcessHandle: Sendable {
   var lines: AsyncStream<String> { get }
   func write(_ line: String) async throws
+  /// Fecha o stdin (EOF) depois das escritas pendentes. Repetir ou chamar depois de
+  /// `terminate` não faz nada. Só para CLIs que leem o prompt até o EOF.
+  func closeInput() async
   func terminate() async
 }
 
@@ -149,6 +152,10 @@ final class SystemEngineProcessHandle: EngineProcessHandle, @unchecked Sendable 
     }
   }
 
+  func closeInput() async {
+    writer.closeAfterWrites()
+  }
+
   func terminate() async {
     stop()
   }
@@ -238,6 +245,18 @@ private final class EngineInputWriter: @unchecked Sendable {
         return true
       }
       completion(success)
+    }
+  }
+
+  /// Fecha na mesma fila, depois das escritas já enfileiradas. Idempotente.
+  func closeAfterWrites() {
+    queue.async { [self] in
+      let first = lock.withLock { () -> Bool in
+        let first = !stopped
+        stopped = true
+        return first
+      }
+      if first { try? handle.close() }
     }
   }
 

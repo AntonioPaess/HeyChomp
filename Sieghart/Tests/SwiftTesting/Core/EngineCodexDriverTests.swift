@@ -14,6 +14,7 @@ final class ScriptedCodexProcess: EngineProcess, @unchecked Sendable {
     private let lock = NSLock()
     private var _written: [String] = []
     private var _terminated = false
+    private var _closed = 0
 
     init(script: @escaping Script) {
       (lines, continuation) = AsyncStream<String>.makeStream(bufferingPolicy: .unbounded)
@@ -22,6 +23,8 @@ final class ScriptedCodexProcess: EngineProcess, @unchecked Sendable {
 
     var written: [String] { lock.withLock { _written } }
     var terminated: Bool { lock.withLock { _terminated } }
+    var closeCalls: Int { lock.withLock { _closed } }
+    func closeInput() async { lock.withLock { _closed += 1 } }
 
     func write(_ line: String) async throws {
       lock.withLock { _written.append(line) }
@@ -183,6 +186,8 @@ extension LogicTests {
       // Segundo turno reaproveita o mesmo processo.
       #expect(await collect(driver, input()) == [.text("Ol"), .text("á"), .finished("Olá")])
       #expect(process.started.count == 1)
+      // Processo de longa duração: o driver nunca fecha o stdin.
+      #expect(process.handles.allSatisfy { $0.closeCalls == 0 })
     }
 
     @Test("G32.12b ambiente do processo: PATH fixo, lista permitida e nenhuma chave")

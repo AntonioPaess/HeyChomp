@@ -20,6 +20,7 @@ final class FakeEngineProcess: EngineProcess, @unchecked Sendable {
     var terminated: Bool { lock.withLock { _terminated } }
 
     func write(_ line: String) async throws { lock.withLock { _written.append(line) } }
+    func closeInput() async {}
     func terminate() async { lock.withLock { _terminated = true } }
   }
 
