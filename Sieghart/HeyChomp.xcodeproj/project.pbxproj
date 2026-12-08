@@ -525,6 +525,9 @@
 		C6C2E98CB053FE452536396C /* TurnRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDCC1E878132305E887AE345 /* TurnRunner.swift */; };
 		C863EC78B93120AD0639AEF3 /* ProviderDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA3CD51F78AC6B075105F759 /* ProviderDriver.swift */; };
 		C42809E5F1DE2BD12B0DA282 /* TurnRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDCC1E878132305E887AE345 /* TurnRunner.swift */; };
+		CC12AF3A715D7C14E9BEEFC1 /* EngineIOTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE627B408DB64BB060813307 /* EngineIOTests.swift */; };
+		CB0F9A22265896E135D3B1C2 /* EngineIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2D7E2D84CAAB87EFD62D07 /* EngineIO.swift */; };
+		CF5D440D55FF747AD0749425 /* EngineIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2D7E2D84CAAB87EFD62D07 /* EngineIO.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -845,6 +848,8 @@
 		C5AF01C720C974C1DE50ED4B /* EngineTurnRunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTurnRunnerTests.swift; sourceTree = "<group>"; };
 		CA3CD51F78AC6B075105F759 /* ProviderDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderDriver.swift; sourceTree = "<group>"; };
 		CDCC1E878132305E887AE345 /* TurnRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnRunner.swift; sourceTree = "<group>"; };
+		CE627B408DB64BB060813307 /* EngineIOTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineIOTests.swift; sourceTree = "<group>"; };
+		CB2D7E2D84CAAB87EFD62D07 /* EngineIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineIO.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1792,6 +1797,7 @@
 				C978569C5B98549AB4DE45BF /* EngineFinishCheckTests.swift */,
 				C58588523F5127A3FE3B6D59 /* EngineGateTests.swift */,
 				C403911CB760F965F52BD866 /* EngineHandoffTests.swift */,
+				CE627B408DB64BB060813307 /* EngineIOTests.swift */,
 				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
 				C5AF01C720C974C1DE50ED4B /* EngineTurnRunnerTests.swift */,
 				CCE2397808A5FACC0643F827 /* EngineUsageTests.swift */,
@@ -1986,6 +1992,7 @@
 			sourceTree = "<group>";
 			children = (
 				C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */,
+				CB2D7E2D84CAAB87EFD62D07 /* EngineIO.swift */,
 				C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */,
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
 				C0E16D6E0221A336E40096E5 /* FinishCheck.swift */,
@@ -2095,6 +2102,7 @@
 				B68545C9A2840F9920432C94 /* HeyChompApp.swift in Sources */,
 				BC7BA7E6E5AB19E606D24FCF /* ResidentAppDelegate.swift in Sources */,
 				C81AFB156CE433AF6B51F497 /* ActionGate.swift in Sources */,
+				CB0F9A22265896E135D3B1C2 /* EngineIO.swift in Sources */,
 				C0C8F32CEA402DD26D5C6BBD /* EngineTypes.swift in Sources */,
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
 				CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */,
@@ -2308,6 +2316,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CCAA544C3B192CBABE7EFA73 /* ActionGate.swift in Sources */,
+				CF5D440D55FF747AD0749425 /* EngineIO.swift in Sources */,
 				C39A6C3DC7A16D43309B8124 /* EngineTypes.swift in Sources */,
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
 				C195B60436366D3914CED242 /* FinishCheck.swift in Sources */,
@@ -2562,6 +2571,7 @@
 				C70815563FAFF08589320138 /* EngineFinishCheckTests.swift in Sources */,
 				C1469B3C5D87549BAA2EAE2F /* EngineGateTests.swift in Sources */,
 				C10DFF4D9C85BD5996A4908D /* EngineHandoffTests.swift in Sources */,
+				CC12AF3A715D7C14E9BEEFC1 /* EngineIOTests.swift in Sources */,
 				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
 				CEEF17CDC7F717370FA38FB7 /* EngineTurnRunnerTests.swift in Sources */,
 				CAB644A4C2B772FD98C963CD /* EngineUsageTests.swift in Sources */,

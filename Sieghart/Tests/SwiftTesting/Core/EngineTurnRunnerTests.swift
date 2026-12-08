@@ -58,6 +58,71 @@ extension LogicTests {
       }
     }
 
+    /// Driver que emite `prefix` e depois fica em silêncio, sem terminar o stream.
+    final class StallingDriver: ProviderDriver, @unchecked Sendable {
+      let provider: ProviderID
+      private let prefix: [DriverEvent]
+      private let lock = NSLock()
+      private var _inputs: [DriverTurnInput] = []
+      private var _open: [AsyncStream<DriverEvent>.Continuation] = []
+      private var _terminations = 0
+
+      init(_ provider: ProviderID, prefix: [DriverEvent] = []) {
+        self.provider = provider
+        self.prefix = prefix
+      }
+
+      var inputs: [DriverTurnInput] { lock.withLock { _inputs } }
+      var terminations: Int { lock.withLock { _terminations } }
+
+      func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
+        lock.withLock { _inputs.append(input) }
+        return AsyncStream { continuation in
+          for event in prefix { continuation.yield(event) }
+          continuation.onTermination = { [weak self] _ in
+            self?.lock.withLock { self?._terminations += 1 }
+          }
+          lock.withLock { _open.append(continuation) }
+        }
+      }
+
+      func toolResult(_ key: String, allowed: Bool) async {}
+    }
+
+    /// Controla as esperas de inatividade (90 s): fechadas, ficam penduradas até serem
+    /// canceladas (o evento chegou antes); cada permissão deixa uma passar na hora.
+    final class IdleSwitch: @unchecked Sendable {
+      private let lock = NSLock()
+      private var permits: Int
+      init(permits: Int = 0) { self.permits = permits }
+      func open(_ count: Int = 1) { lock.withLock { permits += count } }
+      func take() -> Bool {
+        lock.withLock {
+          guard permits > 0 else { return false }
+          permits -= 1
+          return true
+        }
+      }
+    }
+
+    static let idleTimeout: Duration = .seconds(90)
+
+    private static func idleAwareSleep(
+      _ duration: Duration, clock: ManualClock, idle: IdleSwitch
+    ) async {
+      guard duration == idleTimeout else {
+        clock.sleep(duration)
+        return
+      }
+      while !Task.isCancelled {
+        if idle.take() {
+          clock.sleep(duration)
+          return
+        }
+        try? await Task.sleep(for: .milliseconds(1))
+      }
+    }
+
     actor SequenceJudge: FinishJudge {
       private var answers: [String]
       private(set) var calls = 0
@@ -76,14 +141,15 @@ extension LogicTests {
     }
 
     private func makeRunner(
-      _ drivers: [ScriptedDriver], judge: (any FinishJudge)? = nil, ledger: RestLedger = RestLedger(),
-      clock: ManualClock? = nil, gate: ActionGate? = nil
+      _ drivers: [any ProviderDriver], judge: (any FinishJudge)? = nil, ledger: RestLedger = RestLedger(),
+      clock: ManualClock? = nil, gate: ActionGate? = nil, idle: IdleSwitch = IdleSwitch()
     ) -> TurnRunner {
       let clock = clock ?? ManualClock(Self.t0)
       return TurnRunner(
-        drivers: Dictionary(uniqueKeysWithValues: drivers.map { ($0.provider, $0 as any ProviderDriver) }),
+        drivers: Dictionary(uniqueKeysWithValues: drivers.map { ($0.provider, $0) }),
         gate: gate ?? self.gate(), judge: judge, clock: { clock.now },
-        sleep: { clock.sleep($0) }, ledger: ledger)
+        sleep: { await Self.idleAwareSleep($0, clock: clock, idle: idle) }, ledger: ledger,
+        idleTimeout: Self.idleTimeout)
     }
 
     private func request(_ text: String = "envie o relatório") -> RouteRequest {
@@ -377,6 +443,53 @@ extension LogicTests {
       #expect(input?.handoff?.contains("envie o relatório") == true)
       #expect(input?.handoff?.contains("parte 1") == true)
       #expect(events.last == .finished("parte 2", .done))
+    }
+
+    @Test("G32.02 driver sem eventos vira timeout")
+    func silentDriverTimesOut() async {
+      let codexDriver = StallingDriver(.codex)
+      let clock = ManualClock(Self.t0)
+      let runner = makeRunner([codexDriver], clock: clock, idle: IdleSwitch(permits: .max))
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
+      #expect(events.first == .started(codex))
+      if case .failed = events.last {} else { Issue.record("esperava .failed, veio \(events)") }
+      #expect(!events.contains { if case .text = $0 { return true } else { return false } })
+      // Timeout, nova tentativa curta no mesmo modelo, timeout de novo.
+      #expect(Array(clock.sleeps.prefix(3)) == [.seconds(90), .seconds(3), .seconds(90)])
+      #expect(clock.sleeps.filter { $0 == .seconds(3) }.count == 1)
+      #expect(codexDriver.inputs.count >= 2)
+      // Descanso de timeout registrado para o modelo.
+      #expect(
+        await runner.ledger.restingUntil(codex, now: clock.now) == clock.now.addingTimeInterval(600))
+      // Cada tentativa abandonada encerra o stream do driver.
+      #expect(codexDriver.terminations == codexDriver.inputs.count)
+    }
+
+    @Test("G32.03 driver que emite texto e depois trava também vira timeout")
+    func stallAfterTextTimesOut() async {
+      let codexDriver = StallingDriver(.codex, prefix: [.text("oi")])
+      let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("feito")]])
+      let clock = ManualClock(Self.t0)
+      let idle = IdleSwitch()
+      let runner = makeRunner([codexDriver, claudeDriver], clock: clock, idle: idle)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: [])
+      ) { event in
+        // Só depois de o texto chegar, o silêncio de 90 s acontece.
+        if event == .text("oi") { idle.open() }
+      }
+      #expect(
+        events == [
+          .started(codex), .text("oi"), .switched(from: codex, to: claude, cause: .timeout),
+          .started(claude), .finished("feito", .done),
+        ])
+      #expect(codexDriver.inputs.count == 1)
+      #expect(clock.sleeps == [.seconds(90)])
+      let input = claudeDriver.inputs.first
+      #expect(input?.handoff?.contains("envie o relatório") == true)
+      #expect(input?.agent == AgentRef(role: .bot, id: "bot1", project: nil))
+      #expect(codexDriver.terminations == 1)
     }
   }
 }

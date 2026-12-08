@@ -25,6 +25,7 @@ actor TurnRunner {
   /// Espera antes da nova tentativa curta no mesmo modelo (rede, timeout, falha ao iniciar).
   static let shortRetryDelay: Duration = .seconds(3)
   static let expiredReason = "O pedido expirou: ninguém respondeu ao cartão em 30 min."
+  static let defaultIdleTimeout: Duration = .seconds(90)
 
   private let drivers: [ProviderID: any ProviderDriver]
   private let gate: ActionGate
@@ -32,6 +33,8 @@ actor TurnRunner {
   private let clock: @Sendable () -> Date
   private let sleep: @Sendable (Duration) async -> Void
   private let contextWindow: @Sendable (ModelRef) -> Int
+  /// Silêncio máximo do driver entre eventos antes de a tentativa virar `.timeout`.
+  private let idleTimeout: Duration
   private(set) var ledger: RestLedger
   private var permissionWaiters: [String: Waiter] = [:]
   private var nextWaiterToken: UInt64 = 0
@@ -58,7 +61,7 @@ actor TurnRunner {
     drivers: [ProviderID: any ProviderDriver], gate: ActionGate, judge: (any FinishJudge)?,
     clock: @Sendable @escaping () -> Date, sleep: @Sendable @escaping (Duration) async -> Void,
     contextWindow: @Sendable @escaping (ModelRef) -> Int = { _ in 32_768 },
-    ledger: RestLedger = RestLedger()
+    ledger: RestLedger = RestLedger(), idleTimeout: Duration = TurnRunner.defaultIdleTimeout
   ) {
     self.drivers = drivers
     self.gate = gate
@@ -67,6 +70,7 @@ actor TurnRunner {
     self.sleep = sleep
     self.contextWindow = contextWindow
     self.ledger = ledger
+    self.idleTimeout = idleTimeout
   }
 
   nonisolated func run(
@@ -131,8 +135,8 @@ actor TurnRunner {
     emit(.started(current))
 
     var input = DriverTurnInput(
-      model: current, instructions: instructions, handoff: nil, userText: request.text,
-      workingDirectory: workingDirectory)
+      model: current, agent: request.agent, instructions: instructions, handoff: nil,
+      userText: request.text, workingDirectory: workingDirectory)
     var steps: [CompletedStep] = []
     var switches = 0
     var continuations = 0
@@ -163,7 +167,7 @@ actor TurnRunner {
         }
         continuations += 1
         input = DriverTurnInput(
-          model: current, instructions: instructions, handoff: nil,
+          model: current, agent: request.agent, instructions: instructions, handoff: nil,
           userText: "Continue: \(result.missing ?? "")", workingDirectory: workingDirectory)
 
       case .failed(let failure, let produced, let unconfirmed):
@@ -240,8 +244,52 @@ actor TurnRunner {
     }
     var produced = false
     var unconfirmed: [ActionRequest] = []
-    for await event in driver.run(input) {
+    // Eventos do driver e avisos de silêncio chegam pelo mesmo canal. A guarda só corre
+    // enquanto se espera o próximo evento (não durante o cartão de permissão).
+    let (ticks, sink) = AsyncStream<Tick>.makeStream(bufferingPolicy: .unbounded)
+    let events = driver.run(input)
+    let forward = Task {
+      for await event in events { sink.yield(.event(event)) }
+      sink.yield(.end)
+    }
+    var watchdog: Task<Void, Never>?
+    // Sair da tentativa abandona o stream do driver (o driver encerra o processo).
+    defer {
+      watchdog?.cancel()
+      forward.cancel()
+      sink.finish()
+    }
+    var generation: UInt64 = 0
+    var iterator = ticks.makeAsyncIterator()
+    while true {
+      generation += 1
+      let current = generation
+      let sleep = self.sleep
+      let idle = idleTimeout
+      watchdog = Task {
+        await sleep(idle)
+        if !Task.isCancelled { sink.yield(.idle(current)) }
+      }
+      let tick = await iterator.next()
+      watchdog?.cancel()
+      watchdog = nil
       if Task.isCancelled { return .cancelled }
+      let event: DriverEvent
+      switch tick {
+      case nil, .end?:
+        return .failed(
+          ProviderFailure(cause: .unknown, message: "O modelo encerrou sem concluir o turno.", resetsAt: nil),
+          produced: produced, unconfirmed: unconfirmed)
+      case .idle(let stamp)?:
+        guard stamp == current else { continue }
+        return .failed(
+          ProviderFailure(
+            cause: .timeout,
+            message: "O modelo ficou \(idle.components.seconds) s sem responder.", resetsAt: nil),
+          produced: produced, unconfirmed: unconfirmed)
+      case .event(let next)?:
+        event = next
+      }
       switch event {
       case .text(let text):
         produced = true
@@ -263,10 +311,13 @@ actor TurnRunner {
         return .failed(failure, produced: produced, unconfirmed: unconfirmed)
       }
     }
-    if Task.isCancelled { return .cancelled }
-    return .failed(
-      ProviderFailure(cause: .unknown, message: "O modelo encerrou sem concluir o turno.", resetsAt: nil),
-      produced: produced, unconfirmed: unconfirmed)
+  }
+
+  private enum Tick: Sendable {
+    case event(DriverEvent)
+    case end
+    /// Silêncio de `idleTimeout` na espera de número `generation`.
+    case idle(UInt64)
   }
 
   /// Devolve se a ferramenta foi liberada.

@@ -187,7 +187,7 @@ struct SystemEngineEnvironment: EngineEnvironment {
   static func mergedSearchPath(environmentPATH: String, home: String) -> [String] {
     let extras = [
       "/opt/homebrew/bin", "/usr/local/bin", home + "/.local/bin",
-      home + "/.bun/bin", home + "/.npm-global/bin",
+      home + "/.bun/bin", home + "/.npm-global/bin", "/Applications/Codex.app/Contents/Resources",
     ]
     var result: [String] = []
     for entry in environmentPATH.split(separator: ":").map(String.init) + extras

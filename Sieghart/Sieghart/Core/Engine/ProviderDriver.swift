@@ -3,6 +3,8 @@ import Foundation
 /// O que um driver recebe para rodar um turno num modelo.
 struct DriverTurnInput: Sendable, Equatable {
   var model: ModelRef
+  /// Agente dono do turno (Chomp, Elinor, um bot…).
+  var agent: AgentRef
   var instructions: String
   /// Pacote de contexto da troca de modelo (`HandoffPack`), quando houver.
   var handoff: String?
