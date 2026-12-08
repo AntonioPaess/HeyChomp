@@ -46,9 +46,23 @@ actor CodexDriver: ProviderDriver {
   private var session = UUID().uuidString
   /// Thread aberta por conversa (e o modelo dela), para reaproveitar entre turnos.
   /// No máximo `maxConversations`; a mais antiga sai primeiro. Cai junto com o processo.
-  private var conversations: [String: (threadID: String, model: ModelRef)] = [:]
+  private var conversations: [String: Conversation] = [:]
   private var conversationOrder: [String] = []
   static let maxConversations = 32
+
+  /// O que a thread já viu: a conversa até `lastID` (nil: começou vazia), mais o pedido e a
+  /// resposta do último turno concluído. `nil` até o primeiro turno concluir.
+  private struct Seen {
+    var lastID: String?
+    var user: String
+    var answer: String
+  }
+
+  private struct Conversation {
+    var threadID: String
+    var model: ModelRef
+    var seen: Seen?
+  }
 
   init(
     executable: String, process: any EngineProcess,
@@ -119,7 +133,7 @@ actor CodexDriver: ProviderDriver {
     do {
       try await ensureConnected()
       turnGeneration = generation
-      if let id = input.conversationID, let known = conversations[id], known.model == input.model {
+      if let id = input.conversationID, let known = conversations[id], Self.canReuse(known, input) {
         threadID = known.threadID
         reused = true
       } else {
@@ -168,6 +182,12 @@ actor CodexDriver: ProviderDriver {
     for await packet in packets {
       if Task.isCancelled { break }
       if let terminal = handle(packet, threadID: threadID, input: input, text: &text, emit: emit) {
+        // Só um turno concluído deixa a thread reaproveitável; qualquer outro desfecho a esquece.
+        if case .finished(let answer) = terminal {
+          markSeen(input, threadID: threadID, answer: answer)
+        } else {
+          forget(conversation: input.conversationID, threadID: threadID)
+        }
         return terminal
       }
     }
@@ -339,10 +359,32 @@ actor CodexDriver: ProviderDriver {
     guard let conversation else { return }
     conversationOrder.removeAll { $0 == conversation }
     conversationOrder.append(conversation)
-    conversations[conversation] = (threadID, model)
+    conversations[conversation] = Conversation(threadID: threadID, model: model, seen: nil)
     while conversationOrder.count > Self.maxConversations {
       conversations.removeValue(forKey: conversationOrder.removeFirst())
     }
+  }
+
+  private func markSeen(_ input: DriverTurnInput, threadID: String, answer: String) {
+    guard let id = input.conversationID, conversations[id]?.threadID == threadID else { return }
+    conversations[id]?.seen = Seen(lastID: input.history.last?.id, user: input.userText, answer: answer)
+  }
+
+  /// A thread só serve se tiver visto a conversa toda: o histórico novo é o que ela viu
+  /// mais o pedido e a resposta dela mesma (nada respondido por outro modelo, nada editado).
+  private static func canReuse(_ known: Conversation, _ input: DriverTurnInput) -> Bool {
+    guard known.model == input.model, let seen = known.seen else { return false }
+    let history = input.history
+    var start = 0
+    if let last = seen.lastID {
+      guard let index = history.lastIndex(where: { $0.id == last }) else { return false }
+      start = index + 1
+    }
+    guard history.count - start == 2 else { return false }
+    let user = history[start]
+    let assistant = history[start + 1]
+    return user.role == "user" && user.text == SecretRedactor.redact(seen.user)
+      && assistant.role != "user" && assistant.text.hasPrefix(SecretRedactor.redact(seen.answer))
   }
 
   /// Esquece a thread de uma conversa (turno que não começou); só se ainda for a mesma.

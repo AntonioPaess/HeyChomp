@@ -25,6 +25,12 @@ private func completedTurn(_ thread: AgentJSON) -> String {
     .object(["threadId": thread, "turn": .object(["id": .string("u1"), "status": .string("completed")])]))
 }
 
+private func answerDelta(_ thread: AgentJSON) -> String {
+  notify(
+    "item/agentMessage/delta",
+    .object(["threadId": thread, "turnId": .string("u1"), "itemId": .string("m1"), "delta": .string("resposta")]))
+}
+
 /// Cada `thread/start` devolve um id novo (t1, t2…); cada `turn/start` conclui sozinho.
 private func threadScript() -> ScriptedCodexProcess.Script {
   let counter = ConversationCounter()
@@ -37,7 +43,8 @@ private func threadScript() -> ScriptedCodexProcess.Script {
     case "thread/start":
       return [reply(packet, .object(["thread": .object(["id": .string("t\(counter.next())")])]))]
     case "turn/start":
-      return [reply(packet, .object(["turn": .object(["id": .string("u1"), "status": .string("inProgress")])])), completedTurn(packet["params"]["threadId"])]
+      return [reply(packet, .object(["turn": .object(["id": .string("u1"), "status": .string("inProgress")])])), answerDelta(packet["params"]["threadId"]),
+        completedTurn(packet["params"]["threadId"])]
     default: return []
     }
   }
@@ -140,7 +147,9 @@ extension LogicTests {
       let process = ScriptedCodexProcess(script: threadScript())
       let driver = CodexDriver(executable: "/usr/local/bin/codex", process: process)
       await drain(driver, codexInput(text: "primeiro"))
-      await drain(driver, codexInput(text: "segundo", history: [entry("1", "user", "primeiro")]))
+      await drain(
+        driver,
+        codexInput(text: "segundo", history: [entry("1", "user", "primeiro"), entry("2", "assistant", "resposta")]))
       #expect(sent(process, "thread/start").count == 1)
       let turns = sent(process, "turn/start")
       #expect(turns.count == 2)
@@ -176,6 +185,57 @@ extension LogicTests {
       #expect(second.hasSuffix("segundo"))
     }
 
+    @Test("G33.12c turno respondido por outro provedor no meio abre thread nova com a conversa")
+    func codexNewThreadAfterOtherProvider() async throws {
+      let process = ScriptedCodexProcess(script: threadScript())
+      let driver = CodexDriver(executable: "/usr/local/bin/codex", process: process)
+      await drain(driver, codexInput(text: "um"))
+      // O segundo turno foi respondido pelo Claude Code; o Codex nunca o viu.
+      let history = [
+        entry("1", "user", "um"), entry("2", "assistant", "resposta"),
+        entry("3", "user", "dois"), entry("4", "assistant", "resposta do outro"),
+      ]
+      await drain(driver, codexInput(text: "três", history: history))
+      #expect(sent(process, "thread/start").count == 2)
+      let turns = sent(process, "turn/start")
+      #expect(turns[1]["params"]["threadId"] != turns[0]["params"]["threadId"])
+      let text = try #require(turns[1]["params"]["input"].array.first?["text"].string)
+      #expect(text.contains("Conversa até agora:"))
+      #expect(text.contains("Assistente: resposta do outro"))
+    }
+
+    @Test("G33.12d sequência normal Codex para Codex segue reaproveitando a thread")
+    func codexKeepsReusingInSequence() async {
+      let process = ScriptedCodexProcess(script: threadScript())
+      let driver = CodexDriver(executable: "/usr/local/bin/codex", process: process)
+      var history: [TranscriptEntry] = []
+      for (index, text) in ["um", "dois", "três"].enumerated() {
+        await drain(driver, codexInput(text: text, history: history))
+        history += [entry("u\(index)", "user", text), entry("a\(index)", "assistant", "resposta")]
+      }
+      #expect(sent(process, "thread/start").count == 1)
+    }
+
+    @Test("G33.12e histórico divergente (entrada removida ou trocada) abre thread nova")
+    func codexNewThreadOnDivergedHistory() async {
+      let process = ScriptedCodexProcess(script: threadScript())
+      let driver = CodexDriver(executable: "/usr/local/bin/codex", process: process)
+      await drain(driver, codexInput(text: "um"))
+      let first = [entry("u0", "user", "um"), entry("a0", "assistant", "resposta")]
+      await drain(driver, codexInput(text: "dois", history: first))
+      #expect(sent(process, "thread/start").count == 1)
+      // Removida: a resposta a0 sumiu da tela (turno refeito), então a thread viu algo que o chat não tem.
+      let removed = [entry("u0", "user", "um"), entry("u1", "user", "dois"), entry("a1", "assistant", "resposta")]
+      await drain(driver, codexInput(text: "três", history: removed))
+      #expect(sent(process, "thread/start").count == 2)
+      // Trocada: o pedido do histórico não é o que a thread recebeu.
+      let replaced = [entry("u0", "user", "um"), entry("a0", "assistant", "resposta"),
+                      entry("u1", "user", "outro texto"), entry("a1", "assistant", "resposta")]
+      await drain(driver, codexInput(text: "dois", history: first))
+      await drain(driver, codexInput(text: "quatro", history: replaced))
+      #expect(sent(process, "thread/start").count == 4)
+    }
+
     @Test("G33.12b Codex guarda no máximo 32 conversas e descarta a mais antiga")
     func codexKeepsThirtyTwo() async {
       let process = ScriptedCodexProcess(script: threadScript())
@@ -183,9 +243,10 @@ extension LogicTests {
       for index in 0..<33 { await drain(driver, codexInput(conversation: "c\(index)")) }
       #expect(await driver.knownConversations == 32)
       // A primeira foi descartada: abre thread nova; a última segue reaproveitada.
-      await drain(driver, codexInput(conversation: "c32"))
+      let history = [entry("1", "user", "oi"), entry("2", "assistant", "resposta")]
+      await drain(driver, codexInput(history: history, conversation: "c32"))
       #expect(sent(process, "thread/start").count == 33)
-      await drain(driver, codexInput(conversation: "c0"))
+      await drain(driver, codexInput(history: history, conversation: "c0"))
       #expect(sent(process, "thread/start").count == 34)
     }
 
