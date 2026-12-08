@@ -37,15 +37,7 @@ struct MacToolCatalog: ToolProvider {
   }
 
   static func asksToLookAtScreen(_ text: String) -> Bool {
-    if ScreenSemanticInspector.isScreenInspectionIntent(text) { return true }
-    // "olha minha tela", "look at my screen": verbo de olhar mais a palavra tela.
-    let request = SearchVoiceParser.requestText(text)
-    guard !SearchVoiceParser.hasNegatedIntent(request) else { return false }
-    let normalized = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
-    let looks = normalized.range(
-      of: #"\b(?:olha|olhe|olhar|ve|ver|veja|confira|confere|look|see|check)\b"#, options: .regularExpression) != nil
-    let screen = normalized.range(of: #"\b(?:tela|screen)\b"#, options: .regularExpression) != nil
-    return looks && screen
+    ScreenSemanticInspector.isScreenInspectionIntent(text)
   }
 
   func specs(for agent: AgentRef) async -> [EngineToolSpec] { Self.all }

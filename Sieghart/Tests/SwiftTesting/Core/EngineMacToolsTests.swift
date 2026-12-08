@@ -173,6 +173,15 @@ extension LogicTests {
       #expect(hook(screen, "leia minha tela"))
       #expect(!hook(screen, "me conta uma piada"))
       #expect(!hook(weather, "olha minha tela"))
+      for text in [
+        "olha, não precisa ver minha tela", "check if screen recording is on",
+        "veja se a tela de login está certa",
+      ] {
+        #expect(!hook(screen, text), "\(text)")
+      }
+      #expect(ScreenSemanticInspector.isScreenInspectionIntent("olha minha tela"))
+      #expect(ScreenSemanticInspector.isScreenInspectionIntent("olhe a minha tela"))
+      #expect(ScreenSemanticInspector.isScreenInspectionIntent("look at my screen"))
     }
   }
 }
