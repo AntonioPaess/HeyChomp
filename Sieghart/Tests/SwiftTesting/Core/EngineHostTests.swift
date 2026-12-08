@@ -93,11 +93,43 @@ private func sse(_ text: String) -> [String] {
   }
 }
 
+@MainActor private final class ScriptedChat: LocalChatGenerating {
+  var readiness: LocalChatReadiness { .available }
+  func generate(
+    history: [LocalChatMessage], persona: LocalChatPersona,
+    onSnapshot: @escaping @MainActor (String) -> Void
+  ) async throws -> String { "" }
+}
+
 private struct HangingUsage: UsageSource {
   func windows(for model: ModelRef) async throws -> [UsageWindow]? {
     try await Task.sleep(for: .seconds(60))
     return nil
   }
+}
+
+/// Gerador lento: espera `delay` e responde (simula esperas de reset ou CLI demorada).
+@MainActor private final class SlowChatGenerator: LocalChatGenerating {
+  var readiness: LocalChatReadiness { .available }
+  let delay: Duration
+  init(delay: Duration) { self.delay = delay }
+  func generate(
+    history: [LocalChatMessage], persona: LocalChatPersona,
+    onSnapshot: @escaping @MainActor (String) -> Void
+  ) async throws -> String {
+    onSnapshot("aguardando reset do Codex")
+    try await Task.sleep(for: delay)
+    return "Pronto"
+  }
+}
+
+@MainActor private func slowReply(timeout: Duration?, delay: Duration) async -> (CodingAgentState, String?) {
+  let model = LocalChatViewModel(generator: SlowChatGenerator(delay: delay), responseTimeout: timeout)
+  let id = await model.create(.sig)!
+  model.drafts[id] = "oi"
+  model.send(to: id)
+  while model.generatingID != nil { try? await Task.sleep(for: .milliseconds(20)) }
+  return (model.states[id] ?? .ready, model.conversations.first?.messages.last?.text)
 }
 
 extension LogicTests {
@@ -245,6 +277,34 @@ extension LogicTests {
       let result = await reading.value
       #expect(result == nil)
       #expect(ContinuousClock.now - started < .seconds(10))
+    }
+
+    @Test("G32.36 prazo de 45 s só vale fora do motor")
+    func deadlinePolicy() {
+      #expect(LocalChatViewModel.responseTimeout(for: ScriptedChat()) == .seconds(45))
+      #expect(LocalChatViewModel.responseTimeout(for: EngineChatGenerator(host: ScriptedHost([]))) == nil)
+    }
+
+    @Test("G32.37 sem prazo, espera longa do motor não é abortada; com prazo, é")
+    func longWaitNotAborted() async {
+      let withDeadline = await slowReply(timeout: .milliseconds(80), delay: .milliseconds(400))
+      #expect(withDeadline.0 == .failed)
+      let withoutDeadline = await slowReply(timeout: nil, delay: .milliseconds(400))
+      #expect(withoutDeadline.0 == .completed)
+      #expect(withoutDeadline.1 == "Pronto")
+    }
+
+    @Test("G32.38 sem prazo, o usuário ainda cancela")
+    func userCanStop() async {
+      let model = LocalChatViewModel(generator: SlowChatGenerator(delay: .seconds(30)), responseTimeout: nil)
+      let id = await model.create(.sig)!
+      model.drafts[id] = "oi"
+      model.send(to: id)
+      try? await Task.sleep(for: .milliseconds(100))
+      #expect(model.generatingID == id)
+      model.stop()
+      #expect(model.generatingID == nil)
+      #expect(model.states[id] == .interrupted)
     }
   }
 }
