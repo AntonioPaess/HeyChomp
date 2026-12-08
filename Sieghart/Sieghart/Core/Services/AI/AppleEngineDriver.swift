@@ -9,14 +9,62 @@ enum AppleEngineError: Error, Equatable {
 
 /// Gera texto no modelo da Apple. Cada item do stream é o texto completo até agora.
 protocol AppleTextGenerating: Sendable {
-  func stream(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error>
+  func stream(instructions: String, prompt: String, tools: ToolSession?)
+    -> AsyncThrowingStream<String, Error>
+}
+
+/// Ponte entre o `ToolSession` do motor e a ferramenta única registrada no modelo da Apple.
+enum AppleToolBridge {
+  /// Uma linha `- nome: descrição (parâmetros: chaves)` por ferramenta.
+  static func describe(_ specs: [EngineToolSpec]) -> String {
+    specs.map { spec in
+      var keys: [String] = []
+      if case .object(let root) = spec.parameters, case .object(let properties)? = root["properties"] {
+        keys = properties.keys.sorted()
+      }
+      return "- \(spec.name): \(spec.description) (parâmetros: \(keys.joined(separator: ", ")))"
+    }.joined(separator: "\n")
+  }
+
+  static func forward(_ session: ToolSession, tool: String, input: String) async -> String {
+    await session.call(tool, argumentsJSON: input.isEmpty ? "{}" : input)
+  }
+}
+
+/// Ferramenta do FoundationModels que repassa as chamadas ao `ToolSession`, que já tem o
+/// limite de chamadas, a permissão e a redação de segredos.
+@available(macOS 27.0, *)
+private struct HeyChompModelTool: Tool {
+  let name = "heychomp_tools"
+  let description: String
+  let session: ToolSession
+
+  init(session: ToolSession) {
+    self.session = session
+    self.description =
+      "Ferramentas reais do HeyChomp.\n" + AppleToolBridge.describe(session.specs)
+  }
+
+  @Generable struct Arguments {
+    @Guide(description: "Nome exato da ferramenta") var tool: String
+    @Guide(description: "Argumentos em JSON, por exemplo {\"query\":\"Recife\"}") var input: String
+  }
+
+  func call(arguments: Arguments) async throws -> String {
+    try Task.checkCancellation()
+    let result = await AppleToolBridge.forward(session, tool: arguments.tool, input: arguments.input)
+    try Task.checkCancellation()
+    return result
+  }
 }
 
 /// Modelo no dispositivo (`SystemLanguageModel.default`). Private Cloud Compute fica desligado.
 struct SystemAppleTextGenerator: AppleTextGenerating {
   init() {}
 
-  func stream(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error> {
+  func stream(instructions: String, prompt: String, tools: ToolSession?)
+    -> AsyncThrowingStream<String, Error>
+  {
     AsyncThrowingStream { continuation in
       guard #available(macOS 27.0, *) else {
         continuation.finish(
@@ -32,7 +80,13 @@ struct SystemAppleTextGenerator: AppleTextGenerating {
           return
         }
         do {
-          let session = LanguageModelSession(model: model, instructions: instructions)
+          let session: LanguageModelSession
+          if let tools, !tools.specs.isEmpty {
+            session = LanguageModelSession(
+              model: model, tools: [HeyChompModelTool(session: tools)], instructions: instructions)
+          } else {
+            session = LanguageModelSession(model: model, instructions: instructions)
+          }
           for try await snapshot in session.streamResponse(to: prompt) {
             try Task.checkCancellation()
             continuation.yield(snapshot.content)
@@ -83,7 +137,8 @@ struct AppleEngineDriver: ProviderDriver {
     if let handoff = input.handoff, !handoff.isEmpty { system += "\n\n" + handoff }
     var full = ""
     do {
-      for try await snapshot in generator.stream(instructions: system, prompt: Self.prompt(input)) {
+      for try await snapshot in generator.stream(
+        instructions: system, prompt: Self.prompt(input), tools: input.tools) {
         if Task.isCancelled {
           return .failed(ProviderFailure(cause: .unknown, message: "Cancelado.", resetsAt: nil))
         }

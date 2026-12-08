@@ -23,7 +23,9 @@ private struct NoProcess: EngineProcess {
 
 private struct FakeAppleText: AppleTextGenerating {
   var snapshots: [String] = ["Oi"]
-  func stream(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error> {
+  func stream(instructions: String, prompt: String, tools: ToolSession?)
+    -> AsyncThrowingStream<String, Error>
+  {
     let snapshots = snapshots
     return AsyncThrowingStream { continuation in
       for item in snapshots { continuation.yield(item) }
