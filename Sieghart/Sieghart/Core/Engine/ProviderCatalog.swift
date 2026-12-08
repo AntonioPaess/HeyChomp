@@ -172,7 +172,11 @@ struct ProviderCatalog: Sendable {
 
 /// Ambiente real. Só sonda 127.0.0.1, com prazo de 0,5 s; nunca contata a rede externa.
 struct SystemEngineEnvironment: EngineEnvironment {
-  init() {}
+  private let hasKey: @Sendable (ProviderID) -> Bool
+
+  init(hasKey: @Sendable @escaping (ProviderID) -> Bool = { _ in false }) {
+    self.hasKey = hasKey
+  }
 
   var homeDirectory: String { NSHomeDirectory() }
 
@@ -221,8 +225,7 @@ struct SystemEngineEnvironment: EngineEnvironment {
   }
 
   func hasStoredAPIKey(_ provider: ProviderID) -> Bool {
-    // A leitura do Keychain entra com o cofre de chaves; até lá, nenhuma chave guardada.
-    false
+    hasKey(provider)
   }
 
   var macOSSupportsFoundationModels: Bool {
