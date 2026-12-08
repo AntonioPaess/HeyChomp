@@ -113,8 +113,12 @@ actor CodexDriver: ProviderDriver {
   {
     let threadID: String
     let (packets, sink) = AsyncStream<AgentJSON>.makeStream(bufferingPolicy: .unbounded)
+    // Processo (geração) que este turno usa; `nil` enquanto conecta, quando a própria
+    // conexão já se desfaz ao ser cancelada.
+    var turnGeneration: Int?
     do {
       try await ensureConnected()
+      turnGeneration = generation
       let cwd = input.workingDirectory ?? FileManager.default.temporaryDirectory.path
       let thread = try await request(
         "thread/start",
@@ -127,11 +131,15 @@ actor CodexDriver: ProviderDriver {
       }
       threadID = id
     } catch let error as Failure {
-      return await cancelledOr(.failed(error.failure))
+      return await cancelledOr(.failed(error.failure), generation: turnGeneration, threadID: nil)
     } catch {
-      return await cancelledOr(.failed(Self.failure("Falha de rede com o Codex.")))
+      return await cancelledOr(
+        .failed(Self.failure("Falha de rede com o Codex.")), generation: turnGeneration,
+        threadID: nil)
     }
-    if Task.isCancelled { return await cancelledOr(nil) }
+    if Task.isCancelled {
+      return await cancelledOr(nil, generation: turnGeneration, threadID: nil)
+    }
 
     // Registra antes do turn/start: as notificações do turno podem vir logo atrás da resposta.
     sinks[threadID] = sink
@@ -147,9 +155,11 @@ actor CodexDriver: ProviderDriver {
         ]))
       turnID = turn["turn"]["id"].string
     } catch let error as Failure {
-      return await cancelledOr(.failed(error.failure))
+      return await cancelledOr(.failed(error.failure), generation: turnGeneration, threadID: threadID)
     } catch {
-      return await cancelledOr(.failed(Self.failure("Falha de rede com o Codex.")))
+      return await cancelledOr(
+        .failed(Self.failure("Falha de rede com o Codex.")), generation: turnGeneration,
+        threadID: threadID)
     }
 
     var text = TurnText()
@@ -295,13 +305,30 @@ actor CodexDriver: ProviderDriver {
     approvals = approvals.filter { $0.value.threadID != threadID }
   }
 
-  /// Cancelado antes de existir um turno no servidor (handshake, thread/start, turn/start):
-  /// derruba o processo, que pode estar travado, para o próximo turno subir outro.
-  private func cancelledOr(_ event: DriverEvent?) async -> DriverEvent? {
+  /// Cancelado antes de existir um turno no servidor (handshake, thread/start, turn/start).
+  private func cancelledOr(_ event: DriverEvent?, generation: Int?, threadID: String?) async
+    -> DriverEvent?
+  {
     guard Task.isCancelled else { return event }
-    await abandon()
+    await releaseCancelled(generation: generation, threadID: threadID)
     return nil
   }
+
+  /// Libera o que um turno cancelado segurava. Só derruba o processo (que pode estar
+  /// travado) se ainda for o mesmo que o turno usava e ninguém mais o estiver usando;
+  /// com outro turno ativo, um processo travado cai pelo prazo de 30 s de cada resposta.
+  /// Interno para os testes.
+  func releaseCancelled(generation turnGeneration: Int?, threadID: String?) async {
+    // O pedido do próprio turno já saiu de `pending` pelo cancelamento.
+    if let threadID { closeThread(threadID) }
+    guard let turnGeneration, turnGeneration == generation, handle != nil,
+      sinks.isEmpty, pending.isEmpty
+    else { return }
+    await abandon()
+  }
+
+  /// Geração do processo atual (muda a cada início ou queda). Para os testes.
+  var processGeneration: Int { generation }
 
   /// Esquece o processo atual e o encerra.
   private func abandon() async {

@@ -35,6 +35,12 @@ final class ScriptedCodexProcess: EngineProcess, @unchecked Sendable {
       }
     }
 
+    /// Emite uma linha no stdout fora do roteiro.
+    func emit(_ line: String) { continuation.yield(line) }
+
+    /// Fecha o stdout, como um processo que caiu.
+    func close() { continuation.finish() }
+
     func terminate() async {
       lock.withLock { _terminated = true }
       continuation.finish()
@@ -353,6 +359,70 @@ extension LogicTests {
 
       #expect(await collect(driver, input()) == [.text("Ol"), .finished("Ol")])
       #expect(process.started.count == 2)
+    }
+
+    @Test("G32.16e turno cancelado no turn/start não derruba o processo de outro turno ativo")
+    func cancelDoesNotKillSharedProcess() async throws {
+      let threads = Counter()
+      let process = ScriptedCodexProcess(script: { packet in
+        switch packet["method"].string {
+        case "initialize": return [reply(packet, .object(["userAgent": .string("codex")]))]
+        case "account/read":
+          return [reply(packet, .object(["account": .object(["type": .string("chatgpt")])]))]
+        case "thread/start":
+          let id = threads.next() == 1 ? "t1" : "t2"
+          return [reply(packet, .object(["thread": .object(["id": .string(id)])]))]
+        case "turn/start":
+          // t1 (turno B) começa a transmitir; t2 (turno A) nunca recebe resposta.
+          guard packet["params"]["threadId"] == .string("t1") else { return [] }
+          return [
+            reply(packet, .object(["turn": .object(["id": .string("u1")])])), delta("Ol"),
+          ]
+        default: return []
+        }
+      })
+      let driver = CodexDriver(executable: codexPath, process: process)
+      let turnB = Task { await collect(driver, input()) }
+      let sentTurn: (String) -> Bool = { thread in
+        process.handles.first?.written.contains {
+          $0.contains("\"turn/start\"") && $0.contains("\"\(thread)\"")
+        } == true
+      }
+      #expect(await eventually { sentTurn("t1") })
+      let turnA = Task { await collect(driver, input()) }
+      #expect(await eventually { sentTurn("t2") })
+      turnA.cancel()
+      #expect(await turnA.value == [])
+
+      let handle = try #require(process.handles.first)
+      handle.emit(completed)
+      #expect(await turnB.value == [.text("Ol"), .finished("Ol")])
+      #expect(!handle.terminated)
+      #expect(process.started.count == 1)
+    }
+
+    @Test("G32.16f turno cancelado com geração velha não derruba o processo novo")
+    func staleGenerationKeepsNewProcess() async throws {
+      let process = ScriptedCodexProcess(
+        script: codexScript(afterTurn: [delta("Ol"), completed]))
+      let driver = CodexDriver(executable: codexPath, process: process)
+      #expect(await collect(driver, input()) == [.text("Ol"), .finished("Ol")])
+      let old = await driver.processGeneration
+      try #require(process.handles.first).close()
+      for _ in 0..<5000 where await driver.processGeneration == old { await Task.yield() }
+      #expect(await driver.processGeneration != old)
+
+      #expect(await collect(driver, input()) == [.text("Ol"), .finished("Ol")])
+      let fresh = try #require(process.handles.last)
+      #expect(process.started.count == 2)
+      await driver.releaseCancelled(generation: old, threadID: nil)
+      #expect(!fresh.terminated)
+      #expect(await collect(driver, input()) == [.text("Ol"), .finished("Ol")])
+      #expect(process.started.count == 2)
+
+      // Controle: com a geração atual e o driver ocioso, o processo é derrubado.
+      await driver.releaseCancelled(generation: await driver.processGeneration, threadID: nil)
+      #expect(fresh.terminated)
     }
 
     @Test("G32.16d handshake sem resposta no prazo vira timeout e derruba o processo")
