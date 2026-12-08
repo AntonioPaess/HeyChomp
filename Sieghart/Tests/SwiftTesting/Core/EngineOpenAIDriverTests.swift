@@ -69,7 +69,7 @@ private func chunk(_ text: String) -> String {
 private let base = URL(string: "https://api.openai.com/v1")!
 
 /// HTTP simulado com uma resposta por pedido; o último roteiro se repete.
-final class ScriptedEngineHTTP: EngineHTTP, @unchecked Sendable {
+private final class ScriptedEngineHTTP: EngineHTTP, @unchecked Sendable {
   private let scripts: [[String]]
   private let lock = NSLock()
   private var _requests: [URLRequest] = []
@@ -373,6 +373,19 @@ extension LogicTests {
       let messages = body(http.requests[1])["messages"] as? [[String: Any]] ?? []
       let tool = messages.first { $0["role"] as? String == "tool" }
       #expect((tool?["content"] as? String)?.hasPrefix("Argumentos inválidos") == true)
+    }
+
+    @Test("G33.22 texto de rodadas diferentes sai separado por linha em branco")
+    func roundsAreSeparated() async {
+      let first = [chunk("Vou verificar.")] + toolCallStream
+      let http = ScriptedEngineHTTP([first, [chunk("Faz sol"), "data: [DONE]"]])
+      let driver = OpenAICompatibleDriver(provider: .openAI, baseURL: base, http: http, secrets: FakeSecrets())
+      let events = await collect(driver, toolTurn(toolSession(RecordingExecutor())))
+      #expect(events.last == .finished("Vou verificar.\n\nFaz sol"))
+      let streamed = events.compactMap { event -> String? in
+        if case .text(let text) = event { return text } else { return nil }
+      }.joined()
+      #expect(streamed == "Vou verificar.\n\nFaz sol")
     }
   }
 }

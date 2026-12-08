@@ -73,8 +73,14 @@ struct OpenAICompatibleDriver: ProviderDriver {
     while true {
       let session = round < Self.maxToolRounds ? input.tools : nil
       let request = makeRequest(input, messages: messages, tools: session?.specs, key: key)
+      if Task.isCancelled { return .failed(Self.failure("Cancelado.", status: nil)) }
       var roundText = ""
       let end = await streamRound(request, key: key, emit: emit) { text in
+        // O separador só entra quando a rodada nova produz texto de fato.
+        if roundText.isEmpty && !full.isEmpty {
+          full += "\n\n"
+          emit(.text("\n\n"))
+        }
         roundText += text
         full += text
       }
