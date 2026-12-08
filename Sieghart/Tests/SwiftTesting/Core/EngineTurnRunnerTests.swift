@@ -142,14 +142,33 @@ extension LogicTests {
 
     private func makeRunner(
       _ drivers: [any ProviderDriver], judge: (any FinishJudge)? = nil, ledger: RestLedger = RestLedger(),
-      clock: ManualClock? = nil, gate: ActionGate? = nil, idle: IdleSwitch = IdleSwitch()
+      clock: ManualClock? = nil, gate: ActionGate? = nil, idle: IdleSwitch = IdleSwitch(),
+      usage: GatedUsage? = nil
     ) -> TurnRunner {
       let clock = clock ?? ManualClock(Self.t0)
       return TurnRunner(
         drivers: Dictionary(uniqueKeysWithValues: drivers.map { ($0.provider, $0) }),
         gate: gate ?? self.gate(), judge: judge, clock: { clock.now },
         sleep: { await Self.idleAwareSleep($0, clock: clock, idle: idle) }, ledger: ledger,
-        idleTimeout: Self.idleTimeout)
+        idleTimeout: Self.idleTimeout, usage: usage, timeZone: TimeZone(identifier: "UTC")!)
+    }
+
+    /// Fonte de uso com leituras fixas por provedor; conta as leituras.
+    final class FixedUsage: UsageSource, @unchecked Sendable {
+      private let lock = NSLock()
+      private let readings: [ProviderID: [UsageWindow]]
+      private let error: (any Error)?
+      private var _reads = 0
+      init(_ readings: [ProviderID: [UsageWindow]], error: (any Error)? = nil) {
+        self.readings = readings
+        self.error = error
+      }
+      var reads: Int { lock.withLock { _reads } }
+      func windows(for model: ModelRef) async throws -> [UsageWindow]? {
+        lock.withLock { _reads += 1 }
+        if let error { throw error }
+        return readings[model.provider]
+      }
     }
 
     private func request(_ text: String = "envie o relatório") -> RouteRequest {
@@ -490,6 +509,54 @@ extension LogicTests {
       #expect(input?.handoff?.contains("envie o relatório") == true)
       #expect(input?.agent == AgentRef(role: .bot, id: "bot1", project: nil))
       #expect(codexDriver.terminations == 1)
+    }
+
+    @Test("G32.21 troca preventiva começa no reserva")
+    func preventiveSwitch() async {
+      let codexDriver = ScriptedDriver(.codex, [[.finished("não devia")]])
+      let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("reserva")]])
+      let source = FixedUsage([.codex: [UsageWindow(usedPercent: 90, windowMinutes: 300, resetsAt: nil)]])
+      let usage = GatedUsage(source: source, clock: { Self.t0 })
+      let runner = makeRunner([codexDriver, claudeDriver], usage: usage)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: []))
+      #expect(events == [.started(claude), .finished("reserva", .done)])
+      #expect(codexDriver.inputs.isEmpty)
+    }
+
+    @Test("G32.22 todos sem folga usa o registro de descanso")
+    func allExhaustedUsesLedger() async {
+      let codexDriver = ScriptedDriver(.codex, [[.finished("principal")]])
+      let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("não devia")]])
+      let full = [UsageWindow(usedPercent: 99, windowMinutes: 300, resetsAt: nil)]
+      let source = FixedUsage([.codex: full, .claudeCode: full])
+      let usage = GatedUsage(source: source, clock: { Self.t0 })
+      let runner = makeRunner([codexDriver, claudeDriver], usage: usage)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: []))
+      #expect(events == [.started(codex), .finished("principal", .done)])
+      #expect(!events.contains { if case .failed = $0 { return true } else { return false } })
+    }
+
+    @Test("G32.25 texto de espera nomeia modelo e hora")
+    func waitingNamesModelAndTime() async {
+      var ledger = RestLedger()
+      // t0 é 08:00 UTC; o reset fica às 14:00 UTC.
+      ledger.record(
+        ProviderFailure(cause: .usageLimit, message: "limit", resetsAt: Self.t0.addingTimeInterval(6 * 3600)),
+        for: codex, now: Self.t0)
+      let codexDriver = ScriptedDriver(.codex, [[.finished("voltei")]])
+      let runner = makeRunner([codexDriver], ledger: ledger)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
+      guard case .waiting(let reason, _) = events.first else {
+        Issue.record("esperava .waiting, veio \(events)")
+        return
+      }
+      #expect(reason.contains("Codex"))
+      #expect(reason.contains("14:00"))
+      #expect(reason.hasPrefix("aguardando reset do "))
+      #expect(events.last == .finished("voltei", .done))
     }
   }
 }

@@ -542,6 +542,11 @@
 		C9F71B581EA54B30E4A7B941 /* ChildEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD651833321A79DFFFDA3324 /* ChildEnvironment.swift */; };
 		CCAA6D7A3752835FD40159B4 /* ClaudeCodeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C76A5D779EDCADE229DDD535 /* ClaudeCodeDriver.swift */; };
 		C738B92286C74609C0D624F1 /* EngineClaudeDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F60BC7283601B11A7C4F90 /* EngineClaudeDriverTests.swift */; };
+		C5542CDD7A7FE9B206855028 /* EngineUsageSourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE8FA1F1E1E32F2EAEC41156 /* EngineUsageSourceTests.swift */; };
+		C7C57FA97D8F7899558C9A12 /* UsageSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B0AD53C37433B7BB422DFB /* UsageSource.swift */; };
+		CE5684A58F6ADD9F5C143E66 /* CodexEngineUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6E2B74BFB092F123B739D3D /* CodexEngineUsage.swift */; };
+		C9A65B7FFB99DDCAA066902C /* UsageSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B0AD53C37433B7BB422DFB /* UsageSource.swift */; };
+		C332A9DDB885A9BA4C8A6F92 /* CodexEngineUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6E2B74BFB092F123B739D3D /* CodexEngineUsage.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -873,6 +878,9 @@
 		CD651833321A79DFFFDA3324 /* ChildEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildEnvironment.swift; sourceTree = "<group>"; };
 		C76A5D779EDCADE229DDD535 /* ClaudeCodeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeDriver.swift; sourceTree = "<group>"; };
 		C8F60BC7283601B11A7C4F90 /* EngineClaudeDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineClaudeDriverTests.swift; sourceTree = "<group>"; };
+		CE8FA1F1E1E32F2EAEC41156 /* EngineUsageSourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineUsageSourceTests.swift; sourceTree = "<group>"; };
+		C6E2B74BFB092F123B739D3D /* CodexEngineUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexEngineUsage.swift; sourceTree = "<group>"; };
+		C0B0AD53C37433B7BB422DFB /* UsageSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageSource.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -989,6 +997,7 @@
 				B4BBC337E246F1E2E2028F44 /* ClaudeCodingAgent.swift */,
 				B50589F6DA3577FC1A6F895D /* CodexCodingAgent.swift */,
 				BAA3EB7FB5F626E14B50E540 /* CodexDesktopStore.swift */,
+				C6E2B74BFB092F123B739D3D /* CodexEngineUsage.swift */,
 				B7A9FF64B1FF7500140D11CD /* CodexRoomObservation.swift */,
 				B3F40095FE37F54887454E4B /* CodexUsage.swift */,
 				C3DED9C355F76224912CDCF5 /* CompanionArtifactLibrary.swift */,
@@ -1828,6 +1837,7 @@
 				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
 				C3CFCA1D63C78BB3FEB32180 /* EngineSecretsTests.swift */,
 				C5AF01C720C974C1DE50ED4B /* EngineTurnRunnerTests.swift */,
+				CE8FA1F1E1E32F2EAEC41156 /* EngineUsageSourceTests.swift */,
 				CCE2397808A5FACC0643F827 /* EngineUsageTests.swift */,
 				C0AFF1937B327B57C51A0E00 /* ExchangeQuoteTests.swift */,
 				C5900A79D34BC416D118C6FF /* ExpandedHistoryTests.swift */,
@@ -2035,6 +2045,7 @@
 				C607A3B7675FF283DA3AF982 /* RestLedger.swift */,
 				CDCC1E878132305E887AE345 /* TurnRunner.swift */,
 				C686B9504F090CB73F886EB8 /* UsageHeadroom.swift */,
+				C0B0AD53C37433B7BB422DFB /* UsageSource.swift */,
 			);
 		};
 /* End PBXGroup section */
@@ -2149,6 +2160,7 @@
 				CEDE346FAF621E5B7E6577A7 /* RestLedger.swift in Sources */,
 				C6C2E98CB053FE452536396C /* TurnRunner.swift in Sources */,
 				C4F26D49894A12C7A24A139C /* UsageHeadroom.swift in Sources */,
+				C7C57FA97D8F7899558C9A12 /* UsageSource.swift in Sources */,
 				B7431AF15CA274FFD1C58A31 /* KeyboardShortcuts.swift in Sources */,
 				BE0376B7D51B17FE2CD932E5 /* NotchGeometry.swift in Sources */,
 				BD3F41B261687BF95D9F61C3 /* TimerModels.swift in Sources */,
@@ -2168,6 +2180,7 @@
 				B85B94A8E2E3E01FE8A17D72 /* ClaudeCodingAgent.swift in Sources */,
 				BF6052639DCB0A051502D205 /* CodexCodingAgent.swift in Sources */,
 				BFE1B98BC70FB91B0A0721C3 /* CodexDesktopStore.swift in Sources */,
+				CE5684A58F6ADD9F5C143E66 /* CodexEngineUsage.swift in Sources */,
 				B5823B5305898783918693D4 /* CodexRoomObservation.swift in Sources */,
 				B1D035246E83021144A86923 /* CodexUsage.swift in Sources */,
 				CCFC8ADAD96981D3B35F2559 /* CompanionArtifactLibrary.swift in Sources */,
@@ -2368,6 +2381,7 @@
 				C2335BE901D2F8CE07099698 /* RestLedger.swift in Sources */,
 				C42809E5F1DE2BD12B0DA282 /* TurnRunner.swift in Sources */,
 				CE41A0277AF81BCD163FBCF7 /* UsageHeadroom.swift in Sources */,
+				C9A65B7FFB99DDCAA066902C /* UsageSource.swift in Sources */,
 				CE703DFB4380A39DC32B1E90 /* KeyboardShortcuts.swift in Sources */,
 				C674D77E44E7A4B87D7803BF /* NotchGeometry.swift in Sources */,
 				C45D2565BB747A0883092EA0 /* TimerModels.swift in Sources */,
@@ -2387,6 +2401,7 @@
 				C329418D65D51340B3E4FE12 /* ClaudeCodingAgent.swift in Sources */,
 				C74AE63EDF967A82E826ED9D /* CodexCodingAgent.swift in Sources */,
 				C7DF4A496499DD51665456F8 /* CodexDesktopStore.swift in Sources */,
+				C332A9DDB885A9BA4C8A6F92 /* CodexEngineUsage.swift in Sources */,
 				C1625E92DFF31F6DDFEA5C5E /* CodexRoomObservation.swift in Sources */,
 				C67BB3D021A00565057E7BB6 /* CodexUsage.swift in Sources */,
 				C49E2C28D0923C367EB33473 /* CompanionArtifactLibrary.swift in Sources */,
@@ -2620,6 +2635,7 @@
 				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
 				CFC1DF896D3F3991DD412BDB /* EngineSecretsTests.swift in Sources */,
 				CEEF17CDC7F717370FA38FB7 /* EngineTurnRunnerTests.swift in Sources */,
+				C5542CDD7A7FE9B206855028 /* EngineUsageSourceTests.swift in Sources */,
 				CAB644A4C2B772FD98C963CD /* EngineUsageTests.swift in Sources */,
 				C35C6B4F0EDD93FC3350E679 /* ExchangeQuoteTests.swift in Sources */,
 				CDA1F3AB8921F5B7394ED52F /* ExpandedHistoryTests.swift in Sources */,

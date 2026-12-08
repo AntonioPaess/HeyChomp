@@ -35,6 +35,10 @@ actor TurnRunner {
   private let contextWindow: @Sendable (ModelRef) -> Int
   /// Silêncio máximo do driver entre eventos antes de a tentativa virar `.timeout`.
   private let idleTimeout: Duration
+  /// Leitura de uso para a troca preventiva no início do turno.
+  private let usage: GatedUsage?
+  /// Fuso da hora mostrada no texto de espera.
+  private let timeZone: TimeZone
   private(set) var ledger: RestLedger
   private var permissionWaiters: [String: Waiter] = [:]
   private var nextWaiterToken: UInt64 = 0
@@ -61,7 +65,8 @@ actor TurnRunner {
     drivers: [ProviderID: any ProviderDriver], gate: ActionGate, judge: (any FinishJudge)?,
     clock: @Sendable @escaping () -> Date, sleep: @Sendable @escaping (Duration) async -> Void,
     contextWindow: @Sendable @escaping (ModelRef) -> Int = { _ in 32_768 },
-    ledger: RestLedger = RestLedger(), idleTimeout: Duration = TurnRunner.defaultIdleTimeout
+    ledger: RestLedger = RestLedger(), idleTimeout: Duration = TurnRunner.defaultIdleTimeout,
+    usage: GatedUsage? = nil, timeZone: TimeZone = .current
   ) {
     self.drivers = drivers
     self.gate = gate
@@ -71,6 +76,8 @@ actor TurnRunner {
     self.contextWindow = contextWindow
     self.ledger = ledger
     self.idleTimeout = idleTimeout
+    self.usage = usage
+    self.timeZone = timeZone
   }
 
   nonisolated func run(
@@ -128,7 +135,9 @@ actor TurnRunner {
     instructions: String, workingDirectory: String?, emit: @Sendable (EngineEvent) -> Void
   ) async -> EngineEvent {
     var current: ModelRef
-    switch await pickModel(plan, emit: emit) {
+    // Uso lido só na fronteira do turno; as trocas dentro do turno seguem o registro.
+    let snapshot = await usage?.snapshot(for: plan.order)
+    switch await pickModel(plan, usage: snapshot, emit: emit) {
     case .model(let model): current = model
     case .stop(let message): return .failed(message)
     }
@@ -374,11 +383,19 @@ actor TurnRunner {
   }
 
   /// Modelo pronto do plano; se todos descansam, avisa e espera o primeiro voltar.
-  private func pickModel(_ plan: FallbackPlan, emit: @Sendable (EngineEvent) -> Void) async -> Pick {
+  /// Com `usage`, pula os modelos sem folga; se nenhum tem folga, vale só o registro
+  /// (falta de folga nunca vira "faça login de novo").
+  private func pickModel(
+    _ plan: FallbackPlan, usage: [ModelRef: [UsageWindow]]? = nil,
+    emit: @Sendable (EngineEvent) -> Void
+  ) async -> Pick {
     var waits = 0
     while true {
       if Task.isCancelled { return .stop(Self.cancelledMessage) }
       let now = clock()
+      if let usage, let model = plan.modelForNewTurn(ledger: ledger, usage: usage, now: now) {
+        return .model(model)
+      }
       if let model = plan.modelForNewTurn(ledger: ledger, now: now) { return .model(model) }
       guard let until = ledger.earliestReturn(in: plan.order, now: now), until < .distantFuture else {
         return .stop(
@@ -388,12 +405,43 @@ actor TurnRunner {
         return .stop("Os modelos continuam em descanso. Tente de novo mais tarde.")
       }
       waits += 1
-      emit(.waiting(reason: "Todos os modelos deste pedido estão em descanso.", until: until))
+      let first = plan.order.first { ledger.restingUntil($0, now: now) == until } ?? plan.primary
+      emit(.waiting(reason: "aguardando reset do \(Self.name(first)) às \(clockTime(until))", until: until))
       await sleep(.seconds(max(0, until.timeIntervalSince(now))))
     }
   }
 
-  private static func name(_ model: ModelRef) -> String {
-    "\(model.provider.rawValue)/\(model.model)"
+  /// Nome para o usuário: provedor e modelo, por exemplo "Codex (gpt-5)".
+  static func name(_ model: ModelRef) -> String {
+    "\(providerName(model.provider)) (\(model.model))"
+  }
+
+  static func providerName(_ provider: ProviderID) -> String {
+    switch provider {
+    case .codex: "Codex"
+    case .claudeCode: "Claude Code"
+    case .gemini: "Gemini"
+    case .grok: "Grok"
+    case .cursor: "Cursor"
+    case .opencode: "OpenCode"
+    case .openAI: "OpenAI"
+    case .anthropic: "Anthropic"
+    case .google: "Google"
+    case .xai: "xAI"
+    case .openRouter: "OpenRouter"
+    case .ollama: "Ollama"
+    case .lmStudio: "LM Studio"
+    case .appleOnDevice: "Apple no aparelho"
+    case .applePCC: "Apple Private Cloud"
+    default: provider.rawValue
+    }
+  }
+
+  /// Hora local "HH:mm" no fuso do executor.
+  private func clockTime(_ date: Date) -> String {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    let parts = calendar.dateComponents([.hour, .minute], from: date)
+    return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
   }
 }
