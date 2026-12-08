@@ -561,6 +561,9 @@
 		C4A8CEE55F5A489EF2CF3436 /* EngineConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C54D9ED5DD93F6EBBBFB2509 /* EngineConversationTests.swift */; };
 		CBE997B02096BECACEA25912 /* ConversationWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1DE508FC812C6AF3B7298E2 /* ConversationWindow.swift */; };
 		C79B19BCC7B7872E5D78691C /* ConversationWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1DE508FC812C6AF3B7298E2 /* ConversationWindow.swift */; };
+		CB8F180DEF536DD661E47733 /* MacToolCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF274E40021D938A1951FDB7 /* MacToolCatalog.swift */; };
+		C335DB48736A3C28E68D19D1 /* MacToolCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF274E40021D938A1951FDB7 /* MacToolCatalog.swift */; };
+		C3D3EC149E8F21CA837E04C1 /* EngineMacToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C03AB50A42E3D563065E70 /* EngineMacToolsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -904,6 +907,8 @@
 		CA7767B818C2CD855048780F /* EngineToolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineToolTests.swift; sourceTree = "<group>"; };
 		C54D9ED5DD93F6EBBBFB2509 /* EngineConversationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineConversationTests.swift; sourceTree = "<group>"; };
 		C1DE508FC812C6AF3B7298E2 /* ConversationWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationWindow.swift; sourceTree = "<group>"; };
+		CF274E40021D938A1951FDB7 /* MacToolCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacToolCatalog.swift; sourceTree = "<group>"; };
+		C1C03AB50A42E3D563065E70 /* EngineMacToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineMacToolsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1034,6 +1039,7 @@
 				CB87DC69599A869F92599A5C /* EngineHost.swift */,
 				C006EA4DB04476ED86E5B4D9 /* KeychainEngineSecrets.swift */,
 				BECB6D4A8B3E7B57E6C41308 /* LocalChatStore.swift */,
+				CF274E40021D938A1951FDB7 /* MacToolCatalog.swift */,
 				BA38721137532D0AA17ED2FC /* ModelPricing.swift */,
 				C33ADA11F7D27EEEC0DFF408 /* PublicWebResearchService.swift */,
 				CCC68AC9C47C9D7AFCB95BC8 /* ResearchSynthesis.swift */,
@@ -1862,6 +1868,7 @@
 				C403911CB760F965F52BD866 /* EngineHandoffTests.swift */,
 				CEF8D4A7505A464317887FEF /* EngineHostTests.swift */,
 				CE627B408DB64BB060813307 /* EngineIOTests.swift */,
+				C1C03AB50A42E3D563065E70 /* EngineMacToolsTests.swift */,
 				C64FAFD8F264C6AF85E99C4A /* EngineOpenAIDriverTests.swift */,
 				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
 				C3CFCA1D63C78BB3FEB32180 /* EngineSecretsTests.swift */,
@@ -2228,6 +2235,7 @@
 				C1C39C36F3C2577150378F6D /* EngineHost.swift in Sources */,
 				CD448AE9FAE963EEAA2F2288 /* KeychainEngineSecrets.swift in Sources */,
 				B1148C0945F231503DAD00C3 /* LocalChatStore.swift in Sources */,
+				CB8F180DEF536DD661E47733 /* MacToolCatalog.swift in Sources */,
 				B3048632036E4912CBED9FAB /* ModelPricing.swift in Sources */,
 				CD7E233DDF4FC39496D4D4DD /* PublicWebResearchService.swift in Sources */,
 				CF382EE3F2B2AFC75BD07C07 /* ResearchSynthesis.swift in Sources */,
@@ -2454,6 +2462,7 @@
 				C28C7C32EC4D3A8983582035 /* EngineHost.swift in Sources */,
 				CFA5DA57AAAED1221DE8572D /* KeychainEngineSecrets.swift in Sources */,
 				CB800B50AEB43A80B887EF7A /* LocalChatStore.swift in Sources */,
+				C335DB48736A3C28E68D19D1 /* MacToolCatalog.swift in Sources */,
 				C008286D2B693F81C8C54A27 /* ModelPricing.swift in Sources */,
 				C4E7D989752541D04775D890 /* PublicWebResearchService.swift in Sources */,
 				C5B0568D5A7A4FE2D380ED08 /* ResearchSynthesis.swift in Sources */,
@@ -2676,6 +2685,7 @@
 				C10DFF4D9C85BD5996A4908D /* EngineHandoffTests.swift in Sources */,
 				CFB699396A5B51A61CC68C68 /* EngineHostTests.swift in Sources */,
 				CC12AF3A715D7C14E9BEEFC1 /* EngineIOTests.swift in Sources */,
+				C3D3EC149E8F21CA837E04C1 /* EngineMacToolsTests.swift in Sources */,
 				C6865632A188F6FA3807D06A /* EngineOpenAIDriverTests.swift in Sources */,
 				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
 				CFC1DF896D3F3991DD412BDB /* EngineSecretsTests.swift in Sources */,

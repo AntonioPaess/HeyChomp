@@ -89,6 +89,12 @@ protocol ToolExecutor: Sendable {
 protocol ToolProvider: Sendable {
   func specs(for agent: AgentRef) async -> [EngineToolSpec]
   var executor: any ToolExecutor { get }
+  /// Diz se o pedido do usuário pede esta ferramenta de forma explícita (vale como permissão no turno).
+  var userInitiated: @Sendable (EngineToolSpec, String) -> Bool { get }
+}
+
+extension ToolProvider {
+  var userInitiated: @Sendable (EngineToolSpec, String) -> Bool { { _, _ in false } }
 }
 
 /// Ferramentas de um turno: limite de chamadas, permissão, redação de segredos e registro
@@ -110,6 +116,8 @@ actor ToolSession {
   private let authorize: @Sendable (ActionRequest) async -> Bool
   private let record: @Sendable (CompletedStep) async -> Void
   private let userInitiated: @Sendable (EngineToolSpec, String) -> Bool
+  private let currentProvider: @Sendable () async -> ProviderID?
+  private let screenShared: @Sendable (ProviderID) async -> Void
   private var calls = 0
   private var executedKeys: Set<String> = []
 
@@ -118,7 +126,9 @@ actor ToolSession {
     history: [TranscriptEntry], executor: any ToolExecutor,
     authorize: @Sendable @escaping (ActionRequest) async -> Bool,
     record: @Sendable @escaping (CompletedStep) async -> Void,
-    userInitiated: @Sendable @escaping (EngineToolSpec, String) -> Bool = { _, _ in false }
+    userInitiated: @Sendable @escaping (EngineToolSpec, String) -> Bool = { _, _ in false },
+    currentProvider: @Sendable @escaping () async -> ProviderID? = { nil },
+    screenShared: @Sendable @escaping (ProviderID) async -> Void = { _ in }
   ) {
     self.turnID = turnID
     let internalNames = Set(Self.internalSpecs.map(\.name))
@@ -130,7 +140,12 @@ actor ToolSession {
     self.authorize = authorize
     self.record = record
     self.userInitiated = userInitiated
+    self.currentProvider = currentProvider
+    self.screenShared = screenShared
   }
+
+  /// Modelos que rodam no Mac: a tela lida por eles não sai da máquina.
+  private static let localProviders: Set<ProviderID> = [.appleOnDevice, .ollama, .lmStudio]
 
   private static let internalSpecs: [EngineToolSpec] = [
     EngineToolSpec(
@@ -181,6 +196,11 @@ actor ToolSession {
     let outcome = await run(name, arguments: arguments)
     let hadEffect = spec.effect != nil && outcome.confirmed != false
     if hadEffect, let key { executedKeys.insert(key) }
+    if spec.effect == .screenRead, outcome.confirmed != false, let provider = await currentProvider(),
+      !Self.localProviders.contains(provider)
+    {
+      await screenShared(provider)
+    }
     let summary = String(SecretRedactor.redact("\(name) \(JSONValue.object(arguments).canonical)").prefix(200))
     await record(
       CompletedStep(

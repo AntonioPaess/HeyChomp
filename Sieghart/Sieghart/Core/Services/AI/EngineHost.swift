@@ -1,9 +1,10 @@
+import Combine
 import Darwin
 import Foundation
 
 /// Dono do motor no app: detecta provedores, monta os drivers dos que estão prontos,
 /// roteia o pedido e guarda em disco o registro de descanso e as permissões.
-@MainActor final class EngineHost {
+@MainActor final class EngineHost: ObservableObject {
   static let ledgerFile = "engine-ledger.json"
   static let gateFile = "engine-gate.json"
   /// Prazo da leitura de uso do Codex no início do turno.
@@ -28,13 +29,29 @@ import Foundation
   /// Drivers vivos entre detecções, por provedor; `key` muda quando o executável muda.
   private var drivers: [ProviderID: (key: String, driver: any ProviderDriver)] = [:]
   private var activeTurns = 0
+  private let tools: (any ToolProvider)?
+  private let screenRelay = ScreenShareRelay()
+  private var screenGeneration = 0
+
+  /// Provedor de fora que leu a tela neste turno; vale por `screenNoticeDuration` (spec §9.5).
+  @Published private(set) var screenSharedWith: ProviderID?
+  static let screenNoticeDuration: Duration = .seconds(10)
+
+  /// Ponte entre o runner (fora do ator principal) e o host, criada antes do `self`.
+  private final class ScreenShareRelay: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handler: (@Sendable (ProviderID) -> Void)?
+    func set(_ handler: @escaping @Sendable (ProviderID) -> Void) { lock.withLock { self.handler = handler } }
+    func fire(_ provider: ProviderID) { lock.withLock { handler }?(provider) }
+  }
 
   init(
     environment: any EngineEnvironment, process: any EngineProcess, http: any EngineHTTP,
     secrets: KeychainEngineSecrets, apple: any AppleTextGenerating, usage: (any UsageSource)?,
     stateDirectory: URL, clock: @Sendable @escaping () -> Date = Date.init,
-    sleep: @Sendable @escaping (Duration) async -> Void
+    sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)? = nil
   ) {
+    self.tools = tools
     self.environment = environment
     self.process = process
     self.http = http
@@ -50,9 +67,25 @@ import Foundation
     let state = Self.load(GateState.self, from: stateDirectory.appendingPathComponent(Self.gateFile))
       ?? GateState(levels: [:], standingGrants: [], completedKeys: [])
     gate = ActionGate(policy: SimpleActionPolicy(), state: state, now: clock)
+    let relay = screenRelay
     runner = Self.makeRunner(
       drivers: [:], gate: gate, usage: self.usage, ledger: ledger, providers: [], clock: clock,
-      sleep: sleep)
+      sleep: sleep, tools: tools, relay: relay)
+    relay.set { [weak self] provider in
+      Task { @MainActor in self?.noteScreenShared(provider) }
+    }
+  }
+
+  /// Publica o aviso de tela vista por modelo de fora e o apaga depois do prazo.
+  func noteScreenShared(_ provider: ProviderID) {
+    screenGeneration += 1
+    let generation = screenGeneration
+    screenSharedWith = provider
+    Task { [weak self, sleep] in
+      await sleep(Self.screenNoticeDuration)
+      guard let self, self.screenGeneration == generation else { return }
+      self.screenSharedWith = nil
+    }
   }
 
   /// Detecta os provedores e remonta o executor com os drivers dos prontos. Driver de
@@ -92,7 +125,7 @@ import Foundation
     providers = usable
     runner = Self.makeRunner(
       drivers: next.mapValues(\.driver), gate: gate, usage: usage, ledger: ledger,
-      providers: usable, clock: clock, sleep: sleep)
+      providers: usable, clock: clock, sleep: sleep, tools: tools, relay: screenRelay)
     for (_, old) in dropped { await old.driver.shutdown() }
   }
 
@@ -104,7 +137,7 @@ import Foundation
     let ledger = await runner.ledger
     runner = Self.makeRunner(
       drivers: [:], gate: gate, usage: usage, ledger: ledger, providers: [], clock: clock,
-      sleep: sleep)
+      sleep: sleep, tools: tools, relay: screenRelay)
     for (_, entry) in all { await entry.driver.shutdown() }
   }
 
@@ -136,13 +169,15 @@ import Foundation
   private static func makeRunner(
     drivers: [ProviderID: any ProviderDriver], gate: ActionGate, usage: GatedUsage?,
     ledger: RestLedger, providers: [DetectedProvider], clock: @Sendable @escaping () -> Date,
-    sleep: @Sendable @escaping (Duration) async -> Void
+    sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)?,
+    relay: ScreenShareRelay
   ) -> TurnRunner {
     let windows = Dictionary(
       providers.map { ($0.id, $0.capabilities.contextWindowTokens) }, uniquingKeysWith: { first, _ in first })
     return TurnRunner(
       drivers: drivers, gate: gate, judge: nil, clock: clock, sleep: sleep,
-      contextWindow: { windows[$0.provider] ?? 32_768 }, ledger: ledger, usage: usage)
+      contextWindow: { windows[$0.provider] ?? 32_768 }, ledger: ledger, usage: usage,
+      tools: tools, screenShared: { relay.fire($0) })
   }
 
   /// Monta o plano e roda o turno. O estado vai para o disco ao fim de cada turno.
@@ -262,6 +297,6 @@ extension EngineHost {
       apple: SystemAppleTextGenerator(),
       usage: CodexEngineUsage(timeout: usageFetchTimeout),
       stateDirectory: base.appendingPathComponent("Sieghart/Engine"),
-      sleep: { try? await Task.sleep(for: $0) })
+      sleep: { try? await Task.sleep(for: $0) }, tools: MacToolCatalog.production())
   }
 }

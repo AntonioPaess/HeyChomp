@@ -40,6 +40,7 @@ actor TurnRunner {
   /// Fuso da hora mostrada no texto de espera.
   private let timeZone: TimeZone
   private let tools: (any ToolProvider)?
+  private let screenShared: (@Sendable (ProviderID) -> Void)?
   private(set) var ledger: RestLedger
   private var permissionWaiters: [String: Waiter] = [:]
   private var nextWaiterToken: UInt64 = 0
@@ -68,7 +69,8 @@ actor TurnRunner {
     contextWindow: @Sendable @escaping (ModelRef) -> Int = { _ in 32_768 },
     ledger: RestLedger = RestLedger(), idleTimeout: Duration = TurnRunner.defaultIdleTimeout,
     usage: GatedUsage? = nil, timeZone: TimeZone = .current,
-    tools: (any ToolProvider)? = nil
+    tools: (any ToolProvider)? = nil,
+    screenShared: (@Sendable (ProviderID) -> Void)? = nil
   ) {
     self.drivers = drivers
     self.gate = gate
@@ -81,6 +83,7 @@ actor TurnRunner {
     self.usage = usage
     self.timeZone = timeZone
     self.tools = tools
+    self.screenShared = screenShared
   }
 
   nonisolated func run(
@@ -151,8 +154,10 @@ actor TurnRunner {
     // Passos das ferramentas do turno chegam por aqui e entram em `steps` após cada tentativa.
     let toolSteps = StepBox()
     let activity = ToolActivity()
+    let currentProvider = ProviderBox()
     let session = await makeToolSession(
-      request, transcript: transcript, toolSteps: toolSteps, activity: activity, emit: emit)
+      request, transcript: transcript, toolSteps: toolSteps, activity: activity,
+      currentProvider: currentProvider, emit: emit)
     var input = DriverTurnInput(
       model: current, agent: request.agent, instructions: instructions, handoff: nil,
       userText: request.text, workingDirectory: workingDirectory, tools: session,
@@ -168,6 +173,7 @@ actor TurnRunner {
 
     while true {
       if Task.isCancelled { return .failed(Self.cancelledMessage) }
+      currentProvider.set(current.provider)
       let result = await attempt(input, steps: &steps, activity: activity, emit: emit)
       let drained = toolSteps.drain()
       steps += drained
@@ -263,6 +269,14 @@ actor TurnRunner {
     }
   }
 
+  /// Provedor do modelo da tentativa em andamento (lido pelas ferramentas da sessão).
+  private final class ProviderBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: ProviderID?
+    func set(_ provider: ProviderID) { lock.withLock { value = provider } }
+    func get() -> ProviderID? { lock.withLock { value } }
+  }
+
   /// Chamadas de ferramenta da sessão em andamento (cartão aberto ou executor lento):
   /// enquanto houver alguma, o prazo de silêncio do driver não corre.
   private final class ToolActivity: @unchecked Sendable {
@@ -297,12 +311,13 @@ actor TurnRunner {
 
   private func makeToolSession(
     _ request: RouteRequest, transcript: [TranscriptEntry], toolSteps: StepBox,
-    activity: ToolActivity,
+    activity: ToolActivity, currentProvider: ProviderBox,
     emit: @Sendable @escaping (EngineEvent) -> Void
   ) async -> ToolSession? {
     guard let tools else { return nil }
     let specs = await tools.specs(for: request.agent)
     let gate = self.gate
+    let screenShared = self.screenShared
     return ToolSession(
       turnID: UUID().uuidString, specs: specs, agent: request.agent, userText: request.text,
       history: transcript, executor: TrackedExecutor(base: tools.executor, activity: activity),
@@ -315,7 +330,10 @@ actor TurnRunner {
       record: { step in
         toolSteps.append(step)
         if step.hadEffect { await gate.markCompleted(step.idempotencyKey) }
-      })
+      },
+      userInitiated: tools.userInitiated,
+      currentProvider: { currentProvider.get() },
+      screenShared: { screenShared?($0) })
   }
 
   /// Mesma tomada e mesmo cartão das ferramentas dos drivers. Devolve se foi liberada.

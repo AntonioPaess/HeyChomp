@@ -471,5 +471,18 @@ extension LogicTests {
       let restarted = host()
       #expect(await restarted.currentLedger.restingUntil(ollamaModel, now: clock.now) == nil)
     }
+
+    @Test("G33.17d aviso de tela vista por modelo de fora some depois do prazo")
+    func screenNoticeExpires() async {
+      let host = EngineHost(
+        environment: HostEnvironment(), process: NoProcess(), http: FakeEngineHTTP(),
+        secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
+        usage: nil, stateDirectory: tempDirectory(), clock: { hostNow }, sleep: { _ in })
+      #expect(host.screenSharedWith == nil)
+      host.noteScreenShared(.claudeCode)
+      #expect(host.screenSharedWith == .claudeCode)
+      for _ in 0..<200 where host.screenSharedWith != nil { await Task.yield() }
+      #expect(host.screenSharedWith == nil)
+    }
   }
 }
