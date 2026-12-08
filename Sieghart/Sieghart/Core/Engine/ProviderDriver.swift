@@ -12,11 +12,16 @@ struct DriverTurnInput: Sendable, Equatable {
   var workingDirectory: String?
   /// Ferramentas do turno (a mesma sessão em todas as tentativas); `nil` sem ferramentas.
   var tools: ToolSession? = nil
+  /// Mensagens anteriores da conversa, já recortadas pela `ConversationWindow`.
+  var history: [TranscriptEntry] = []
+  /// Identifica a conversa entre turnos (o Codex reaproveita a thread).
+  var conversationID: String? = nil
 
   static func == (lhs: DriverTurnInput, rhs: DriverTurnInput) -> Bool {
     lhs.model == rhs.model && lhs.agent == rhs.agent && lhs.instructions == rhs.instructions
       && lhs.handoff == rhs.handoff && lhs.userText == rhs.userText
       && lhs.workingDirectory == rhs.workingDirectory && lhs.tools === rhs.tools
+      && lhs.history == rhs.history && lhs.conversationID == rhs.conversationID
   }
 }
 

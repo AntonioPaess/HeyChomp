@@ -3,7 +3,8 @@ import Foundation
 /// O que o gerador de chat precisa do host do motor (e o que os testes simulam).
 @MainActor protocol EngineChatHosting: AnyObject {
   func turn(
-    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], userChoice: ModelRef?
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+    conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent>
   func respond(_ key: String, allow: Bool, always: Bool) async
 }
@@ -13,13 +14,28 @@ import Foundation
   static let permissionNotice = "Este pedido precisa de permissão (cartões chegam no próximo plano)."
 
   private let host: any EngineChatHosting
+  private let instructions: @MainActor (LocalChatPersona) async -> String
 
-  init(host: any EngineChatHosting) {
+  init(
+    host: any EngineChatHosting,
+    instructions: @MainActor @escaping (LocalChatPersona) async -> String
+  ) {
     self.host = host
+    self.instructions = instructions
   }
 
   static func production() -> EngineChatGenerator {
-    EngineChatGenerator(host: EngineHost.production())
+    EngineChatGenerator(host: EngineHost.production(), instructions: productionInstructions)
+  }
+
+  /// Mesma persona do chat da Apple (`AppleLocalChatEngine`): instruções do agente, da
+  /// especialidade e o contexto do app.
+  static func productionInstructions(_ persona: LocalChatPersona) async -> String {
+    let coordinator = SpatialAssistantCoordinator.activeInstance
+    let context = coordinator?.specialistContextProvider?(persona) ?? "No app context connected."
+    return AdaAgentInstructions.make(persona: persona, githubConnected: false)
+      + "\n" + CompanionSpecialistInstructions.make(persona, language: coordinator?.responseLanguage)
+      + "\n<actual_app_context>\n" + String(context.prefix(6500)) + "\n</actual_app_context>"
   }
 
   var readiness: LocalChatReadiness { .available }
@@ -32,12 +48,13 @@ import Foundation
     guard let last = history.lastIndex(where: { $0.role == .user }) else {
       throw LocalChatError.emptyPrompt
     }
-    let transcript = history[..<last].map {
+    let transcript = history[..<last].filter { $0.role != .system }.map {
       TranscriptEntry(id: $0.id, role: $0.role.rawValue, text: $0.text, date: $0.date)
     }
     let agent = AgentRef(role: Self.role(persona), id: persona.rawValue, project: nil)
     let stream = await host.turn(
-      history[last].text, agent: agent, transcript: Array(transcript), userChoice: nil)
+      history[last].text, agent: agent, transcript: Array(transcript),
+      instructions: await instructions(persona), conversationID: history.first?.id, userChoice: nil)
 
     var text = ""
     var notes: [String] = []

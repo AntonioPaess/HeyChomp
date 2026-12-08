@@ -79,7 +79,8 @@ private func sse(_ text: String) -> [String] {
   private(set) var requests: [(String, [TranscriptEntry])] = []
   init(_ events: [EngineEvent]) { self.events = events }
   func turn(
-    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], userChoice: ModelRef?
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+    conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent> {
     requests.append((text, transcript))
     let events = events
@@ -208,7 +209,7 @@ private final class HostCounter: @unchecked Sendable {
 
 @MainActor private func turnEvents(_ host: EngineHost, choice: ModelRef?) async -> [EngineEvent] {
   var events: [EngineEvent] = []
-  for await event in await host.turn("oi", agent: hostAgent, transcript: [], userChoice: choice) {
+  for await event in await host.turn("oi", agent: hostAgent, transcript: [], instructions: "", conversationID: nil, userChoice: choice) {
     events.append(event)
   }
   return events
@@ -275,7 +276,7 @@ extension LogicTests {
     @Test("G32.32 gerador de chat entrega snapshots acumulados e o texto final")
     func accumulatedSnapshots() async throws {
       let host = ScriptedHost([.text("Ol"), .text("á"), .finished("Olá", .done)])
-      let generator = EngineChatGenerator(host: host)
+      let generator = EngineChatGenerator(host: host, instructions: { _ in "" })
       var snapshots: [String] = []
       let history = [
         LocalChatMessage(role: .user, text: "antes"),
@@ -297,7 +298,7 @@ extension LogicTests {
         .started(codex), .switched(from: codex, to: claude, cause: .usageLimit), .started(claude),
         .text("Pronto"), .finished("Pronto", .done),
       ])
-      let result = try await EngineChatGenerator(host: host).generate(
+      let result = try await EngineChatGenerator(host: host, instructions: { _ in "" }).generate(
         history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
       let last = try #require(result.split(separator: "\n").last)
       #expect(last.contains("Claude"))
@@ -310,7 +311,7 @@ extension LogicTests {
         agent: hostAgent, tool: "shell", kind: .shell, target: "ls", summary: "listar",
         idempotencyKey: "k1", userInitiated: true, background: false, requestedAt: hostNow)
       let host = ScriptedHost([.permission(request), .finished("Feito", .done)])
-      let result = try await EngineChatGenerator(host: host).generate(
+      let result = try await EngineChatGenerator(host: host, instructions: { _ in "" }).generate(
         history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
       #expect(host.responses == ["k1:false:false"])
       #expect(result.hasSuffix("Este pedido precisa de permissão (cartões chegam no próximo plano)."))
@@ -320,7 +321,7 @@ extension LogicTests {
     func failureThrows() async {
       let host = ScriptedHost([.failed("sem modelo")])
       await #expect(throws: LocalChatError.generationFailed("sem modelo")) {
-        _ = try await EngineChatGenerator(host: host).generate(
+        _ = try await EngineChatGenerator(host: host, instructions: { _ in "" }).generate(
           history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
       }
     }
@@ -331,12 +332,12 @@ extension LogicTests {
       let defaults = UserDefaults(suiteName: suite)!
       defer { defaults.removePersistentDomain(forName: suite) }
       let off = LocalChatViewModel.makeGenerator(github: nil, defaults: defaults) {
-        EngineChatGenerator(host: ScriptedHost([]))
+        EngineChatGenerator(host: ScriptedHost([]), instructions: { _ in "" })
       }
       #expect(off is AppleLocalChatEngine)
       defaults.set(true, forKey: CompanionPreferences.useAgentEngineKey)
       let on = LocalChatViewModel.makeGenerator(github: nil, defaults: defaults) {
-        EngineChatGenerator(host: ScriptedHost([]))
+        EngineChatGenerator(host: ScriptedHost([]), instructions: { _ in "" })
       }
       #expect(on is EngineChatGenerator)
       let fresh = UserDefaults(suiteName: suite + "x")!
@@ -364,7 +365,7 @@ extension LogicTests {
     @Test("G32.36 prazo de 45 s só vale fora do motor")
     func deadlinePolicy() {
       #expect(LocalChatViewModel.responseTimeout(for: ScriptedChat()) == .seconds(45))
-      #expect(LocalChatViewModel.responseTimeout(for: EngineChatGenerator(host: ScriptedHost([]))) == nil)
+      #expect(LocalChatViewModel.responseTimeout(for: EngineChatGenerator(host: ScriptedHost([]), instructions: { _ in "" })) == nil)
     }
 
     @Test("G32.37 sem prazo, espera longa do motor não é abortada; com prazo, é")

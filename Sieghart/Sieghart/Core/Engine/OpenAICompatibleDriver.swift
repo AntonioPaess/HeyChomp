@@ -112,14 +112,12 @@ struct OpenAICompatibleDriver: ProviderDriver {
     if let key { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
     var system = input.instructions
     if let handoff = input.handoff, !handoff.isEmpty { system += "\n\n" + handoff }
-    let body: [String: Any] = [
-      "model": input.model.model,
-      "stream": true,
-      "messages": [
-        ["role": "system", "content": system],
-        ["role": "user", "content": input.userText],
-      ],
-    ]
+    var messages: [[String: String]] = [["role": "system", "content": system]]
+    for entry in input.history {
+      messages.append(["role": entry.role == "user" ? "user" : "assistant", "content": entry.text])
+    }
+    messages.append(["role": "user", "content": input.userText])
+    let body: [String: Any] = ["model": input.model.model, "stream": true, "messages": messages]
     request.httpBody = try? JSONSerialization.data(withJSONObject: body)
     return request
   }

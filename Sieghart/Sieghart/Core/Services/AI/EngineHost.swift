@@ -147,7 +147,8 @@ import Foundation
 
   /// Monta o plano e roda o turno. O estado vai para o disco ao fim de cada turno.
   func send(
-    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], userChoice: ModelRef?
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String = "",
+    conversationID: String? = nil, userChoice: ModelRef?
   ) -> AsyncStream<EngineEvent> {
     let runner = runner
     let available = providers
@@ -158,7 +159,9 @@ import Foundation
     return AsyncStream { continuation in
       let task = Task { [weak self] in
         if let plan = await router.plan(for: request, available: available) {
-          for await event in runner.run(request, plan: plan, transcript: transcript) {
+          for await event in runner.run(
+            request, plan: plan, transcript: transcript, instructions: instructions,
+            conversationID: conversationID) {
             continuation.yield(event)
           }
         } else {
@@ -216,10 +219,13 @@ import Foundation
 
 extension EngineHost: EngineChatHosting {
   func turn(
-    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], userChoice: ModelRef?
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+    conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent> {
     await refresh()
-    return send(text, agent: agent, transcript: transcript, userChoice: userChoice)
+    return send(
+      text, agent: agent, transcript: transcript, instructions: instructions,
+      conversationID: conversationID, userChoice: userChoice)
   }
 }
 

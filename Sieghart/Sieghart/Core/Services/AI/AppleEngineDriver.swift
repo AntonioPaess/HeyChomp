@@ -73,12 +73,17 @@ struct AppleEngineDriver: ProviderDriver {
     return stream
   }
 
+  private static func prompt(_ input: DriverTurnInput) -> String {
+    let block = ConversationWindow.block(input.history)
+    return block.isEmpty ? input.userText : block + "\n\n" + input.userText
+  }
+
   private func execute(_ input: DriverTurnInput, emit: @Sendable (DriverEvent) -> Void) async -> DriverEvent {
     var system = input.instructions
     if let handoff = input.handoff, !handoff.isEmpty { system += "\n\n" + handoff }
     var full = ""
     do {
-      for try await snapshot in generator.stream(instructions: system, prompt: input.userText) {
+      for try await snapshot in generator.stream(instructions: system, prompt: Self.prompt(input)) {
         if Task.isCancelled {
           return .failed(ProviderFailure(cause: .unknown, message: "Cancelado.", resetsAt: nil))
         }

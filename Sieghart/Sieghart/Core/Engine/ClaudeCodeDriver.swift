@@ -152,7 +152,7 @@ struct ClaudeCodeDriver: ProviderDriver {
   }
 
   private static func prompt(_ input: DriverTurnInput) -> String {
-    [input.instructions, input.handoff ?? "", input.userText]
+    [input.instructions, input.handoff ?? "", ConversationWindow.block(input.history), input.userText]
       .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
       .joined(separator: "\n\n")
   }

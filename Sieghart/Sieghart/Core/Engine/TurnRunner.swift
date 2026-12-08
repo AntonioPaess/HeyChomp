@@ -85,13 +85,14 @@ actor TurnRunner {
 
   nonisolated func run(
     _ request: RouteRequest, plan: FallbackPlan, transcript: [TranscriptEntry],
-    instructions: String = "", workingDirectory: String? = nil
+    instructions: String = "", workingDirectory: String? = nil, conversationID: String? = nil
   ) -> AsyncStream<EngineEvent> {
     AsyncStream { continuation in
       let task = Task {
         let terminal = await self.execute(
           request, plan: plan, transcript: transcript, instructions: instructions,
-          workingDirectory: workingDirectory, emit: { _ = continuation.yield($0) })
+          workingDirectory: workingDirectory, conversationID: conversationID,
+          emit: { _ = continuation.yield($0) })
         continuation.yield(terminal)
         continuation.finish()
       }
@@ -135,7 +136,7 @@ actor TurnRunner {
   /// Devolve o evento final; os demais saem por `emit`.
   private func execute(
     _ request: RouteRequest, plan: FallbackPlan, transcript: [TranscriptEntry],
-    instructions: String, workingDirectory: String?,
+    instructions: String, workingDirectory: String?, conversationID: String?,
     emit: @Sendable @escaping (EngineEvent) -> Void
   ) async -> EngineEvent {
     var current: ModelRef
@@ -154,7 +155,8 @@ actor TurnRunner {
       request, transcript: transcript, toolSteps: toolSteps, activity: activity, emit: emit)
     var input = DriverTurnInput(
       model: current, agent: request.agent, instructions: instructions, handoff: nil,
-      userText: request.text, workingDirectory: workingDirectory, tools: session)
+      userText: request.text, workingDirectory: workingDirectory, tools: session,
+      history: window(transcript, for: current), conversationID: conversationID)
     var steps: [CompletedStep] = []
     var switches = 0
     var continuations = 0
@@ -193,7 +195,8 @@ actor TurnRunner {
         input = DriverTurnInput(
           model: current, agent: request.agent, instructions: instructions, handoff: nil,
           userText: "Continue: \(result.missing ?? "")", workingDirectory: workingDirectory,
-          tools: session)
+          tools: session, history: window(transcript, for: current),
+          conversationID: conversationID)
 
       case .failed(let failure, let driverProduced, let unconfirmed):
         let produced = driverProduced || sessionEffect
@@ -235,9 +238,16 @@ actor TurnRunner {
         }
         // Sem texto nem passo, o reserva recebe o mesmo pedido (com o pacote que já havia).
         input.model = next
+        input.history = window(transcript, for: next)
         current = next
       }
     }
+  }
+
+  /// Conversa que cabe na janela de contexto do modelo.
+  private func window(_ transcript: [TranscriptEntry], for model: ModelRef) -> [TranscriptEntry] {
+    ConversationWindow.recent(
+      transcript, limitChars: ConversationWindow.limit(contextTokens: contextWindow(model)))
   }
 
   /// Passos gravados pelas ferramentas da sessão, à espera de entrar na lista do turno.

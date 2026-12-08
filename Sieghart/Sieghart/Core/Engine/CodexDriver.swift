@@ -44,6 +44,11 @@ actor CodexDriver: ProviderDriver {
   private var approvals: [String: Approval] = [:]
   /// Identifica o processo atual nas chaves de idempotência.
   private var session = UUID().uuidString
+  /// Thread aberta por conversa (e o modelo dela), para reaproveitar entre turnos.
+  /// No máximo `maxConversations`; a mais antiga sai primeiro. Cai junto com o processo.
+  private var conversations: [String: (threadID: String, model: ModelRef)] = [:]
+  private var conversationOrder: [String] = []
+  static let maxConversations = 32
 
   init(
     executable: String, process: any EngineProcess,
@@ -106,6 +111,7 @@ actor CodexDriver: ProviderDriver {
     -> DriverEvent?
   {
     let threadID: String
+    var reused = false
     let (packets, sink) = AsyncStream<AgentJSON>.makeStream(bufferingPolicy: .unbounded)
     // Processo (geração) que este turno usa; `nil` enquanto conecta, quando a própria
     // conexão já se desfaz ao ser cancelada.
@@ -113,11 +119,17 @@ actor CodexDriver: ProviderDriver {
     do {
       try await ensureConnected()
       turnGeneration = generation
-      let thread = try await request("thread/start", Self.threadParams(input))
-      guard let id = thread["thread"]["id"].string else {
-        return .failed(Self.failure("Resposta inválida do Codex ao abrir a conversa."))
+      if let id = input.conversationID, let known = conversations[id], known.model == input.model {
+        threadID = known.threadID
+        reused = true
+      } else {
+        let thread = try await request("thread/start", Self.threadParams(input))
+        guard let id = thread["thread"]["id"].string else {
+          return .failed(Self.failure("Resposta inválida do Codex ao abrir a conversa."))
+        }
+        threadID = id
+        remember(conversation: input.conversationID, threadID: id, model: input.model)
       }
-      threadID = id
     } catch let error as Failure {
       return await cancelledOr(.failed(error.failure), generation: turnGeneration, threadID: nil)
     } catch {
@@ -138,13 +150,15 @@ actor CodexDriver: ProviderDriver {
         "turn/start",
         .object([
           "threadId": .string(threadID),
-          "input": .array([.object(["type": .string("text"), "text": .string(Self.prompt(input))])]),
+          "input": .array([.object(["type": .string("text"), "text": .string(Self.prompt(input, reusingThread: reused))])]),
           "approvalPolicy": .string("untrusted"),
         ]))
       turnID = turn["turn"]["id"].string
     } catch let error as Failure {
+      forget(conversation: input.conversationID, threadID: threadID)
       return await cancelledOr(.failed(error.failure), generation: turnGeneration, threadID: threadID)
     } catch {
+      forget(conversation: input.conversationID, threadID: threadID)
       return await cancelledOr(
         .failed(Self.failure("Falha de rede com o Codex.")), generation: turnGeneration,
         threadID: threadID)
@@ -321,6 +335,26 @@ actor CodexDriver: ProviderDriver {
     try? await send(packet)
   }
 
+  private func remember(conversation: String?, threadID: String, model: ModelRef) {
+    guard let conversation else { return }
+    conversationOrder.removeAll { $0 == conversation }
+    conversationOrder.append(conversation)
+    conversations[conversation] = (threadID, model)
+    while conversationOrder.count > Self.maxConversations {
+      conversations.removeValue(forKey: conversationOrder.removeFirst())
+    }
+  }
+
+  /// Esquece a thread de uma conversa (turno que não começou); só se ainda for a mesma.
+  private func forget(conversation: String?, threadID: String) {
+    guard let conversation, conversations[conversation]?.threadID == threadID else { return }
+    conversations.removeValue(forKey: conversation)
+    conversationOrder.removeAll { $0 == conversation }
+  }
+
+  /// Quantas conversas têm thread guardada (para os testes).
+  var knownConversations: Int { conversations.count }
+
   private func closeThread(_ threadID: String) {
     sinks.removeValue(forKey: threadID)?.finish()
     approvals = approvals.filter { $0.value.threadID != threadID }
@@ -486,6 +520,9 @@ actor CodexDriver: ProviderDriver {
     sinks.removeAll()
     for sink in open.values { sink.finish() }
     approvals.removeAll()
+    // As threads moram no processo: sem ele, a conversa recomeça com o bloco de contexto.
+    conversations.removeAll()
+    conversationOrder.removeAll()
   }
 
   private func request(_ method: String, _ params: AgentJSON) async throws -> AgentJSON {
@@ -624,8 +661,14 @@ actor CodexDriver: ProviderDriver {
     FailureClassifier.classify(statusCode: nil, message: message, resetsAt: nil)
   }
 
-  private static func prompt(_ input: DriverTurnInput) -> String {
-    [input.instructions, input.handoff ?? "", input.userText]
+  /// Thread nova leva instruções, pacote e conversa até agora; thread reaproveitada já tem
+  /// a conversa e as instruções, e leva só o pacote (se houver) e o pedido.
+  private static func prompt(_ input: DriverTurnInput, reusingThread: Bool) -> String {
+    let parts =
+      reusingThread
+      ? [input.handoff ?? "", input.userText]
+      : [input.instructions, input.handoff ?? "", ConversationWindow.block(input.history), input.userText]
+    return parts
       .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
       .joined(separator: "\n\n")
   }
