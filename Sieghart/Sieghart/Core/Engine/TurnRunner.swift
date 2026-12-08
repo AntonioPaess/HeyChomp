@@ -136,7 +136,7 @@ actor TurnRunner {
   ) async -> EngineEvent {
     var current: ModelRef
     // Uso lido só na fronteira do turno; as trocas dentro do turno seguem o registro.
-    let snapshot = await usage?.snapshot(for: plan.order)
+    let snapshot = await readUsage(plan.order)
     switch await pickModel(plan, usage: snapshot, emit: emit) {
     case .model(let model): current = model
     case .stop(let message): return .failed(message)
@@ -220,6 +220,51 @@ actor TurnRunner {
         input.model = next
         current = next
       }
+    }
+  }
+
+  /// Leitura de uso do início do turno. Cancelar o turno devolve `nil` na hora, sem esperar
+  /// a leitura (que pode abrir um processo); a leitura solta termina sozinha no seu prazo.
+  func readUsage(_ models: [ModelRef]) async -> [ModelRef: [UsageWindow]]? {
+    guard let usage, !Task.isCancelled else { return nil }
+    let slot = UsageSlot()
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { (continuation: CheckedContinuation<[ModelRef: [UsageWindow]]?, Never>) in
+        slot.install(continuation)
+        Task { slot.resolve(await usage.snapshot(for: models)) }
+      }
+    } onCancel: {
+      slot.resolve(nil)
+    }
+  }
+
+  /// Entrega o resultado uma única vez, venha ele da leitura ou do cancelamento.
+  private final class UsageSlot: @unchecked Sendable {
+    typealias Reading = [ModelRef: [UsageWindow]]?
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Reading, Never>?
+    private var value: Reading = nil
+    private var done = false
+
+    func install(_ continuation: CheckedContinuation<Reading, Never>) {
+      let finished = lock.withLock { () -> Bool in
+        if done { return true }
+        self.continuation = continuation
+        return false
+      }
+      if finished { continuation.resume(returning: lock.withLock { value }) }
+    }
+
+    func resolve(_ reading: Reading) {
+      let pending = lock.withLock { () -> CheckedContinuation<Reading, Never>? in
+        guard !done else { return nil }
+        done = true
+        value = reading
+        let pending = continuation
+        continuation = nil
+        return pending
+      }
+      pending?.resume(returning: reading)
     }
   }
 

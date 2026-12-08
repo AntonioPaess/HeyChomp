@@ -1,0 +1,195 @@
+import Darwin
+import Foundation
+
+/// Dono do motor no app: detecta provedores, monta os drivers dos que estão prontos,
+/// roteia o pedido e guarda em disco o registro de descanso e as permissões.
+@MainActor final class EngineHost {
+  static let ledgerFile = "engine-ledger.json"
+  static let gateFile = "engine-gate.json"
+  /// Prazo da leitura de uso do Codex no início do turno.
+  static let usageFetchTimeout: TimeInterval = 4
+
+  private let environment: any EngineEnvironment
+  private let process: any EngineProcess
+  private let http: any EngineHTTP
+  private let secrets: KeychainEngineSecrets
+  private let apple: any AppleTextGenerating
+  private let usage: GatedUsage?
+  private let stateDirectory: URL
+  private let clock: @Sendable () -> Date
+  private let sleep: @Sendable (Duration) async -> Void
+  private let gate: ActionGate
+  private var runner: TurnRunner
+  /// Provedores prontos que têm driver.
+  private var providers: [DetectedProvider] = []
+  private var activeTurns = 0
+
+  init(
+    environment: any EngineEnvironment, process: any EngineProcess, http: any EngineHTTP,
+    secrets: KeychainEngineSecrets, apple: any AppleTextGenerating, usage: (any UsageSource)?,
+    stateDirectory: URL, clock: @Sendable @escaping () -> Date = Date.init,
+    sleep: @Sendable @escaping (Duration) async -> Void
+  ) {
+    self.environment = environment
+    self.process = process
+    self.http = http
+    self.secrets = secrets
+    self.apple = apple
+    self.usage = usage.map { GatedUsage(source: $0, clock: clock) }
+    self.stateDirectory = stateDirectory
+    self.clock = clock
+    self.sleep = sleep
+    let ledger = Self.load(RestLedger.self, from: stateDirectory.appendingPathComponent(Self.ledgerFile))
+      ?? RestLedger()
+    let state = Self.load(GateState.self, from: stateDirectory.appendingPathComponent(Self.gateFile))
+      ?? GateState(levels: [:], standingGrants: [], completedKeys: [])
+    gate = ActionGate(policy: SimpleActionPolicy(), state: state, now: clock)
+    runner = Self.makeRunner(
+      drivers: [:], gate: gate, usage: self.usage, ledger: ledger, providers: [], clock: clock,
+      sleep: sleep)
+  }
+
+  /// Detecta os provedores e remonta os drivers dos prontos. Com um turno em andamento
+  /// não faz nada (o turno segue com o executor que já tem).
+  func refresh() async {
+    guard activeTurns == 0 else { return }
+    let detected = await ProviderCatalog(environment: environment).detect()
+    guard activeTurns == 0 else { return }
+    var drivers: [ProviderID: any ProviderDriver] = [:]
+    var usable: [DetectedProvider] = []
+    for provider in detected where provider.availability == .ready {
+      guard let driver = makeDriver(provider) else { continue }
+      drivers[provider.id] = driver
+      usable.append(provider)
+    }
+    providers = usable
+    let ledger = await runner.ledger
+    runner = Self.makeRunner(
+      drivers: drivers, gate: gate, usage: usage, ledger: ledger, providers: usable, clock: clock,
+      sleep: sleep)
+  }
+
+  private func makeDriver(_ provider: DetectedProvider) -> (any ProviderDriver)? {
+    switch provider.id {
+    case .codex:
+      guard let executable = provider.executable else { return nil }
+      return CodexDriver(executable: executable, process: process, clock: clock, sleep: sleep)
+    case .claudeCode:
+      guard let executable = provider.executable else { return nil }
+      return ClaudeCodeDriver(executable: executable, process: process, clock: clock)
+    case .openAI, .xai, .openRouter, .ollama, .lmStudio:
+      guard let base = OpenAICompatibleDriver.baseURL(for: provider.id) else { return nil }
+      return OpenAICompatibleDriver(
+        provider: provider.id, baseURL: base, http: http, secrets: secrets, clock: clock)
+    case .appleOnDevice:
+      return AppleEngineDriver(generator: apple)
+    default:
+      // Gemini, Grok, Cursor, OpenCode, Anthropic, Google e PCC chegam nos próximos planos.
+      return nil
+    }
+  }
+
+  private static func makeRunner(
+    drivers: [ProviderID: any ProviderDriver], gate: ActionGate, usage: GatedUsage?,
+    ledger: RestLedger, providers: [DetectedProvider], clock: @Sendable @escaping () -> Date,
+    sleep: @Sendable @escaping (Duration) async -> Void
+  ) -> TurnRunner {
+    let windows = Dictionary(
+      providers.map { ($0.id, $0.capabilities.contextWindowTokens) }, uniquingKeysWith: { first, _ in first })
+    return TurnRunner(
+      drivers: drivers, gate: gate, judge: nil, clock: clock, sleep: sleep,
+      contextWindow: { windows[$0.provider] ?? 32_768 }, ledger: ledger, usage: usage)
+  }
+
+  /// Monta o plano e roda o turno. O estado vai para o disco ao fim de cada turno.
+  func send(
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], userChoice: ModelRef?
+  ) -> AsyncStream<EngineEvent> {
+    let runner = runner
+    let available = providers
+    let request = RouteRequest(
+      text: text, agent: agent, isVoice: false, online: true, userChoice: userChoice)
+    let router = ModelRouter(table: .default, triage: KeywordTriage(), overrides: [:])
+    activeTurns += 1
+    return AsyncStream { continuation in
+      let task = Task { [weak self] in
+        if let plan = await router.plan(for: request, available: available) {
+          for await event in runner.run(request, plan: plan, transcript: transcript) {
+            continuation.yield(event)
+          }
+        } else {
+          continuation.yield(.failed(Self.noProviderMessage))
+        }
+        await self?.finishTurn(runner)
+        continuation.finish()
+      }
+      continuation.onTermination = { _ in task.cancel() }
+    }
+  }
+
+  static let noProviderMessage =
+    "Nenhum provedor pronto para este pedido. Entre no Codex ou no Claude Code, inicie o Ollama ou ative o Apple Intelligence."
+
+  private func finishTurn(_ finished: TurnRunner) async {
+    activeTurns -= 1
+    let ledger = await finished.ledger
+    let state = await gate.snapshot()
+    save(ledger, to: Self.ledgerFile)
+    save(state, to: Self.gateFile)
+  }
+
+  func respond(_ key: String, allow: Bool, always: Bool) async {
+    await runner.respond(key, allow: allow, always: always)
+  }
+
+  func release(_ model: ModelRef) async {
+    await runner.release(model)
+  }
+
+  // MARK: Estado em disco
+
+  private static func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
+    guard let data = try? Data(contentsOf: url) else { return nil }
+    return try? JSONDecoder().decode(type, from: data)
+  }
+
+  /// Escrita atômica: arquivo temporário 0600 na mesma pasta e `rename`.
+  private func save<T: Encodable>(_ value: T, to name: String) {
+    guard let data = try? JSONEncoder().encode(value) else { return }
+    let manager = FileManager.default
+    try? manager.createDirectory(
+      at: stateDirectory, withIntermediateDirectories: true,
+      attributes: [.posixPermissions: 0o700])
+    let destination = stateDirectory.appendingPathComponent(name)
+    let temporary = stateDirectory.appendingPathComponent(".\(name).\(UUID().uuidString).tmp")
+    guard
+      manager.createFile(
+        atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600])
+    else { return }
+    if rename(temporary.path, destination.path) != 0 { try? manager.removeItem(at: temporary) }
+  }
+}
+
+extension EngineHost: EngineChatHosting {
+  func turn(
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], userChoice: ModelRef?
+  ) async -> AsyncStream<EngineEvent> {
+    await refresh()
+    return send(text, agent: agent, transcript: transcript, userChoice: userChoice)
+  }
+}
+
+extension EngineHost {
+  /// Host de produção: processos e rede reais, chaves no Keychain, Codex como fonte de uso.
+  static func production() -> EngineHost {
+    let secrets = KeychainEngineSecrets()
+    let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    return EngineHost(
+      environment: SystemEngineEnvironment(hasKey: { secrets.hasKey(for: $0) }),
+      process: SystemEngineProcess(), http: SystemEngineHTTP(), secrets: secrets,
+      apple: SystemAppleTextGenerator(),
+      usage: CodexEngineUsage(timeout: usageFetchTimeout),
+      stateDirectory: base.appendingPathComponent("Sieghart/Engine"),
+      sleep: { try? await Task.sleep(for: $0) })
+  }
+}

@@ -60,8 +60,13 @@ struct LocalChatMessageFocus: Equatable {
     }
     static func production(defaults: UserDefaults = .standard) -> LocalChatViewModel {
         let service = AdaGitHubContext()
-        return LocalChatViewModel(generator: AppleLocalChatEngine(github: service), store: JSONLocalChatStore(),
+        return LocalChatViewModel(generator: makeGenerator(github: service, defaults: defaults), store: JSONLocalChatStore(),
             github: AdaGitHubViewModel(service: service), defaults: defaults)
+    }
+    /// Com `useAgentEngine` desligado (padrão) devolve o gerador de sempre; ligado, o do motor de agentes.
+    static func makeGenerator(github: AdaGitHubContext?, defaults: UserDefaults,
+                              engine: () -> any LocalChatGenerating = { EngineChatGenerator.production() }) -> any LocalChatGenerating {
+        defaults.bool(forKey: CompanionPreferences.useAgentEngineKey) ? engine() : AppleLocalChatEngine(github: github)
     }
     static func isolated() -> LocalChatViewModel { LocalChatViewModel(generator: UnavailableLocalChatEngine()) }
     var selected: LocalChatConversation? { conversations.first { $0.id == selectedID } }
