@@ -345,6 +345,9 @@ actor TurnRunner {
         event = next
       }
       switch event {
+      case .activity:
+        // Só prova que o driver está vivo: o laço reinicia o prazo de silêncio.
+        continue
       case .text(let text):
         produced = true
         emit(.text(text))

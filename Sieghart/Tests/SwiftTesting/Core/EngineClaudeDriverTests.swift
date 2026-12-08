@@ -101,7 +101,8 @@ extension LogicTests {
       ])
       let driver = ClaudeCodeDriver(executable: "/bin/claude", process: process)
       let events = await collect(driver, input(cwd: "/tmp/projeto"))
-      #expect(events == [.text("Oi"), .finished("Oi")])
+      // init, linha que não é json e tipo desconhecido: sinais de vida.
+      #expect(events == [.activity, .activity, .activity, .text("Oi"), .finished("Oi")])
       let args = try #require(process.args.first)
       for expected in ["-p", "--output-format", "stream-json", "--permission-mode", "plan"] {
         #expect(args.contains(expected))
@@ -181,14 +182,16 @@ extension LogicTests {
     func exitWithoutResult() async {
       let silent = RecordingProcess(lines: [initLine])
       let first = await collect(ClaudeCodeDriver(executable: "claude", process: silent), input())
-      #expect(first.count == 1)
-      if case .failed(let failure)? = first.first { #expect(failure.cause == .startFailure) }
+      // A linha init é só sinal de vida.
+      #expect(first.count == 2)
+      #expect(first.first == .activity)
+      if case .failed(let failure)? = first.last { #expect(failure.cause == .startFailure) }
       else { Issue.record("esperava falha") }
 
       let partial = RecordingProcess(lines: [initLine, assistantOi])
       let second = await collect(ClaudeCodeDriver(executable: "claude", process: partial), input())
-      #expect(second.count == 2)
-      #expect(second.first == .text("Oi"))
+      #expect(second.count == 3)
+      #expect(second.prefix(2) == [.activity, .text("Oi")])
       if case .failed(let failure)? = second.last { #expect(failure.cause == .network) }
       else { Issue.record("esperava falha") }
     }
@@ -209,12 +212,12 @@ extension LogicTests {
         var events: [DriverEvent] = []
         for await event in driver.run(input()) {
           events.append(event)
-          if events.count == 1 { break }
+          if case .text = event { break }
         }
         return events
       }
       let events = await task.value
-      #expect(events == [.text("Oi")])
+      #expect(events == [.activity, .text("Oi")])
       let handle = try #require(process.handles.first)
       for _ in 0..<200 where !handle.terminated { try await Task.sleep(for: .milliseconds(10)) }
       #expect(handle.terminated)
@@ -228,6 +231,17 @@ extension LogicTests {
       _ = await collect(driver, input())
       #expect(process.handles.count == 2)
       #expect(process.handles.allSatisfy { $0.terminated })
+    }
+    @Test("G32.45 mensagem só com tool_use vira sinal de vida, não texto")
+    func toolUseIsActivity() async {
+      let toolUse =
+        #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"x","name":"Read","input":{}}]}}"#
+      let process = RecordingProcess(lines: [
+        toolUse, #"{"type":"user","message":{"content":[{"type":"tool_result"}]}}"#, assistantOi,
+        #"{"type":"result","subtype":"success","result":"Oi"}"#,
+      ])
+      let events = await collect(ClaudeCodeDriver(executable: "claude", process: process), input())
+      #expect(events == [.activity, .activity, .text("Oi"), .finished("Oi")])
     }
   }
 }

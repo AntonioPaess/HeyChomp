@@ -558,5 +558,74 @@ extension LogicTests {
       #expect(reason.hasPrefix("aguardando reset do "))
       #expect(events.last == .finished("voltei", .done))
     }
+    /// Driver que, `beats` vezes, deixa passar `gap` no relógio manual e emite só
+    /// `heartbeat` (ou nada); depois conclui.
+    final class PacedDriver: ProviderDriver, @unchecked Sendable {
+      let provider: ProviderID = .codex
+      private let clock: ManualClock
+      private let beats: Int
+      private let gap: Duration
+      private let heartbeat: Bool
+
+      init(clock: ManualClock, beats: Int, gap: Duration, heartbeat: Bool) {
+        self.clock = clock
+        self.beats = beats
+        self.gap = gap
+        self.heartbeat = heartbeat
+      }
+
+      func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
+        AsyncStream { continuation in
+          let task = Task { [clock, beats, gap, heartbeat] in
+            for _ in 0..<beats {
+              // Tempo real para o vigia do executor começar a contar antes do salto.
+              try? await Task.sleep(for: .milliseconds(30))
+              clock.sleep(gap)
+              if heartbeat { continuation.yield(.activity) }
+            }
+            try? await Task.sleep(for: .milliseconds(30))
+            continuation.yield(.finished("pronto"))
+            continuation.finish()
+          }
+          continuation.onTermination = { _ in task.cancel() }
+        }
+      }
+
+      func toolResult(_ key: String, allowed: Bool) async {}
+    }
+
+    /// Espera de silêncio que só termina quando o relógio manual andou `duration`
+    /// desde o início da espera.
+    private static func simulatedIdleSleep(_ duration: Duration, clock: ManualClock) async {
+      guard duration == idleTimeout else { return }
+      let start = clock.now
+      let limit = Double(duration.components.seconds)
+      while !Task.isCancelled {
+        if clock.now.timeIntervalSince(start) >= limit { return }
+        try? await Task.sleep(for: .milliseconds(1))
+      }
+    }
+
+    @Test("G32.41 sinal de vida zera o prazo de silêncio e não chega à interface")
+    func activityResetsIdle() async {
+      for heartbeat in [true, false] {
+        let clock = ManualClock(Self.t0)
+        // 5 × 60 s = 300 s de turno, bem acima do prazo de 90 s.
+        let driver = PacedDriver(clock: clock, beats: 5, gap: .seconds(60), heartbeat: heartbeat)
+        let runner = TurnRunner(
+          drivers: [.codex: driver], gate: gate(), judge: nil, clock: { clock.now },
+          sleep: { await Self.simulatedIdleSleep($0, clock: clock) },
+          idleTimeout: Self.idleTimeout, timeZone: TimeZone(identifier: "UTC")!)
+        let events = await collect(
+          runner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
+        if heartbeat {
+          #expect(events == [.started(codex), .finished("pronto", .done)])
+        } else {
+          // Controle: o mesmo ritmo sem sinal de vida estoura o prazo.
+          #expect(events.first == .started(codex))
+          #expect(events.last != .finished("pronto", .done))
+        }
+      }
+    }
   }
 }

@@ -8,6 +8,9 @@ import Foundation
   static let gateFile = "engine-gate.json"
   /// Prazo da leitura de uso do Codex no início do turno.
   static let usageFetchTimeout: TimeInterval = 4
+  /// Provedor que segue pronto tem o descanso de autenticação liberado depois deste
+  /// tempo (o arquivo de login pode continuar lá com o token vencido e ser refeito).
+  static let authenticationRetry: TimeInterval = 600
 
   private let environment: any EngineEnvironment
   private let process: any EngineProcess
@@ -22,6 +25,8 @@ import Foundation
   private var runner: TurnRunner
   /// Provedores prontos que têm driver.
   private var providers: [DetectedProvider] = []
+  /// Drivers vivos entre detecções, por provedor; `key` muda quando o executável muda.
+  private var drivers: [ProviderID: (key: String, driver: any ProviderDriver)] = [:]
   private var activeTurns = 0
 
   init(
@@ -39,8 +44,9 @@ import Foundation
     self.stateDirectory = stateDirectory
     self.clock = clock
     self.sleep = sleep
-    let ledger = Self.load(RestLedger.self, from: stateDirectory.appendingPathComponent(Self.ledgerFile))
+    var ledger = Self.load(RestLedger.self, from: stateDirectory.appendingPathComponent(Self.ledgerFile))
       ?? RestLedger()
+    ledger.dropIndefiniteRests()
     let state = Self.load(GateState.self, from: stateDirectory.appendingPathComponent(Self.gateFile))
       ?? GateState(levels: [:], standingGrants: [], completedKeys: [])
     gate = ActionGate(policy: SimpleActionPolicy(), state: state, now: clock)
@@ -49,24 +55,62 @@ import Foundation
       sleep: sleep)
   }
 
-  /// Detecta os provedores e remonta os drivers dos prontos. Com um turno em andamento
-  /// não faz nada (o turno segue com o executor que já tem).
+  /// Detecta os provedores e remonta o executor com os drivers dos prontos. Driver de
+  /// provedor que continua pronto (mesmo executável) é reaproveitado; o que sai é
+  /// encerrado. Com um turno em andamento não faz nada (o turno segue com o executor
+  /// que já tem).
   func refresh() async {
     guard activeTurns == 0 else { return }
     let detected = await ProviderCatalog(environment: environment).detect()
     guard activeTurns == 0 else { return }
-    var drivers: [ProviderID: any ProviderDriver] = [:]
+    var next: [ProviderID: (key: String, driver: any ProviderDriver)] = [:]
     var usable: [DetectedProvider] = []
     for provider in detected where provider.availability == .ready {
-      guard let driver = makeDriver(provider) else { continue }
-      drivers[provider.id] = driver
+      let key = provider.executable ?? ""
+      if let kept = drivers[provider.id], kept.key == key {
+        next[provider.id] = kept
+      } else if let driver = makeDriver(provider) {
+        next[provider.id] = (key, driver)
+      } else {
+        continue
+      }
       usable.append(provider)
     }
+    var ledger = await runner.ledger
+    // Um turno pode ter começado durante a espera: não troca o executor debaixo dele.
+    // Os drivers novos ainda não iniciaram nada e podem ser descartados.
+    guard activeTurns == 0 else { return }
+    let wasReady = Set(providers.map(\.id))
+    let cutoff = clock().addingTimeInterval(-Self.authenticationRetry)
+    for provider in usable {
+      // Voltou a ficar pronto (login refeito): libera já; seguiu pronto: depois de um tempo.
+      ledger.releaseAuthentication(
+        for: provider.id, startedBefore: wasReady.contains(provider.id) ? cutoff : nil)
+    }
+    let dropped = drivers.filter { id, old in next[id].map { $0.key != old.key } ?? true }
+    drivers = next
     providers = usable
+    runner = Self.makeRunner(
+      drivers: next.mapValues(\.driver), gate: gate, usage: usage, ledger: ledger,
+      providers: usable, clock: clock, sleep: sleep)
+    for (_, old) in dropped { await old.driver.shutdown() }
+  }
+
+  /// Encerra todos os drivers (o app-server do Codex). Chamado ao fechar o app.
+  func shutdown() async {
+    let all = drivers
+    drivers = [:]
+    providers = []
     let ledger = await runner.ledger
     runner = Self.makeRunner(
-      drivers: drivers, gate: gate, usage: usage, ledger: ledger, providers: usable, clock: clock,
+      drivers: [:], gate: gate, usage: usage, ledger: ledger, providers: [], clock: clock,
       sleep: sleep)
+    for (_, entry) in all { await entry.driver.shutdown() }
+  }
+
+  /// Registro de descanso atual (para os testes).
+  var currentLedger: RestLedger {
+    get async { await runner.ledger }
   }
 
   private func makeDriver(_ provider: DetectedProvider) -> (any ProviderDriver)? {
@@ -180,8 +224,30 @@ extension EngineHost: EngineChatHosting {
 }
 
 extension EngineHost {
+  private final class WeakHost {
+    weak var host: EngineHost?
+    init(_ host: EngineHost) { self.host = host }
+  }
+
+  /// Hosts de produção vivos, para encerrar os drivers ao fechar o app.
+  private static var live: [WeakHost] = []
+
+  /// Encerra os drivers de todos os hosts de produção (ao fechar o app).
+  static func shutdownAll() async {
+    let hosts = live.compactMap(\.host)
+    live.removeAll()
+    for host in hosts { await host.shutdown() }
+  }
+
   /// Host de produção: processos e rede reais, chaves no Keychain, Codex como fonte de uso.
   static func production() -> EngineHost {
+    let host = makeProduction()
+    live.removeAll { $0.host == nil }
+    live.append(WeakHost(host))
+    return host
+  }
+
+  private static func makeProduction() -> EngineHost {
     let secrets = KeychainEngineSecrets()
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     return EngineHost(

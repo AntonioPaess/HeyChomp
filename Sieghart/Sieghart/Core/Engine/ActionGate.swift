@@ -28,6 +28,9 @@ struct GateState: Codable, Sendable, Equatable {
   var levels: [String: AccessLevel]
   var standingGrants: Set<String>
   var completedKeys: Set<String>
+  /// Ordem de chegada das chaves concluídas, para guardar só as mais recentes
+  /// (ausente em estados antigos).
+  var completedOrder: [String]?
 }
 
 /// Ponto de extensão: a tese de segurança (Aegis) entra como outra política.
@@ -60,6 +63,8 @@ struct SimpleActionPolicy: ActionPolicy {
 
 actor ActionGate {
   static let backgroundTimeout: TimeInterval = 1800
+  /// Chaves concluídas guardadas (as mais antigas saem).
+  static let maxCompletedKeys = 500
 
   private let policy: any ActionPolicy
   private var state: GateState
@@ -94,7 +99,16 @@ actor ActionGate {
   }
 
   func markCompleted(_ key: String) {
-    state.completedKeys.insert(key)
+    guard state.completedKeys.insert(key).inserted else { return }
+    // Estado antigo sem ordem: as chaves que já havia contam como as mais antigas.
+    var order = state.completedOrder ?? state.completedKeys.subtracting([key]).sorted()
+    order.append(key)
+    if order.count > Self.maxCompletedKeys {
+      let dropped = order.prefix(order.count - Self.maxCompletedKeys)
+      state.completedKeys.subtract(dropped)
+      order.removeFirst(dropped.count)
+    }
+    state.completedOrder = order
   }
 
   func expireStale() -> [ActionRequest] {

@@ -71,5 +71,34 @@ extension LogicTests {
       #expect(splitter.overflowed)
       #expect(SystemEngineProcess.maxLineBytes == 8 * 1024 * 1024)
     }
+    @Test("G32.50 linha aceita antes do fim de reserva sempre chega antes de o stream fechar")
+    func pumpOrdersLinesAndFinish() async {
+      // Leitor do stdout e fim de reserva (0,5 s depois da saída) correm em filas diferentes.
+      for round in 0..<300 {
+        let (stream, continuation) = AsyncStream<String>.makeStream(bufferingPolicy: .unbounded)
+        let pump = EngineLinePump(continuation: continuation, maxLineBytes: 1024)
+        let accepted = LockedLines()
+        let group = DispatchGroup()
+        DispatchQueue.global().async(group: group) {
+          for index in 0..<20 {
+            let line = "r\(round)-\(index)"
+            if pump.consume(Data((line + "\n").utf8)).accepted { accepted.append(line) }
+          }
+        }
+        DispatchQueue.global().async(group: group) { pump.finish() }
+        await withCheckedContinuation { done in group.notify(queue: .global()) { done.resume() } }
+        var received: [String] = []
+        for await line in stream { received.append(line) }
+        #expect(received == accepted.lines, "rodada \(round)")
+        if received != accepted.lines { break }
+      }
+    }
   }
+}
+
+private final class LockedLines: @unchecked Sendable {
+  private let lock = NSLock()
+  private var _lines: [String] = []
+  var lines: [String] { lock.withLock { _lines } }
+  func append(_ line: String) { lock.withLock { _lines.append(line) } }
 }

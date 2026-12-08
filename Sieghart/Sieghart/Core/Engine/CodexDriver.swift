@@ -42,6 +42,8 @@ actor CodexDriver: ProviderDriver {
   private var timers: [String: Task<Void, Never>] = [:]
   private var sinks: [String: AsyncStream<AgentJSON>.Continuation] = [:]
   private var approvals: [String: Approval] = [:]
+  /// Identifica o processo atual nas chaves de idempotência.
+  private var session = UUID().uuidString
 
   init(
     executable: String, process: any EngineProcess,
@@ -111,13 +113,7 @@ actor CodexDriver: ProviderDriver {
     do {
       try await ensureConnected()
       turnGeneration = generation
-      let cwd = input.workingDirectory ?? FileManager.default.temporaryDirectory.path
-      let thread = try await request(
-        "thread/start",
-        .object([
-          "cwd": .string(cwd), "model": .string(input.model.model),
-          "approvalPolicy": .string("untrusted"), "sandbox": .string("workspace-write"),
-        ]))
+      let thread = try await request("thread/start", Self.threadParams(input))
       guard let id = thread["thread"]["id"].string else {
         return .failed(Self.failure("Resposta inválida do Codex ao abrir a conversa."))
       }
@@ -168,6 +164,17 @@ actor CodexDriver: ProviderDriver {
     return .failed(Self.failure("O Codex parou no meio do turno (falha de rede)."))
   }
 
+  /// Parâmetros de `thread/start`. Modelo "default" (tabela de rotas) fica de fora:
+  /// o Codex usa o modelo configurado nele.
+  static func threadParams(_ input: DriverTurnInput) -> AgentJSON {
+    var params: [String: AgentJSON] = [
+      "cwd": .string(input.workingDirectory ?? FileManager.default.temporaryDirectory.path),
+      "approvalPolicy": .string("untrusted"), "sandbox": .string("workspace-write"),
+    ]
+    if input.model.model != "default" { params["model"] = .string(input.model.model) }
+    return .object(params)
+  }
+
   private struct TurnText {
     var full = ""
     var messages: [String: String] = [:]
@@ -202,19 +209,30 @@ actor CodexDriver: ProviderDriver {
     case "item/agentMessage/delta":
       if let delta = params["delta"].string, !delta.isEmpty {
         text.append(delta, item: params["itemId"].string ?? "", emit: emit)
+      } else {
+        emit(.activity)
       }
     case "item/completed":
       let item = params["item"]
-      guard item["type"].string == "agentMessage", let id = item["id"].string else { break }
+      guard item["type"].string == "agentMessage", let id = item["id"].string else {
+        emit(.activity)
+        break
+      }
       let body = item["text"].string ?? ""
-      if text.messages[id] == nil {
-        if !body.isEmpty { text.append(body, item: id, emit: emit) }
+      if text.messages[id] == nil, !body.isEmpty {
+        text.append(body, item: id, emit: emit)
       } else {
-        text.messages[id] = body
-        text.lastItem = id
+        if text.messages[id] != nil {
+          text.messages[id] = body
+          text.lastItem = id
+        }
+        emit(.activity)
       }
     case "error":
-      guard params["willRetry"].bool != true else { break }
+      guard params["willRetry"].bool != true else {
+        emit(.activity)
+        break
+      }
       return .failed(turnFailure(params["error"]))
     case "turn/completed":
       let turn = params["turn"]
@@ -228,7 +246,8 @@ actor CodexDriver: ProviderDriver {
         return .failed(turnFailure(turn["error"]))
       }
     default:
-      break
+      // Raciocínio, saída de comando, item iniciado…: o turno está vivo.
+      emit(.activity)
     }
     return nil
   }
@@ -243,7 +262,7 @@ actor CodexDriver: ProviderDriver {
       return
     }
     let params = packet["params"]
-    let key = params["itemId"].string ?? params["approvalId"].string ?? Self.idText(wireID)
+    let key = approvalKey(params, wireID: wireID, threadID: threadID)
     approvals[key] = Approval(
       wireID: wireID, method: method, threadID: threadID, permissions: params["permissions"])
     let command = Self.command(params["command"])
@@ -260,7 +279,7 @@ actor CodexDriver: ProviderDriver {
         target = cwd ?? "permissões"
         summary = reason ?? "Ampliar permissões do Codex"
       } else {
-        target = cwd ?? Self.clip(command ?? "comando", 120)
+        target = cwd ?? Self.clip(SecretRedactor.redact(command ?? "comando"), 120)
         summary = command.map { "Executar: \($0)" } ?? reason ?? "Executar comando"
       }
     }
@@ -268,9 +287,19 @@ actor CodexDriver: ProviderDriver {
       .toolRequest(
         ActionRequest(
           agent: agent, tool: spec.tool, kind: spec.kind,
-          target: SecretRedactor.redact(Self.clip(target, 300)),
-          summary: SecretRedactor.redact(Self.clip(summary, 300)),
+          target: Self.clip(SecretRedactor.redact(target), 300),
+          summary: Self.clip(SecretRedactor.redact(summary), 300),
           idempotencyKey: key, userInitiated: false, background: false, requestedAt: clock())))
+  }
+
+  /// Chave de idempotência com espaço de nomes (provedor + thread). O id do JSON-RPC
+  /// recomeça a cada processo; por isso, sem item nem aprovação, entra também a sessão
+  /// (UUID por processo). As chaves concluídas ficam guardadas em disco.
+  private func approvalKey(_ params: AgentJSON, wireID: AgentJSON, threadID: String) -> String {
+    let local =
+      params["itemId"].string ?? params["approvalId"].string
+      ?? "rpc-\(session)-\(Self.idText(wireID))"
+    return "codex|\(threadID)|\(local)"
   }
 
   private func unsupported(_ wireID: AgentJSON) async {
@@ -369,6 +398,7 @@ actor CodexDriver: ProviderDriver {
     }
     generation += 1
     let current = generation
+    session = UUID().uuidString
     handle = started
     Task { [lines = started.lines] in
       for await line in lines { self.receive(line, generation: current) }
@@ -412,8 +442,8 @@ actor CodexDriver: ProviderDriver {
       let id = Self.idText(packet["id"])
       guard let waiter = resolve(id) else { return }
       if packet["error"] != .null {
-        let message = SecretRedactor.redact(
-          Self.clip(packet["error"]["message"].string ?? "O Codex rejeitou o pedido.", 500))
+        let message = Self.clip(
+          SecretRedactor.redact(packet["error"]["message"].string ?? "O Codex rejeitou o pedido."), 500)
         waiter.resume(throwing: Failure(failure: Self.failure(message)))
       } else {
         waiter.resume(returning: packet["result"])
@@ -525,8 +555,8 @@ actor CodexDriver: ProviderDriver {
   // MARK: Falhas
 
   private func turnFailure(_ error: AgentJSON) -> ProviderFailure {
-    let message = SecretRedactor.redact(
-      Self.clip(error["message"].string ?? "O Codex informou falha no turno.", 500))
+    let message = Self.clip(
+      SecretRedactor.redact(error["message"].string ?? "O Codex informou falha no turno."), 500)
     let info = error["codexErrorInfo"]
     let code = info.string ?? info.object.keys.first ?? ""
     let mapped: FailureCause? =
@@ -560,7 +590,7 @@ actor CodexDriver: ProviderDriver {
       return nil
     }
     return ProviderFailure(
-      cause: cause, message: SecretRedactor.redact(Self.clip(final, 500)),
+      cause: cause, message: Self.clip(SecretRedactor.redact(final), 500),
       resetsAt: resetTime(in: final))
   }
 

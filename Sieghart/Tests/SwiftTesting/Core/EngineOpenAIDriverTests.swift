@@ -215,5 +215,32 @@ extension LogicTests {
       let body = String(decoding: bodyData, as: UTF8.self)
       #expect(!body.contains("k-123"))
     }
+    @Test("G32.46 keep-alive e delta de raciocínio viram sinal de vida")
+    func keepAliveIsActivity() async {
+      let http = FakeEngineHTTP(lines: [
+        ": OPENROUTER PROCESSING", "",
+        #"data: {"choices":[{"delta":{"reasoning":"pensando"}}]}"#, "",
+        chunk("Oi"), "", "data: [DONE]",
+      ])
+      let driver = OpenAICompatibleDriver(provider: .openRouter, baseURL: base, http: http, secrets: FakeSecrets())
+      #expect(await collect(driver, input()) == [.activity, .activity, .text("Oi"), .finished("Oi")])
+    }
+
+    @Test("G32.47 chave que cruza o corte de 4 KiB sai redigida por inteiro")
+    func redactsBeforeClipping() async {
+      let key = "zz-PLAINSECRET-0123456789"
+      // A chave começa 10 bytes antes do corte de 4096.
+      let line = String(repeating: "a", count: 4086) + key + " fim"
+      let http = FakeEngineHTTP(status: 401, lines: [line])
+      let driver = OpenAICompatibleDriver(
+        provider: .openAI, baseURL: base, http: http, secrets: FakeSecrets(keys: [.openAI: key]))
+      let events = await collect(driver, input())
+      guard case .failed(let failure) = events.last else {
+        Issue.record("esperava .failed, veio \(events)")
+        return
+      }
+      #expect(!failure.message.contains("zz-PLAIN"))
+      #expect(failure.message.utf8.count <= 4096)
+    }
   }
 }

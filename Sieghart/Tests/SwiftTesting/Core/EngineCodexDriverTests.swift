@@ -250,7 +250,7 @@ extension LogicTests {
         return
       }
       #expect(action.kind == .shell)
-      #expect(action.idempotencyKey == "item-7")
+      #expect(action.idempotencyKey == "codex|t1|item-7")
       #expect(action.agent.id == "chomp")
       #expect(action.requestedAt == clock)
       #expect(!action.userInitiated && !action.background)
@@ -439,6 +439,69 @@ extension LogicTests {
       #expect(events.count == 1)
       #expect(failure(events)?.cause == .timeout)
       #expect(process.handles.first?.terminated == true)
+    }
+    @Test("G32.42 modelo \"default\" não vai no thread/start; modelo explícito vai")
+    func defaultModelOmitted() async throws {
+      let process = ScriptedCodexProcess(script: codexScript(afterTurn: [completed]))
+      let driver = CodexDriver(executable: codexPath, process: process)
+      var turn = input()
+      turn.model = ModelRef(provider: .codex, model: "default", account: nil)
+      _ = await collect(driver, turn)
+      _ = await collect(driver, input())
+      let starts = try #require(process.handles.first).written.compactMap {
+        try? JSONDecoder().decode(AgentJSON.self, from: Data($0.utf8))
+      }.filter { $0["method"] == .string("thread/start") }
+      #expect(starts.count == 2)
+      #expect(starts.first?["params"]["model"] == .null)
+      #expect(starts.first?["params"].object.keys.contains("model") == false)
+      #expect(starts.last?["params"]["model"] == .string("gpt-5-codex"))
+    }
+
+    @Test("G32.43 pacotes do turno sem texto viram sinal de vida")
+    func packetsBecomeActivity() async {
+      let reasoning = notify(
+        "item/reasoning/summaryTextDelta",
+        .object(["threadId": .string("t1"), "itemId": .string("r1"), "delta": .string("pensando")]))
+      let output = notify(
+        "item/commandExecution/outputDelta",
+        .object(["threadId": .string("t1"), "itemId": .string("c1"), "delta": .string("ok")]))
+      let started = notify(
+        "item/started",
+        .object(["threadId": .string("t1"), "item": .object(["type": .string("commandExecution"), "id": .string("c1")])]))
+      let done = notify(
+        "item/completed",
+        .object(["threadId": .string("t1"), "item": .object(["type": .string("commandExecution"), "id": .string("c1")])]))
+      let process = ScriptedCodexProcess(
+        script: codexScript(afterTurn: [reasoning, started, output, done, delta("Oi"), completed]))
+      let driver = CodexDriver(executable: codexPath, process: process)
+      let events = await collect(driver, input())
+      #expect(events == [.activity, .activity, .activity, .activity, .text("Oi"), .finished("Oi")])
+    }
+
+    @Test("G32.44 chave de idempotência tem espaço de nomes por thread e por processo")
+    func namespacedKeys() async throws {
+      // Sem itemId nem approvalId: sobra o id do JSON-RPC, que recomeça a cada processo.
+      let request = json(
+        .object([
+          "id": .number(7), "method": .string("item/commandExecution/requestApproval"),
+          "params": .object(["threadId": .string("t1"), "command": .string("ls")]),
+        ]))
+      var keys: [String] = []
+      for _ in 0..<2 {
+        let process = ScriptedCodexProcess(
+          script: codexScript(
+            afterTurn: [request], onReply: { packet in packet["id"] == .number(7) ? [completed] : [] }))
+        let driver = CodexDriver(executable: codexPath, process: process)
+        for await event in driver.run(input()) {
+          if case .toolRequest(let action) = event {
+            keys.append(action.idempotencyKey)
+            await driver.toolResult(action.idempotencyKey, allowed: false)
+          }
+        }
+      }
+      #expect(keys.count == 2)
+      #expect(keys.allSatisfy { $0.hasPrefix("codex|t1|rpc-") })
+      #expect(Set(keys).count == 2)
     }
   }
 }

@@ -132,6 +132,88 @@ private struct HangingUsage: UsageSource {
   return (model.states[id] ?? .ready, model.conversations.first?.messages.last?.text)
 }
 
+/// Ambiente que muda entre detecções: Codex instalado ou não, Ollama no ar ou não.
+private final class MutableHostEnvironment: EngineEnvironment, @unchecked Sendable {
+  private let lock = NSLock()
+  private var _codex = false
+  private var _ollama = false
+  var codex: Bool {
+    get { lock.withLock { _codex } }
+    set { lock.withLock { _codex = newValue } }
+  }
+  var ollama: Bool {
+    get { lock.withLock { _ollama } }
+    set { lock.withLock { _ollama = newValue } }
+  }
+  var homeDirectory: String { "/home-teste" }
+  var searchPath: [String] { ["/bin-teste"] }
+  var macOSSupportsFoundationModels: Bool { false }
+  var pccEntitled: Bool { false }
+  func isExecutable(_ path: String) -> Bool { codex && path == "/bin-teste/codex" }
+  func fileExists(_ path: String) -> Bool { path == "/home-teste/.codex/auth.json" }
+  func localEndpointResponds(_ url: URL) async -> Bool { ollama && url.absoluteString == ollamaProbe }
+  func hasStoredAPIKey(_ provider: ProviderID) -> Bool { false }
+}
+
+/// Relógio do host que o teste avança.
+private final class HostClock: @unchecked Sendable {
+  private let lock = NSLock()
+  private var current = hostNow
+  var now: Date { lock.withLock { current } }
+  func advance(_ seconds: TimeInterval) { lock.withLock { current += seconds } }
+}
+
+private func hostJSON(_ value: AgentJSON) -> String {
+  String(decoding: try! JSONEncoder().encode(value), as: UTF8.self)
+}
+
+/// App-server mínimo: handshake com conta, uma thread por turno e resposta "Oi".
+private func hostCodexScript() -> ScriptedCodexProcess.Script {
+  let threads = HostCounter()
+  return { packet in
+    guard let method = packet["method"].string else { return [] }
+    func reply(_ result: AgentJSON) -> String {
+      hostJSON(.object(["id": packet["id"], "result": result]))
+    }
+    switch method {
+    case "initialize": return [reply(.object([:]))]
+    case "account/read": return [reply(.object(["account": .object(["type": .string("chatgpt")])]))]
+    case "thread/start":
+      return [reply(.object(["thread": .object(["id": .string("t\(threads.next())")])]))]
+    case "turn/start":
+      let thread = packet["params"]["threadId"]
+      return [
+        reply(.object(["turn": .object(["id": .string("u1")])])),
+        hostJSON(.object([
+          "method": .string("item/agentMessage/delta"),
+          "params": .object(["threadId": thread, "itemId": .string("m1"), "delta": .string("Oi")]),
+        ])),
+        hostJSON(.object([
+          "method": .string("turn/completed"),
+          "params": .object([
+            "threadId": thread, "turn": .object(["id": .string("u1"), "status": .string("completed")]),
+          ]),
+        ])),
+      ]
+    default: return []
+    }
+  }
+}
+
+private final class HostCounter: @unchecked Sendable {
+  private let lock = NSLock()
+  private var value = 0
+  func next() -> Int { lock.withLock { value += 1; return value } }
+}
+
+@MainActor private func turnEvents(_ host: EngineHost, choice: ModelRef?) async -> [EngineEvent] {
+  var events: [EngineEvent] = []
+  for await event in await host.turn("oi", agent: hostAgent, transcript: [], userChoice: choice) {
+    events.append(event)
+  }
+  return events
+}
+
 extension LogicTests {
   @Suite(.tags(.engine), .timeLimit(.minutes(1)))
   @MainActor struct EngineHostTests {
@@ -305,6 +387,88 @@ extension LogicTests {
       model.stop()
       #expect(model.generatingID == nil)
       #expect(model.states[id] == .interrupted)
+    }
+    @Test("G32.39 turnos seguidos reaproveitam o app-server do Codex; provedor que sai é encerrado")
+    func codexDriverReused() async throws {
+      let directory = tempDirectory()
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let environment = MutableHostEnvironment()
+      environment.codex = true
+      let process = ScriptedCodexProcess(script: hostCodexScript())
+      let host = EngineHost(
+        environment: environment, process: process, http: FakeEngineHTTP(),
+        secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
+        usage: nil, stateDirectory: directory, clock: { hostNow },
+        sleep: { try? await Task.sleep(for: $0) })
+      let codex = ModelRef(provider: .codex, model: "default", account: nil)
+      let first = await turnEvents(host, choice: codex)
+      let second = await turnEvents(host, choice: codex)
+      #expect(first.last == .finished("Oi", .done))
+      #expect(second.last == .finished("Oi", .done))
+      // Dois turnos, um processo só.
+      #expect(process.started.count == 1)
+      let handle = try #require(process.handles.first)
+      #expect(!handle.terminated)
+
+      // O Codex some da detecção: o driver antigo é encerrado.
+      environment.codex = false
+      await host.refresh()
+      #expect(handle.terminated)
+
+      // Volta: driver novo; fechar o app encerra tudo.
+      environment.codex = true
+      _ = await turnEvents(host, choice: codex)
+      #expect(process.started.count == 2)
+      let again = try #require(process.handles.last)
+      #expect(!again.terminated)
+      await host.shutdown()
+      #expect(again.terminated)
+    }
+
+    @Test("G32.40 descanso de autenticação sai com login refeito e não atravessa reinício")
+    func authenticationRestReleased() async throws {
+      let directory = tempDirectory()
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let environment = MutableHostEnvironment()
+      environment.ollama = true
+      let clock = HostClock()
+      func host() -> EngineHost {
+        EngineHost(
+          environment: environment, process: NoProcess(),
+          http: FakeEngineHTTP(status: 401, lines: ["invalid api key"]),
+          secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
+          usage: nil, stateDirectory: directory, clock: { clock.now },
+          sleep: { try? await Task.sleep(for: $0) })
+      }
+      let first = host()
+      _ = await turnEvents(first, choice: ollamaModel)
+      #expect(await first.currentLedger.restingUntil(ollamaModel, now: clock.now) != nil)
+
+      // Seguiu pronto e pouco tempo passou: continua de fora.
+      await first.refresh()
+      #expect(await first.currentLedger.restingUntil(ollamaModel, now: clock.now) != nil)
+      // Seguiu pronto por mais de 10 min: nova chance.
+      clock.advance(EngineHost.authenticationRetry + 1)
+      await first.refresh()
+      #expect(await first.currentLedger.restingUntil(ollamaModel, now: clock.now) == nil)
+
+      // Falha de novo; some e volta (login refeito): liberado na hora.
+      _ = await turnEvents(first, choice: ollamaModel)
+      #expect(await first.currentLedger.restingUntil(ollamaModel, now: clock.now) != nil)
+      environment.ollama = false
+      await first.refresh()
+      environment.ollama = true
+      await first.refresh()
+      #expect(await first.currentLedger.restingUntil(ollamaModel, now: clock.now) == nil)
+
+      // O arquivo guardou o descanso sem fim do último turno; o host novo o descarta.
+      _ = await turnEvents(first, choice: ollamaModel)
+      let saved = try JSONDecoder().decode(
+        RestLedger.self,
+        from: Data(contentsOf: directory.appendingPathComponent(EngineHost.ledgerFile)))
+      #expect(saved.restingUntil(ollamaModel, now: clock.now) == .distantFuture)
+      let restarted = host()
+      #expect(await restarted.currentLedger.restingUntil(ollamaModel, now: clock.now) == nil)
     }
   }
 }

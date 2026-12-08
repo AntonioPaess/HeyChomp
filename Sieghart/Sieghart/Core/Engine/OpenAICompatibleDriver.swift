@@ -68,12 +68,20 @@ struct OpenAICompatibleDriver: ProviderDriver {
     do {
       for try await line in response.lines {
         if Task.isCancelled { return .failed(Self.failure("Cancelado.", status: nil)) }
-        guard line.hasPrefix("data:") else { continue }
+        guard line.hasPrefix("data:") else {
+          // Comentário de keep-alive (": …") ou outro campo do SSE: o provedor está vivo.
+          // A linha vazia só separa eventos.
+          if !line.isEmpty { emit(.activity) }
+          continue
+        }
         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
         if payload == "[DONE]" { return .finished(full) }
         guard let data = payload.data(using: .utf8),
           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else { continue }
+        else {
+          emit(.activity)
+          continue
+        }
         if let error = json["error"] {
           return .failed(Self.failure(Self.redact(Self.errorText(error), key: key), status: nil))
         }
@@ -82,6 +90,9 @@ struct OpenAICompatibleDriver: ProviderDriver {
         if let text = delta?["content"] as? String, !text.isEmpty {
           full += text
           emit(.text(text))
+        } else {
+          // Delta de raciocínio, papel ou uso: sem texto, mas o turno segue vivo.
+          emit(.activity)
         }
       }
     } catch {
@@ -124,8 +135,10 @@ struct OpenAICompatibleDriver: ProviderDriver {
         if body.utf8.count >= 4096 { break }
       }
     } catch {}
-    let clipped = String(decoding: Array(body.utf8.prefix(4096)), as: UTF8.self)
-    let message = Self.redact(clipped.trimmingCharacters(in: .whitespacesAndNewlines), key: key)
+    // Tira os segredos antes de cortar: uma chave cortada ao meio não seria reconhecida.
+    let redacted = Self.redact(body, key: key)
+    let message = String(decoding: Array(redacted.utf8.prefix(4096)), as: UTF8.self)
+      .trimmingCharacters(in: .whitespacesAndNewlines)
     var resetsAt: Date?
     if let value = response.headers.first(where: { $0.key.lowercased() == "retry-after" })?.value,
       let seconds = Double(value.trimmingCharacters(in: .whitespaces)), seconds >= 0

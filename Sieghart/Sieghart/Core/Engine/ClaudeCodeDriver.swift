@@ -88,19 +88,27 @@ struct ClaudeCodeDriver: ProviderDriver {
       if Task.isCancelled { break }
       guard let packet = try? JSONDecoder().decode(AgentJSON.self, from: Data(line.utf8)),
         let type = packet["type"].string
-      else { continue }
+      else {
+        // Qualquer linha do turno prova que a CLI está viva.
+        emit(.activity)
+        continue
+      }
       switch type {
       case "assistant":
+        var spoke = false
         for block in packet["message"]["content"].array where block["type"].string == "text" {
           if let text = block["text"].string, !text.isEmpty {
             emitted += text
+            spoke = true
             emit(.text(text))
           }
         }
+        // Mensagem só com tool_use (ou raciocínio): sinal de vida sem texto.
+        if !spoke { emit(.activity) }
       case "result":
         return result(packet, emitted: emitted)
       default:
-        continue
+        emit(.activity)
       }
     }
     if emitted.isEmpty {
@@ -134,7 +142,7 @@ struct ClaudeCodeDriver: ProviderDriver {
       text = String(raw[..<bar])
     }
     var failure = FailureClassifier.classify(
-      statusCode: nil, message: SecretRedactor.redact(clip(text, 500)), resetsAt: nil)
+      statusCode: nil, message: clip(SecretRedactor.redact(text), 500), resetsAt: nil)
     if failure.cause == .usageLimit || failure.cause == .rateLimit { failure.resetsAt = resetsAt }
     return failure
   }

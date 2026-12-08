@@ -75,6 +75,46 @@ struct EngineLineSplitter: Sendable {
   }
 }
 
+/// Entrega as linhas do stdout em ordem e fecha o stream uma vez só. Linhas e fim
+/// passam pela mesma trava: uma linha aceita antes do fim (inclusive o fim de reserva
+/// de 0,5 s depois da saída do processo) sempre chega antes de o stream fechar.
+final class EngineLinePump: @unchecked Sendable {
+  private let continuation: AsyncStream<String>.Continuation
+  private let lock = NSLock()
+  private var splitter: EngineLineSplitter
+  private var finished = false
+
+  init(continuation: AsyncStream<String>.Continuation, maxLineBytes: Int) {
+    self.continuation = continuation
+    splitter = EngineLineSplitter(maxLineBytes: maxLineBytes)
+  }
+
+  /// Divide e entrega os bytes. Devolve `accepted` = falso se o stream já terminou.
+  @discardableResult
+  func consume(_ data: Data) -> (accepted: Bool, overflowed: Bool) {
+    lock.withLock {
+      guard !finished else { return (false, false) }
+      // `yield` com buffer ilimitado não bloqueia nem chama de volta: seguro sob a trava.
+      for line in splitter.append(data) { continuation.yield(line) }
+      return (true, splitter.overflowed)
+    }
+  }
+
+  /// Entrega o resto e fecha o stream. Devolve se foi esta chamada que fechou.
+  @discardableResult
+  func finish() -> Bool {
+    let first = lock.withLock { () -> Bool in
+      guard !finished else { return false }
+      finished = true
+      if let rest = splitter.flush() { continuation.yield(rest) }
+      return true
+    }
+    // Fora da trava: `finish` chama `onTermination`, que pode voltar aqui.
+    if first { continuation.finish() }
+    return first
+  }
+}
+
 // MARK: Processo real
 
 struct SystemEngineProcess: EngineProcess {
@@ -95,21 +135,18 @@ struct SystemEngineProcess: EngineProcess {
 /// SIGTERM → SIGKILL (1 s). Mesma ideia de `AgentRPCProcess`, sem `@MainActor`.
 final class SystemEngineProcessHandle: EngineProcessHandle, @unchecked Sendable {
   let lines: AsyncStream<String>
-  private let continuation: AsyncStream<String>.Continuation
   private let process = Process()
   private let writer: EngineInputWriter
   private let stdout: FileHandle
   private let stderr: FileHandle
-  private let lock = NSLock()
-  private var splitter = EngineLineSplitter(maxLineBytes: SystemEngineProcess.maxLineBytes)
-  private var finished = false
+  private let pump: EngineLinePump
 
   init(
     executable: String, arguments: [String], environment: [String: String], workingDirectory: String?
   ) throws {
     let (stream, continuation) = AsyncStream<String>.makeStream(bufferingPolicy: .unbounded)
     lines = stream
-    self.continuation = continuation
+    pump = EngineLinePump(continuation: continuation, maxLineBytes: SystemEngineProcess.maxLineBytes)
     let input = Pipe(), output = Pipe(), errors = Pipe()
     process.executableURL = URL(fileURLWithPath: executable)
     process.arguments = arguments
@@ -165,27 +202,14 @@ final class SystemEngineProcessHandle: EngineProcessHandle, @unchecked Sendable 
       finish()
       return
     }
-    let (lines, overflowed) = lock.withLock { () -> ([String], Bool) in
-      guard !finished else { return ([], false) }
-      let lines = splitter.append(data)
-      return (lines, splitter.overflowed)
-    }
-    for line in lines { continuation.yield(line) }
-    if overflowed { stop() }
+    if pump.consume(data).overflowed { stop() }
   }
 
   /// Entrega o resto e fecha o stream de linhas (uma vez só).
   private func finish() {
-    let rest = lock.withLock { () -> String?? in
-      guard !finished else { return .none }
-      finished = true
-      return .some(splitter.flush())
-    }
-    guard let rest else { return }
+    guard pump.finish() else { return }
     stdout.readabilityHandler = nil
     stderr.readabilityHandler = nil
-    if let line = rest { continuation.yield(line) }
-    continuation.finish()
   }
 
   /// SIGTERM agora, SIGKILL 1 s depois se ainda estiver vivo.
