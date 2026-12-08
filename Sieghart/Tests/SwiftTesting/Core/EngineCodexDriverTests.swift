@@ -1,0 +1,286 @@
+import Foundation
+import Testing
+
+/// App-server simulado: cada pacote escrito pelo driver passa pelo roteiro, que devolve
+/// as linhas a emitir no stdout. A linha `ScriptedCodexProcess.end` fecha o stdout.
+final class ScriptedCodexProcess: EngineProcess, @unchecked Sendable {
+  static let end = "<<end>>"
+  typealias Script = @Sendable (AgentJSON) -> [String]
+
+  final class Handle: EngineProcessHandle, @unchecked Sendable {
+    let lines: AsyncStream<String>
+    private let continuation: AsyncStream<String>.Continuation
+    private let script: Script
+    private let lock = NSLock()
+    private var _written: [String] = []
+    private var _terminated = false
+
+    init(script: @escaping Script) {
+      (lines, continuation) = AsyncStream<String>.makeStream(bufferingPolicy: .unbounded)
+      self.script = script
+    }
+
+    var written: [String] { lock.withLock { _written } }
+    var terminated: Bool { lock.withLock { _terminated } }
+
+    func write(_ line: String) async throws {
+      lock.withLock { _written.append(line) }
+      guard let packet = try? JSONDecoder().decode(AgentJSON.self, from: Data(line.utf8)) else { return }
+      for output in script(packet) {
+        if output == ScriptedCodexProcess.end {
+          continuation.finish()
+        } else {
+          continuation.yield(output)
+        }
+      }
+    }
+
+    func terminate() async {
+      lock.withLock { _terminated = true }
+      continuation.finish()
+    }
+  }
+
+  private let script: Script
+  private let lock = NSLock()
+  private var _started: [(String, [String])] = []
+  private var _handles: [Handle] = []
+
+  init(script: @escaping Script) { self.script = script }
+
+  var started: [(String, [String])] { lock.withLock { _started } }
+  var handles: [Handle] { lock.withLock { _handles } }
+
+  func start(
+    executable: String, arguments: [String], environment: [String: String], workingDirectory: String?
+  ) throws -> any EngineProcessHandle {
+    let handle = Handle(script: script)
+    lock.withLock {
+      _started.append((executable, arguments))
+      _handles.append(handle)
+    }
+    return handle
+  }
+}
+
+private func json(_ value: AgentJSON) -> String {
+  let encoder = JSONEncoder()
+  encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+  return String(decoding: try! encoder.encode(value), as: UTF8.self)
+}
+
+private func reply(_ packet: AgentJSON, _ result: AgentJSON) -> String {
+  json(.object(["id": packet["id"], "result": result]))
+}
+
+private func notify(_ method: String, _ params: AgentJSON) -> String {
+  json(.object(["method": .string(method), "params": params]))
+}
+
+private func delta(_ text: String) -> String {
+  notify(
+    "item/agentMessage/delta",
+    .object([
+      "threadId": .string("t1"), "turnId": .string("u1"), "itemId": .string("m1"), "delta": .string(text),
+    ]))
+}
+
+private let completed = notify(
+  "turn/completed",
+  .object(["threadId": .string("t1"), "turn": .object(["id": .string("u1"), "status": .string("completed")])]))
+
+/// Roteiro padrão: handshake com conta, thread t1, turno u1; `afterTurn` é emitido
+/// depois da resposta a `turn/start`; `onReply` reage às respostas do driver.
+private func codexScript(
+  account: AgentJSON = .object(["type": .string("chatgpt")]),
+  afterTurn: [String],
+  onReply: @escaping @Sendable (AgentJSON) -> [String] = { _ in [] }
+) -> ScriptedCodexProcess.Script {
+  { packet in
+    guard let method = packet["method"].string else { return onReply(packet) }
+    switch method {
+    case "initialize": return [reply(packet, .object(["userAgent": .string("codex")]))]
+    case "account/read": return [reply(packet, .object(["account": account]))]
+    case "thread/start": return [reply(packet, .object(["thread": .object(["id": .string("t1")])]))]
+    case "turn/start":
+      return [reply(packet, .object(["turn": .object(["id": .string("u1"), "status": .string("inProgress")])]))]
+        + afterTurn
+    default: return []
+    }
+  }
+}
+
+private func input() -> DriverTurnInput {
+  DriverTurnInput(
+    model: ModelRef(provider: .codex, model: "gpt-5-codex", account: nil),
+    agent: AgentRef(role: .chomp, id: "chomp", project: nil),
+    instructions: "Seja breve.", handoff: nil, userText: "oi", workingDirectory: "/tmp/projeto")
+}
+
+private func collect(_ driver: CodexDriver, _ turn: DriverTurnInput) async -> [DriverEvent] {
+  var events: [DriverEvent] = []
+  for await event in driver.run(turn) { events.append(event) }
+  return events
+}
+
+private func failure(_ events: [DriverEvent]) -> ProviderFailure? {
+  if case .failed(let failure) = events.last { return failure }
+  return nil
+}
+
+private let codexPath = "/opt/homebrew/bin/codex"
+
+extension LogicTests {
+  @Suite(.tags(.engine))
+  struct EngineCodexDriverTests {
+    @Test("G32.12 handshake e turno com deltas")
+    func handshakeAndDeltas() async throws {
+      let process = ScriptedCodexProcess(
+        script: codexScript(afterTurn: [delta("Ol"), delta("á"), completed]))
+      let driver = CodexDriver(executable: codexPath, process: process)
+      #expect(await collect(driver, input()) == [.text("Ol"), .text("á"), .finished("Olá")])
+      #expect(process.started.count == 1)
+      #expect(process.started.first?.0 == codexPath)
+      #expect(process.started.first?.1 == ["app-server", "--listen", "stdio://"])
+
+      let written = try #require(process.handles.first).written.compactMap {
+        try? JSONDecoder().decode(AgentJSON.self, from: Data($0.utf8))
+      }
+      #expect(written.map { $0["method"].string ?? "" }.prefix(5) == [
+        "initialize", "initialized", "account/read", "thread/start", "turn/start",
+      ])
+      #expect(written[0]["params"]["clientInfo"]["name"] == .string("heychomp_engine"))
+      #expect(written[2]["params"]["refreshToken"] == .bool(false))
+      #expect(written[3]["params"]["cwd"] == .string("/tmp/projeto"))
+      let text = written[4]["params"]["input"].array.first?["text"].string ?? ""
+      #expect(text.contains("Seja breve.") && text.contains("oi"))
+
+      // Segundo turno reaproveita o mesmo processo.
+      #expect(await collect(driver, input()) == [.text("Ol"), .text("á"), .finished("Olá")])
+      #expect(process.started.count == 1)
+    }
+
+    @Test("G32.13 sem conta vira authentication")
+    func noAccount() async {
+      let process = ScriptedCodexProcess(script: codexScript(account: .null, afterTurn: []))
+      let driver = CodexDriver(executable: codexPath, process: process)
+      let events = await collect(driver, input())
+      #expect(events.count == 1)
+      #expect(failure(events)?.cause == .authentication)
+    }
+
+    @Test("G32.14 pedido de aprovação vira toolRequest e a resposta volta ao servidor")
+    func approvalRoundTrip() async throws {
+      let request = json(
+        .object([
+          "id": .string("srv-1"), "method": .string("item/commandExecution/requestApproval"),
+          "params": .object([
+            "threadId": .string("t1"), "turnId": .string("u1"), "itemId": .string("item-7"),
+            "command": .string("rm -rf build"), "cwd": .string("/tmp/projeto"),
+          ]),
+        ]))
+      let process = ScriptedCodexProcess(
+        script: codexScript(
+          afterTurn: [request],
+          onReply: { packet in packet["id"] == .string("srv-1") ? [completed] : [] }))
+      let clock = Date(timeIntervalSince1970: 1_800_000_000)
+      let driver = CodexDriver(executable: codexPath, process: process, clock: { clock })
+
+      var events: [DriverEvent] = []
+      for await event in driver.run(input()) {
+        events.append(event)
+        if case .toolRequest(let action) = event {
+          await driver.toolResult(action.idempotencyKey, allowed: false)
+        }
+      }
+      guard case .toolRequest(let action) = events.first else {
+        Issue.record("esperava toolRequest, veio \(events)")
+        return
+      }
+      #expect(action.kind == .shell)
+      #expect(action.idempotencyKey == "item-7")
+      #expect(action.agent.id == "chomp")
+      #expect(action.requestedAt == clock)
+      #expect(!action.userInitiated && !action.background)
+      #expect(events.last == .finished(""))
+
+      let handle = try #require(process.handles.first)
+      let answer = try JSONDecoder().decode(
+        AgentJSON.self, from: Data(try #require(handle.written.last).utf8))
+      #expect(answer == .object(["id": .string("srv-1"), "result": .object(["decision": .string("decline")])]))
+    }
+
+    @Test("G32.15 limite em texto comum vira usageLimit com reset")
+    func usageLimitText() async throws {
+      var calendar = Calendar(identifier: .gregorian)
+      calendar.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
+      let now = try #require(
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 10, minute: 0)))
+      let expected = try #require(
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 14, minute: 30)))
+      let message = "You've hit your usage limit. Try again at 2:30 PM."
+      let process = ScriptedCodexProcess(script: codexScript(afterTurn: [delta(message), completed]))
+      let driver = CodexDriver(
+        executable: codexPath, process: process, clock: { now }, calendar: calendar)
+      let events = await collect(driver, input())
+      #expect(events.first == .text(message))
+      let failure = try #require(failure(events))
+      #expect(failure.cause == .usageLimit)
+      #expect(failure.resetsAt == expected)
+    }
+
+    @Test("G32.15b limite com hora já passada vale para amanhã e rate limit sem usage")
+    func rateLimitTomorrow() async throws {
+      var calendar = Calendar(identifier: .gregorian)
+      calendar.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
+      let now = try #require(
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 10, minute: 0)))
+      let expected = try #require(
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 9, minute: 15)))
+      let process = ScriptedCodexProcess(
+        script: codexScript(afterTurn: [delta("Rate limit reached, TRY AGAIN AT 09:15"), completed]))
+      let driver = CodexDriver(
+        executable: codexPath, process: process, clock: { now }, calendar: calendar)
+      let failure = try #require(failure(await collect(driver, input())))
+      #expect(failure.cause == .rateLimit)
+      #expect(failure.resetsAt == expected)
+    }
+
+    @Test("G32.16b consumidor cancela: manda turn/interrupt e não inventa falha")
+    func cancelSendsInterrupt() async throws {
+      let process = ScriptedCodexProcess(script: codexScript(afterTurn: [delta("Ol")]))
+      let driver = CodexDriver(executable: codexPath, process: process)
+      var events: [DriverEvent] = []
+      for await event in driver.run(input()) {
+        events.append(event)
+        break
+      }
+      #expect(events == [.text("Ol")])
+      let handle = try #require(process.handles.first)
+      var interrupt: AgentJSON?
+      for _ in 0..<2000 where interrupt == nil {
+        interrupt = handle.written.compactMap {
+          try? JSONDecoder().decode(AgentJSON.self, from: Data($0.utf8))
+        }.first { $0["method"] == .string("turn/interrupt") }
+        await Task.yield()
+      }
+      #expect(interrupt?["params"]["threadId"] == .string("t1"))
+      #expect(interrupt?["params"]["turnId"] == .string("u1"))
+    }
+
+    @Test("G32.16 processo que cai no meio vira network")
+    func processDies() async {
+      let process = ScriptedCodexProcess(
+        script: codexScript(afterTurn: [delta("Ol"), ScriptedCodexProcess.end]))
+      let driver = CodexDriver(executable: codexPath, process: process)
+      let events = await collect(driver, input())
+      #expect(events.first == .text("Ol"))
+      #expect(events.count == 2)
+      #expect(failure(events)?.cause == .network)
+
+      // O próximo turno sobe um processo novo.
+      _ = await collect(driver, input())
+      #expect(process.started.count == 2)
+    }
+  }
+}

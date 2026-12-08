@@ -1,0 +1,507 @@
+import Foundation
+
+/// Driver do Codex pelo `codex app-server` (JSON-RPC em linhas no stdio). Mesmo
+/// protocolo de `CodexCodingAgent`. Um processo por driver, reaproveitado entre turnos
+/// e reiniciado se cair. Cada turno abre uma thread nova; o contexto vem no handoff.
+actor CodexDriver: ProviderDriver {
+  nonisolated let provider: ProviderID = .codex
+
+  private struct Failure: Error {
+    let failure: ProviderFailure
+  }
+
+  private struct Approval {
+    let wireID: AgentJSON
+    let method: String
+    let threadID: String
+    let permissions: AgentJSON
+  }
+
+  private static let approvalMethods: [String: (kind: ActionKind, tool: String)] = [
+    "item/commandExecution/requestApproval": (.shell, "codex.commandExecution"),
+    "item/fileChange/requestApproval": (.write, "codex.fileChange"),
+    "item/permissions/requestApproval": (.shell, "codex.permissions"),
+  ]
+
+  private let executable: String
+  private let process: any EngineProcess
+  private let clock: @Sendable () -> Date
+  private let calendar: Calendar
+
+  private var handle: (any EngineProcessHandle)?
+  private var generation = 0
+  private var connected = false
+  private var connecting: Task<Void, Error>?
+  private var nextID = 0
+  private var pending: [String: CheckedContinuation<AgentJSON, Error>] = [:]
+  private var sinks: [String: AsyncStream<AgentJSON>.Continuation] = [:]
+  private var approvals: [String: Approval] = [:]
+
+  init(
+    executable: String, process: any EngineProcess,
+    clock: @Sendable @escaping () -> Date = Date.init, calendar: Calendar = .current
+  ) {
+    self.executable = executable
+    self.process = process
+    self.clock = clock
+    self.calendar = calendar
+  }
+
+  // MARK: ProviderDriver
+
+  nonisolated func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
+    let (stream, continuation) = AsyncStream<DriverEvent>.makeStream(bufferingPolicy: .unbounded)
+    let task = Task {
+      // `nil` = turno cancelado pelo consumidor: termina sem falha espúria.
+      if let terminal = await self.execute(input, emit: { continuation.yield($0) }) {
+        continuation.yield(terminal)
+      }
+      continuation.finish()
+    }
+    continuation.onTermination = { _ in task.cancel() }
+    return stream
+  }
+
+  func toolResult(_ key: String, allowed: Bool) async {
+    guard let approval = approvals.removeValue(forKey: key) else { return }
+    let result: AgentJSON
+    if approval.method == "item/permissions/requestApproval" {
+      result = .object([
+        "permissions": allowed ? approval.permissions : .object([:]), "scope": .string("turn"),
+      ])
+    } else {
+      result = .object(["decision": .string(allowed ? "accept" : "decline")])
+    }
+    try? await send(.object(["id": approval.wireID, "result": result]))
+  }
+
+  /// Encerra o app-server (ao fechar o app).
+  func shutdown() async {
+    let current = handle
+    reset()
+    await current?.terminate()
+  }
+
+  // MARK: Turno
+
+  private func execute(_ input: DriverTurnInput, emit: @Sendable (DriverEvent) -> Void) async
+    -> DriverEvent?
+  {
+    let threadID: String
+    let (packets, sink) = AsyncStream<AgentJSON>.makeStream(bufferingPolicy: .unbounded)
+    do {
+      try await ensureConnected()
+      let cwd = input.workingDirectory ?? FileManager.default.temporaryDirectory.path
+      let thread = try await request(
+        "thread/start",
+        .object([
+          "cwd": .string(cwd), "model": .string(input.model.model),
+          "approvalPolicy": .string("untrusted"), "sandbox": .string("workspace-write"),
+        ]))
+      guard let id = thread["thread"]["id"].string else {
+        return .failed(Self.failure("Resposta inválida do Codex ao abrir a conversa."))
+      }
+      threadID = id
+    } catch let error as Failure {
+      return Task.isCancelled ? nil : .failed(error.failure)
+    } catch {
+      return Task.isCancelled ? nil : .failed(Self.failure("Falha de rede com o Codex."))
+    }
+    if Task.isCancelled { return nil }
+
+    // Registra antes do turn/start: as notificações do turno podem vir logo atrás da resposta.
+    sinks[threadID] = sink
+    defer { closeThread(threadID) }
+    var turnID: String?
+    do {
+      let turn = try await request(
+        "turn/start",
+        .object([
+          "threadId": .string(threadID),
+          "input": .array([.object(["type": .string("text"), "text": .string(Self.prompt(input))])]),
+          "approvalPolicy": .string("untrusted"),
+        ]))
+      turnID = turn["turn"]["id"].string
+    } catch let error as Failure {
+      return Task.isCancelled ? nil : .failed(error.failure)
+    } catch {
+      return Task.isCancelled ? nil : .failed(Self.failure("Falha de rede com o Codex."))
+    }
+
+    var text = TurnText()
+    for await packet in packets {
+      if Task.isCancelled { break }
+      if let terminal = handle(packet, threadID: threadID, input: input, text: &text, emit: emit) {
+        return terminal
+      }
+    }
+    if Task.isCancelled {
+      if let turnID { await interrupt(threadID: threadID, turnID: turnID) }
+      return nil
+    }
+    return .failed(Self.failure("O Codex parou no meio do turno (falha de rede)."))
+  }
+
+  private struct TurnText {
+    var full = ""
+    var messages: [String: String] = [:]
+    var lastItem: String?
+
+    mutating func append(_ delta: String, item: String, emit: (DriverEvent) -> Void) {
+      if let lastItem, lastItem != item, !full.isEmpty, messages[item] == nil {
+        full += "\n\n"
+        emit(.text("\n\n"))
+      }
+      full += delta
+      messages[item, default: ""] += delta
+      lastItem = item
+      emit(.text(delta))
+    }
+
+    var final: String { lastItem.flatMap { messages[$0] } ?? "" }
+  }
+
+  /// Trata um pacote da thread; devolve o evento terminal quando o turno acaba.
+  private func handle(
+    _ packet: AgentJSON, threadID: String, input: DriverTurnInput, text: inout TurnText,
+    emit: (DriverEvent) -> Void
+  ) -> DriverEvent? {
+    let method = packet["method"].string ?? ""
+    let params = packet["params"]
+    if packet["id"] != .null {
+      approval(packet, method: method, threadID: threadID, agent: input.agent, emit: emit)
+      return nil
+    }
+    switch method {
+    case "item/agentMessage/delta":
+      if let delta = params["delta"].string, !delta.isEmpty {
+        text.append(delta, item: params["itemId"].string ?? "", emit: emit)
+      }
+    case "item/completed":
+      let item = params["item"]
+      guard item["type"].string == "agentMessage", let id = item["id"].string else { break }
+      let body = item["text"].string ?? ""
+      if text.messages[id] == nil {
+        if !body.isEmpty { text.append(body, item: id, emit: emit) }
+      } else {
+        text.messages[id] = body
+        text.lastItem = id
+      }
+    case "error":
+      guard params["willRetry"].bool != true else { break }
+      return .failed(turnFailure(params["error"]))
+    case "turn/completed":
+      let turn = params["turn"]
+      switch turn["status"].string {
+      case "completed":
+        if let limit = limitFailure(text.final) { return .failed(limit) }
+        return .finished(text.full)
+      case "interrupted":
+        return .failed(Self.failure("O turno do Codex foi interrompido."))
+      default:
+        return .failed(turnFailure(turn["error"]))
+      }
+    default:
+      break
+    }
+    return nil
+  }
+
+  private func approval(
+    _ packet: AgentJSON, method: String, threadID: String, agent: AgentRef,
+    emit: (DriverEvent) -> Void
+  ) {
+    let wireID = packet["id"]
+    guard let spec = Self.approvalMethods[method] else {
+      Task { await self.unsupported(wireID) }
+      return
+    }
+    let params = packet["params"]
+    let key = params["itemId"].string ?? params["approvalId"].string ?? Self.idText(wireID)
+    approvals[key] = Approval(
+      wireID: wireID, method: method, threadID: threadID, permissions: params["permissions"])
+    let command = Self.command(params["command"])
+    let cwd = params["cwd"].string
+    let reason = params["reason"].string
+    let target: String
+    let summary: String
+    switch spec.kind {
+    case .write:
+      target = params["grantRoot"].string ?? cwd ?? "arquivos"
+      summary = reason ?? "Alterar arquivos"
+    default:
+      if method == "item/permissions/requestApproval" {
+        target = cwd ?? "permissões"
+        summary = reason ?? "Ampliar permissões do Codex"
+      } else {
+        target = cwd ?? Self.clip(command ?? "comando", 120)
+        summary = command.map { "Executar: \($0)" } ?? reason ?? "Executar comando"
+      }
+    }
+    emit(
+      .toolRequest(
+        ActionRequest(
+          agent: agent, tool: spec.tool, kind: spec.kind,
+          target: SecretRedactor.redact(Self.clip(target, 300)),
+          summary: SecretRedactor.redact(Self.clip(summary, 300)),
+          idempotencyKey: key, userInitiated: false, background: false, requestedAt: clock())))
+  }
+
+  private func unsupported(_ wireID: AgentJSON) async {
+    try? await send(
+      .object([
+        "id": wireID,
+        "error": .object([
+          "code": .number(-32601), "message": .string("This request is not supported by HeyChomp."),
+        ]),
+      ]))
+  }
+
+  private func interrupt(threadID: String, turnID: String) async {
+    nextID += 1
+    let packet: AgentJSON = .object([
+      "id": .string("engine-\(nextID)"), "method": .string("turn/interrupt"),
+      "params": .object(["threadId": .string(threadID), "turnId": .string(turnID)]),
+    ])
+    try? await send(packet)
+  }
+
+  private func closeThread(_ threadID: String) {
+    sinks.removeValue(forKey: threadID)?.finish()
+    approvals = approvals.filter { $0.value.threadID != threadID }
+  }
+
+  // MARK: Conexão
+
+  private func ensureConnected() async throws {
+    if connected, handle != nil { return }
+    if let connecting { return try await connecting.value }
+    let task = Task { try await self.connect() }
+    connecting = task
+    defer { connecting = nil }
+    try await task.value
+  }
+
+  private func connect() async throws {
+    let started: any EngineProcessHandle
+    do {
+      // Só HOME: o Codex acha o próprio login; o app não lê PATH nem tokens.
+      started = try process.start(
+        executable: executable, arguments: ["app-server", "--listen", "stdio://"],
+        environment: ["HOME": NSHomeDirectory()], workingDirectory: nil)
+    } catch {
+      throw Failure(failure: Self.failure("Falha ao iniciar o Codex."))
+    }
+    generation += 1
+    let current = generation
+    handle = started
+    Task { [lines = started.lines] in
+      for await line in lines { self.receive(line, generation: current) }
+      self.closed(generation: current)
+    }
+    do {
+      _ = try await request(
+        "initialize",
+        .object([
+          "clientInfo": .object([
+            "name": .string("heychomp_engine"), "title": .string("HeyChomp"),
+            "version": .string("0.1.0"),
+          ]),
+          "capabilities": .object(["experimentalApi": .bool(true)]),
+        ]))
+      try await send(.object(["method": .string("initialized"), "params": .object([:])]))
+      let account = try await request("account/read", .object(["refreshToken": .bool(false)]))
+      guard account["account"] != .null else {
+        throw Failure(
+          failure: ProviderFailure(
+            cause: .authentication, message: "Codex sem login. Entre pelo Codex e tente de novo.",
+            resetsAt: nil))
+      }
+      connected = true
+    } catch {
+      if generation == current {
+        reset()
+        await started.terminate()
+      }
+      throw error
+    }
+  }
+
+  private func receive(_ line: String, generation current: Int) {
+    guard current == generation,
+      let packet = try? JSONDecoder().decode(AgentJSON.self, from: Data(line.utf8))
+    else { return }
+    let method = packet["method"].string
+    if method == nil {
+      // Resposta a um pedido nosso.
+      let id = Self.idText(packet["id"])
+      guard let waiter = pending.removeValue(forKey: id) else { return }
+      if packet["error"] != .null {
+        let message = SecretRedactor.redact(
+          Self.clip(packet["error"]["message"].string ?? "O Codex rejeitou o pedido.", 500))
+        waiter.resume(throwing: Failure(failure: Self.failure(message)))
+      } else {
+        waiter.resume(returning: packet["result"])
+      }
+      return
+    }
+    let params = packet["params"]
+    if method == "serverRequest/resolved" {
+      let resolved = params["requestId"]
+      approvals = approvals.filter { $0.value.wireID != resolved }
+      return
+    }
+    if let thread = params["threadId"].string, let sink = sinks[thread] {
+      sink.yield(packet)
+      return
+    }
+    if packet["id"] != .null {
+      Task { await self.unsupported(packet["id"]) }
+    }
+  }
+
+  private func closed(generation current: Int) {
+    guard current == generation else { return }
+    reset()
+  }
+
+  /// Esquece o processo atual: pedidos pendentes falham e as threads abertas terminam.
+  private func reset() {
+    generation += 1
+    handle = nil
+    connected = false
+    let waiters = pending
+    pending.removeAll()
+    for waiter in waiters.values {
+      waiter.resume(throwing: Failure(failure: Self.failure("O Codex fechou a conexão (falha de rede).")))
+    }
+    let open = sinks
+    sinks.removeAll()
+    for sink in open.values { sink.finish() }
+    approvals.removeAll()
+  }
+
+  private func request(_ method: String, _ params: AgentJSON) async throws -> AgentJSON {
+    guard handle != nil else {
+      throw Failure(failure: Self.failure("O Codex fechou a conexão (falha de rede)."))
+    }
+    nextID += 1
+    let id = "engine-\(nextID)"
+    let packet: AgentJSON = .object([
+      "id": .string(id), "method": .string(method), "params": params,
+    ])
+    return try await withCheckedThrowingContinuation { waiter in
+      pending[id] = waiter
+      Task { await self.deliver(packet, id: id) }
+    }
+  }
+
+  private func deliver(_ packet: AgentJSON, id: String) async {
+    do {
+      try await send(packet)
+    } catch {
+      pending.removeValue(forKey: id)?.resume(
+        throwing: Failure(failure: Self.failure("Falha de rede ao escrever no Codex.")))
+    }
+  }
+
+  private func send(_ packet: AgentJSON) async throws {
+    guard let handle else { throw EngineIOError.closed }
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.withoutEscapingSlashes]
+    let line = String(decoding: try encoder.encode(packet), as: UTF8.self)
+    try await handle.write(line)
+  }
+
+  // MARK: Falhas
+
+  private func turnFailure(_ error: AgentJSON) -> ProviderFailure {
+    let message = SecretRedactor.redact(
+      Self.clip(error["message"].string ?? "O Codex informou falha no turno.", 500))
+    let info = error["codexErrorInfo"]
+    let code = info.string ?? info.object.keys.first ?? ""
+    let mapped: FailureCause? =
+      switch code {
+      case "usageLimitExceeded": .usageLimit
+      case "unauthorized": .authentication
+      case "serverOverloaded": .overloaded
+      case "httpConnectionFailed", "responseStreamConnectionFailed", "responseStreamDisconnected":
+        .network
+      default: nil
+      }
+    var failure = FailureClassifier.classify(statusCode: nil, message: message, resetsAt: nil)
+    if let mapped { failure.cause = mapped }
+    if failure.cause == .usageLimit || failure.cause == .rateLimit {
+      failure.resetsAt = resetTime(in: message)
+    }
+    return failure
+  }
+
+  /// Limite que chega como resposta comum (spec §7.3): só a mensagem final conta.
+  private func limitFailure(_ final: String) -> ProviderFailure? {
+    let lower = final.lowercased()
+    let cause: FailureCause
+    if lower.contains("usage limit") {
+      cause = .usageLimit
+    } else if lower.contains("rate limit") || lower.contains("try again at") {
+      cause = .rateLimit
+    } else {
+      return nil
+    }
+    return ProviderFailure(
+      cause: cause, message: SecretRedactor.redact(Self.clip(final, 500)),
+      resetsAt: resetTime(in: final))
+  }
+
+  private static let resetPattern = try? NSRegularExpression(
+    pattern: #"try again at\s+(\d{1,2}):(\d{2})(?:\s*([ap])\.?\s*m\b\.?)?"#,
+    options: [.caseInsensitive])
+
+  /// "try again at H:MM AM/PM" ou "HH:MM", no fuso local; hora já passada = amanhã.
+  private func resetTime(in text: String) -> Date? {
+    guard let regex = Self.resetPattern,
+      let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+      let hourRange = Range(match.range(at: 1), in: text),
+      let minuteRange = Range(match.range(at: 2), in: text),
+      var hour = Int(text[hourRange]), let minute = Int(text[minuteRange]), minute < 60
+    else { return nil }
+    if let meridiemRange = Range(match.range(at: 3), in: text) {
+      guard (1...12).contains(hour) else { return nil }
+      let pm = text[meridiemRange].lowercased() == "p"
+      hour = hour % 12 + (pm ? 12 : 0)
+    }
+    guard hour < 24 else { return nil }
+    let now = clock()
+    guard let today = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: now)
+    else { return nil }
+    return today > now ? today : calendar.date(byAdding: .day, value: 1, to: today)
+  }
+
+  // MARK: Utilidades
+
+  private static func failure(_ message: String) -> ProviderFailure {
+    FailureClassifier.classify(statusCode: nil, message: message, resetsAt: nil)
+  }
+
+  private static func prompt(_ input: DriverTurnInput) -> String {
+    [input.instructions, input.handoff ?? "", input.userText]
+      .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+      .joined(separator: "\n\n")
+  }
+
+  private static func command(_ value: AgentJSON) -> String? {
+    if let text = value.string { return text }
+    let parts = value.array.compactMap(\.string)
+    return parts.isEmpty ? nil : parts.joined(separator: " ")
+  }
+
+  private static func idText(_ id: AgentJSON) -> String {
+    if let text = id.string { return text }
+    if let number = id.number { return String(Int(number)) }
+    return ""
+  }
+
+  private static func clip(_ text: String, _ limit: Int) -> String {
+    text.count > limit ? String(text.prefix(limit)) + "…" : text
+  }
+}
