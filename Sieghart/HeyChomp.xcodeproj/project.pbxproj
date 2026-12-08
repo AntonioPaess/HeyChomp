@@ -494,6 +494,37 @@
 		C9851B65CCE7674DC70ED9F2 /* CompanionConversationRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6DC43A4B84EDA166250F997 /* CompanionConversationRouting.swift */; };
 		CAD8A96B5E0E50459269B6E8 /* ProductPolishTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEDA5A962B72F0AB843DE9A4 /* ProductPolishTests.swift */; };
 		9B4CEA0723159A36DF447D5F /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = DC3BA8B9145E562101A771B3 /* Localizable.strings */; };
+		C0C8F32CEA402DD26D5C6BBD /* EngineTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */; };
+		C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */; };
+		C39A6C3DC7A16D43309B8124 /* EngineTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */; };
+		C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */; };
+		C4253BD1F4771C56168D10AB /* EngineFailureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CE7A7E44356C213ACF29F3 /* EngineFailureTests.swift */; };
+		CF6EDFDD60E479AC595F360A /* EngineCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */; };
+		CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB45AE3435510C60D4950551 /* ProviderCatalog.swift */; };
+		CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB45AE3435510C60D4950551 /* ProviderCatalog.swift */; };
+		C9285E3328FF020279522A42 /* EngineFallbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C969C931A0A15020F79FEEA3 /* EngineFallbackTests.swift */; };
+		CEDE346FAF621E5B7E6577A7 /* RestLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = C607A3B7675FF283DA3AF982 /* RestLedger.swift */; };
+		C2335BE901D2F8CE07099698 /* RestLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = C607A3B7675FF283DA3AF982 /* RestLedger.swift */; };
+		C4F26D49894A12C7A24A139C /* UsageHeadroom.swift in Sources */ = {isa = PBXBuildFile; fileRef = C686B9504F090CB73F886EB8 /* UsageHeadroom.swift */; };
+		CE41A0277AF81BCD163FBCF7 /* UsageHeadroom.swift in Sources */ = {isa = PBXBuildFile; fileRef = C686B9504F090CB73F886EB8 /* UsageHeadroom.swift */; };
+		CAB644A4C2B772FD98C963CD /* EngineUsageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE2397808A5FACC0643F827 /* EngineUsageTests.swift */; };
+		C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */; };
+		C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */; };
+		C10DFF4D9C85BD5996A4908D /* EngineHandoffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C403911CB760F965F52BD866 /* EngineHandoffTests.swift */; };
+		CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */; };
+		CE5956D75BBD24F5D3F9A382 /* ModelRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DDF9C210798018DB21782B /* ModelRouter.swift */; };
+		C34E44CCB07336C6CD1703F3 /* ModelRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DDF9C210798018DB21782B /* ModelRouter.swift */; };
+		C1469B3C5D87549BAA2EAE2F /* EngineGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C58588523F5127A3FE3B6D59 /* EngineGateTests.swift */; };
+		C81AFB156CE433AF6B51F497 /* ActionGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */; };
+		CCAA544C3B192CBABE7EFA73 /* ActionGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */; };
+		C70815563FAFF08589320138 /* EngineFinishCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C978569C5B98549AB4DE45BF /* EngineFinishCheckTests.swift */; };
+		CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E16D6E0221A336E40096E5 /* FinishCheck.swift */; };
+		C195B60436366D3914CED242 /* FinishCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E16D6E0221A336E40096E5 /* FinishCheck.swift */; };
+		CEEF17CDC7F717370FA38FB7 /* EngineTurnRunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5AF01C720C974C1DE50ED4B /* EngineTurnRunnerTests.swift */; };
+		CE90329FFAB23E307B39A58F /* ProviderDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA3CD51F78AC6B075105F759 /* ProviderDriver.swift */; };
+		C6C2E98CB053FE452536396C /* TurnRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDCC1E878132305E887AE345 /* TurnRunner.swift */; };
+		C863EC78B93120AD0639AEF3 /* ProviderDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA3CD51F78AC6B075105F759 /* ProviderDriver.swift */; };
+		C42809E5F1DE2BD12B0DA282 /* TurnRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDCC1E878132305E887AE345 /* TurnRunner.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -794,6 +825,26 @@
 		CEDA5A962B72F0AB843DE9A4 /* ProductPolishTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductPolishTests.swift; sourceTree = "<group>"; };
 		4269245B8C8DFE0952C2EEDB /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "Sieghart/Shared/Resources/en.lproj/Localizable.strings"; sourceTree = SOURCE_ROOT; };
 		13145B337C263B5D64914217 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "Sieghart/Shared/Resources/pt-BR.lproj/Localizable.strings"; sourceTree = SOURCE_ROOT; };
+		C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTypes.swift; sourceTree = "<group>"; };
+		C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FailureClassifier.swift; sourceTree = "<group>"; };
+		C3CE7A7E44356C213ACF29F3 /* EngineFailureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineFailureTests.swift; sourceTree = "<group>"; };
+		C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineCatalogTests.swift; sourceTree = "<group>"; };
+		CB45AE3435510C60D4950551 /* ProviderCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderCatalog.swift; sourceTree = "<group>"; };
+		C969C931A0A15020F79FEEA3 /* EngineFallbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineFallbackTests.swift; sourceTree = "<group>"; };
+		C607A3B7675FF283DA3AF982 /* RestLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestLedger.swift; sourceTree = "<group>"; };
+		C686B9504F090CB73F886EB8 /* UsageHeadroom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageHeadroom.swift; sourceTree = "<group>"; };
+		CCE2397808A5FACC0643F827 /* EngineUsageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineUsageTests.swift; sourceTree = "<group>"; };
+		CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandoffPack.swift; sourceTree = "<group>"; };
+		C403911CB760F965F52BD866 /* EngineHandoffTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineHandoffTests.swift; sourceTree = "<group>"; };
+		C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineRouterTests.swift; sourceTree = "<group>"; };
+		C5DDF9C210798018DB21782B /* ModelRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelRouter.swift; sourceTree = "<group>"; };
+		C58588523F5127A3FE3B6D59 /* EngineGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineGateTests.swift; sourceTree = "<group>"; };
+		C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionGate.swift; sourceTree = "<group>"; };
+		C978569C5B98549AB4DE45BF /* EngineFinishCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineFinishCheckTests.swift; sourceTree = "<group>"; };
+		C0E16D6E0221A336E40096E5 /* FinishCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinishCheck.swift; sourceTree = "<group>"; };
+		C5AF01C720C974C1DE50ED4B /* EngineTurnRunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTurnRunnerTests.swift; sourceTree = "<group>"; };
+		CA3CD51F78AC6B075105F759 /* ProviderDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderDriver.swift; sourceTree = "<group>"; };
+		CDCC1E878132305E887AE345 /* TurnRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnRunner.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -842,21 +893,22 @@
 			sourceTree = "<group>";
 		};
 		B1C48CE29E4E135EE62951B2 /* App */ = {
+			path = App;
 			isa = PBXGroup;
 			children = (
-				B6CE627BC4395D0AEA4CBFBB /* ResidentAppDelegate.swift */,
 				BAEC82BF7B7723DDD83B0529 /* HeyChompApp.swift */,
+				B6CE627BC4395D0AEA4CBFBB /* ResidentAppDelegate.swift */,
 			);
-			path = App;
 			sourceTree = "<group>";
 		};
 		B410188F9DC6E499FEC68BCF /* Core */ = {
+			path = Core;
 			isa = PBXGroup;
 			children = (
+				C021F94C982C318ABF873A64 /* Engine */,
 				B247598C0D6D88AA9089EFEC /* Helpers */,
 				BCB01740B3B3DF35F1195E98 /* Services */,
 			);
-			path = Core;
 			sourceTree = "<group>";
 		};
 		B247598C0D6D88AA9089EFEC /* Helpers */ = {
@@ -1734,6 +1786,15 @@
 				C25711004E8B4C99B6A5E53A /* DesktopTests.swift */,
 				C2655714E19D279684A8337D /* DisplayPowerTests.swift */,
 				C9D9A73A5B7552244F484AB0 /* DockSpacesTests.swift */,
+				C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */,
+				C3CE7A7E44356C213ACF29F3 /* EngineFailureTests.swift */,
+				C969C931A0A15020F79FEEA3 /* EngineFallbackTests.swift */,
+				C978569C5B98549AB4DE45BF /* EngineFinishCheckTests.swift */,
+				C58588523F5127A3FE3B6D59 /* EngineGateTests.swift */,
+				C403911CB760F965F52BD866 /* EngineHandoffTests.swift */,
+				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
+				C5AF01C720C974C1DE50ED4B /* EngineTurnRunnerTests.swift */,
+				CCE2397808A5FACC0643F827 /* EngineUsageTests.swift */,
 				C0AFF1937B327B57C51A0E00 /* ExchangeQuoteTests.swift */,
 				C5900A79D34BC416D118C6FF /* ExpandedHistoryTests.swift */,
 				C92BFCD6ABB32D2C76943FE6 /* InputGuardsTests.swift */,
@@ -1919,6 +1980,24 @@
 				C4270E5A9F1DA3BA07231311 /* Views */,
 			);
 		};
+		C021F94C982C318ABF873A64 /* Engine */ = {
+			path = Engine;
+			isa = PBXGroup;
+			sourceTree = "<group>";
+			children = (
+				C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */,
+				C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */,
+				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
+				C0E16D6E0221A336E40096E5 /* FinishCheck.swift */,
+				CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */,
+				C5DDF9C210798018DB21782B /* ModelRouter.swift */,
+				CB45AE3435510C60D4950551 /* ProviderCatalog.swift */,
+				CA3CD51F78AC6B075105F759 /* ProviderDriver.swift */,
+				C607A3B7675FF283DA3AF982 /* RestLedger.swift */,
+				CDCC1E878132305E887AE345 /* TurnRunner.swift */,
+				C686B9504F090CB73F886EB8 /* UsageHeadroom.swift */,
+			);
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -2013,8 +2092,19 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BC7BA7E6E5AB19E606D24FCF /* ResidentAppDelegate.swift in Sources */,
 				B68545C9A2840F9920432C94 /* HeyChompApp.swift in Sources */,
+				BC7BA7E6E5AB19E606D24FCF /* ResidentAppDelegate.swift in Sources */,
+				C81AFB156CE433AF6B51F497 /* ActionGate.swift in Sources */,
+				C0C8F32CEA402DD26D5C6BBD /* EngineTypes.swift in Sources */,
+				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
+				CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */,
+				C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */,
+				CE5956D75BBD24F5D3F9A382 /* ModelRouter.swift in Sources */,
+				CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */,
+				CE90329FFAB23E307B39A58F /* ProviderDriver.swift in Sources */,
+				CEDE346FAF621E5B7E6577A7 /* RestLedger.swift in Sources */,
+				C6C2E98CB053FE452536396C /* TurnRunner.swift in Sources */,
+				C4F26D49894A12C7A24A139C /* UsageHeadroom.swift in Sources */,
 				B7431AF15CA274FFD1C58A31 /* KeyboardShortcuts.swift in Sources */,
 				BE0376B7D51B17FE2CD932E5 /* NotchGeometry.swift in Sources */,
 				BD3F41B261687BF95D9F61C3 /* TimerModels.swift in Sources */,
@@ -2217,6 +2307,17 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CCAA544C3B192CBABE7EFA73 /* ActionGate.swift in Sources */,
+				C39A6C3DC7A16D43309B8124 /* EngineTypes.swift in Sources */,
+				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
+				C195B60436366D3914CED242 /* FinishCheck.swift in Sources */,
+				C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */,
+				C34E44CCB07336C6CD1703F3 /* ModelRouter.swift in Sources */,
+				CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */,
+				C863EC78B93120AD0639AEF3 /* ProviderDriver.swift in Sources */,
+				C2335BE901D2F8CE07099698 /* RestLedger.swift in Sources */,
+				C42809E5F1DE2BD12B0DA282 /* TurnRunner.swift in Sources */,
+				CE41A0277AF81BCD163FBCF7 /* UsageHeadroom.swift in Sources */,
 				CE703DFB4380A39DC32B1E90 /* KeyboardShortcuts.swift in Sources */,
 				C674D77E44E7A4B87D7803BF /* NotchGeometry.swift in Sources */,
 				C45D2565BB747A0883092EA0 /* TimerModels.swift in Sources */,
@@ -2455,6 +2556,15 @@
 				C32D9D27B429D23C98803B41 /* DesktopTests.swift in Sources */,
 				C0850788EF690C00BB05259D /* DisplayPowerTests.swift in Sources */,
 				C2C7414855B5A1BCA1ED2FBE /* DockSpacesTests.swift in Sources */,
+				CF6EDFDD60E479AC595F360A /* EngineCatalogTests.swift in Sources */,
+				C4253BD1F4771C56168D10AB /* EngineFailureTests.swift in Sources */,
+				C9285E3328FF020279522A42 /* EngineFallbackTests.swift in Sources */,
+				C70815563FAFF08589320138 /* EngineFinishCheckTests.swift in Sources */,
+				C1469B3C5D87549BAA2EAE2F /* EngineGateTests.swift in Sources */,
+				C10DFF4D9C85BD5996A4908D /* EngineHandoffTests.swift in Sources */,
+				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
+				CEEF17CDC7F717370FA38FB7 /* EngineTurnRunnerTests.swift in Sources */,
+				CAB644A4C2B772FD98C963CD /* EngineUsageTests.swift in Sources */,
 				C35C6B4F0EDD93FC3350E679 /* ExchangeQuoteTests.swift in Sources */,
 				CDA1F3AB8921F5B7394ED52F /* ExpandedHistoryTests.swift in Sources */,
 				C40310182DE403BB832EBDF9 /* InputGuardsTests.swift in Sources */,
