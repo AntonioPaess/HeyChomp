@@ -149,8 +149,9 @@ actor TurnRunner {
 
     // Passos das ferramentas do turno chegam por aqui e entram em `steps` após cada tentativa.
     let toolSteps = StepBox()
+    let activity = ToolActivity()
     let session = await makeToolSession(
-      request, transcript: transcript, toolSteps: toolSteps, emit: emit)
+      request, transcript: transcript, toolSteps: toolSteps, activity: activity, emit: emit)
     var input = DriverTurnInput(
       model: current, agent: request.agent, instructions: instructions, handoff: nil,
       userText: request.text, workingDirectory: workingDirectory, tools: session)
@@ -165,8 +166,12 @@ actor TurnRunner {
 
     while true {
       if Task.isCancelled { return .failed(Self.cancelledMessage) }
-      let result = await attempt(input, steps: &steps, emit: emit)
-      steps += toolSteps.drain()
+      let result = await attempt(input, steps: &steps, activity: activity, emit: emit)
+      let drained = toolSteps.drain()
+      steps += drained
+      // Efeito feito pela sessão de ferramentas conta como trabalho: sem repetir no mesmo modelo.
+      let sessionEffect = drained.contains { $0.hadEffect }
+      if sessionEffect { producedInTurn = true }
       switch result {
       case .cancelled:
         return .failed(Self.cancelledMessage)
@@ -190,7 +195,8 @@ actor TurnRunner {
           userText: "Continue: \(result.missing ?? "")", workingDirectory: workingDirectory,
           tools: session)
 
-      case .failed(let failure, let produced, let unconfirmed):
+      case .failed(let failure, let driverProduced, let unconfirmed):
+        let produced = driverProduced || sessionEffect
         if produced { producedInTurn = true }
         // Rede, timeout ou falha ao iniciar sem nada feito: uma nova tentativa curta no
         // mesmo modelo antes de trocar. Com texto ou passo, troca direto (sem repetir efeitos).
@@ -247,8 +253,41 @@ actor TurnRunner {
     }
   }
 
+  /// Chamadas de ferramenta da sessão em andamento (cartão aberto ou executor lento):
+  /// enquanto houver alguma, o prazo de silêncio do driver não corre.
+  private final class ToolActivity: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    private var onChange: (@Sendable () -> Void)?
+    var busy: Bool { lock.withLock { count > 0 } }
+    func setHandler(_ handler: (@Sendable () -> Void)?) { lock.withLock { onChange = handler } }
+    func begin() { change(1) }
+    func end() { change(-1) }
+    private func change(_ delta: Int) {
+      let handler = lock.withLock { () -> (@Sendable () -> Void)? in
+        count = max(0, count + delta)
+        return onChange
+      }
+      handler?()
+    }
+  }
+
+  /// Executor que avisa o prazo de silêncio enquanto uma ferramenta roda.
+  private struct TrackedExecutor: ToolExecutor {
+    let base: any ToolExecutor
+    let activity: ToolActivity
+    func execute(
+      _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
+    ) async -> ToolOutcome {
+      activity.begin()
+      defer { activity.end() }
+      return await base.execute(name, arguments: arguments, agent: agent, userText: userText)
+    }
+  }
+
   private func makeToolSession(
     _ request: RouteRequest, transcript: [TranscriptEntry], toolSteps: StepBox,
+    activity: ToolActivity,
     emit: @Sendable @escaping (EngineEvent) -> Void
   ) async -> ToolSession? {
     guard let tools else { return nil }
@@ -256,9 +295,11 @@ actor TurnRunner {
     let gate = self.gate
     return ToolSession(
       turnID: UUID().uuidString, specs: specs, agent: request.agent, userText: request.text,
-      history: transcript, executor: tools.executor,
+      history: transcript, executor: TrackedExecutor(base: tools.executor, activity: activity),
       authorize: { [weak self] action in
         guard let self else { return false }
+        activity.begin()
+        defer { activity.end() }
         return await self.authorizeTool(action, emit: emit)
       },
       record: { step in
@@ -346,7 +387,8 @@ actor TurnRunner {
   }
 
   private func attempt(
-    _ input: DriverTurnInput, steps: inout [CompletedStep], emit: @Sendable (EngineEvent) -> Void
+    _ input: DriverTurnInput, steps: inout [CompletedStep], activity: ToolActivity,
+    emit: @Sendable (EngineEvent) -> Void
   ) async -> Attempt {
     guard let driver = drivers[input.model.provider] else {
       return .failed(
@@ -366,8 +408,11 @@ actor TurnRunner {
       sink.yield(.end)
     }
     var watchdog: Task<Void, Never>?
+    // Início e fim de chamada de ferramenta reiniciam a espera (o prazo só corre sem chamada).
+    activity.setHandler { sink.yield(.event(.activity)) }
     // Sair da tentativa abandona o stream do driver (o driver encerra o processo).
     defer {
+      activity.setHandler(nil)
       watchdog?.cancel()
       forward.cancel()
       sink.finish()
@@ -379,9 +424,11 @@ actor TurnRunner {
       let current = generation
       let sleep = self.sleep
       let idle = idleTimeout
-      watchdog = Task {
-        await sleep(idle)
-        if !Task.isCancelled { sink.yield(.idle(current)) }
+      if !activity.busy {
+        watchdog = Task {
+          await sleep(idle)
+          if !Task.isCancelled { sink.yield(.idle(current)) }
+        }
       }
       let tick = await iterator.next()
       watchdog?.cancel()

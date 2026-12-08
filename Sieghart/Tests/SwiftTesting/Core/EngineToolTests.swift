@@ -219,11 +219,15 @@ extension LogicTests {
     }
 
     private func runner(
-      _ drivers: [any ProviderDriver], gate: ActionGate, tools: (any ToolProvider)?
+      _ drivers: [any ProviderDriver], gate: ActionGate, tools: (any ToolProvider)?,
+      idleTimeout: Duration = TurnRunner.defaultIdleTimeout,
+      sleep: @Sendable @escaping (Duration) async -> Void = { _ in
+        try? await Task.sleep(for: .seconds(3600))
+      }
     ) -> TurnRunner {
       TurnRunner(
         drivers: Dictionary(uniqueKeysWithValues: drivers.map { ($0.provider, $0) }),
-        gate: gate, judge: nil, clock: { Self.t0 }, sleep: { _ in try? await Task.sleep(for: .seconds(3600)) }, tools: tools)
+        gate: gate, judge: nil, clock: { Self.t0 }, sleep: sleep, idleTimeout: idleTimeout, tools: tools)
     }
 
     private func routeRequest() -> RouteRequest {
@@ -287,6 +291,90 @@ extension LogicTests {
       #expect(events.last == .finished("pronto", .done))
       #expect(await actionGate.snapshot().completedKeys.count == 1)
       #expect(await actionGate.pending().isEmpty)
+    }
+
+    /// Executor lento: demora mais que o prazo de silêncio.
+    final class SlowExecutor: ToolExecutor, @unchecked Sendable {
+      func execute(
+        _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
+      ) async -> ToolOutcome {
+        try? await Task.sleep(for: .milliseconds(300))
+        return ToolOutcome(text: "lento", confirmed: nil)
+      }
+    }
+
+    @Test("G33.09 cartão respondido depois do prazo de silêncio não derruba a tentativa")
+    func lateCardAnswerKeepsAttempt() async {
+      let codex = ModelRef(provider: .codex, model: "gpt", account: nil)
+      let executor = FakeExecutor()
+      let driver = ToolDriver(
+        .codex, script: [.finished("pronto")], callTool: ("mail.send", "{\"target\":\"ana\"}"))
+      let provider = FakeProvider(toolSpecs: [Self.spec("mail.send", effect: .send)], executor: executor)
+      let runner = runner(
+        [driver], gate: gate(), tools: provider, idleTimeout: .milliseconds(50),
+        sleep: { try? await Task.sleep(for: $0) })
+      var events: [EngineEvent] = []
+      for await event in runner.run(
+        routeRequest(), plan: FallbackPlan(primary: codex, backups: []), transcript: [])
+      {
+        events.append(event)
+        if case .permission(let asked) = event {
+          try? await Task.sleep(for: .milliseconds(300))
+          await runner.respond(asked.idempotencyKey, allow: true, always: false)
+        }
+      }
+      let cards = events.filter { if case .permission = $0 { return true } else { return false } }
+      #expect(cards.count == 1, "\(events)")
+      #expect(driver.inputs.count == 1)
+      #expect(executor.calls == ["mail.send"])
+      #expect(events.last == .finished("pronto", .done))
+    }
+
+    @Test("G33.09b executor mais lento que o prazo de silêncio não derruba a tentativa")
+    func slowExecutorKeepsAttempt() async {
+      let codex = ModelRef(provider: .codex, model: "gpt", account: nil)
+      let driver = ToolDriver(.codex, script: [.finished("pronto")], callTool: ("note.read", "{}"))
+      let provider = FakeProvider(
+        toolSpecs: [Self.spec("note.read", effect: nil)], executor: SlowExecutor())
+      let runner = runner(
+        [driver], gate: gate(), tools: provider, idleTimeout: .milliseconds(50),
+        sleep: { try? await Task.sleep(for: $0) })
+      var events: [EngineEvent] = []
+      for await event in runner.run(
+        routeRequest(), plan: FallbackPlan(primary: codex, backups: []), transcript: [])
+      {
+        events.append(event)
+      }
+      #expect(driver.inputs.count == 1)
+      #expect(driver.toolResults == ["lento"])
+      #expect(events.last == .finished("pronto", .done), "\(events)")
+    }
+
+    @Test("G33.10 efeito da sessão seguido de falha de rede troca com pacote, sem repetir no mesmo modelo")
+    func effectThenNetworkFailure() async {
+      let codex = ModelRef(provider: .codex, model: "gpt", account: nil)
+      let claude = ModelRef(provider: .claudeCode, model: "sonnet", account: nil)
+      let primary = ToolDriver(
+        .codex,
+        script: [.failed(ProviderFailure(cause: .network, message: "caiu", resetsAt: nil))],
+        callTool: ("mail.send", "{\"target\":\"ana\"}"))
+      let backup = ToolDriver(.claudeCode, script: [.finished("ok")])
+      let provider = FakeProvider(toolSpecs: [Self.spec("mail.send", effect: .send)], executor: FakeExecutor())
+      let allowGate = ActionGate(
+        policy: SimpleActionPolicy(),
+        state: GateState(levels: [Self.agent.id: .allowed], standingGrants: [], completedKeys: []),
+        now: { Self.t0 })
+      let runner = runner([primary, backup], gate: allowGate, tools: provider)
+      var events: [EngineEvent] = []
+      for await event in runner.run(
+        routeRequest(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: [])
+      {
+        events.append(event)
+      }
+      #expect(events.last == .finished("ok", .done), "\(events)")
+      #expect(primary.inputs.count == 1)
+      let handoff = backup.inputs.first?.handoff
+      #expect(handoff?.contains("mail.send") == true)
     }
   }
 }
