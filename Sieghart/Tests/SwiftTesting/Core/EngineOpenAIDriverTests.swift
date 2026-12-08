@@ -68,6 +68,74 @@ private func chunk(_ text: String) -> String {
 
 private let base = URL(string: "https://api.openai.com/v1")!
 
+/// HTTP simulado com uma resposta por pedido; o último roteiro se repete.
+final class ScriptedEngineHTTP: EngineHTTP, @unchecked Sendable {
+  private let scripts: [[String]]
+  private let lock = NSLock()
+  private var _requests: [URLRequest] = []
+  init(_ scripts: [[String]]) { self.scripts = scripts }
+  var requests: [URLRequest] { lock.withLock { _requests } }
+
+  func stream(_ request: URLRequest) async throws -> (
+    status: Int, headers: [String: String], lines: AsyncThrowingStream<String, Error>
+  ) {
+    let index = lock.withLock { () -> Int in
+      _requests.append(request)
+      return _requests.count - 1
+    }
+    let lines = scripts[min(index, scripts.count - 1)]
+    let stream = AsyncThrowingStream<String, Error> { continuation in
+      for line in lines { continuation.yield(line) }
+      continuation.finish()
+    }
+    return (200, [:], stream)
+  }
+}
+
+private final class RecordingExecutor: ToolExecutor, @unchecked Sendable {
+  private let lock = NSLock()
+  private var _calls: [(String, [String: JSONValue])] = []
+  var calls: [(String, [String: JSONValue])] { lock.withLock { _calls } }
+  func execute(
+    _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
+  ) async -> ToolOutcome {
+    lock.withLock { _calls.append((name, arguments)) }
+    return ToolOutcome(text: "Sol, 31 graus", confirmed: nil)
+  }
+}
+
+private func toolSession(_ executor: RecordingExecutor) -> ToolSession {
+  ToolSession(
+    turnID: "t1",
+    specs: [
+      EngineToolSpec(
+        name: "weather", description: "Clima",
+        parameters: .object([
+          "type": .string("object"),
+          "properties": .object(["query": .object(["type": .string("string")])]),
+        ]), effect: nil)
+    ],
+    agent: AgentRef(role: .chomp, id: "chomp", project: nil), userText: "oi", history: [],
+    executor: executor, authorize: { _ in true }, record: { _ in })
+}
+
+private func toolTurn(_ session: ToolSession?) -> DriverTurnInput {
+  var turn = input()
+  turn.tools = session
+  return turn
+}
+
+private func body(_ request: URLRequest) -> [String: Any] {
+  (request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+}
+
+private let toolCallStream = [
+  #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"weather","arguments":"{\"query\":"}}]}}]}"#,
+  #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"Recife\"}"}}]}}]}"#,
+  #"data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#,
+  "data: [DONE]",
+]
+
 extension LogicTests {
   @Suite(.tags(.engine))
   struct EngineOpenAIDriverTests {
@@ -241,6 +309,70 @@ extension LogicTests {
       }
       #expect(!failure.message.contains("zz-PLAIN"))
       #expect(failure.message.utf8.count <= 4096)
+    }
+
+    @Test("G33.18 chamada de ferramenta e resposta final")
+    func toolCallRoundTrip() async {
+      let http = ScriptedEngineHTTP([toolCallStream, [chunk("Faz sol"), "data: [DONE]"]])
+      let executor = RecordingExecutor()
+      let driver = OpenAICompatibleDriver(provider: .openAI, baseURL: base, http: http, secrets: FakeSecrets())
+      let events = await collect(driver, toolTurn(toolSession(executor)))
+      #expect(events.last == .finished("Faz sol"))
+      #expect(events.filter { if case .finished = $0 { true } else { false } }.count == 1)
+      #expect(events.contains(.text("Faz sol")))
+      #expect(executor.calls.count == 1)
+      #expect(executor.calls.first?.0 == "weather")
+      #expect(executor.calls.first?.1 == ["query": .string("Recife")])
+      #expect(http.requests.count == 2)
+      let first = body(http.requests[0])
+      let tools = first["tools"] as? [[String: Any]]
+      #expect(tools?.contains { ($0["function"] as? [String: Any])?["name"] as? String == "weather" } == true)
+      #expect(tools?.first?["type"] as? String == "function")
+      let messages = body(http.requests[1])["messages"] as? [[String: Any]] ?? []
+      let assistant = messages.first { $0["role"] as? String == "assistant" }
+      let calls = assistant?["tool_calls"] as? [[String: Any]]
+      #expect(calls?.first?["id"] as? String == "call_1")
+      let function = calls?.first?["function"] as? [String: Any]
+      #expect(function?["arguments"] as? String == #"{"query":"Recife"}"#)
+      let tool = messages.first { $0["role"] as? String == "tool" }
+      #expect(tool?["tool_call_id"] as? String == "call_1")
+      #expect(tool?["content"] as? String == "Sol, 31 graus")
+    }
+
+    @Test("G33.19 sem sessão o corpo não leva tools")
+    func noSessionNoTools() async {
+      let http = FakeEngineHTTP(lines: [chunk("Oi"), "data: [DONE]"])
+      let driver = OpenAICompatibleDriver(provider: .openAI, baseURL: base, http: http, secrets: FakeSecrets())
+      _ = await collect(driver, toolTurn(nil))
+      #expect(body(http.requests[0])["tools"] == nil)
+    }
+
+    @Test("G33.20 nona rodada vai sem tools")
+    func ninthRoundHasNoTools() async {
+      let http = ScriptedEngineHTTP([toolCallStream])
+      let driver = OpenAICompatibleDriver(provider: .openAI, baseURL: base, http: http, secrets: FakeSecrets())
+      let events = await collect(driver, toolTurn(toolSession(RecordingExecutor())))
+      #expect(http.requests.count == 9)
+      for index in 0..<8 { #expect(body(http.requests[index])["tools"] != nil) }
+      #expect(body(http.requests[8])["tools"] == nil)
+      #expect(events.filter { if case .finished = $0 { true } else if case .failed = $0 { true } else { false } }.count == 1)
+    }
+
+    @Test("G33.21 argumentos que não são JSON seguem para a sessão")
+    func invalidArgumentsReachSession() async {
+      let bad = [
+        #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c9","function":{"name":"weather","arguments":"{oops"}}]}}]}"#,
+        "data: [DONE]",
+      ]
+      let http = ScriptedEngineHTTP([bad, [chunk("ok"), "data: [DONE]"]])
+      let executor = RecordingExecutor()
+      let driver = OpenAICompatibleDriver(provider: .openAI, baseURL: base, http: http, secrets: FakeSecrets())
+      let events = await collect(driver, toolTurn(toolSession(executor)))
+      #expect(events.last == .finished("ok"))
+      #expect(executor.calls.isEmpty)
+      let messages = body(http.requests[1])["messages"] as? [[String: Any]] ?? []
+      let tool = messages.first { $0["role"] as? String == "tool" }
+      #expect((tool?["content"] as? String)?.hasPrefix("Argumentos inválidos") == true)
     }
   }
 }

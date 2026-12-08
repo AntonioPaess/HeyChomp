@@ -6,7 +6,7 @@ protocol EngineSecrets: Sendable {
 }
 
 /// Driver para qualquer endpoint compatível com a API Chat Completions da OpenAI
-/// (OpenAI, xAI, OpenRouter, Ollama, LM Studio). Ferramentas ficam para outro plano.
+/// (OpenAI, xAI, OpenRouter, Ollama, LM Studio), com function calling quando há sessão de ferramentas.
 struct OpenAICompatibleDriver: ProviderDriver {
   let provider: ProviderID
   private let baseURL: URL
@@ -49,22 +49,95 @@ struct OpenAICompatibleDriver: ProviderDriver {
     return stream
   }
 
+  /// Rodadas de ferramenta por turno. A seguinte vai sem `tools` e força a resposta final.
+  static let maxToolRounds = 8
+
+  private struct PendingCall {
+    var id = ""
+    var name = ""
+    var arguments = ""
+  }
+
+  private enum RoundEnd {
+    case finished
+    case toolCalls([PendingCall])
+    case failed(ProviderFailure)
+  }
+
   /// Emite os eventos de texto por `emit` e devolve o único evento terminal.
   private func execute(_ input: DriverTurnInput, emit: @Sendable (DriverEvent) -> Void) async -> DriverEvent {
     let key = await secrets.apiKey(for: provider).flatMap { $0.isEmpty ? nil : $0 }
-    let request = makeRequest(input, key: key)
+    var messages = Self.initialMessages(input)
+    var full = ""
+    var round = 0
+    while true {
+      let session = round < Self.maxToolRounds ? input.tools : nil
+      let request = makeRequest(input, messages: messages, tools: session?.specs, key: key)
+      var roundText = ""
+      let end = await streamRound(request, key: key, emit: emit) { text in
+        roundText += text
+        full += text
+      }
+      switch end {
+      case .failed(let failure):
+        return .failed(failure)
+      case .finished:
+        // Terminou sem [DONE]: com texto, vale como concluído; sem texto, é falha.
+        if !full.isEmpty { return .finished(full) }
+        return .failed(Self.failure("Resposta vazia do provedor.", status: nil))
+      case .toolCalls(let calls):
+        guard let session else {
+          if !full.isEmpty { return .finished(full) }
+          return .failed(Self.failure("Resposta vazia do provedor.", status: nil))
+        }
+        let calls = calls.enumerated().map { index, call -> PendingCall in
+          var call = call
+          if call.id.isEmpty { call.id = "call_\(round)_\(index)" }
+          return call
+        }
+        var assistant: [String: Any] = [
+          "role": "assistant",
+          "tool_calls": calls.map { call -> [String: Any] in
+            [
+              "id": call.id, "type": "function",
+              "function": ["name": call.name, "arguments": call.arguments],
+            ]
+          },
+        ]
+        assistant["content"] = roundText.isEmpty ? NSNull() : roundText as Any
+        messages.append(assistant)
+        for call in calls {
+          if Task.isCancelled { return .failed(Self.failure("Cancelado.", status: nil)) }
+          emit(.activity)
+          let result = await session.call(call.name, argumentsJSON: call.arguments)
+          emit(.activity)
+          messages.append(["role": "tool", "tool_call_id": call.id, "content": result])
+        }
+        round += 1
+      }
+    }
+  }
+
+  /// Lê uma resposta SSE. Os pedaços de `tool_calls` são juntados por índice.
+  private func streamRound(
+    _ request: URLRequest, key: String?, emit: @Sendable (DriverEvent) -> Void,
+    onText: (String) -> Void
+  ) async -> RoundEnd {
     let response: (status: Int, headers: [String: String], lines: AsyncThrowingStream<String, Error>)
     do {
       response = try await http.stream(request)
     } catch {
       return .failed(transportFailure(error))
     }
-
     guard (200..<300).contains(response.status) else {
       return .failed(await httpFailure(response, key: key))
     }
 
-    var full = ""
+    var pending: [Int: PendingCall] = [:]
+    func result() -> RoundEnd {
+      let calls = pending.keys.sorted().compactMap { pending[$0] }.filter { !$0.name.isEmpty }
+      return calls.isEmpty ? .finished : .toolCalls(calls)
+    }
     do {
       for try await line in response.lines {
         if Task.isCancelled { return .failed(Self.failure("Cancelado.", status: nil)) }
@@ -75,7 +148,7 @@ struct OpenAICompatibleDriver: ProviderDriver {
           continue
         }
         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-        if payload == "[DONE]" { return .finished(full) }
+        if payload == "[DONE]" { return result() }
         guard let data = payload.data(using: .utf8),
           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else {
@@ -87,39 +160,76 @@ struct OpenAICompatibleDriver: ProviderDriver {
         }
         let choices = json["choices"] as? [[String: Any]]
         let delta = choices?.first?["delta"] as? [String: Any]
+        if let pieces = delta?["tool_calls"] as? [[String: Any]] {
+          for (position, piece) in pieces.enumerated() {
+            let index = piece["index"] as? Int ?? position
+            var call = pending[index] ?? PendingCall()
+            if let id = piece["id"] as? String, !id.isEmpty { call.id = id }
+            let function = piece["function"] as? [String: Any]
+            if let name = function?["name"] as? String { call.name += name }
+            if let arguments = function?["arguments"] as? String { call.arguments += arguments }
+            pending[index] = call
+          }
+        }
         if let text = delta?["content"] as? String, !text.isEmpty {
-          full += text
+          onText(text)
           emit(.text(text))
         } else {
-          // Delta de raciocínio, papel ou uso: sem texto, mas o turno segue vivo.
+          // Delta de raciocínio, papel, uso ou ferramenta: sem texto, mas o turno segue vivo.
           emit(.activity)
         }
       }
     } catch {
       return .failed(transportFailure(error))
     }
-    // Terminou sem [DONE]: com texto, vale como concluído; sem texto, é falha.
-    if !full.isEmpty { return .finished(full) }
-    return .failed(Self.failure("Resposta vazia do provedor.", status: nil))
+    return result()
   }
 
-  private func makeRequest(_ input: DriverTurnInput, key: String?) -> URLRequest {
+  private static func initialMessages(_ input: DriverTurnInput) -> [[String: Any]] {
+    var system = input.instructions
+    if let handoff = input.handoff, !handoff.isEmpty { system += "\n\n" + handoff }
+    var messages: [[String: Any]] = [["role": "system", "content": system]]
+    for entry in input.history {
+      messages.append(["role": entry.role == "user" ? "user" : "assistant", "content": entry.text])
+    }
+    messages.append(["role": "user", "content": input.userText])
+    return messages
+  }
+
+  private func makeRequest(
+    _ input: DriverTurnInput, messages: [[String: Any]], tools: [EngineToolSpec]?, key: String?
+  ) -> URLRequest {
     var request = URLRequest(url: baseURL.appendingPathComponent("chat/completions"))
     request.httpMethod = "POST"
     request.timeoutInterval = 120
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
     if let key { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
-    var system = input.instructions
-    if let handoff = input.handoff, !handoff.isEmpty { system += "\n\n" + handoff }
-    var messages: [[String: String]] = [["role": "system", "content": system]]
-    for entry in input.history {
-      messages.append(["role": entry.role == "user" ? "user" : "assistant", "content": entry.text])
+    var body: [String: Any] = ["model": input.model.model, "stream": true, "messages": messages]
+    if let tools, !tools.isEmpty {
+      body["tools"] = tools.map { spec -> [String: Any] in
+        [
+          "type": "function",
+          "function": [
+            "name": spec.name, "description": spec.description,
+            "parameters": Self.jsonObject(spec.parameters),
+          ] as [String: Any],
+        ]
+      }
     }
-    messages.append(["role": "user", "content": input.userText])
-    let body: [String: Any] = ["model": input.model.model, "stream": true, "messages": messages]
     request.httpBody = try? JSONSerialization.data(withJSONObject: body)
     return request
+  }
+
+  private static func jsonObject(_ value: JSONValue) -> Any {
+    switch value {
+    case .string(let text): return text
+    case .number(let number): return number
+    case .bool(let flag): return flag
+    case .object(let object): return object.mapValues { jsonObject($0) }
+    case .array(let items): return items.map { jsonObject($0) }
+    case .null: return NSNull()
+    }
   }
 
   private func httpFailure(
