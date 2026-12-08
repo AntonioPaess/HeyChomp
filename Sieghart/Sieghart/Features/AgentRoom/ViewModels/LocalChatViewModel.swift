@@ -35,7 +35,7 @@ struct LocalChatMessageFocus: Equatable {
     private var preparation: Task<Void, Never>?
     private var generation: Task<Void, Never>?
     private var deadlineTask: Task<Void, Never>?
-    private let responseTimeout: Duration
+    private let responseTimeout: Duration?
     private var pendingTurn: (chat: String, user: LocalChatMessage, reply: LocalChatMessage, previousReply: LocalChatMessage?)?
     var awakeStatusProvider: (@MainActor () -> KeepAwakeViewModel?)?
     var screenRetryHandler: (@MainActor (String, String, ScreenSelection?) async -> String?)?
@@ -48,7 +48,7 @@ struct LocalChatMessageFocus: Equatable {
 
     init(generator: any LocalChatGenerating, store: any LocalChatStoring = MemoryLocalChatStore(),
          configuration: AppleChatConfiguration = .init(), github: AdaGitHubViewModel? = nil, defaults: UserDefaults? = nil,
-         responseTimeout: Duration = .seconds(45)) {
+         responseTimeout: Duration? = .seconds(45)) {
         self.generator = generator; self.store = store
         self.responseTimeout = responseTimeout
         self.github = github ?? AdaGitHubViewModel(); self.defaults = defaults
@@ -60,8 +60,18 @@ struct LocalChatMessageFocus: Equatable {
     }
     static func production(defaults: UserDefaults = .standard) -> LocalChatViewModel {
         let service = AdaGitHubContext()
-        return LocalChatViewModel(generator: AppleLocalChatEngine(github: service), store: JSONLocalChatStore(),
-            github: AdaGitHubViewModel(service: service), defaults: defaults)
+        let generator = makeGenerator(github: service, defaults: defaults)
+        return LocalChatViewModel(generator: generator, store: JSONLocalChatStore(),
+            github: AdaGitHubViewModel(service: service), defaults: defaults, responseTimeout: responseTimeout(for: generator))
+    }
+    /// Com `useAgentEngine` desligado (padrão) devolve o gerador de sempre; ligado, o do motor de agentes.
+    static func makeGenerator(github: AdaGitHubContext?, defaults: UserDefaults,
+                              engine: () -> any LocalChatGenerating = { EngineChatGenerator.production() }) -> any LocalChatGenerating {
+        defaults.bool(forKey: CompanionPreferences.useAgentEngineKey) ? engine() : AppleLocalChatEngine(github: github)
+    }
+    /// 45 s como sempre; o motor de agentes (esperas de reset, CLIs lentas) fica sem prazo fixo e só para pelo usuário.
+    static func responseTimeout(for generator: any LocalChatGenerating) -> Duration? {
+        generator is EngineChatGenerator ? nil : .seconds(45)
     }
     static func isolated() -> LocalChatViewModel { LocalChatViewModel(generator: UnavailableLocalChatEngine()) }
     var selected: LocalChatConversation? { conversations.first { $0.id == selectedID } }
@@ -234,12 +244,14 @@ struct LocalChatMessageFocus: Equatable {
         notice = nil; states[id] = .working; generatingID = id
         let run = UUID(); runID = run
         generationStartedAt = .now; pendingTurn = (id, user, reply, previousReply)
-        deadlineTask?.cancel()
-        deadlineTask = Task { [weak self] in
-            guard let self else { return }
-            do { try await Task.sleep(for: responseTimeout) } catch { return }
-            guard runID == run else { return }
-            abortGeneration(timedOut: true)
+        deadlineTask?.cancel(); deadlineTask = nil
+        if let responseTimeout {
+            deadlineTask = Task { [weak self] in
+                guard let self else { return }
+                do { try await Task.sleep(for: responseTimeout) } catch { return }
+                guard runID == run else { return }
+                abortGeneration(timedOut: true)
+            }
         }
         generation = Task { [weak self] in
             guard let self else { return }

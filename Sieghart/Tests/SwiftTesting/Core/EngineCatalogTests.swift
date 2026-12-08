@@ -45,6 +45,7 @@ extension LogicTests {
       #expect(merged.contains("/Users/t/.local/bin"))
       #expect(merged.contains("/Users/t/.bun/bin"))
       #expect(merged.contains("/Users/t/.npm-global/bin"))
+      #expect(merged.contains("/Applications/Codex.app/Contents/Resources"))
       #expect(find(.codex, in: list)?.capabilities.contextWindowTokens == 272_000)
       #expect(find(.claudeCode, in: list)?.capabilities.contextWindowTokens == 200_000)
       #expect(find(.gemini, in: list)?.capabilities.contextWindowTokens == 1_000_000)

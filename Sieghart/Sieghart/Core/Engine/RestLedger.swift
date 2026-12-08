@@ -7,7 +7,19 @@ struct RestLedger: Codable, Sendable {
     var model: ModelRef
     var until: Date?
     var streak: Int
+    /// Causa do último descanso (ausente em registros antigos).
+    var cause: FailureCause?
+    /// Início do último descanso (ausente em registros antigos).
+    var since: Date?
+
+    /// Descanso sem fim (autenticação): só termina com login refeito.
+    var isIndefinite: Bool {
+      cause == .authentication || (until.map { $0 >= RestLedger.indefinite } ?? false)
+    }
   }
+
+  /// A partir daqui o descanso conta como "até o login voltar".
+  fileprivate static let indefinite = Date.distantFuture.addingTimeInterval(-86_400)
 
   private var entries: [Entry] = []
 
@@ -24,9 +36,11 @@ struct RestLedger: Codable, Sendable {
     if let found = index(model) {
       slot = found
     } else {
-      entries.append(Entry(model: model, until: nil, streak: 0))
+      entries.append(Entry(model: model, until: nil, streak: 0, cause: nil, since: nil))
       slot = entries.count - 1
     }
+    entries[slot].cause = failure.cause
+    entries[slot].since = now
     switch failure.cause {
     case .rateLimit, .overloaded:
       let step = min(entries[slot].streak, Self.escalation.count - 1)
@@ -55,6 +69,24 @@ struct RestLedger: Codable, Sendable {
   mutating func release(_ model: ModelRef) {
     guard let slot = index(model) else { return }
     entries[slot].until = nil
+  }
+
+  /// Login refeito: libera os descansos de autenticação dos modelos do provedor
+  /// (com `startedBefore`, só os que começaram antes dessa hora). Descansos com horário
+  /// real (limite de uso etc.) continuam.
+  mutating func releaseAuthentication(for provider: ProviderID, startedBefore cutoff: Date? = nil) {
+    for slot in entries.indices
+    where entries[slot].model.provider == provider && entries[slot].isIndefinite {
+      if let cutoff, let since = entries[slot].since, since > cutoff { continue }
+      entries[slot].until = nil
+      entries[slot].cause = nil
+    }
+  }
+
+  /// Ao carregar do disco: descansos sem fim não atravessam um reinício do app (a
+  /// detecção de login refeita só existe enquanto o app roda).
+  mutating func dropIndefiniteRests() {
+    entries.removeAll { $0.isIndefinite }
   }
 
   func restingUntil(_ model: ModelRef, now: Date) -> Date? {

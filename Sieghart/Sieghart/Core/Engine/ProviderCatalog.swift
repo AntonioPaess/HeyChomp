@@ -172,7 +172,11 @@ struct ProviderCatalog: Sendable {
 
 /// Ambiente real. Só sonda 127.0.0.1, com prazo de 0,5 s; nunca contata a rede externa.
 struct SystemEngineEnvironment: EngineEnvironment {
-  init() {}
+  private let hasKey: @Sendable (ProviderID) -> Bool
+
+  init(hasKey: @Sendable @escaping (ProviderID) -> Bool = { _ in false }) {
+    self.hasKey = hasKey
+  }
 
   var homeDirectory: String { NSHomeDirectory() }
 
@@ -187,7 +191,7 @@ struct SystemEngineEnvironment: EngineEnvironment {
   static func mergedSearchPath(environmentPATH: String, home: String) -> [String] {
     let extras = [
       "/opt/homebrew/bin", "/usr/local/bin", home + "/.local/bin",
-      home + "/.bun/bin", home + "/.npm-global/bin",
+      home + "/.bun/bin", home + "/.npm-global/bin", "/Applications/Codex.app/Contents/Resources",
     ]
     var result: [String] = []
     for entry in environmentPATH.split(separator: ":").map(String.init) + extras
@@ -221,8 +225,7 @@ struct SystemEngineEnvironment: EngineEnvironment {
   }
 
   func hasStoredAPIKey(_ provider: ProviderID) -> Bool {
-    // A leitura do Keychain entra com o cofre de chaves; até lá, nenhuma chave guardada.
-    false
+    hasKey(provider)
   }
 
   var macOSSupportsFoundationModels: Bool {
