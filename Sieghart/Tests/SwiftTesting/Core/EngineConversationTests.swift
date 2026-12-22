@@ -250,6 +250,29 @@ extension LogicTests {
       #expect(sent(process, "thread/start").count == 34)
     }
 
+    @Test("G33.12f turno parado no meio esquece a thread")
+    func codexForgetsCancelledThread() async {
+      let normal = threadScript()
+      let turns = ConversationCounter()
+      let process = ScriptedCodexProcess(script: { packet in
+        let output = normal(packet)
+        // O primeiro turno começa a responder e nunca termina.
+        guard packet["method"].string == "turn/start", turns.next() == 1 else { return output }
+        return Array(output.dropLast())
+      })
+      let driver = CodexDriver(executable: "/usr/local/bin/codex", process: process)
+      for await event in driver.run(codexInput(text: "um")) {
+        if case .text = event { break }
+      }
+      for _ in 0..<500 {
+        if await driver.knownConversations == 0 { break }
+        try? await Task.sleep(for: .milliseconds(5))
+      }
+      #expect(await driver.knownConversations == 0)
+      await drain(driver, codexInput(text: "um"))
+      #expect(sent(process, "thread/start").count == 2)
+    }
+
     @Test("G33.13 gerador manda a persona e o histórico")
     @MainActor func generatorSendsPersonaAndHistory() async throws {
       let host = RecordingHost()

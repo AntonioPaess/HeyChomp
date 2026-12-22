@@ -216,6 +216,8 @@ actor CodexDriver: ProviderDriver {
         return terminal
       }
     }
+    // Sem desfecho, a thread pode ter ficado com meio turno: a próxima mensagem abre outra.
+    forget(conversation: input.conversationID, threadID: threadID)
     if Task.isCancelled {
       if let turnID { await interrupt(threadID: threadID, turnID: turnID) }
       return nil
