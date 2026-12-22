@@ -586,6 +586,8 @@
 		C92D94A4CC64DF9DD2BAB82C /* ProvidersViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DF35B2C00AE7C124512649 /* ProvidersViewModel.swift */; };
 		C30DA90B8E6D7386649BB717 /* ProvidersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C475FF502A0F318A64182680 /* ProvidersView.swift */; };
 		C35DA4F2C06A1D4985908EB9 /* EngineProvidersScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9222284E417AE30DD344CD5 /* EngineProvidersScreenTests.swift */; };
+		C9609C66A7FE9B692D38149C /* EngineScreenNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4258DE2A155D6D7A7920479 /* EngineScreenNotice.swift */; };
+		C36608AD24E8595CFDAAF257 /* EngineScreenNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4258DE2A155D6D7A7920479 /* EngineScreenNotice.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -944,6 +946,7 @@
 		C5DF35B2C00AE7C124512649 /* ProvidersViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProvidersViewModel.swift; sourceTree = "<group>"; };
 		C475FF502A0F318A64182680 /* ProvidersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProvidersView.swift; sourceTree = "<group>"; };
 		C9222284E417AE30DD344CD5 /* EngineProvidersScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineProvidersScreenTests.swift; sourceTree = "<group>"; };
+		C4258DE2A155D6D7A7920479 /* EngineScreenNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineScreenNotice.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1280,6 +1283,7 @@
 				B3A0DBACCCDAC465700EF84A /* AgentWorkroomView.swift */,
 				CEC2B245D5D88A4C63A1E52B /* EngineModelPicker.swift */,
 				C626ACF71A871D364FE635A1 /* EnginePermissionCard.swift */,
+				C4258DE2A155D6D7A7920479 /* EngineScreenNotice.swift */,
 				C08525C9E15DB5E325EBCCCF /* KeepAwakeInlineCard.swift */,
 				B72D90FBF273503FB47EBBE0 /* LocalChatPrompt.swift */,
 			);
@@ -2371,6 +2375,7 @@
 				B7F51FDA3DF59CCF7FAFA055 /* AgentWorkroomView.swift in Sources */,
 				C0F2881092AC11666AFAD1A0 /* EngineModelPicker.swift in Sources */,
 				C83E4BB13860234AB031E247 /* EnginePermissionCard.swift in Sources */,
+				C9609C66A7FE9B692D38149C /* EngineScreenNotice.swift in Sources */,
 				C5E1FFEC47015462D809F6C7 /* KeepAwakeInlineCard.swift in Sources */,
 				BA905D26E45549CEC1A59433 /* LocalChatPrompt.swift in Sources */,
 				B292879B7DCF83172A593694 /* AudioViewModel.swift in Sources */,
@@ -2607,6 +2612,7 @@
 				C6F3B4A988DACF9460DA57B5 /* AgentWorkroomView.swift in Sources */,
 				C30FC9434E2C0002512520D4 /* EngineModelPicker.swift in Sources */,
 				C3AFCD41903519CDCDC8EC7B /* EnginePermissionCard.swift in Sources */,
+				C36608AD24E8595CFDAAF257 /* EngineScreenNotice.swift in Sources */,
 				C60C68E2833D82DA5D7367E2 /* KeepAwakeInlineCard.swift in Sources */,
 				CF4366E22E007C8F4370B0D4 /* LocalChatPrompt.swift in Sources */,
 				CCC88DE7477AE2580DA178E4 /* AudioViewModel.swift in Sources */,

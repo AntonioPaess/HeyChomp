@@ -9,6 +9,11 @@ import Testing
   func refresh() async { refreshes += 1 }
   func models() async -> [ProviderID: [String]] { [.ollama: ["qwen3:8b"], .codex: ["default"]] }
   func update(_ settings: EngineSettings) async { self.settings = settings }
+  private(set) var changedKeys: [ProviderID] = []
+  func keyChanged(_ provider: ProviderID) async { changedKeys.append(provider) }
+  var grants = ["rita": ["codex.commandExecution"]]
+  func standingGrants() async -> [String: [String]] { grants }
+  func revokeGrants(_ agentID: String) async { grants[agentID] = nil }
 }
 
 private final class FakeKeys: EngineSecretsWriting, @unchecked Sendable {
@@ -68,10 +73,29 @@ extension LogicTests {
       let model = model
       #expect(await model.saveKey(.openAI, " chave-de-teste \n") == nil)
       #expect(keys.keys[.openAI] == "chave-de-teste")
-      #expect(host.refreshes == 1)
+      #expect(host.changedKeys == [.openAI])
       #expect(model.rows.first { $0.id == .openAI }?.hasKey == true)
       await model.removeKey(.openAI)
       #expect(model.rows.first { $0.id == .openAI }?.hasKey == false)
+    }
+
+    @Test("G33.57 API com chave pede que o modelo seja escolhido")
+    func apiNeedsModel() async {
+      host.detected = [provider(.openAI, .ready)]
+      let model = model
+      await model.load()
+      #expect(model.rows.first?.state == "Escolha um modelo")
+      await model.setDefaultModel(.openAI, "gpt-5")
+      #expect(model.rows.first?.state == "Pronto")
+    }
+
+    @Test("G33.58 permissões permanentes aparecem e podem ser revogadas")
+    func revokeGrants() async {
+      let model = model
+      await model.load()
+      #expect(model.grants["rita"] == ["codex.commandExecution"])
+      await model.revokeGrants(.rita)
+      #expect(model.grants.isEmpty)
     }
 
     @Test("G33.42 nível de acesso vai para os ajustes")

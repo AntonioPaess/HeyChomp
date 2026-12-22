@@ -104,6 +104,8 @@ actor ToolSession {
   static let limitReached = "Limite de ferramentas deste turno atingido."
   static let denied = "Negado pelo usuário."
   static let alreadyDone = "Ação já executada."
+  static let inProgress = "Ação igual já em andamento."
+  static let cancelled = "Cancelado: nada foi executado."
   private static let maxOutput = 5_000
 
   nonisolated let specs: [EngineToolSpec]
@@ -120,6 +122,11 @@ actor ToolSession {
   private let screenShared: @Sendable (ProviderID) async -> Void
   private var calls = 0
   private var executedKeys: Set<String> = []
+  /// Pedidos iguais em paralelo: só o primeiro segue (a chave é reservada antes da permissão).
+  private var runningKeys: Set<String> = []
+  /// Leituras já feitas no turno: outro modelo da sessão recebe o mesmo resultado.
+  private var readResults: [String: String] = [:]
+  private var closed = false
 
   init(
     turnID: String, specs: [EngineToolSpec], agent: AgentRef, userText: String,
@@ -168,7 +175,11 @@ actor ToolSession {
       effect: nil),
   ]
 
+  /// Fim do turno: nenhuma chamada nova, e a que esperava permissão não executa mais.
+  func close() { closed = true }
+
   func call(_ name: String, argumentsJSON: String) async -> String {
+    guard !closed, !Task.isCancelled else { return Self.cancelled }
     calls += 1
     if calls > Self.maxCalls { return Self.limitReached }
     guard let spec = specs.first(where: { $0.name == name }) else {
@@ -179,18 +190,27 @@ actor ToolSession {
     }
 
     var key: String?
+    defer { if let key { runningKeys.remove(key) } }
     if let effect = spec.effect {
       let canonical = JSONValue.object(arguments).canonical
+      let text = ActionRequest.describe(SecretRedactor.redact("\(name) \(canonical)"), limit: 200)
       let request = ActionRequest(
         agent: agent, tool: name, kind: effect,
         target: (arguments["target"] ?? arguments["query"])?.plainText ?? name,
-        summary: String(SecretRedactor.redact("\(name) \(canonical)").prefix(200)),
+        summary: text.summary,
         idempotencyKey: "tool|\(turnID)|\(name)|\(Self.stableHash(canonical))",
-        userInitiated: userInitiated(spec, userText), background: false, requestedAt: Date())
+        userInitiated: userInitiated(spec, userText), background: false, requestedAt: Date(),
+        detail: text.detail)
       // Já feita neste turno (inclusive por outro modelo da mesma sessão): não repete.
-      if executedKeys.contains(request.idempotencyKey) { return Self.alreadyDone }
-      guard await authorize(request) else { return Self.denied }
+      if executedKeys.contains(request.idempotencyKey) {
+        return readResults[request.idempotencyKey] ?? Self.alreadyDone
+      }
+      guard runningKeys.insert(request.idempotencyKey).inserted else { return Self.inProgress }
       key = request.idempotencyKey
+      let allowed = await authorize(request)
+      // O turno acabou ou quem chamou desistiu enquanto o cartão esperava.
+      guard !closed, !Task.isCancelled else { return Self.cancelled }
+      guard allowed else { return Self.denied }
     }
 
     let outcome = await run(name, arguments: arguments)
@@ -206,7 +226,9 @@ actor ToolSession {
       CompletedStep(
         tool: name, summary: summary,
         idempotencyKey: key ?? "tool|\(turnID)|\(name)|\(calls)", hadEffect: hadEffect))
-    return String(SecretRedactor.redact(outcome.text).prefix(Self.maxOutput))
+    let output = String(SecretRedactor.redact(outcome.text).prefix(Self.maxOutput))
+    if hadEffect, spec.effect == .read, let key { readResults[key] = output }
+    return output
   }
 
   private func run(_ name: String, arguments: [String: JSONValue]) async -> ToolOutcome {

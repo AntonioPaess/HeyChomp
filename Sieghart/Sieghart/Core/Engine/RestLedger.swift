@@ -31,7 +31,7 @@ struct RestLedger: Codable, Sendable {
   private func index(_ model: ModelRef) -> Int? { entries.firstIndex { $0.model == model } }
 
   mutating func record(_ failure: ProviderFailure, for model: ModelRef, now: Date) {
-    guard failure.cause.switchesModel else { return }
+    guard failure.cause.switchesModel, failure.cause != .contextLimit else { return }
     let slot: Int
     if let found = index(model) {
       slot = found

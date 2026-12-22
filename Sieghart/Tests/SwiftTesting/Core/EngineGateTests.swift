@@ -51,6 +51,35 @@ extension LogicTests {
       #expect(await gate.check(request(.delete, tool: "delete_file", key: "c")) == .ask)
     }
 
+    @Test("G33.59 permissão permanente pode ser revogada, e sai ao voltar para só perguntar")
+    func revokeStandingGrant() async {
+      let gate = ActionGate(policy: SimpleActionPolicy(), state: state(.allowed), now: { self.t0 })
+      func grant(_ key: String) async {
+        await gate.setLevels(["bot1": .readAllowed])
+        let shell = request(.shell, tool: "shell", key: key)
+        #expect(await gate.check(shell) == .ask)
+        await gate.answer(shell, allow: true, always: true)
+        #expect(await gate.standingGrants() == ["bot1": ["shell"]])
+      }
+      await grant("a")
+      await gate.revokeGrants("bot1")
+      #expect(await gate.check(request(.shell, tool: "shell", key: "b")) == .ask)
+      await gate.answer(request(.shell, tool: "shell", key: "b"), allow: false, always: false)
+      await grant("c")
+      await gate.setLevels(["bot1": .askAlways])
+      #expect(await gate.standingGrants().isEmpty)
+    }
+
+    @Test("G33.60 pedido cortado leva o texto completo")
+    func longRequestKeepsDetail() {
+      let command = String(repeating: "a", count: 400) + " && rm -rf ~"
+      let text = ActionRequest.describe(command, limit: 300)
+      #expect(text.summary.count == 300 && text.detail == command)
+      #expect(ActionRequest.describe("curto", limit: 300).detail == nil)
+      let huge = ActionRequest.describe(String(repeating: "a", count: 20_000), limit: 300)
+      #expect(huge.detail?.contains("20000 caracteres") == true)
+    }
+
     @Test("G31.25 pedido do usuário libera leitura de tela naquele turno")
     func userInitiatedScreenRead() {
       let result = SimpleActionPolicy().decide(

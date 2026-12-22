@@ -347,6 +347,11 @@ private final class EngineProcessGroup: @unchecked Sendable {
   }
 }
 
+/// `write` do sistema (o nome também existe nos tipos daqui).
+private func systemWrite(_ fd: Int32, _ bytes: UnsafeRawPointer, _ count: Int) -> Int {
+  write(fd, bytes, count)
+}
+
 /// Uma fila cuida de todas as escritas e do fechamento. Escrita não bloqueante:
 /// `close` interrompe um pipe cheio sem travar ninguém.
 private final class EngineInputWriter: @unchecked Sendable {
@@ -358,7 +363,13 @@ private final class EngineInputWriter: @unchecked Sendable {
   init(_ handle: FileHandle) throws {
     self.handle = handle
     let fd = handle.fileDescriptor
-    guard fcntl(fd, F_SETNOSIGPIPE, 1) != -1,
+    #if canImport(Darwin)
+      let quiet = fcntl(fd, F_SETNOSIGPIPE, 1) != -1
+    #else
+      // Sem opção por descritor no Linux: o sinal é ignorado no processo e `write` dá EPIPE.
+      let quiet = signal(SIGPIPE, SIG_IGN) != SIG_ERR
+    #endif
+    guard quiet,
       fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK) != -1
     else {
       try? handle.close()
@@ -377,7 +388,7 @@ private final class EngineInputWriter: @unchecked Sendable {
         var offset = 0
         while offset < bytes.count {
           guard !isStopped else { return false }
-          let count = Darwin.write(fd, base.advanced(by: offset), bytes.count - offset)
+          let count = systemWrite(fd, base.advanced(by: offset), bytes.count - offset)
           if count > 0 {
             offset += count
             continue

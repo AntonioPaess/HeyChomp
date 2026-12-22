@@ -234,6 +234,75 @@ extension LogicTests {
       RouteRequest(text: "faça", agent: Self.agent, isVoice: false, online: true, userChoice: nil)
     }
 
+    /// Driver que termina o turno com uma chamada de ferramenta ainda à espera do cartão.
+    private final class AbandoningDriver: ProviderDriver, @unchecked Sendable {
+      let provider: ProviderID = .codex
+      private let lock = NSLock()
+      private var _call: Task<String, Never>?
+      var call: Task<String, Never>? { lock.withLock { _call } }
+      func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
+        let task = Task { await input.tools?.call("mail.send", argumentsJSON: "{}") ?? "" }
+        lock.withLock { _call = task }
+        return AsyncStream { continuation in
+          Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            continuation.yield(.finished("fim"))
+            continuation.finish()
+          }
+        }
+      }
+      func toolResult(_ key: String, allowed: Bool) async {}
+    }
+
+    @Test("G33.54 cartão aberto no fim do turno é encerrado sem executar")
+    func openCardClosesWithTurn() async {
+      let executor = FakeExecutor()
+      let driver = AbandoningDriver()
+      let actionGate = gate()
+      let runner = runner(
+        [driver], gate: actionGate,
+        tools: FakeProvider(toolSpecs: [Self.spec("mail.send", effect: .send)], executor: executor))
+      let codex = ModelRef(provider: .codex, model: "gpt", account: nil)
+      var card: ActionRequest?
+      for await event in runner.run(
+        routeRequest(), plan: FallbackPlan(primary: codex, backups: []), transcript: [])
+      {
+        if case .permission(let request) = event { card = request }
+      }
+      #expect(card != nil)
+      #expect(await driver.call?.value == ToolSession.cancelled)
+      // Resposta que chega depois não faz nada.
+      if let card { await runner.respond(card.idempotencyKey, allow: true, always: false) }
+      #expect(executor.calls.isEmpty)
+      #expect(await actionGate.pending().isEmpty)
+    }
+
+    @Test("G33.55 pedidos iguais em paralelo executam uma vez")
+    func parallelIdenticalCalls() async {
+      let executor = FakeExecutor()
+      let tools = ToolSession(
+        turnID: "t", specs: [Self.spec("mail.send", effect: .send)], agent: Self.agent,
+        userText: "p", history: [], executor: executor,
+        authorize: { _ in
+          try? await Task.sleep(for: .milliseconds(50))
+          return true
+        }, record: { _ in })
+      async let first = tools.call("mail.send", argumentsJSON: "{}")
+      async let second = tools.call("mail.send", argumentsJSON: "{}")
+      let results = await [first, second]
+      #expect(Set(results) == ["feito", ToolSession.inProgress])
+      #expect(executor.calls.count == 1)
+    }
+
+    @Test("G33.56 leitura repetida no turno devolve o mesmo resultado")
+    func repeatedReadReturnsResult() async {
+      let executor = FakeExecutor(text: "agenda")
+      let tools = session(specs: [Self.spec("ctx", effect: .read)], executor: executor)
+      #expect(await tools.call("ctx", argumentsJSON: "{}") == "agenda")
+      #expect(await tools.call("ctx", argumentsJSON: "{}") == "agenda")
+      #expect(executor.calls.count == 1)
+    }
+
     @Test("G33.07 runner passa a mesma sessão a reserva")
     func sameSessionAcrossBackup() async {
       let codex = ModelRef(provider: .codex, model: "gpt", account: nil)

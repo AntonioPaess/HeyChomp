@@ -9,6 +9,10 @@ import Foundation
   func refresh() async
   func models() async -> [ProviderID: [String]]
   func update(_ settings: EngineSettings) async
+  func keyChanged(_ provider: ProviderID) async
+  /// Ferramentas liberadas para sempre, por agente.
+  func standingGrants() async -> [String: [String]]
+  func revokeGrants(_ agentID: String) async
 }
 
 /// Escrita das chaves de API. Não há leitura: a chave nunca volta para a tela.
@@ -34,11 +38,13 @@ struct ProviderRow: Identifiable, Equatable {
 
 @MainActor final class ProvidersViewModel: ObservableObject {
   static let keyProviders: Set<ProviderID> = [.openAI, .xai, .openRouter]
+  static let chooseModel = "Escolha um modelo"
   static let emptyKeyMessage = "A chave está vazia."
   static let keychainMessage = "Não foi possível acessar o Keychain."
 
   @Published private(set) var rows: [ProviderRow] = []
   @Published private(set) var accessLevels: [String: AccessLevel] = [:]
+  @Published private(set) var grants: [String: [String]] = [:]
   @Published private(set) var loading = false
   @Published var engineOn: Bool {
     didSet { defaults.set(engineOn, forKey: CompanionPreferences.useAgentEngineKey) }
@@ -79,15 +85,28 @@ struct ProviderRow: Identifiable, Equatable {
     let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return Self.emptyKeyMessage }
     do { try secrets.save(trimmed, for: id) } catch { return Self.keychainMessage }
-    await load()
+    await keyChanged(id)
     return nil
   }
 
   @discardableResult
   func removeKey(_ id: ProviderID) async -> String? {
     do { try secrets.remove(for: id) } catch { return Self.keychainMessage }
-    await load()
+    await keyChanged(id)
     return nil
+  }
+
+  private func keyChanged(_ id: ProviderID) async {
+    loading = true
+    await host.keyChanged(id)
+    await rebuild()
+    loading = false
+  }
+
+  /// Retira o "Sempre para este bot" de todas as ferramentas do agente.
+  func revokeGrants(_ agent: LocalChatPersona) async {
+    await host.revokeGrants(agent.rawValue)
+    grants = await host.standingGrants()
   }
 
   func setDefaultModel(_ id: ProviderID, _ model: String) async {
@@ -113,12 +132,15 @@ struct ProviderRow: Identifiable, Equatable {
     let models = await host.models()
     let settings = host.settings
     accessLevels = settings.accessLevels
+    grants = await host.standingGrants()
     rows = host.detected.map { provider in
       // "default" é o padrão da própria CLI ou da Apple: não há o que escolher.
       let choices = (models[provider.id] ?? []).filter { $0 != "default" }
       return ProviderRow(
         id: provider.id, title: TurnRunner.providerName(provider.id),
-        state: Self.state(provider.availability),
+        state: provider.availability == .ready && Self.keyProviders.contains(provider.id)
+          && settings.defaultModel[provider.id] == nil
+          ? Self.chooseModel : Self.state(provider.availability),
         enabled: !settings.disabledProviders.contains(provider.id),
         needsKey: Self.keyProviders.contains(provider.id),
         hasKey: Self.keyProviders.contains(provider.id) && secrets.hasKey(for: provider.id),

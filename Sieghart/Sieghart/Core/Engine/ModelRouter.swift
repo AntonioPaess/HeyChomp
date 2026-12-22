@@ -81,6 +81,10 @@ struct ModelRouter: Sendable {
   /// Provedores cujo `"default"` precisa virar um modelo de verdade.
   static let needsConcreteModel: Set<ProviderID> = [.openAI, .xai, .openRouter, .ollama, .lmStudio]
 
+  /// APIs pagas: só entram com um modelo escolhido pelo usuário (a ordem da lista delas não
+  /// diz nada sobre preço nem sobre o tipo do modelo).
+  static let needsChosenModel: Set<ProviderID> = [.openAI, .xai, .openRouter]
+
   init(
     table: RoutingTable, triage: any TaskTriage, overrides: [AgentRole: [ModelRef]],
     settings: EngineSettings = EngineSettings(), models: [ProviderID: [String]] = [:]
@@ -99,6 +103,8 @@ struct ModelRouter: Sendable {
       candidates.append(choice)
     }
     candidates += overrides[request.agent.role] ?? table.routes[kind] ?? []
+    // A rota geral fecha a lista: um tipo especial nunca fica sem resposta com algum provedor pronto.
+    candidates += table.routes[.chat] ?? []
 
     let usable = Dictionary(
       available.filter {
@@ -115,7 +121,7 @@ struct ModelRouter: Sendable {
     return FallbackPlan(primary: primary, backups: Array(ordered.dropFirst()))
   }
 
-  /// `"default"` de API ou modelo local vira o modelo padrão do usuário ou o primeiro da
+  /// `"default"` de API paga só vale com modelo padrão escolhido; o de modelo local vira o modelo padrão do usuário ou o primeiro da
   /// lista; com a lista consultada e vazia, o candidato sai. Lista não consultada (`nil`)
   /// mantém `"default"`. CLIs e Apple seguem com `"default"`.
   private func resolve(_ ref: ModelRef) -> ModelRef? {
@@ -125,6 +131,7 @@ struct ModelRouter: Sendable {
       resolved.model = chosen
       return resolved
     }
+    guard !Self.needsChosenModel.contains(ref.provider) else { return nil }
     guard let known = models[ref.provider] else { return ref }
     guard let model = known.first else { return nil }
     var resolved = ref

@@ -44,6 +44,15 @@ struct ProvidersView: View {
             }
             .labelsHidden().frame(width: 190)
           }
+          if let always = model.grants[persona.rawValue], !always.isEmpty {
+            HStack(alignment: .firstTextBaseline) {
+              Text(verbatim: "Sempre permitido: " + always.joined(separator: ", "))
+                .font(.caption).foregroundStyle(CompanionStyle.muted)
+              Spacer()
+              Button("Revogar") { Task { await model.revokeGrants(persona) } }
+                .buttonStyle(CompanionButtonStyle(compact: true))
+            }
+          }
         }
         Text(verbatim: "Gastos sempre pedem permissão, em qualquer nível.")
           .font(.caption).foregroundStyle(CompanionStyle.muted)
@@ -69,9 +78,14 @@ private struct ProviderRowView: View {
         Spacer(minLength: 8)
         if !row.models.isEmpty {
           Picker("Modelo padrão", selection: Binding(
-            get: { row.defaultModel ?? row.models[0] },
-            set: { value in Task { await model.setDefaultModel(row.id, value) } })
+            get: { row.defaultModel ?? (row.needsKey ? "" : row.models[0]) },
+            set: { value in
+              guard !value.isEmpty else { return }
+              Task { await model.setDefaultModel(row.id, value) }
+            })
           ) {
+            // API paga: nenhum modelo é escolhido pelo app.
+            if row.needsKey, row.defaultModel == nil { Text(verbatim: "Escolher").tag("") }
             // O modelo salvo pode ter saído da lista do provedor: continua visível.
             if let saved = row.defaultModel, !row.models.contains(saved) { Text(verbatim: saved).tag(saved) }
             ForEach(row.models, id: \.self) { Text(verbatim: $0).tag($0) }

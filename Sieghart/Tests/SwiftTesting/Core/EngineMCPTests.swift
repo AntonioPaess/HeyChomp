@@ -324,7 +324,8 @@ extension LogicTests {
       #expect(Array(args.prefix(3)) == ["app-server", "--listen", "stdio://"])
       #expect(args.contains(#"mcp_servers.heychomp.url="http://127.0.0.1:4242/mcp""#))
       #expect(args.contains(#"mcp_servers.heychomp.bearer_token_env_var="HEYCHOMP_MCP_TOKEN""#))
-      #expect(args.filter { $0 == "-c" }.count == 2)
+      #expect(args.contains("mcp_servers.heychomp.tool_timeout_sec=1800"))
+      #expect(args.filter { $0 == "-c" }.count == 3)
       #expect(!args.contains { $0.contains(token) })
       let environment = try #require(process.environments.first)
       #expect(environment["HEYCHOMP_MCP_TOKEN"] == token)
@@ -434,6 +435,78 @@ extension LogicTests {
       #expect(server.url == nil)
     }
 
+    @Test("G33.51 inícios simultâneos usam o mesmo servidor")
+    func concurrentStart() async {
+      let server = LocalMCPServer(endpoint: MCPToolEndpoint())
+      defer { server.stop() }
+      let urls = await withTaskGroup(of: URL?.self) { group in
+        for _ in 0..<8 {
+          group.addTask {
+            await server.start()
+            return server.url
+          }
+        }
+        return await group.reduce(into: [URL?]()) { $0.append($1) }
+      }
+      #expect(urls.allSatisfy { $0 != nil } && Set(urls).count == 1)
+    }
+
+    /// Sessão cuja permissão só chega quando o teste quer ou quando a chamada é cancelada.
+    private func waitingSession(_ executor: MCPExecutor, _ asked: MCPBox<ActionRequest>) -> ToolSession {
+      ToolSession(
+        turnID: "turno-espera", specs: [mcpSpec("mail.send", effect: .send)], agent: mcpAgent,
+        userText: "pedido", history: [], executor: executor,
+        authorize: { request in
+          asked.add(request)
+          while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
+          return true
+        }, record: { _ in })
+    }
+
+    @Test("G33.52 turno que solta a sessão cancela a chamada que esperava permissão")
+    func releaseCancelsWaitingCall() async {
+      let endpoint = MCPToolEndpoint()
+      let token = await endpoint.newToken()
+      let executor = MCPExecutor(), asked = MCPBox<ActionRequest>()
+      let session = waitingSession(executor, asked)
+      await endpoint.bind(token, to: session)
+      let call = Task {
+        await endpoint.handle(token: token, body: rpc(1, "tools/call", .object(["name": .string("mail.send")])))
+      }
+      while asked.items.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+      await endpoint.release(token, from: session)
+      #expect(callText(await call.value) == ToolSession.cancelled)
+      #expect(executor.calls.isEmpty)
+    }
+
+    @Test("G33.53 cliente que fecha a conexão não deixa a ação para depois")
+    func clientDisconnectCancels() async throws {
+      let endpoint = MCPToolEndpoint()
+      let token = await endpoint.newToken()
+      let executor = MCPExecutor(), asked = MCPBox<ActionRequest>()
+      let session = waitingSession(executor, asked)
+      await endpoint.bind(token, to: session)
+      let server = LocalMCPServer(endpoint: endpoint)
+      await server.start()
+      defer { server.stop() }
+      var request = URLRequest(url: try #require(server.url))
+      request.httpMethod = "POST"
+      request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+      request.httpBody = rpc(1, "tools/call", .object(["name": .string("mail.send")]))
+      let sent = request
+      let client = URLSession(configuration: .ephemeral)
+      let call = Task { try await client.data(for: sent) }
+      while asked.items.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+      call.cancel()
+      client.invalidateAndCancel()
+      for _ in 0..<400 {
+        if await endpoint.activeCalls == 0 { break }
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      #expect(await endpoint.activeCalls == 0)
+      #expect(executor.calls.isEmpty)
+    }
+
     @Test("G33.29b HTTP mínimo: só POST /mcp, token do Bearer e corpo até 1 MiB")
     func httpParsing() {
       func request(_ head: String, body: String = "") -> Data { Data((head + "\r\n\r\n" + body).utf8) }
@@ -452,6 +525,8 @@ extension LogicTests {
       let huge = request("POST /mcp HTTP/1.1\r\nContent-Length: \(1_048_577)")
       #expect(LocalMCPServer.parse(huge) == .reject(413))
       #expect(LocalMCPServer.parse(request("POST /mcp HTTP/1.1")) == .reject(411))
+      let browser = request("POST /mcp HTTP/1.1\r\nOrigin: http://exemplo.com\r\nContent-Length: 0")
+      #expect(LocalMCPServer.parse(browser) == .reject(403))
       #expect(LocalMCPServer.parse(Data(repeating: 65, count: 20_000)) == .reject(431))
     }
   }

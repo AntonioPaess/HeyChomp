@@ -25,6 +25,7 @@ actor TurnRunner {
   /// Espera antes da nova tentativa curta no mesmo modelo (rede, timeout, falha ao iniciar).
   static let shortRetryDelay: Duration = .seconds(3)
   static let expiredReason = "O pedido expirou: ninguém respondeu ao cartão em 30 min."
+  static let abandonedReason = "O pedido foi abandonado antes da resposta."
   static let defaultIdleTimeout: Duration = .seconds(90)
 
   private let drivers: [ProviderID: any ProviderDriver]
@@ -92,10 +93,12 @@ actor TurnRunner {
   ) -> AsyncStream<EngineEvent> {
     AsyncStream { continuation in
       let task = Task {
+        let scope = ToolScope()
         let terminal = await self.execute(
           request, plan: plan, transcript: transcript, instructions: instructions,
-          workingDirectory: workingDirectory, conversationID: conversationID,
+          workingDirectory: workingDirectory, conversationID: conversationID, scope: scope,
           emit: { _ = continuation.yield($0) })
+        await self.closeTools(scope)
         continuation.yield(terminal)
         continuation.finish()
       }
@@ -139,7 +142,7 @@ actor TurnRunner {
   /// Devolve o evento final; os demais saem por `emit`.
   private func execute(
     _ request: RouteRequest, plan: FallbackPlan, transcript: [TranscriptEntry],
-    instructions: String, workingDirectory: String?, conversationID: String?,
+    instructions: String, workingDirectory: String?, conversationID: String?, scope: ToolScope,
     emit: @Sendable @escaping (EngineEvent) -> Void
   ) async -> EngineEvent {
     var current: ModelRef
@@ -157,7 +160,8 @@ actor TurnRunner {
     let currentProvider = ProviderBox()
     let session = await makeToolSession(
       request, transcript: transcript, toolSteps: toolSteps, activity: activity,
-      currentProvider: currentProvider, emit: emit)
+      currentProvider: currentProvider, scope: scope, emit: emit)
+    scope.session = session
     var input = DriverTurnInput(
       model: current, agent: request.agent, instructions: instructions, handoff: nil,
       userText: request.text, workingDirectory: workingDirectory, tools: session,
@@ -174,7 +178,10 @@ actor TurnRunner {
     while true {
       if Task.isCancelled { return .failed(Self.cancelledMessage) }
       currentProvider.set(current.provider)
+      activity.reset()
       let result = await attempt(input, steps: &steps, activity: activity, emit: emit)
+      // Ferramenta ainda rodando quando o driver parou: pode ter efeito.
+      let toolRunning = activity.busy
       let drained = toolSteps.drain()
       steps += drained
       // Efeito feito pela sessão de ferramentas conta como trabalho: sem repetir no mesmo modelo.
@@ -205,7 +212,7 @@ actor TurnRunner {
           conversationID: conversationID)
 
       case .failed(let failure, let driverProduced, let unconfirmed):
-        let produced = driverProduced || sessionEffect
+        let produced = driverProduced || sessionEffect || toolRunning
         if produced { producedInTurn = true }
         // Rede, timeout ou falha ao iniciar sem nada feito: uma nova tentativa curta no
         // mesmo modelo antes de trocar. Com texto ou passo, troca direto (sem repetir efeitos).
@@ -224,6 +231,7 @@ actor TurnRunner {
         switches += 1
         await settleUnconfirmed(unconfirmed, steps: &steps)
         var next = plan.modelAfterFailure(of: current, ledger: ledger, now: clock())
+        if next == nil, failure.cause == .contextLimit { return .failed(failure.message) }
         if next == nil {
           switch await pickModel(plan, emit: emit) {
           case .model(let model): next = model
@@ -282,14 +290,30 @@ actor TurnRunner {
   private final class ToolActivity: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
+    private var epoch = 0
     private var onChange: (@Sendable () -> Void)?
     var busy: Bool { lock.withLock { count > 0 } }
     func setHandler(_ handler: (@Sendable () -> Void)?) { lock.withLock { onChange = handler } }
-    func begin() { change(1) }
-    func end() { change(-1) }
-    private func change(_ delta: Int) {
+    /// Tentativa nova: chamada presa da anterior não desliga o prazo de silêncio desta.
+    func reset() {
+      lock.withLock {
+        count = 0
+        epoch += 1
+      }
+    }
+    /// Devolve a tentativa a que a chamada pertence, para `end`.
+    func begin() -> Int {
+      let (handler, current) = lock.withLock { () -> ((@Sendable () -> Void)?, Int) in
+        count += 1
+        return (onChange, epoch)
+      }
+      handler?()
+      return current
+    }
+    func end(_ started: Int) {
       let handler = lock.withLock { () -> (@Sendable () -> Void)? in
-        count = max(0, count + delta)
+        guard started == epoch else { return nil }
+        count -= 1
         return onChange
       }
       handler?()
@@ -303,15 +327,15 @@ actor TurnRunner {
     func execute(
       _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
     ) async -> ToolOutcome {
-      activity.begin()
-      defer { activity.end() }
+      let started = activity.begin()
+      defer { activity.end(started) }
       return await base.execute(name, arguments: arguments, agent: agent, userText: userText)
     }
   }
 
   private func makeToolSession(
     _ request: RouteRequest, transcript: [TranscriptEntry], toolSteps: StepBox,
-    activity: ToolActivity, currentProvider: ProviderBox,
+    activity: ToolActivity, currentProvider: ProviderBox, scope: ToolScope,
     emit: @Sendable @escaping (EngineEvent) -> Void
   ) async -> ToolSession? {
     guard let tools else { return nil }
@@ -323,9 +347,9 @@ actor TurnRunner {
       history: transcript, executor: TrackedExecutor(base: tools.executor, activity: activity),
       authorize: { [weak self] action in
         guard let self else { return false }
-        activity.begin()
-        defer { activity.end() }
-        return await self.authorizeTool(action, emit: emit)
+        let started = activity.begin()
+        defer { activity.end(started) }
+        return await self.authorizeTool(action, scope: scope, emit: emit)
       },
       record: { step in
         toolSteps.append(step)
@@ -338,17 +362,44 @@ actor TurnRunner {
 
   /// Mesma tomada e mesmo cartão das ferramentas dos drivers. Devolve se foi liberada.
   private func authorizeTool(
-    _ request: ActionRequest, emit: @Sendable (EngineEvent) -> Void
+    _ request: ActionRequest, scope: ToolScope? = nil, emit: @Sendable (EngineEvent) -> Void
   ) async -> Bool {
     switch await gate.check(request) {
     case .allow: return true
     case .deny: return false
     case .ask:
+      // Mesmo ator de `closeTools`: ou o turno já fechou, ou a chave entra antes de ele fechar.
+      if let scope {
+        guard !scope.closed else {
+          await gate.answer(request, allow: false, always: false)
+          return false
+        }
+        scope.keys.insert(request.idempotencyKey)
+      }
       let answer = await waitForAnswer(request, emit: emit)
       await gate.answer(request, allow: answer.allow, always: answer.always)
-      if answer.expired { emit(.denied(request, reason: Self.expiredReason)) }
+      if answer.expired {
+        emit(.denied(request, reason: Self.expiredReason))
+      } else if !answer.allow, Task.isCancelled || scope?.closed == true {
+        // Quem pediu desistiu: o cartão sai da tela.
+        emit(.denied(request, reason: Self.abandonedReason))
+      }
       return answer.allow
     }
+  }
+
+  /// O que um turno deixa aberto nas ferramentas. Só este ator lê e escreve.
+  private final class ToolScope: @unchecked Sendable {
+    var session: ToolSession?
+    var keys: Set<String> = []
+    var closed = false
+  }
+
+  /// Fim do turno: a sessão não aceita mais chamadas e os cartões abertos viram "negado".
+  private func closeTools(_ scope: ToolScope) async {
+    scope.closed = true
+    await scope.session?.close()
+    for key in scope.keys { await respond(key, allow: false, always: false) }
   }
 
   /// Leitura de uso do início do turno. Cancelar o turno devolve `nil` na hora, sem esperar

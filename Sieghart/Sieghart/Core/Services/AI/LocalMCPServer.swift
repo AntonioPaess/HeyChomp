@@ -21,6 +21,8 @@ final class LocalMCPServer: @unchecked Sendable {
   private let lock = NSLock()
   private var listener: NWListener?
   private var _url: URL?
+  /// Início em andamento: chamadas simultâneas esperam o mesmo.
+  private var starting: Task<Void, Never>?
 
   init(endpoint: MCPToolEndpoint) {
     self.endpoint = endpoint
@@ -31,7 +33,18 @@ final class LocalMCPServer: @unchecked Sendable {
 
   /// Começa a escutar (se ainda não estiver) e espera a porta ficar pronta.
   func start() async {
-    if url != nil { return }
+    let task = lock.withLock { () -> Task<Void, Never>? in
+      if _url != nil { return nil }
+      if let starting { return starting }
+      let task = Task { await self.open() }
+      starting = task
+      return task
+    }
+    await task?.value
+  }
+
+  private func open() async {
+    defer { lock.withLock { starting = nil } }
     let parameters = NWParameters.tcp
     parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
     parameters.allowLocalEndpointReuse = true
@@ -95,11 +108,20 @@ final class LocalMCPServer: @unchecked Sendable {
         Self.respond(on: connection, status: status, body: nil)
       case .request(let token, let body):
         let endpoint = self.endpoint
-        Task {
+        let task = Task {
           let reply = await endpoint.handle(token: token, body: body)
           Self.respond(on: connection, status: reply.status, body: reply.body)
         }
+        Self.watch(connection, task)
       }
+    }
+  }
+
+  /// Cliente que fecha a conexão desistiu da chamada: ela é cancelada, para não agir depois.
+  private static func watch(_ connection: NWConnection, _ task: Task<Void, Never>) {
+    connection.receive(minimumIncompleteLength: 1, maximumLength: 1024) { _, _, isComplete, error in
+      if isComplete || error != nil { return task.cancel() }
+      watch(connection, task)
     }
   }
 
@@ -121,6 +143,7 @@ final class LocalMCPServer: @unchecked Sendable {
     case 202: "Accepted"
     case 400: "Bad Request"
     case 401: "Unauthorized"
+    case 403: "Forbidden"
     case 404: "Not Found"
     case 405: "Method Not Allowed"
     case 411: "Length Required"
@@ -159,6 +182,9 @@ final class LocalMCPServer: @unchecked Sendable {
       case "content-length":
         guard let parsed = Int(value), parsed >= 0 else { return .reject(400) }
         length = parsed
+      case "origin":
+        // Só navegadores mandam Origin; as CLIs, não.
+        return .reject(403)
       case "transfer-encoding":
         return .reject(411)
       case "authorization":

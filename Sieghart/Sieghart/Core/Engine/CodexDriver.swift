@@ -101,6 +101,8 @@ actor CodexDriver: ProviderDriver {
         "-c", "mcp_servers.\(MCPLink.serverName).url=\"\(mcp.url.absoluteString)\"",
         "-c",
         "mcp_servers.\(MCPLink.serverName).bearer_token_env_var=\"\(MCPLink.tokenEnvironmentKey)\"",
+        // O cartão de permissão pode demorar: o padrão do Codex (60 s) desistiria antes.
+        "-c", "mcp_servers.\(MCPLink.serverName).tool_timeout_sec=\(MCPLink.toolTimeoutSeconds)",
       ]
     }
     return args
@@ -344,13 +346,15 @@ actor CodexDriver: ProviderDriver {
         summary = command.map { "Executar: \($0)" } ?? reason ?? "Executar comando"
       }
     }
+    let text = ActionRequest.describe(SecretRedactor.redact(summary), limit: 300)
     emit(
       .toolRequest(
         ActionRequest(
           agent: agent, tool: spec.tool, kind: spec.kind,
           target: Self.clip(SecretRedactor.redact(target), 300),
-          summary: Self.clip(SecretRedactor.redact(summary), 300),
-          idempotencyKey: key, userInitiated: false, background: false, requestedAt: clock())))
+          summary: text.summary,
+          idempotencyKey: key, userInitiated: false, background: false, requestedAt: clock(),
+          detail: text.detail)))
   }
 
   /// Chave de idempotência com espaço de nomes (provedor + thread). O id do JSON-RPC

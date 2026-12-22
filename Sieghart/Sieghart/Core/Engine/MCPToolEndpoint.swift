@@ -16,6 +16,8 @@ struct MCPLink: Sendable, Equatable {
   static let tokenEnvironmentKey = "HEYCHOMP_MCP_TOKEN"
   /// Nome do servidor nas configurações das CLIs (ferramentas `mcp__heychomp__…`).
   static let serverName = "heychomp"
+  /// Prazo de cada chamada de ferramenta no Codex.
+  static let toolTimeoutSeconds = 1800
 }
 
 /// Tratador das mensagens MCP (JSON-RPC 2.0) das CLIs, sem transporte: só Foundation, para
@@ -28,6 +30,13 @@ actor MCPToolEndpoint {
 
   private var tokens: [String] = []
   private var sessions: [String: ToolSession] = [:]
+  private struct Call {
+    var token: String
+    var session: ToolSession
+    var task: Task<String, Never>
+  }
+  /// Chamadas em andamento: canceladas quando o turno solta a sessão.
+  private var calls: [UUID: Call] = [:]
 
   init() {}
 
@@ -48,8 +57,9 @@ actor MCPToolEndpoint {
 
   /// Solta a sessão só se ainda for a mesma (outro turno do mesmo driver pode tê-la trocado).
   func release(_ token: String, from session: ToolSession) {
-    guard let known = match(token), sessions[known] === session else { return }
-    sessions[known] = nil
+    guard let known = match(token) else { return }
+    for call in calls.values where call.token == known && call.session === session { call.task.cancel() }
+    if sessions[known] === session { sessions[known] = nil }
   }
 
   /// Esquece o token (driver encerrado): passa a responder 401.
@@ -57,6 +67,7 @@ actor MCPToolEndpoint {
     guard let known = match(token) else { return }
     sessions[known] = nil
     tokens.removeAll { $0 == known }
+    for call in calls.values where call.token == known { call.task.cancel() }
   }
 
   /// Trata um corpo HTTP. 401 sem corpo para token ausente ou desconhecido; 202 sem corpo
@@ -111,10 +122,26 @@ actor MCPToolEndpoint {
         return (200, Self.result(id: id, Self.content(Self.noActiveTurn, isError: true)))
       }
       let arguments = params["arguments"].map(\.canonical) ?? "{}"
-      let text = await session.call(name, argumentsJSON: arguments)
+      let text = await run(session, token: known, name: name, arguments: arguments)
       return (200, Self.result(id: id, Self.content(text, isError: false)))
     default:
       return (200, Self.error(id: id, code: -32601, message: "Method not found"))
+    }
+  }
+
+  /// Chamadas em andamento (para os testes).
+  var activeCalls: Int { calls.count }
+
+  /// Roda a chamada até ela acabar, o cliente desistir ou o turno terminar.
+  private func run(_ session: ToolSession, token: String, name: String, arguments: String) async -> String {
+    let id = UUID()
+    let task = Task { await session.call(name, argumentsJSON: arguments) }
+    calls[id] = Call(token: token, session: session, task: task)
+    defer { calls[id] = nil }
+    return await withTaskCancellationHandler {
+      await task.value
+    } onCancel: {
+      task.cancel()
     }
   }
 

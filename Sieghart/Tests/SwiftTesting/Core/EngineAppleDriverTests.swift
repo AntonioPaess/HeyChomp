@@ -105,12 +105,56 @@ extension LogicTests {
       #expect(executor.calls.first?.1.isEmpty == true)
     }
 
-    @Test("G32.28 estouro de contexto vira outputLimit")
+    @Test("G32.28 estouro depois de sair texto vira contextLimit")
     func contextOverflow() async {
       let events = await collectApple(
         FakeApple(snapshots: ["a"], failure: AppleEngineError.contextWindowExceeded))
       guard case .failed(let failure)? = events.last else { Issue.record("sem falha"); return }
-      #expect(failure.cause == .outputLimit)
+      #expect(failure.cause == .contextLimit)
+    }
+
+    /// Só responde quando o pedido cabe em `limit` caracteres.
+    private final class TightApple: AppleTextGenerating, @unchecked Sendable {
+      private let lock = NSLock()
+      private var _prompts: [String] = []
+      let limit: Int
+      init(limit: Int) { self.limit = limit }
+      var prompts: [String] { lock.withLock { _prompts } }
+      func stream(instructions: String, prompt: String, tools: ToolSession?)
+        -> AsyncThrowingStream<String, Error>
+      {
+        lock.withLock { _prompts.append(prompt) }
+        let fits = prompt.count <= limit
+        return AsyncThrowingStream { continuation in
+          if fits { continuation.yield("ok") }
+          continuation.finish(throwing: fits ? nil : AppleEngineError.contextWindowExceeded)
+        }
+      }
+    }
+
+    @Test("G33.49 estouro sem texto corta a conversa antes de desistir")
+    func overflowTrimsHistory() async {
+      let history = (0..<4).map {
+        TranscriptEntry(id: "\($0)", role: "user", text: String(repeating: "x", count: 100), date: .distantPast)
+      }
+      let input = DriverTurnInput(
+        model: ModelRef(provider: .appleOnDevice, model: "default", account: nil),
+        agent: AgentRef(role: .chomp, id: "sig", project: nil), instructions: "", handoff: nil,
+        userText: "oi", workingDirectory: nil, history: history)
+      let roomy = TightApple(limit: 160)
+      var last: DriverEvent?
+      for await event in AppleEngineDriver(generator: roomy).run(input) { last = event }
+      #expect(last == .finished("ok"))
+      #expect(roomy.prompts.count == 3)
+      let tiny = TightApple(limit: 0)
+      for await event in AppleEngineDriver(generator: tiny).run(input) { last = event }
+      guard case .failed(let failure)? = last else { Issue.record("sem falha"); return }
+      #expect(failure.cause == .contextLimit && failure.cause.switchesModel)
+      #expect(tiny.prompts.last == "oi")
+      // Não é defeito do modelo: ele não descansa.
+      var ledger = RestLedger()
+      ledger.record(failure, for: input.model, now: .now)
+      #expect(ledger.restingUntil(input.model, now: .now) == nil)
     }
   }
 }

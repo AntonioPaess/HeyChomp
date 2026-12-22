@@ -49,6 +49,7 @@ struct LocalChatPrompt: View {
                         else { ScrollView(.horizontal) { attachmentChips(attachments) }.scrollIndicators(.hidden) }
                     }.frame(height: 30)
                 }
+                if !preview, chat.usesEngine { EngineScreenNotice(host: .shared) }
                 if !preview, let request = permissions.pending.first {
                     EnginePermissionCard(request: request) { choice in
                         permissions.answer(request.idempotencyKey, allow: choice != .deny, always: choice == .always)

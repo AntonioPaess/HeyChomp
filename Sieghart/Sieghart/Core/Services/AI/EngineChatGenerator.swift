@@ -45,14 +45,14 @@ extension EngineChatHosting {
     EngineChatGenerator(host: EngineHost.shared, instructions: productionInstructions)
   }
 
-  /// Mesma persona do chat da Apple (`AppleLocalChatEngine`): instruções do agente, da
-  /// especialidade e o contexto do app.
+  /// Mesma persona do chat da Apple (`AppleLocalChatEngine`), sem o contexto do app: o modelo
+  /// pode ser de fora, e dados pessoais só saem pela ferramenta que pede permissão (spec §9.5).
   static func productionInstructions(_ persona: LocalChatPersona) async -> String {
     let coordinator = SpatialAssistantCoordinator.activeInstance
-    let context = coordinator?.specialistContextProvider?(persona) ?? "No app context connected."
     return AdaAgentInstructions.make(persona: persona, githubConnected: false)
       + "\n" + CompanionSpecialistInstructions.make(persona, language: coordinator?.responseLanguage)
-      + "\n<actual_app_context>\n" + String(context.prefix(6500)) + "\n</actual_app_context>"
+      + "\nDados do app (agenda, tarefas, gastos, saúde) não vêm nesta mensagem. Quando precisar deles,"
+      + " chame specialist_context com query \"\(persona.rawValue)\". Sem o resultado, diga que não consultou."
   }
 
   var readiness: LocalChatReadiness {
@@ -122,7 +122,20 @@ extension EngineChatHosting {
     guard let final else {
       throw LocalChatError.generationFailed("O motor encerrou sem resposta.")
     }
-    return notes.isEmpty ? final : final + "\n\n" + notes.joined(separator: "\n")
+    if final.utf8.count > Self.maxAnswerBytes { notes.append(Self.cutNotice) }
+    let answer = Self.clip(final)
+    return notes.isEmpty ? answer : answer + "\n\n" + notes.joined(separator: "\n")
+  }
+
+  /// A conversa guarda até 16 KB por mensagem; sobra espaço para os avisos.
+  static let maxAnswerBytes = 15_000
+  static let cutNotice = "Resposta cortada: passou do tamanho que a conversa guarda."
+
+  static func clip(_ text: String) -> String {
+    guard text.utf8.count > maxAnswerBytes else { return text }
+    var end = text.utf8.index(text.startIndex, offsetBy: maxAnswerBytes)
+    while end.samePosition(in: text) == nil { end = text.utf8.index(before: end) }
+    return String(text[..<end])
   }
 
   private static func role(_ persona: LocalChatPersona) -> AgentRole {
@@ -148,6 +161,7 @@ extension EngineChatHosting {
     case .startFailure: "falha ao iniciar"
     case .refusal: "recusa"
     case .outputLimit: "limite de saída"
+    case .contextLimit: "conversa grande demais"
     case .unknown: "falha desconhecida"
     }
   }

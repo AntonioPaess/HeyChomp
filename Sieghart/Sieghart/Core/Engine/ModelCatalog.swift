@@ -49,6 +49,15 @@ struct ModelCatalog: Sendable {
     return Self.parse(Data(text.utf8), list: list, field: field)
   }
 
+  /// Modelos que não conversam (vetores, voz, imagem, moderação) ficam fora da lista.
+  private static func isOtherKind(_ name: String) -> Bool {
+    let lowered = name.lowercased()
+    return [
+      "embed", "whisper", "tts", "transcribe", "dall-e", "moderation", "realtime", "image", "audio",
+      "sora",
+    ].contains { lowered.contains($0) }
+  }
+
   /// `{"<list>":[{"<field>":"…"}, …]}` → nomes, na ordem, sem repetidos nem vazios.
   static func parse(_ data: Data, list: String, field: String) -> [String] {
     guard case .object(let root)? = try? JSONDecoder().decode(JSONValue.self, from: data),
@@ -57,7 +66,7 @@ struct ModelCatalog: Sendable {
     var seen = Set<String>()
     return items.compactMap { item -> String? in
       guard case .object(let object) = item, case .string(let name)? = object[field],
-        !name.isEmpty, seen.insert(name).inserted
+        !name.isEmpty, !isOtherKind(name), seen.insert(name).inserted
       else { return nil }
       return name
     }

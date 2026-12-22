@@ -17,6 +17,20 @@ struct ClaudeCodeDriver: ProviderDriver {
   private let mcp: MCPLink?
   /// Pasta 0700 dos arquivos de configuração MCP de cada turno (`<estado>/tmp`).
   private let configDirectory: URL
+  private let live = LiveHandles()
+
+  /// Processos em andamento, para encerrar com o driver.
+  private final class LiveHandles: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handles: [UUID: any EngineProcessHandle] = [:]
+    func add(_ handle: any EngineProcessHandle) -> UUID {
+      let id = UUID()
+      lock.withLock { handles[id] = handle }
+      return id
+    }
+    func remove(_ id: UUID) { lock.withLock { handles[id] = nil } }
+    var all: [any EngineProcessHandle] { lock.withLock { Array(handles.values) } }
+  }
 
   init(
     executable: String, process: any EngineProcess,
@@ -57,8 +71,19 @@ struct ClaudeCodeDriver: ProviderDriver {
 
   func toolResult(_ key: String, allowed: Bool) async {}
 
-  /// Revoga o token do servidor MCP (driver descartado ou app fechando).
+  /// Apaga configurações MCP que sobraram de um encerramento no meio do turno.
+  static func removeLeftoverConfigs(in stateDirectory: URL) {
+    let directory = stateDirectory.appendingPathComponent("tmp", isDirectory: true)
+    let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+    for name in names where name.hasPrefix("mcp-") && name.hasSuffix(".json") {
+      try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+    }
+  }
+
+  /// Encerra a CLI em andamento e revoga o token do servidor MCP (driver descartado ou app
+  /// fechando).
   func shutdown() async {
+    for handle in live.all { await handle.terminate() }
     if let mcp { await mcp.endpoint.revoke(mcp.token) }
   }
 
@@ -141,6 +166,8 @@ struct ClaudeCodeDriver: ProviderDriver {
     } catch {
       return Task.isCancelled ? nil : .failed(Self.failure("Falha ao iniciar o Claude Code."))
     }
+    let id = live.add(handle)
+    defer { live.remove(id) }
     let outcome = await Self.consume(handle, input: input, emit: emit)
     // Um processo por turno: nunca fica rodando.
     await handle.terminate()

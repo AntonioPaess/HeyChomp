@@ -33,8 +33,14 @@ struct EnginePermissionCard: View {
       Text(english ? "\(agentName) needs your permission" : "\(agentName) precisa da sua permissão")
         .font(.callout.weight(.semibold))
       VStack(alignment: .leading, spacing: 2) {
-        if !request.summary.isEmpty {
-          Text(verbatim: request.summary).lineLimit(3)
+        if let detail = request.detail {
+          // O pedido inteiro, para ninguém aprovar um comando sem ver o fim dele.
+          ScrollView {
+            Text(verbatim: detail).font(.caption.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
+          }
+          .frame(height: 120)
+        } else if !request.summary.isEmpty {
+          Text(verbatim: request.summary).fixedSize(horizontal: false, vertical: true)
         }
         Text(verbatim: request.target.isEmpty ? request.tool : "\(request.tool): \(request.target)")
           .foregroundStyle(CompanionStyle.muted)

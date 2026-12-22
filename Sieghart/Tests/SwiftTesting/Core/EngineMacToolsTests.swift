@@ -27,7 +27,7 @@ extension LogicTests {
     func thirteenTools() async {
       let specs = await catalog(Calls()).specs(for: Self.agent)
       let expected: [(String, ActionKind?)] = [
-        ("app_info", nil), ("weather", nil), ("specialist_context", nil), ("ask_agent", nil),
+        ("app_info", nil), ("weather", nil), ("specialist_context", .read), ("ask_agent", .read),
         ("read_screen", .screenRead), ("screen_controls", .screenRead), ("read_file", .read),
         ("draw", .screenControl), ("screen_action", .screenControl), ("keep_awake", .write),
         ("stop_keep_awake", .write), ("start_break", .write), ("add_reminder", .write),
@@ -38,6 +38,25 @@ extension LogicTests {
         #expect(spec != nil, "\(name)")
         #expect(spec?.effect == effect, "\(name)")
       }
+    }
+
+    @Test("G33.50 a mesma ação roda de novo em outro turno, e uma vez só no mesmo")
+    func receiptsArePerTurn() async {
+      let calls = Calls()
+      let catalog = MacToolCatalog { operation, query, minutes, original in
+        calls.add(operation, query, minutes, original)
+        return "Verified result: \(original)"
+      }
+      func remind(_ executor: any ToolExecutor, _ query: String, _ text: String) async -> String {
+        await executor.execute(
+          "add_reminder", arguments: ["query": .string(query)], agent: Self.agent, userText: text).text
+      }
+      let first = catalog.executor
+      #expect(await remind(first, "a", "lembrete A") == "Verified result: lembrete A")
+      #expect(await remind(first, "outro texto", "lembrete A") == "Verified result: lembrete A")
+      #expect(calls.items.count == 1)
+      #expect(await remind(catalog.executor, "b", "lembrete B") == "Verified result: lembrete B")
+      #expect(calls.items.count == 2)
     }
 
     @Test("G33.15 executor traduz ask_agent")

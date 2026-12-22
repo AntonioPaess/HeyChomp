@@ -22,11 +22,13 @@ struct MacToolCatalog: ToolProvider {
     MacToolCatalog { operation, query, minutes, original in
       guard let coordinator = SpatialAssistantCoordinator.activeInstance else { return appStarting }
       return await coordinator.executeModelTool(
-        operation, query: query, minutes: minutes, original: original, usesAudio: false)
+        operation, query: query, minutes: minutes, original: original, usesAudio: false,
+        reusesReceipts: false)
     }
   }
 
-  var executor: any ToolExecutor { MacToolExecutor(run: runner) }
+  /// Um executor por turno: os recibos das ações não passam para o turno seguinte.
+  var executor: any ToolExecutor { MacToolExecutor(run: runner, receipts: MacToolReceipts()) }
 
   /// Só a leitura da tela precisa de pedido explícito; o detector é o mesmo da voz.
   var userInitiated: @Sendable (EngineToolSpec, String) -> Bool {
@@ -63,9 +65,9 @@ struct MacToolCatalog: ToolProvider {
       [("query", "string", "O que consultar.")], required: ["query"]),
     tool("weather", "Clima atual de uma cidade.", nil,
       [("query", "string", "Cidade.")], required: ["query"]),
-    tool("specialist_context", "Dados reais do app para um agente (ada, rita, gantt, elinor, toni).", nil,
+    tool("specialist_context", "Dados reais do app para um agente (ada, rita, gantt, elinor, toni).", .read,
       [("query", "string", "Agente.")], required: ["query"]),
-    tool("ask_agent", "Delega a pergunta a um agente especialista (ada, rita, gantt, elinor, toni).", nil,
+    tool("ask_agent", "Delega a pergunta a um agente especialista (ada, rita, gantt, elinor, toni).", .read,
       [("agent", "string", "ada, rita, gantt, elinor ou toni."), ("query", "string", "Pergunta.")],
       required: ["agent", "query"]),
     tool("read_screen", "Lê o texto e o conteúdo visível da tela do usuário.", .screenRead),
@@ -86,8 +88,31 @@ struct MacToolCatalog: ToolProvider {
   ]
 }
 
+/// Ações já confirmadas neste turno. O coordenador tira a ação do pedido original; o modelo
+/// repetir a chamada com outros argumentos não pode repetir a ação.
+@MainActor private final class MacToolReceipts {
+  private var stored: [String: String] = [:]
+  nonisolated init() {}
+
+  func run(
+    _ operation: String, _ query: String, _ minutes: Int, _ original: String, with run: MacToolCatalog.Run
+  ) async -> String {
+    let key: String
+    switch operation {
+    case "keep_awake": key = "\(operation):\(minutes)"
+    case "stop_keep_awake", "start_break", "add_reminder": key = operation
+    default: return await run(operation, query, minutes, original)
+    }
+    if let receipt = stored[key] { return receipt }
+    let text = await run(operation, query, minutes, original)
+    if text.hasPrefix("Verified result") { stored[key] = text }
+    return text
+  }
+}
+
 private struct MacToolExecutor: ToolExecutor {
   let run: MacToolCatalog.Run
+  let receipts: MacToolReceipts
 
   func execute(
     _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
@@ -107,7 +132,7 @@ private struct MacToolExecutor: ToolExecutor {
     if case .number(let value)? = arguments["minutes"], value.isFinite {
       minutes = Int(min(max(value, 0), Double(MacToolCatalog.maxMinutes)))
     }
-    let text = await run(operation, query, minutes, userText)
+    let text = await receipts.run(operation, query, minutes, userText, with: run)
     // Confirmar o efeito fica para quando os recibos do coordenador forem estruturados.
     return ToolOutcome(text: text, confirmed: nil)
   }

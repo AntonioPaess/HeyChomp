@@ -40,6 +40,11 @@ import Foundation
   /// Drivers vivos entre detecções, por provedor; `key` muda quando o executável muda.
   private var drivers: [ProviderID: (key: String, driver: any ProviderDriver)] = [:]
   private var activeTurns = 0
+  private var refreshing: Task<Void, Never>?
+  private var refreshAgain = false
+  private var shutdownGeneration = 0
+  /// Provedores com chave trocada: o descanso por chave recusada acaba na próxima detecção.
+  private var newKeys: Set<ProviderID> = []
   private let tools: (any ToolProvider)?
   /// Servidor MCP local que leva as ferramentas às CLIs; `nil` sem ferramentas para elas.
   private let mcpServer: LocalMCPServer?
@@ -47,9 +52,11 @@ import Foundation
   /// Ajustes do usuário (provedores desligados, modelos, níveis de acesso), em disco.
   private(set) var settings: EngineSettings
   private let catalog: ModelCatalog
-  private var modelCache: (at: Date, models: [ProviderID: [String]])?
+  private var modelCache: (at: Date, models: [ProviderID: [String]], duration: TimeInterval)?
   /// Validade da lista de modelos de cada provedor.
   static let modelCacheDuration: TimeInterval = 300
+  /// Com algum provedor sem resposta, a lista vale menos: consulta de novo logo.
+  static let failedModelCacheDuration: TimeInterval = 30
   private let screenRelay = ScreenShareRelay()
   private var screenGeneration = 0
 
@@ -86,6 +93,7 @@ import Foundation
     self.apple = apple
     self.usage = usage.map { GatedUsage(source: $0, clock: clock) }
     self.stateDirectory = stateDirectory
+    ClaudeCodeDriver.removeLeftoverConfigs(in: stateDirectory)
     self.clock = clock
     self.sleep = sleep
     var ledger = Self.load(RestLedger.self, from: stateDirectory.appendingPathComponent(Self.ledgerFile))
@@ -121,9 +129,31 @@ import Foundation
   /// provedor que continua pronto (mesmo executável) é reaproveitado; o que sai é
   /// encerrado. Com um turno em andamento não faz nada (o turno segue com o executor
   /// que já tem).
+  ///
+  /// Chamadas simultâneas viram uma só execução por vez; a que chega no meio pede mais uma
+  /// rodada, porque o estado pode ter mudado depois da leitura.
   func refresh() async {
     keyPresence?.invalidate()
     refreshedAt = nil
+    if let refreshing {
+      refreshAgain = true
+      await refreshing.value
+      return
+    }
+    let task = Task {
+      let generation = shutdownGeneration
+      repeat {
+        refreshAgain = false
+        await detectAndBuild()
+      } while refreshAgain && generation == shutdownGeneration
+      refreshing = nil
+    }
+    refreshing = task
+    await task.value
+  }
+
+  private func detectAndBuild() async {
+    let generation = shutdownGeneration
     // A tela Provedores vê o estado novo mesmo com um turno em andamento.
     let detected = await ProviderCatalog(environment: environment).detect()
     self.detected = detected.filter { Self.supported.contains($0.id) }
@@ -144,7 +174,8 @@ import Foundation
     var ledger = await runner.ledger
     // Um turno pode ter começado durante a espera: não troca o executor debaixo dele.
     // Os drivers novos ainda não iniciaram nada: são descartados (e os tokens, revogados).
-    guard activeTurns == 0 else {
+    // O mesmo vale se o host foi encerrado no meio.
+    guard activeTurns == 0, generation == shutdownGeneration else {
       for (id, entry) in next where drivers[id]?.key != entry.key { await entry.driver.shutdown() }
       return
     }
@@ -154,8 +185,10 @@ import Foundation
     for provider in usable {
       // Voltou a ficar pronto (login refeito): libera já; seguiu pronto: depois de um tempo.
       ledger.releaseAuthentication(
-        for: provider.id, startedBefore: wasReady.contains(provider.id) ? cutoff : nil)
+        for: provider.id,
+        startedBefore: wasReady.contains(provider.id) && !newKeys.contains(provider.id) ? cutoff : nil)
     }
+    newKeys = []
     let dropped = drivers.filter { id, old in next[id].map { $0.key != old.key } ?? true }
     drivers = next
     providers = usable
@@ -168,16 +201,20 @@ import Foundation
 
   /// Modelos de cada provedor pronto, com cache de 5 min.
   func models() async -> [ProviderID: [String]] {
-    if let cache = modelCache, clock().timeIntervalSince(cache.at) < Self.modelCacheDuration {
+    if let cache = modelCache, clock().timeIntervalSince(cache.at) < cache.duration {
       return cache.models
     }
     var result: [ProviderID: [String]] = [:]
     let listed = providers
-    for provider in listed {
-      result[provider.id] = await catalog.models(for: provider)
+    await withTaskGroup(of: (ProviderID, [String]).self) { [catalog] group in
+      for provider in listed { group.addTask { (provider.id, await catalog.models(for: provider)) } }
+      for await (id, names) in group { result[id] = names }
     }
-    // Lista vazia (falha passageira) ou provedores trocados no meio: consulta de novo depois.
-    if listed == providers, !result.values.contains(where: \.isEmpty) { modelCache = (clock(), result) }
+    // Provedores trocados no meio: consulta de novo depois.
+    if listed == providers {
+      let failed = result.values.contains(where: \.isEmpty)
+      modelCache = (clock(), result, failed ? Self.failedModelCacheDuration : Self.modelCacheDuration)
+    }
     return result
   }
 
@@ -195,14 +232,31 @@ import Foundation
     self.settings = settings
     settings.save(to: stateDirectory)
     await gate.setLevels(settings.accessLevels)
+    save(await gate.snapshot(), to: Self.gateFile)
     modelCache = nil
     await refresh()
+  }
+
+  /// Chave de API salva ou removida: vale já, mesmo que a anterior tenha sido recusada.
+  func keyChanged(_ provider: ProviderID) async {
+    newKeys.insert(provider)
+    modelCache = nil
+    await refresh()
+  }
+
+  /// Permissões "Sempre para este bot", por agente.
+  func standingGrants() async -> [String: [String]] { await gate.standingGrants() }
+
+  func revokeGrants(_ agentID: String) async {
+    await gate.revokeGrants(agentID)
+    save(await gate.snapshot(), to: Self.gateFile)
   }
 
   /// Algum provedor pronto precisa da lista de modelos para resolver `"default"`.
   private var needsModelList: Bool {
     providers.contains {
-      ModelRouter.needsConcreteModel.contains($0.id) && settings.defaultModel[$0.id] == nil
+      ModelRouter.needsConcreteModel.contains($0.id)
+        && !ModelRouter.needsChosenModel.contains($0.id) && settings.defaultModel[$0.id] == nil
         && !settings.disabledProviders.contains($0.id)
     }
   }
@@ -212,19 +266,26 @@ import Foundation
     if let refreshedAt, !providers.isEmpty,
       clock().timeIntervalSince(refreshedAt) < Self.refreshCacheDuration
     { return }
+    // Uma detecção em andamento já serve.
+    if let refreshing { return await refreshing.value }
     await refresh()
   }
 
   /// Há provedor pronto e ligado. Antes da primeira detecção responde que sim: quem decide
   /// é o turno.
   var hasReadyProvider: Bool {
-    detected.isEmpty || providers.contains { !settings.disabledProviders.contains($0.id) }
+    detected.isEmpty
+      || providers.contains {
+        !settings.disabledProviders.contains($0.id)
+          && (!ModelRouter.needsChosenModel.contains($0.id) || settings.defaultModel[$0.id] != nil)
+      }
   }
 
   func refreshProviders() async { await refresh() }
 
   /// Encerra todos os drivers (o app-server do Codex). Chamado ao fechar o app.
   func shutdown() async {
+    shutdownGeneration += 1
     refreshedAt = nil
     let all = drivers
     drivers = [:]
@@ -235,6 +296,7 @@ import Foundation
       sleep: sleep, tools: tools, relay: screenRelay)
     for (_, entry) in all { await entry.driver.shutdown() }
     mcpServer?.stop()
+    ClaudeCodeDriver.removeLeftoverConfigs(in: stateDirectory)
   }
 
   /// Registro de descanso atual (para os testes).

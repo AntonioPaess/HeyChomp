@@ -14,6 +14,18 @@ struct ActionRequest: Codable, Sendable, Equatable {
   var userInitiated: Bool
   var background: Bool
   var requestedAt: Date
+  /// Texto completo (sem segredos) quando `summary` foi cortado.
+  var detail: String? = nil
+
+  static let maxDetail = 16_000
+
+  /// Resumo curto e, se ele não couber inteiro, o texto completo para o cartão.
+  static func describe(_ text: String, limit: Int) -> (summary: String, detail: String?) {
+    guard text.count > limit else { return (text, nil) }
+    var detail = String(text.prefix(maxDetail))
+    if text.count > maxDetail { detail += "\n[Cortado aqui: o pedido tem \(text.count) caracteres.]" }
+    return (String(text.prefix(limit)), detail)
+  }
 }
 
 enum ActionDecision: Codable, Sendable, Equatable {
@@ -121,7 +133,28 @@ actor ActionGate {
   func pending() -> [ActionRequest] { queue }
 
   /// Troca os níveis de acesso por agente (vêm dos ajustes do motor).
-  func setLevels(_ levels: [String: AccessLevel]) { state.levels = levels }
+  /// Voltar para "Só perguntar" também retira as permissões permanentes do agente.
+  func setLevels(_ levels: [String: AccessLevel]) {
+    for (agent, old) in state.levels where old != .askAlways && (levels[agent] ?? .askAlways) == .askAlways {
+      revokeGrants(agent)
+    }
+    state.levels = levels
+  }
+
+  /// Ferramentas com "Sempre para este bot", por agente.
+  func standingGrants() -> [String: [String]] {
+    var result: [String: [String]] = [:]
+    for grant in state.standingGrants.sorted() {
+      let parts = grant.split(separator: "|", maxSplits: 1).map(String.init)
+      if parts.count == 2 { result[parts[0], default: []].append(parts[1]) }
+    }
+    return result
+  }
+
+  func revokeGrants(_ agentID: String) {
+    let prefix = SimpleActionPolicy.grantKey(agentID, "")
+    state.standingGrants = state.standingGrants.filter { !$0.hasPrefix(prefix) }
+  }
 
   func snapshot() -> GateState { state }
 }

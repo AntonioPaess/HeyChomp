@@ -528,6 +528,58 @@ extension LogicTests {
       #expect(environment.probes == 3)
     }
 
+    @Test("G33.61 detecções simultâneas não se cruzam: um driver só, e vale o estado mais novo")
+    func concurrentRefresh() async {
+      let directory = tempDirectory()
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let environment = MutableHostEnvironment()
+      let host = EngineHost(
+        environment: environment, process: NoProcess(), http: FakeEngineHTTP(),
+        secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
+        usage: nil, stateDirectory: directory, sleep: { try? await Task.sleep(for: $0) })
+      let first = Task { await host.refresh() }
+      let second = Task { await host.refresh() }
+      environment.ollama = true
+      let third = Task { await host.refresh() }
+      for task in [first, second, third] { await task.value }
+      // Três pedidos ao mesmo tempo: no máximo a rodada em andamento e mais uma.
+      #expect(environment.probes <= 2)
+      #expect(host.hasReadyProvider)
+      let ollama = host.detected.first { $0.id == .ollama }
+      #expect(ollama?.availability == .ready)
+    }
+
+    @Test("G33.62 chave trocada libera o descanso por chave recusada na hora")
+    func newKeyReleasesRest() async {
+      let directory = tempDirectory()
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let environment = MutableHostEnvironment()
+      environment.ollama = true
+      let clock = HostClock()
+      let host = EngineHost(
+        environment: environment, process: NoProcess(),
+        http: FakeEngineHTTP(status: 401, lines: ["invalid api key"]),
+        secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
+        usage: nil, stateDirectory: directory, clock: { clock.now },
+        sleep: { try? await Task.sleep(for: $0) })
+      _ = await turnEvents(host, choice: ollamaModel)
+      await host.refresh()
+      #expect(await host.currentLedger.restingUntil(ollamaModel, now: clock.now) != nil)
+      await host.keyChanged(.ollama)
+      #expect(await host.currentLedger.restingUntil(ollamaModel, now: clock.now) == nil)
+    }
+
+    @Test("G33.63 resposta longa é cortada com aviso em vez de sumir")
+    func longAnswerIsCut() async throws {
+      let long = String(repeating: "ção ", count: 5_000)
+      let generator = EngineChatGenerator(
+        host: ScriptedHost([.finished(long, .done)]), instructions: { _ in "" })
+      let answer = try await generator.generate(
+        history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
+      #expect(answer.utf8.count <= 16_384)
+      #expect(answer.hasPrefix("ção ção") && answer.hasSuffix(EngineChatGenerator.cutNotice))
+    }
+
     @Test("G33.47b a presença da chave só é relida depois de invalidar")
     func keyPresenceCached() {
       let store = CountingReads()
