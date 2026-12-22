@@ -574,6 +574,13 @@
 		CA8BA7479F919B1EF53B048B /* EngineSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90687DE34AFCB1F86148DDC /* EngineSettings.swift */; };
 		CA8E193E9C85DA8FDD428161 /* ModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC641AAED114A289B365E4F0 /* ModelCatalog.swift */; };
 		CADD0B2EADDB4930D7A7CE30 /* EngineModelCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6464C3B92AA1100497E6005 /* EngineModelCatalogTests.swift */; };
+		C0CBB35F9C73A162B79680C9 /* EnginePermissionCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C955DC2D8FCF622D916A2E09 /* EnginePermissionCenter.swift */; };
+		C0F2881092AC11666AFAD1A0 /* EngineModelPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEC2B245D5D88A4C63A1E52B /* EngineModelPicker.swift */; };
+		C83E4BB13860234AB031E247 /* EnginePermissionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C626ACF71A871D364FE635A1 /* EnginePermissionCard.swift */; };
+		CFC55FFA32A018F60D61320D /* EnginePermissionCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C955DC2D8FCF622D916A2E09 /* EnginePermissionCenter.swift */; };
+		C30FC9434E2C0002512520D4 /* EngineModelPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEC2B245D5D88A4C63A1E52B /* EngineModelPicker.swift */; };
+		C3AFCD41903519CDCDC8EC7B /* EnginePermissionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C626ACF71A871D364FE635A1 /* EnginePermissionCard.swift */; };
+		C728E473222AD81E87FFA458 /* EnginePermissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB233BCD7E1537145071572 /* EnginePermissionTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -925,6 +932,10 @@
 		C90687DE34AFCB1F86148DDC /* EngineSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineSettings.swift; sourceTree = "<group>"; };
 		CC641AAED114A289B365E4F0 /* ModelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelCatalog.swift; sourceTree = "<group>"; };
 		C6464C3B92AA1100497E6005 /* EngineModelCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineModelCatalogTests.swift; sourceTree = "<group>"; };
+		C955DC2D8FCF622D916A2E09 /* EnginePermissionCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnginePermissionCenter.swift; sourceTree = "<group>"; };
+		CEC2B245D5D88A4C63A1E52B /* EngineModelPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineModelPicker.swift; sourceTree = "<group>"; };
+		C626ACF71A871D364FE635A1 /* EnginePermissionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnginePermissionCard.swift; sourceTree = "<group>"; };
+		CBB233BCD7E1537145071572 /* EnginePermissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnginePermissionTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1053,6 +1064,7 @@
 				C157D2DAAA5E2A05B57B3270 /* CompanionWorkflowRunner.swift */,
 				C6BD3DDCD91699000F9844A7 /* EngineChatGenerator.swift */,
 				CB87DC69599A869F92599A5C /* EngineHost.swift */,
+				C955DC2D8FCF622D916A2E09 /* EnginePermissionCenter.swift */,
 				C006EA4DB04476ED86E5B4D9 /* KeychainEngineSecrets.swift */,
 				BECB6D4A8B3E7B57E6C41308 /* LocalChatStore.swift */,
 				C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */,
@@ -1257,6 +1269,8 @@
 				B7272FA20858073064C775E2 /* AgentChatCompanion.swift */,
 				BAB20190A4D9C9932B8DD87D /* AgentRoomView.swift */,
 				B3A0DBACCCDAC465700EF84A /* AgentWorkroomView.swift */,
+				CEC2B245D5D88A4C63A1E52B /* EngineModelPicker.swift */,
+				C626ACF71A871D364FE635A1 /* EnginePermissionCard.swift */,
 				C08525C9E15DB5E325EBCCCF /* KeepAwakeInlineCard.swift */,
 				B72D90FBF273503FB47EBBE0 /* LocalChatPrompt.swift */,
 			);
@@ -1889,6 +1903,7 @@
 				C1C03AB50A42E3D563065E70 /* EngineMacToolsTests.swift */,
 				C6464C3B92AA1100497E6005 /* EngineModelCatalogTests.swift */,
 				C64FAFD8F264C6AF85E99C4A /* EngineOpenAIDriverTests.swift */,
+				CBB233BCD7E1537145071572 /* EnginePermissionTests.swift */,
 				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
 				C3CFCA1D63C78BB3FEB32180 /* EngineSecretsTests.swift */,
 				CA7767B818C2CD855048780F /* EngineToolTests.swift */,
@@ -2258,6 +2273,7 @@
 				C691FCE9AFA6EBF79E7C62C3 /* CompanionWorkflowRunner.swift in Sources */,
 				C762B06E3623BA0AB5A9117C /* EngineChatGenerator.swift in Sources */,
 				C1C39C36F3C2577150378F6D /* EngineHost.swift in Sources */,
+				C0CBB35F9C73A162B79680C9 /* EnginePermissionCenter.swift in Sources */,
 				CD448AE9FAE963EEAA2F2288 /* KeychainEngineSecrets.swift in Sources */,
 				B1148C0945F231503DAD00C3 /* LocalChatStore.swift in Sources */,
 				C1353C66EE4070F2F16A51F7 /* LocalMCPServer.swift in Sources */,
@@ -2318,6 +2334,8 @@
 				BC504FFBC68F757B9CD16835 /* AgentChatCompanion.swift in Sources */,
 				B34B761AB70BB9603F55654A /* AgentRoomView.swift in Sources */,
 				B7F51FDA3DF59CCF7FAFA055 /* AgentWorkroomView.swift in Sources */,
+				C0F2881092AC11666AFAD1A0 /* EngineModelPicker.swift in Sources */,
+				C83E4BB13860234AB031E247 /* EnginePermissionCard.swift in Sources */,
 				C5E1FFEC47015462D809F6C7 /* KeepAwakeInlineCard.swift in Sources */,
 				BA905D26E45549CEC1A59433 /* LocalChatPrompt.swift in Sources */,
 				B292879B7DCF83172A593694 /* AudioViewModel.swift in Sources */,
@@ -2489,6 +2507,7 @@
 				C38B5D012113FE5C1018DD88 /* CompanionWorkflowRunner.swift in Sources */,
 				C3CC983033A9E47DD868011B /* EngineChatGenerator.swift in Sources */,
 				C28C7C32EC4D3A8983582035 /* EngineHost.swift in Sources */,
+				CFC55FFA32A018F60D61320D /* EnginePermissionCenter.swift in Sources */,
 				CFA5DA57AAAED1221DE8572D /* KeychainEngineSecrets.swift in Sources */,
 				CB800B50AEB43A80B887EF7A /* LocalChatStore.swift in Sources */,
 				CB888229FE4D65D36A923E5E /* LocalMCPServer.swift in Sources */,
@@ -2549,6 +2568,8 @@
 				CC716FEAE76BD06C3D6A20D8 /* AgentChatCompanion.swift in Sources */,
 				C5071A6E539BC03328772D4C /* AgentRoomView.swift in Sources */,
 				C6F3B4A988DACF9460DA57B5 /* AgentWorkroomView.swift in Sources */,
+				C30FC9434E2C0002512520D4 /* EngineModelPicker.swift in Sources */,
+				C3AFCD41903519CDCDC8EC7B /* EnginePermissionCard.swift in Sources */,
 				C60C68E2833D82DA5D7367E2 /* KeepAwakeInlineCard.swift in Sources */,
 				CF4366E22E007C8F4370B0D4 /* LocalChatPrompt.swift in Sources */,
 				CCC88DE7477AE2580DA178E4 /* AudioViewModel.swift in Sources */,
@@ -2719,6 +2740,7 @@
 				C3D3EC149E8F21CA837E04C1 /* EngineMacToolsTests.swift in Sources */,
 				CADD0B2EADDB4930D7A7CE30 /* EngineModelCatalogTests.swift in Sources */,
 				C6865632A188F6FA3807D06A /* EngineOpenAIDriverTests.swift in Sources */,
+				C728E473222AD81E87FFA458 /* EnginePermissionTests.swift in Sources */,
 				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
 				CFC1DF896D3F3991DD412BDB /* EngineSecretsTests.swift in Sources */,
 				C62E9607A959344161B143FC /* EngineToolTests.swift in Sources */,

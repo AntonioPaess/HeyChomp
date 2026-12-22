@@ -312,19 +312,22 @@ extension LogicTests {
       #expect(result.hasPrefix("Pronto"))
     }
 
-    @Test("G32.33 permissão é negada e explicada")
-    func permissionDenied() async throws {
+    @Test("G32.33b cartão que expira vira linha discreta e some")
+    func permissionExpired() async throws {
       let request = ActionRequest(
         agent: hostAgent, tool: "shell", kind: .shell, target: "ls", summary: "listar",
         idempotencyKey: "k1", userInitiated: true, background: false, requestedAt: hostNow)
-      let host = ScriptedHost([.permission(request), .finished("Feito", .done)])
-      let result = try await EngineChatGenerator(host: host, instructions: { _ in "" }).generate(
-        history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
-      #expect(host.responses == ["k1:false:false"])
-      #expect(result.hasSuffix("Este pedido precisa de permissão (cartões chegam no próximo plano)."))
+      let host = ScriptedHost([
+        .permission(request), .denied(request, reason: "expirou"), .finished("Feito", .done),
+      ])
+      let center = EnginePermissionCenter()
+      let result = try await EngineChatGenerator(host: host, center: center, instructions: { _ in "" })
+        .generate(history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
+      #expect(result == "Feito\n\nPedido expirou sem resposta.")
+      #expect(center.pending.isEmpty)
     }
 
-    @Test("G32.33 falha vira erro com a mensagem")
+    @Test("G32.33c falha vira erro com a mensagem")
     func failureThrows() async {
       let host = ScriptedHost([.failed("sem modelo")])
       await #expect(throws: LocalChatError.generationFailed("sem modelo")) {

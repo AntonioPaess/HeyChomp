@@ -128,9 +128,13 @@ import Foundation
     }
     var ledger = await runner.ledger
     // Um turno pode ter começado durante a espera: não troca o executor debaixo dele.
-    // Os drivers novos ainda não iniciaram nada e podem ser descartados.
-    guard activeTurns == 0 else { return }
+    // Os drivers novos ainda não iniciaram nada: são descartados (e os tokens, revogados).
+    guard activeTurns == 0 else {
+      for (id, entry) in next where drivers[id]?.key != entry.key { await entry.driver.shutdown() }
+      return
+    }
     let wasReady = Set(providers.map(\.id))
+    if Set(usable.map(\.id)) != wasReady { modelCache = nil }
     let cutoff = clock().addingTimeInterval(-Self.authenticationRetry)
     for provider in usable {
       // Voltou a ficar pronto (login refeito): libera já; seguiu pronto: depois de um tempo.
@@ -152,11 +156,22 @@ import Foundation
       return cache.models
     }
     var result: [ProviderID: [String]] = [:]
-    for provider in providers {
+    let listed = providers
+    for provider in listed {
       result[provider.id] = await catalog.models(for: provider)
     }
-    modelCache = (clock(), result)
+    // Lista vazia (falha passageira) ou provedores trocados no meio: consulta de novo depois.
+    if listed == providers, !result.values.contains(where: \.isEmpty) { modelCache = (clock(), result) }
     return result
+  }
+
+  /// Opções do seletor da conversa: provedores ligados e prontos, com os modelos de cada um.
+  func modelOptions() async -> [ModelRef] {
+    if providers.isEmpty { await refresh() }
+    let known = await models()
+    return providers.filter { !settings.disabledProviders.contains($0.id) }.flatMap { provider in
+      (known[provider.id] ?? []).map { ModelRef(provider: provider.id, model: $0, account: nil) }
+    }
   }
 
   /// Grava os ajustes, aplica os níveis de acesso e força uma nova detecção.
@@ -329,27 +344,20 @@ extension EngineHost: EngineChatHosting {
 }
 
 extension EngineHost {
-  private final class WeakHost {
-    weak var host: EngineHost?
-    init(_ host: EngineHost) { self.host = host }
-  }
+  private static var created: EngineHost?
 
-  /// Hosts de produção vivos, para encerrar os drivers ao fechar o app.
-  private static var live: [WeakHost] = []
-
-  /// Encerra os drivers de todos os hosts de produção (ao fechar o app).
-  static func shutdownAll() async {
-    let hosts = live.compactMap(\.host)
-    live.removeAll()
-    for host in hosts { await host.shutdown() }
-  }
-
-  /// Host de produção: processos e rede reais, chaves no Keychain, Codex como fonte de uso.
-  static func production() -> EngineHost {
+  /// O host do app, criado no primeiro uso: processos e rede reais, chaves no Keychain,
+  /// Codex como fonte de uso. Chat, tela Provedores e encerramento usam este mesmo host.
+  static var shared: EngineHost {
+    if let created { return created }
     let host = makeProduction()
-    live.removeAll { $0.host == nil }
-    live.append(WeakHost(host))
+    created = host
     return host
+  }
+
+  /// Encerra os drivers do host do app, se ele chegou a ser criado (ao fechar o app).
+  static func shutdownAll() async {
+    await created?.shutdown()
   }
 
   private static func makeProduction() -> EngineHost {

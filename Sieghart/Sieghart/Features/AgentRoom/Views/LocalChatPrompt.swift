@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct LocalChatPrompt: View {
     @ObservedObject var chat: LocalChatViewModel
+    @ObservedObject private var permissions = EnginePermissionCenter.shared
     let conversation: LocalChatConversation
     var compact: Bool
     var active: Bool
@@ -47,6 +48,11 @@ struct LocalChatPrompt: View {
                         if preview { attachmentChips(attachments).frame(maxWidth: .infinity, alignment: .leading).clipped() }
                         else { ScrollView(.horizontal) { attachmentChips(attachments) }.scrollIndicators(.hidden) }
                     }.frame(height: 30)
+                }
+                if !preview, let request = permissions.pending.first {
+                    EnginePermissionCard(request: request) { choice in
+                        permissions.answer(request.idempotencyKey, allow: choice != .deny, always: choice == .always)
+                    }.id(request.idempotencyKey)
                 }
                 composer
             }
@@ -97,10 +103,14 @@ struct LocalChatPrompt: View {
                         .frame(width: 5.5, height: 5.5).accessibilityHidden(true)
                 }.accessibilityElement(children: .combine)
                     .accessibilityValue(working ? (en ? "Preparing reply" : "Preparando resposta") : chat.readiness.available ? (en ? "Ready" : "Pronto") : (en ? "Model unavailable" : "Modelo indisponível"))
-                Text(en ? chat.modelName : chat.modelName.replacingOccurrences(of: "On this Mac", with: "Neste Mac"))
-                    .font(AdaRoomTheme.badgeFont(size: 9.5))
-                    .foregroundStyle(CompanionStyle.muted)
-                    .lineLimit(1)
+                if chat.usesEngine && !preview {
+                    EngineModelPicker(chat: chat, conversationID: conversation.id)
+                } else {
+                    Text(en ? chat.modelName : chat.modelName.replacingOccurrences(of: "On this Mac", with: "Neste Mac"))
+                        .font(AdaRoomTheme.badgeFont(size: 9.5))
+                        .foregroundStyle(CompanionStyle.muted)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 4)
             picker

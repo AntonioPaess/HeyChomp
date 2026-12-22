@@ -7,25 +7,35 @@ import Foundation
     conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent>
   func respond(_ key: String, allow: Bool, always: Bool) async
+  /// Modelos que o usuário pode escolher na conversa.
+  func modelOptions() async -> [ModelRef]
+}
+
+extension EngineChatHosting {
+  func modelOptions() async -> [ModelRef] { [] }
 }
 
 /// Gerador de chat sobre o motor de agentes (preferência `useAgentEngine`).
 @MainActor final class EngineChatGenerator: LocalChatGenerating {
-  static let permissionNotice = "Este pedido precisa de permissão (cartões chegam no próximo plano)."
+  static let expiredNotice = "Pedido expirou sem resposta."
 
   private let host: any EngineChatHosting
+  private let center: EnginePermissionCenter
+  /// Modelo escolhido para a conversa (id do chat); `nil` deixa o motor rotear.
+  var userChoice: (@MainActor (String) -> ModelRef?)?
   private let instructions: @MainActor (LocalChatPersona) async -> String
 
   init(
-    host: any EngineChatHosting,
+    host: any EngineChatHosting, center: EnginePermissionCenter = .shared,
     instructions: @MainActor @escaping (LocalChatPersona) async -> String
   ) {
     self.host = host
+    self.center = center
     self.instructions = instructions
   }
 
   static func production() -> EngineChatGenerator {
-    EngineChatGenerator(host: EngineHost.production(), instructions: productionInstructions)
+    EngineChatGenerator(host: EngineHost.shared, instructions: productionInstructions)
   }
 
   /// Mesma persona do chat da Apple (`AppleLocalChatEngine`): instruções do agente, da
@@ -40,6 +50,7 @@ import Foundation
 
   var readiness: LocalChatReadiness { .available }
   var modelName: String { "Motor de agentes" }
+  func modelOptions() async -> [ModelRef] { await host.modelOptions() }
 
   func generate(
     history: [LocalChatMessage], persona: LocalChatPersona,
@@ -52,13 +63,21 @@ import Foundation
       TranscriptEntry(id: $0.id, role: $0.role.rawValue, text: $0.text, date: $0.date)
     }
     let agent = AgentRef(role: Self.role(persona), id: persona.rawValue, project: nil)
+    let choice = LocalChatExecutionContext.owner.flatMap { userChoice?($0.chatID) }
     let stream = await host.turn(
       history[last].text, agent: agent, transcript: Array(transcript),
-      instructions: await instructions(persona), conversationID: history.first?.id, userChoice: nil)
+      instructions: await instructions(persona), conversationID: history.first?.id, userChoice: choice)
 
     var text = ""
     var notes: [String] = []
     var final: String?
+    // Turno encerrado ou cancelado: cartões que ficaram abertos somem.
+    var asked: [String: Task<Void, Never>] = [:]
+    func close(_ key: String) {
+      asked.removeValue(forKey: key)?.cancel()
+      center.expire(key)
+    }
+    defer { for key in Array(asked.keys) { close(key) } }
     for await event in stream {
       switch event {
       case .started:
@@ -71,10 +90,18 @@ import Foundation
       case .waiting(let reason, _):
         onSnapshot(reason)
       case .permission(let request):
-        await host.respond(request.idempotencyKey, allow: false, always: false)
-        if !notes.contains(Self.permissionNotice) { notes.append(Self.permissionNotice) }
-      case .denied:
-        break
+        // Fora do laço: o turno continua entregando eventos enquanto o cartão espera.
+        let key = request.idempotencyKey
+        asked[key] = Task { [center, host] in
+          // Encerrado antes de o cartão abrir: não abre.
+          guard !Task.isCancelled else { return }
+          let answer = await center.ask(request)
+          guard !Task.isCancelled else { return }
+          await host.respond(key, allow: answer.allow, always: answer.always)
+        }
+      case .denied(let request, _):
+        close(request.idempotencyKey)
+        if !notes.contains(Self.expiredNotice) { notes.append(Self.expiredNotice) }
       case .finished(let answer, _):
         final = answer.isEmpty ? text : answer
       case .failed(let message):

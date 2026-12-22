@@ -23,6 +23,9 @@ struct LocalChatMessageFocus: Equatable {
     @Published private(set) var attachments: [String: [CompanionDocument]] = [:]
     private let documentEngine: any DocumentAnswering = AppleDocumentAnswerService()
     @Published var drafts: [String: String] = [:]
+    /// Modelo escolhido por conversa no motor de agentes; sem entrada, o motor escolhe ("Automático").
+    @Published private(set) var engineChoice: [String: ModelRef] = [:]
+    @Published private(set) var engineModels: [ModelRef] = []
     @Published var notice: String? { didSet { noticeDetail = nil } }
     @Published private(set) var noticeDetail: String?
     @Published private(set) var messageFocus: LocalChatMessageFocus?
@@ -57,6 +60,16 @@ struct LocalChatMessageFocus: Equatable {
         let selection = AppleChatConfiguration(mode: mode, reasoning: reasoning)
         self.configuration = selection
         generator.configure(selection); modelName = generator.modelName
+        connectEngine()
+    }
+    var usesEngine: Bool { generator is EngineChatGenerator }
+    private func connectEngine() {
+        (generator as? EngineChatGenerator)?.userChoice = { [weak self] chatID in self?.engineChoice[chatID] }
+    }
+    func chooseEngineModel(_ model: ModelRef?, for id: String) { engineChoice[id] = model }
+    func loadEngineModels() async {
+        guard let engine = generator as? EngineChatGenerator else { return }
+        engineModels = await engine.modelOptions()
     }
     static func production(defaults: UserDefaults = .standard) -> LocalChatViewModel {
         let service = AdaGitHubContext()
