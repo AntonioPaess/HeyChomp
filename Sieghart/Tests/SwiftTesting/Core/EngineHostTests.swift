@@ -53,6 +53,11 @@ private func tempDirectory() -> URL {
     usage: usage, stateDirectory: directory, clock: { hostNow }, sleep: { try? await Task.sleep(for: $0) })
 }
 
+/// Pedidos de conversa (sem contar a leitura da lista de modelos do Ollama).
+private func chatRequests(_ http: FakeEngineHTTP) -> Int {
+  http.requests.filter { $0.url?.path.hasSuffix("/chat/completions") == true }.count
+}
+
 private final class HostMemoryKeychain: KeychainStore, @unchecked Sendable {
   func read(service: String, account: String) -> Data? { nil }
   func write(_ data: Data, service: String, account: String) throws {}
@@ -229,13 +234,13 @@ extension LogicTests {
       let events = await run(host, choice: ollamaModel)
       #expect(events.first == .started(ollamaModel))
       #expect(events.last == .finished("Olá", .done))
-      #expect(http.requests.count == 1)
+      #expect(chatRequests(http) == 1)
 
       // Codex não está instalado: sem driver, a escolha dele não vira plano.
       let codex = ModelRef(provider: .codex, model: "gpt", account: nil)
       let denied = await run(host, choice: codex)
       #expect(denied == [.failed(EngineHost.noProviderMessage)])
-      #expect(http.requests.count == 1)
+      #expect(chatRequests(http) == 1)
     }
 
     @Test("G32.30 registro de descanso sobrevive a reiniciar o host")
@@ -255,7 +260,7 @@ extension LogicTests {
       let second = makeHost(environment, http: healthy, directory: directory)
       let secondEvents = await run(second, choice: ollamaModel)
       #expect(secondEvents.first == .started(apple))
-      #expect(healthy.requests.isEmpty)
+      #expect(chatRequests(healthy) == 0)
     }
 
     @Test("G32.31 arquivos de estado com permissão 0600")

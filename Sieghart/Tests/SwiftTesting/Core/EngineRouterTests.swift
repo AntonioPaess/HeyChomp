@@ -83,7 +83,8 @@ extension LogicTests {
       ]
       let plan = await router().plan(for: request("oi", online: false), available: available)
       #expect(plan?.primary == ref(.appleOnDevice))
-      #expect(plan?.backups == [])
+      // Sem rede, o modelo local do Ollama é a reserva do chat.
+      #expect(plan?.backups == [ref(.ollama)])
 
       let none = await router().plan(
         for: request(online: false), available: [provider(.claudeCode), provider(.gemini)])

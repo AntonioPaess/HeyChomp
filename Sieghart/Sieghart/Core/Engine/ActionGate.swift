@@ -120,5 +120,8 @@ actor ActionGate {
 
   func pending() -> [ActionRequest] { queue }
 
+  /// Troca os níveis de acesso por agente (vêm dos ajustes do motor).
+  func setLevels(_ levels: [String: AccessLevel]) { state.levels = levels }
+
   func snapshot() -> GateState { state }
 }

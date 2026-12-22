@@ -569,6 +569,11 @@
 		C1353C66EE4070F2F16A51F7 /* LocalMCPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */; };
 		C41922596B36C47E158EA187 /* MCPToolEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF1E86773DF807CAA4D8F55E /* MCPToolEndpoint.swift */; };
 		CB888229FE4D65D36A923E5E /* LocalMCPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */; };
+		C1F0008E0FAE129990E4BFBD /* EngineSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90687DE34AFCB1F86148DDC /* EngineSettings.swift */; };
+		C8F76DB9299405E789254E03 /* ModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC641AAED114A289B365E4F0 /* ModelCatalog.swift */; };
+		CA8BA7479F919B1EF53B048B /* EngineSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90687DE34AFCB1F86148DDC /* EngineSettings.swift */; };
+		CA8E193E9C85DA8FDD428161 /* ModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC641AAED114A289B365E4F0 /* ModelCatalog.swift */; };
+		CADD0B2EADDB4930D7A7CE30 /* EngineModelCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6464C3B92AA1100497E6005 /* EngineModelCatalogTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -917,6 +922,9 @@
 		C4CAD200FF784027760539F8 /* EngineMCPTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineMCPTests.swift; sourceTree = "<group>"; };
 		C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMCPServer.swift; sourceTree = "<group>"; };
 		CF1E86773DF807CAA4D8F55E /* MCPToolEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPToolEndpoint.swift; sourceTree = "<group>"; };
+		C90687DE34AFCB1F86148DDC /* EngineSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineSettings.swift; sourceTree = "<group>"; };
+		CC641AAED114A289B365E4F0 /* ModelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelCatalog.swift; sourceTree = "<group>"; };
+		C6464C3B92AA1100497E6005 /* EngineModelCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineModelCatalogTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1879,6 +1887,7 @@
 				CE627B408DB64BB060813307 /* EngineIOTests.swift */,
 				C4CAD200FF784027760539F8 /* EngineMCPTests.swift */,
 				C1C03AB50A42E3D563065E70 /* EngineMacToolsTests.swift */,
+				C6464C3B92AA1100497E6005 /* EngineModelCatalogTests.swift */,
 				C64FAFD8F264C6AF85E99C4A /* EngineOpenAIDriverTests.swift */,
 				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
 				C3CFCA1D63C78BB3FEB32180 /* EngineSecretsTests.swift */,
@@ -2082,11 +2091,13 @@
 				CBBF4EEC92382CBB8E209266 /* CodexDriver.swift */,
 				C1DE508FC812C6AF3B7298E2 /* ConversationWindow.swift */,
 				CB2D7E2D84CAAB87EFD62D07 /* EngineIO.swift */,
+				C90687DE34AFCB1F86148DDC /* EngineSettings.swift */,
 				C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */,
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
 				C0E16D6E0221A336E40096E5 /* FinishCheck.swift */,
 				CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */,
 				CF1E86773DF807CAA4D8F55E /* MCPToolEndpoint.swift */,
+				CC641AAED114A289B365E4F0 /* ModelCatalog.swift */,
 				C5DDF9C210798018DB21782B /* ModelRouter.swift */,
 				C6D44AD97C888ED78968DFFA /* OpenAICompatibleDriver.swift */,
 				CB45AE3435510C60D4950551 /* ProviderCatalog.swift */,
@@ -2200,11 +2211,13 @@
 				C5768CEC487D273F1F7ED24D /* CodexDriver.swift in Sources */,
 				CBE997B02096BECACEA25912 /* ConversationWindow.swift in Sources */,
 				CB0F9A22265896E135D3B1C2 /* EngineIO.swift in Sources */,
+				C1F0008E0FAE129990E4BFBD /* EngineSettings.swift in Sources */,
 				C0C8F32CEA402DD26D5C6BBD /* EngineTypes.swift in Sources */,
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
 				CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */,
 				C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */,
 				C538765EA3C3A5F193E3ADCA /* MCPToolEndpoint.swift in Sources */,
+				C8F76DB9299405E789254E03 /* ModelCatalog.swift in Sources */,
 				CE5956D75BBD24F5D3F9A382 /* ModelRouter.swift in Sources */,
 				CD4DC64671BEECB9A5BF1FB5 /* OpenAICompatibleDriver.swift in Sources */,
 				CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */,
@@ -2429,11 +2442,13 @@
 				CE1615EF2ECCE70E0D354EAC /* CodexDriver.swift in Sources */,
 				C79B19BCC7B7872E5D78691C /* ConversationWindow.swift in Sources */,
 				CF5D440D55FF747AD0749425 /* EngineIO.swift in Sources */,
+				CA8BA7479F919B1EF53B048B /* EngineSettings.swift in Sources */,
 				C39A6C3DC7A16D43309B8124 /* EngineTypes.swift in Sources */,
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
 				C195B60436366D3914CED242 /* FinishCheck.swift in Sources */,
 				C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */,
 				C41922596B36C47E158EA187 /* MCPToolEndpoint.swift in Sources */,
+				CA8E193E9C85DA8FDD428161 /* ModelCatalog.swift in Sources */,
 				C34E44CCB07336C6CD1703F3 /* ModelRouter.swift in Sources */,
 				CB59F034B3E1049C8357D251 /* OpenAICompatibleDriver.swift in Sources */,
 				CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */,
@@ -2702,6 +2717,7 @@
 				CC12AF3A715D7C14E9BEEFC1 /* EngineIOTests.swift in Sources */,
 				C425E6B120D14567BA9E22A8 /* EngineMCPTests.swift in Sources */,
 				C3D3EC149E8F21CA837E04C1 /* EngineMacToolsTests.swift in Sources */,
+				CADD0B2EADDB4930D7A7CE30 /* EngineModelCatalogTests.swift in Sources */,
 				C6865632A188F6FA3807D06A /* EngineOpenAIDriverTests.swift in Sources */,
 				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
 				CFC1DF896D3F3991DD412BDB /* EngineSecretsTests.swift in Sources */,

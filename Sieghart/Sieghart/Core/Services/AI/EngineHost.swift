@@ -33,6 +33,12 @@ import Foundation
   /// Servidor MCP local que leva as ferramentas às CLIs; `nil` sem ferramentas para elas.
   private let mcpServer: LocalMCPServer?
   private let mcpEndpoint: MCPToolEndpoint?
+  /// Ajustes do usuário (provedores desligados, modelos, níveis de acesso), em disco.
+  private(set) var settings: EngineSettings
+  private let catalog: ModelCatalog
+  private var modelCache: (at: Date, models: [ProviderID: [String]])?
+  /// Validade da lista de modelos de cada provedor.
+  static let modelCacheDuration: TimeInterval = 300
   private let screenRelay = ScreenShareRelay()
   private var screenGeneration = 0
 
@@ -58,6 +64,9 @@ import Foundation
     self.tools = tools
     mcpEndpoint = mcp
     mcpServer = mcp.map { LocalMCPServer(endpoint: $0) }
+    let settings = EngineSettings.load(from: stateDirectory)
+    self.settings = settings
+    catalog = ModelCatalog(http: http, secrets: secrets)
     self.environment = environment
     self.process = process
     self.http = http
@@ -70,8 +79,10 @@ import Foundation
     var ledger = Self.load(RestLedger.self, from: stateDirectory.appendingPathComponent(Self.ledgerFile))
       ?? RestLedger()
     ledger.dropIndefiniteRests()
-    let state = Self.load(GateState.self, from: stateDirectory.appendingPathComponent(Self.gateFile))
+    var state = Self.load(GateState.self, from: stateDirectory.appendingPathComponent(Self.gateFile))
       ?? GateState(levels: [:], standingGrants: [], completedKeys: [])
+    // Os níveis de acesso vêm dos ajustes (tela Provedores).
+    state.levels = settings.accessLevels
     gate = ActionGate(policy: SimpleActionPolicy(), state: state, now: clock)
     let relay = screenRelay
     runner = Self.makeRunner(
@@ -133,6 +144,36 @@ import Foundation
       drivers: next.mapValues(\.driver), gate: gate, usage: usage, ledger: ledger,
       providers: usable, clock: clock, sleep: sleep, tools: tools, relay: screenRelay)
     for (_, old) in dropped { await old.driver.shutdown() }
+  }
+
+  /// Modelos de cada provedor pronto, com cache de 5 min.
+  func models() async -> [ProviderID: [String]] {
+    if let cache = modelCache, clock().timeIntervalSince(cache.at) < Self.modelCacheDuration {
+      return cache.models
+    }
+    var result: [ProviderID: [String]] = [:]
+    for provider in providers {
+      result[provider.id] = await catalog.models(for: provider)
+    }
+    modelCache = (clock(), result)
+    return result
+  }
+
+  /// Grava os ajustes, aplica os níveis de acesso e força uma nova detecção.
+  func update(_ settings: EngineSettings) async {
+    self.settings = settings
+    settings.save(to: stateDirectory)
+    await gate.setLevels(settings.accessLevels)
+    modelCache = nil
+    await refresh()
+  }
+
+  /// Algum provedor pronto precisa da lista de modelos para resolver `"default"`.
+  private var needsModelList: Bool {
+    providers.contains {
+      ModelRouter.needsConcreteModel.contains($0.id) && settings.defaultModel[$0.id] == nil
+        && !settings.disabledProviders.contains($0.id)
+    }
   }
 
   /// Encerra todos os drivers (o app-server do Codex). Chamado ao fechar o app.
@@ -209,10 +250,13 @@ import Foundation
     let available = providers
     let request = RouteRequest(
       text: text, agent: agent, isVoice: false, online: true, userChoice: userChoice)
-    let router = ModelRouter(table: .default, triage: KeywordTriage(), overrides: [:])
+    var router = ModelRouter(
+      table: .default, triage: KeywordTriage(), overrides: [:], settings: settings)
+    let fetchModels = needsModelList
     activeTurns += 1
     return AsyncStream { continuation in
       let task = Task { [weak self] in
+        if fetchModels, let models = await self?.models() { router.models = models }
         if let plan = await router.plan(for: request, available: available) {
           for await event in runner.run(
             request, plan: plan, transcript: transcript, instructions: instructions,
