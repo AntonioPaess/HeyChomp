@@ -29,6 +29,8 @@ actor CodexDriver: ProviderDriver {
   private let calendar: Calendar
   private let sleep: @Sendable (Duration) async -> Void
   private let parentEnvironment: [String: String]
+  /// Servidor MCP local com as ferramentas do Mac; `nil` sem ferramentas.
+  private let mcp: MCPLink?
 
   /// Prazo para cada resposta de pedido (handshake, thread/start, turn/start).
   static let replyTimeout: Duration = .seconds(30)
@@ -68,7 +70,8 @@ actor CodexDriver: ProviderDriver {
     executable: String, process: any EngineProcess,
     clock: @Sendable @escaping () -> Date = Date.init, calendar: Calendar = .current,
     sleep: @Sendable @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) },
-    parentEnvironment: [String: String] = ProcessInfo.processInfo.environment
+    parentEnvironment: [String: String] = ProcessInfo.processInfo.environment,
+    mcp: MCPLink? = nil
   ) {
     self.executable = executable
     self.process = process
@@ -76,12 +79,31 @@ actor CodexDriver: ProviderDriver {
     self.calendar = calendar
     self.sleep = sleep
     self.parentEnvironment = parentEnvironment
+    self.mcp = mcp
   }
 
   /// Ambiente do app-server: PATH fixo e só variáveis não secretas da lista.
-  /// Tokens e chaves de API nunca são copiados.
-  static func environment(parent: [String: String]) -> [String: String] {
-    ChildEnvironment.build(parent: parent, allow: ["CODEX_HOME"])
+  /// Tokens e chaves de API do pai nunca são copiados; com MCP, entra só o token do
+  /// servidor local, criado pelo app para este driver.
+  static func environment(parent: [String: String], mcp: MCPLink? = nil) -> [String: String] {
+    ChildEnvironment.build(
+      parent: parent, allow: ["CODEX_HOME"],
+      adding: mcp.map { [MCPLink.tokenEnvironmentKey: $0.token] } ?? [:])
+  }
+
+  /// Argumentos do app-server. Com MCP, o servidor local entra por `-c` (valores TOML); o
+  /// token fica fora dos argumentos: o Codex o lê da variável de ambiente.
+  /// Formas das flags NÃO conferidas com um Codex real (Task 10).
+  static func arguments(mcp: MCPLink?) -> [String] {
+    var args = ["app-server", "--listen", "stdio://"]
+    if let mcp {
+      args += [
+        "-c", "mcp_servers.\(MCPLink.serverName).url=\"\(mcp.url.absoluteString)\"",
+        "-c",
+        "mcp_servers.\(MCPLink.serverName).bearer_token_env_var=\"\(MCPLink.tokenEnvironmentKey)\"",
+      ]
+    }
+    return args
   }
 
   // MARK: ProviderDriver
@@ -89,10 +111,12 @@ actor CodexDriver: ProviderDriver {
   nonisolated func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
     let (stream, continuation) = AsyncStream<DriverEvent>.makeStream(bufferingPolicy: .unbounded)
     let task = Task {
+      // A sessão do turno fica ligada ao token do driver enquanto o turno roda.
+      if let mcp, let tools = input.tools { await mcp.endpoint.bind(mcp.token, to: tools) }
       // `nil` = turno cancelado pelo consumidor: termina sem falha espúria.
-      if let terminal = await self.execute(input, emit: { continuation.yield($0) }) {
-        continuation.yield(terminal)
-      }
+      let terminal = await self.execute(input, emit: { continuation.yield($0) })
+      if let mcp, let tools = input.tools { await mcp.endpoint.release(mcp.token, from: tools) }
+      if let terminal { continuation.yield(terminal) }
       continuation.finish()
     }
     continuation.onTermination = { _ in task.cancel() }
@@ -114,9 +138,10 @@ actor CodexDriver: ProviderDriver {
     try? await send(.object(["id": approval.wireID, "result": result]))
   }
 
-  /// Encerra o app-server (ao fechar o app).
+  /// Encerra o app-server (ao fechar o app) e revoga o token do servidor MCP.
   func shutdown() async {
     await abandon()
+    if let mcp { await mcp.endpoint.revoke(mcp.token) }
   }
 
   // MARK: Turno
@@ -467,8 +492,8 @@ actor CodexDriver: ProviderDriver {
     let started: any EngineProcessHandle
     do {
       started = try process.start(
-        executable: executable, arguments: ["app-server", "--listen", "stdio://"],
-        environment: Self.environment(parent: parentEnvironment), workingDirectory: nil)
+        executable: executable, arguments: Self.arguments(mcp: mcp),
+        environment: Self.environment(parent: parentEnvironment, mcp: mcp), workingDirectory: nil)
     } catch {
       throw Failure(failure: Self.failure("Falha ao iniciar o Codex."))
     }

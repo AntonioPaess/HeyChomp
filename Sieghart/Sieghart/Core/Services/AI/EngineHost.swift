@@ -30,6 +30,9 @@ import Foundation
   private var drivers: [ProviderID: (key: String, driver: any ProviderDriver)] = [:]
   private var activeTurns = 0
   private let tools: (any ToolProvider)?
+  /// Servidor MCP local que leva as ferramentas às CLIs; `nil` sem ferramentas para elas.
+  private let mcpServer: LocalMCPServer?
+  private let mcpEndpoint: MCPToolEndpoint?
   private let screenRelay = ScreenShareRelay()
   private var screenGeneration = 0
 
@@ -49,9 +52,12 @@ import Foundation
     environment: any EngineEnvironment, process: any EngineProcess, http: any EngineHTTP,
     secrets: KeychainEngineSecrets, apple: any AppleTextGenerating, usage: (any UsageSource)?,
     stateDirectory: URL, clock: @Sendable @escaping () -> Date = Date.init,
-    sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)? = nil
+    sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)? = nil,
+    mcp: MCPToolEndpoint? = nil
   ) {
     self.tools = tools
+    mcpEndpoint = mcp
+    mcpServer = mcp.map { LocalMCPServer(endpoint: $0) }
     self.environment = environment
     self.process = process
     self.http = http
@@ -102,7 +108,7 @@ import Foundation
       let key = provider.executable ?? ""
       if let kept = drivers[provider.id], kept.key == key {
         next[provider.id] = kept
-      } else if let driver = makeDriver(provider) {
+      } else if let driver = await makeDriver(provider) {
         next[provider.id] = (key, driver)
       } else {
         continue
@@ -139,6 +145,7 @@ import Foundation
       drivers: [:], gate: gate, usage: usage, ledger: ledger, providers: [], clock: clock,
       sleep: sleep, tools: tools, relay: screenRelay)
     for (_, entry) in all { await entry.driver.shutdown() }
+    mcpServer?.stop()
   }
 
   /// Registro de descanso atual (para os testes).
@@ -146,14 +153,27 @@ import Foundation
     get async { await runner.ledger }
   }
 
-  private func makeDriver(_ provider: DetectedProvider) -> (any ProviderDriver)? {
+  /// Liga o servidor MCP (se ainda não estiver) e cria um token só deste driver.
+  /// `nil` sem ferramentas ou se o servidor não subir: a CLI roda sem as ferramentas do Mac.
+  private func makeMCPLink() async -> MCPLink? {
+    guard tools != nil, let mcpServer, let mcpEndpoint else { return nil }
+    await mcpServer.start()
+    guard let url = mcpServer.url else { return nil }
+    return MCPLink(url: url, token: await mcpEndpoint.newToken(), endpoint: mcpEndpoint)
+  }
+
+  private func makeDriver(_ provider: DetectedProvider) async -> (any ProviderDriver)? {
     switch provider.id {
     case .codex:
       guard let executable = provider.executable else { return nil }
-      return CodexDriver(executable: executable, process: process, clock: clock, sleep: sleep)
+      return CodexDriver(
+        executable: executable, process: process, clock: clock, sleep: sleep,
+        mcp: await makeMCPLink())
     case .claudeCode:
       guard let executable = provider.executable else { return nil }
-      return ClaudeCodeDriver(executable: executable, process: process, clock: clock)
+      return ClaudeCodeDriver(
+        executable: executable, process: process, clock: clock, mcp: await makeMCPLink(),
+        stateDirectory: stateDirectory)
     case .openAI, .xai, .openRouter, .ollama, .lmStudio:
       guard let base = OpenAICompatibleDriver.baseURL(for: provider.id) else { return nil }
       return OpenAICompatibleDriver(
@@ -297,6 +317,7 @@ extension EngineHost {
       apple: SystemAppleTextGenerator(),
       usage: CodexEngineUsage(timeout: usageFetchTimeout),
       stateDirectory: base.appendingPathComponent("Sieghart/Engine"),
-      sleep: { try? await Task.sleep(for: $0) }, tools: MacToolCatalog.production())
+      sleep: { try? await Task.sleep(for: $0) }, tools: MacToolCatalog.production(),
+      mcp: MCPToolEndpoint())
   }
 }

@@ -564,6 +564,11 @@
 		CB8F180DEF536DD661E47733 /* MacToolCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF274E40021D938A1951FDB7 /* MacToolCatalog.swift */; };
 		C335DB48736A3C28E68D19D1 /* MacToolCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF274E40021D938A1951FDB7 /* MacToolCatalog.swift */; };
 		C3D3EC149E8F21CA837E04C1 /* EngineMacToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C03AB50A42E3D563065E70 /* EngineMacToolsTests.swift */; };
+		C425E6B120D14567BA9E22A8 /* EngineMCPTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4CAD200FF784027760539F8 /* EngineMCPTests.swift */; };
+		C538765EA3C3A5F193E3ADCA /* MCPToolEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF1E86773DF807CAA4D8F55E /* MCPToolEndpoint.swift */; };
+		C1353C66EE4070F2F16A51F7 /* LocalMCPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */; };
+		C41922596B36C47E158EA187 /* MCPToolEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF1E86773DF807CAA4D8F55E /* MCPToolEndpoint.swift */; };
+		CB888229FE4D65D36A923E5E /* LocalMCPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -909,6 +914,9 @@
 		C1DE508FC812C6AF3B7298E2 /* ConversationWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationWindow.swift; sourceTree = "<group>"; };
 		CF274E40021D938A1951FDB7 /* MacToolCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacToolCatalog.swift; sourceTree = "<group>"; };
 		C1C03AB50A42E3D563065E70 /* EngineMacToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineMacToolsTests.swift; sourceTree = "<group>"; };
+		C4CAD200FF784027760539F8 /* EngineMCPTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineMCPTests.swift; sourceTree = "<group>"; };
+		C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMCPServer.swift; sourceTree = "<group>"; };
+		CF1E86773DF807CAA4D8F55E /* MCPToolEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPToolEndpoint.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1039,6 +1047,7 @@
 				CB87DC69599A869F92599A5C /* EngineHost.swift */,
 				C006EA4DB04476ED86E5B4D9 /* KeychainEngineSecrets.swift */,
 				BECB6D4A8B3E7B57E6C41308 /* LocalChatStore.swift */,
+				C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */,
 				CF274E40021D938A1951FDB7 /* MacToolCatalog.swift */,
 				BA38721137532D0AA17ED2FC /* ModelPricing.swift */,
 				C33ADA11F7D27EEEC0DFF408 /* PublicWebResearchService.swift */,
@@ -1868,6 +1877,7 @@
 				C403911CB760F965F52BD866 /* EngineHandoffTests.swift */,
 				CEF8D4A7505A464317887FEF /* EngineHostTests.swift */,
 				CE627B408DB64BB060813307 /* EngineIOTests.swift */,
+				C4CAD200FF784027760539F8 /* EngineMCPTests.swift */,
 				C1C03AB50A42E3D563065E70 /* EngineMacToolsTests.swift */,
 				C64FAFD8F264C6AF85E99C4A /* EngineOpenAIDriverTests.swift */,
 				C6CC53CFFD94DC91725E4F6B /* EngineRouterTests.swift */,
@@ -2076,6 +2086,7 @@
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
 				C0E16D6E0221A336E40096E5 /* FinishCheck.swift */,
 				CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */,
+				CF1E86773DF807CAA4D8F55E /* MCPToolEndpoint.swift */,
 				C5DDF9C210798018DB21782B /* ModelRouter.swift */,
 				C6D44AD97C888ED78968DFFA /* OpenAICompatibleDriver.swift */,
 				CB45AE3435510C60D4950551 /* ProviderCatalog.swift */,
@@ -2193,6 +2204,7 @@
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
 				CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */,
 				C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */,
+				C538765EA3C3A5F193E3ADCA /* MCPToolEndpoint.swift in Sources */,
 				CE5956D75BBD24F5D3F9A382 /* ModelRouter.swift in Sources */,
 				CD4DC64671BEECB9A5BF1FB5 /* OpenAICompatibleDriver.swift in Sources */,
 				CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */,
@@ -2235,6 +2247,7 @@
 				C1C39C36F3C2577150378F6D /* EngineHost.swift in Sources */,
 				CD448AE9FAE963EEAA2F2288 /* KeychainEngineSecrets.swift in Sources */,
 				B1148C0945F231503DAD00C3 /* LocalChatStore.swift in Sources */,
+				C1353C66EE4070F2F16A51F7 /* LocalMCPServer.swift in Sources */,
 				CB8F180DEF536DD661E47733 /* MacToolCatalog.swift in Sources */,
 				B3048632036E4912CBED9FAB /* ModelPricing.swift in Sources */,
 				CD7E233DDF4FC39496D4D4DD /* PublicWebResearchService.swift in Sources */,
@@ -2420,6 +2433,7 @@
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
 				C195B60436366D3914CED242 /* FinishCheck.swift in Sources */,
 				C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */,
+				C41922596B36C47E158EA187 /* MCPToolEndpoint.swift in Sources */,
 				C34E44CCB07336C6CD1703F3 /* ModelRouter.swift in Sources */,
 				CB59F034B3E1049C8357D251 /* OpenAICompatibleDriver.swift in Sources */,
 				CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */,
@@ -2462,6 +2476,7 @@
 				C28C7C32EC4D3A8983582035 /* EngineHost.swift in Sources */,
 				CFA5DA57AAAED1221DE8572D /* KeychainEngineSecrets.swift in Sources */,
 				CB800B50AEB43A80B887EF7A /* LocalChatStore.swift in Sources */,
+				CB888229FE4D65D36A923E5E /* LocalMCPServer.swift in Sources */,
 				C335DB48736A3C28E68D19D1 /* MacToolCatalog.swift in Sources */,
 				C008286D2B693F81C8C54A27 /* ModelPricing.swift in Sources */,
 				C4E7D989752541D04775D890 /* PublicWebResearchService.swift in Sources */,
@@ -2685,6 +2700,7 @@
 				C10DFF4D9C85BD5996A4908D /* EngineHandoffTests.swift in Sources */,
 				CFB699396A5B51A61CC68C68 /* EngineHostTests.swift in Sources */,
 				CC12AF3A715D7C14E9BEEFC1 /* EngineIOTests.swift in Sources */,
+				C425E6B120D14567BA9E22A8 /* EngineMCPTests.swift in Sources */,
 				C3D3EC149E8F21CA837E04C1 /* EngineMacToolsTests.swift in Sources */,
 				C6865632A188F6FA3807D06A /* EngineOpenAIDriverTests.swift in Sources */,
 				CBA250DE9E2D32818A908570 /* EngineRouterTests.swift in Sources */,
