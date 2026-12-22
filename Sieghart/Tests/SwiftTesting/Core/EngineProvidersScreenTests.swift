@@ -1,0 +1,88 @@
+import Foundation
+import Testing
+
+@MainActor private final class FakeControl: EngineHostControlling {
+  var detected: [DetectedProvider]
+  var settings = EngineSettings()
+  private(set) var refreshes = 0
+  init(_ detected: [DetectedProvider]) { self.detected = detected }
+  func refresh() async { refreshes += 1 }
+  func models() async -> [ProviderID: [String]] { [.ollama: ["qwen3:8b"], .codex: ["default"]] }
+  func update(_ settings: EngineSettings) async { self.settings = settings }
+}
+
+private final class FakeKeys: EngineSecretsWriting, @unchecked Sendable {
+  private let lock = NSLock()
+  private var _keys: [ProviderID: String] = [:]
+  private var _saves = 0
+  var saves: Int { lock.withLock { _saves } }
+  var keys: [ProviderID: String] { lock.withLock { _keys } }
+  func hasKey(for provider: ProviderID) -> Bool { lock.withLock { _keys[provider] != nil } }
+  func save(_ key: String, for provider: ProviderID) throws {
+    lock.withLock { _keys[provider] = key; _saves += 1 }
+  }
+  func remove(for provider: ProviderID) throws { lock.withLock { _keys[provider] = nil } }
+}
+
+private func provider(_ id: ProviderID, _ availability: ProviderAvailability) -> DetectedProvider {
+  DetectedProvider(
+    id: id, availability: availability, executable: nil,
+    capabilities: ProviderCapabilities(
+      tools: true, streaming: true, vision: false, realtimeVoice: false,
+      contextWindowTokens: 32_768, needsNetwork: false, needsLogin: false))
+}
+
+extension LogicTests {
+  @Suite(.tags(.engine))
+  @MainActor struct EngineProvidersScreenTests {
+    private let host = FakeControl([
+      provider(.ollama, .ready), provider(.openAI, .needsKey), provider(.codex, .notInstalled),
+    ])
+    private let keys = FakeKeys()
+    private let defaults = UserDefaults(suiteName: "engine-providers-\(UUID().uuidString)")!
+    private var model: ProvidersViewModel {
+      ProvidersViewModel(host: host, secrets: keys, defaults: defaults)
+    }
+
+    @Test("G33.39 linhas mostram o estado em português")
+    func rowStates() async {
+      let model = model
+      await model.load()
+      #expect(model.rows.map(\.state) == ["Pronto", "Falta a chave", "Não instalado"])
+      #expect(model.rows.map(\.needsKey) == [false, true, false])
+      // O padrão da CLI não vira opção de modelo.
+      #expect(model.rows.map(\.models) == [["qwen3:8b"], [], []])
+      await model.setEnabled(.ollama, false)
+      #expect(host.settings.disabledProviders == [.ollama])
+      #expect(model.rows.first?.enabled == false)
+    }
+
+    @Test("G33.40 chave vazia não é salva")
+    func emptyKey() async {
+      #expect(await model.saveKey(.openAI, "   ") == "A chave está vazia.")
+      #expect(keys.saves == 0)
+    }
+
+    @Test("G33.41 salvar chave grava e atualiza")
+    func saveKey() async {
+      let model = model
+      #expect(await model.saveKey(.openAI, " chave-de-teste \n") == nil)
+      #expect(keys.keys[.openAI] == "chave-de-teste")
+      #expect(host.refreshes == 1)
+      #expect(model.rows.first { $0.id == .openAI }?.hasKey == true)
+      await model.removeKey(.openAI)
+      #expect(model.rows.first { $0.id == .openAI }?.hasKey == false)
+    }
+
+    @Test("G33.42 nível de acesso vai para os ajustes")
+    func accessLevel() async {
+      let model = model
+      #expect(model.access(.rita) == .askAlways)
+      await model.setAccess(.rita, .readAllowed)
+      #expect(host.settings.accessLevels["rita"] == .readAllowed)
+      #expect(model.access(.rita) == .readAllowed)
+      model.engineOn = true
+      #expect(defaults.bool(forKey: CompanionPreferences.useAgentEngineKey))
+    }
+  }
+}

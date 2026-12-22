@@ -26,6 +26,12 @@ import Foundation
   private var runner: TurnRunner
   /// Provedores prontos que têm driver.
   private var providers: [DetectedProvider] = []
+  /// Última detecção, com os que ainda não estão prontos (tela Provedores).
+  private(set) var detected: [DetectedProvider] = []
+  /// Provedores com driver neste app; os outros chegam no plano 4 e não aparecem na tela.
+  static let supported: Set<ProviderID> = [
+    .codex, .claudeCode, .openAI, .xai, .openRouter, .ollama, .lmStudio, .appleOnDevice,
+  ]
   /// Drivers vivos entre detecções, por provedor; `key` muda quando o executável muda.
   private var drivers: [ProviderID: (key: String, driver: any ProviderDriver)] = [:]
   private var activeTurns = 0
@@ -110,8 +116,9 @@ import Foundation
   /// encerrado. Com um turno em andamento não faz nada (o turno segue com o executor
   /// que já tem).
   func refresh() async {
-    guard activeTurns == 0 else { return }
+    // A tela Provedores vê o estado novo mesmo com um turno em andamento.
     let detected = await ProviderCatalog(environment: environment).detect()
+    self.detected = detected.filter { Self.supported.contains($0.id) }
     guard activeTurns == 0 else { return }
     var next: [ProviderID: (key: String, driver: any ProviderDriver)] = [:]
     var usable: [DetectedProvider] = []
