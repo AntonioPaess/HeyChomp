@@ -21,6 +21,11 @@ import Foundation
   private let usage: GatedUsage?
   private let stateDirectory: URL
   private let clock: @Sendable () -> Date
+  private let keyPresence: EngineKeyPresence?
+  /// Última detecção completa; `nil` obriga a próxima a rodar.
+  private var refreshedAt: Date?
+  /// Validade da detecção automática antes de cada turno.
+  static let refreshCacheDuration: TimeInterval = 30
   private let sleep: @Sendable (Duration) async -> Void
   private let gate: ActionGate
   private var runner: TurnRunner
@@ -65,8 +70,9 @@ import Foundation
     secrets: KeychainEngineSecrets, apple: any AppleTextGenerating, usage: (any UsageSource)?,
     stateDirectory: URL, clock: @Sendable @escaping () -> Date = Date.init,
     sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)? = nil,
-    mcp: MCPToolEndpoint? = nil
+    mcp: MCPToolEndpoint? = nil, keyPresence: EngineKeyPresence? = nil
   ) {
+    self.keyPresence = keyPresence
     self.tools = tools
     mcpEndpoint = mcp
     mcpServer = mcp.map { LocalMCPServer(endpoint: $0) }
@@ -116,6 +122,8 @@ import Foundation
   /// encerrado. Com um turno em andamento não faz nada (o turno segue com o executor
   /// que já tem).
   func refresh() async {
+    keyPresence?.invalidate()
+    refreshedAt = nil
     // A tela Provedores vê o estado novo mesmo com um turno em andamento.
     let detected = await ProviderCatalog(environment: environment).detect()
     self.detected = detected.filter { Self.supported.contains($0.id) }
@@ -151,6 +159,7 @@ import Foundation
     let dropped = drivers.filter { id, old in next[id].map { $0.key != old.key } ?? true }
     drivers = next
     providers = usable
+    refreshedAt = clock()
     runner = Self.makeRunner(
       drivers: next.mapValues(\.driver), gate: gate, usage: usage, ledger: ledger,
       providers: usable, clock: clock, sleep: sleep, tools: tools, relay: screenRelay)
@@ -198,8 +207,25 @@ import Foundation
     }
   }
 
+  /// Detecção antes de um turno: pula se a última tem menos de 30 s e achou algum provedor.
+  private func refreshIfStale() async {
+    if let refreshedAt, !providers.isEmpty,
+      clock().timeIntervalSince(refreshedAt) < Self.refreshCacheDuration
+    { return }
+    await refresh()
+  }
+
+  /// Há provedor pronto e ligado. Antes da primeira detecção responde que sim: quem decide
+  /// é o turno.
+  var hasReadyProvider: Bool {
+    detected.isEmpty || providers.contains { !settings.disabledProviders.contains($0.id) }
+  }
+
+  func refreshProviders() async { await refresh() }
+
   /// Encerra todos os drivers (o app-server do Codex). Chamado ao fechar o app.
   func shutdown() async {
+    refreshedAt = nil
     let all = drivers
     drivers = [:]
     providers = []
@@ -343,7 +369,7 @@ extension EngineHost: EngineChatHosting {
     _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
     conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent> {
-    await refresh()
+    await refreshIfStale()
     return send(
       text, agent: agent, transcript: transcript, instructions: instructions,
       conversationID: conversationID, userChoice: userChoice)
@@ -362,6 +388,9 @@ extension EngineHost {
     return host
   }
 
+  /// O host do app já existe (há o que encerrar).
+  static var isRunning: Bool { created != nil }
+
   /// Encerra os drivers do host do app, se ele chegou a ser criado (ao fechar o app).
   static func shutdownAll() async {
     await created?.shutdown()
@@ -369,14 +398,15 @@ extension EngineHost {
 
   private static func makeProduction() -> EngineHost {
     let secrets = KeychainEngineSecrets()
+    let keyPresence = EngineKeyPresence { secrets.hasKey(for: $0) }
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     return EngineHost(
-      environment: SystemEngineEnvironment(hasKey: { secrets.hasKey(for: $0) }),
+      environment: SystemEngineEnvironment(hasKey: { keyPresence.hasKey($0) }),
       process: SystemEngineProcess(), http: SystemEngineHTTP(), secrets: secrets,
       apple: SystemAppleTextGenerator(),
       usage: CodexEngineUsage(timeout: usageFetchTimeout),
       stateDirectory: base.appendingPathComponent("Sieghart/Engine"),
       sleep: { try? await Task.sleep(for: $0) }, tools: MacToolCatalog.production(),
-      mcp: MCPToolEndpoint())
+      mcp: MCPToolEndpoint(), keyPresence: keyPresence)
   }
 }

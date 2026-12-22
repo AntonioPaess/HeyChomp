@@ -84,6 +84,7 @@ private func sse(_ text: String) -> [String] {
   var events: [EngineEvent]
   private(set) var responses: [String] = []
   private(set) var requests: [(String, [TranscriptEntry])] = []
+  var hasReadyProvider = true
   init(_ events: [EngineEvent]) { self.events = events }
   func turn(
     _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
@@ -144,6 +145,9 @@ private struct HangingUsage: UsageSource {
 private final class MutableHostEnvironment: EngineEnvironment, @unchecked Sendable {
   private let lock = NSLock()
   private var _codex = false
+  private var _probes = 0
+  /// Quantas detecções olharam o Ollama.
+  var probes: Int { lock.withLock { _probes } }
   private var _ollama = false
   var codex: Bool {
     get { lock.withLock { _codex } }
@@ -159,7 +163,10 @@ private final class MutableHostEnvironment: EngineEnvironment, @unchecked Sendab
   var pccEntitled: Bool { false }
   func isExecutable(_ path: String) -> Bool { codex && path == "/bin-teste/codex" }
   func fileExists(_ path: String) -> Bool { path == "/home-teste/.codex/auth.json" }
-  func localEndpointResponds(_ url: URL) async -> Bool { ollama && url.absoluteString == ollamaProbe }
+  func localEndpointResponds(_ url: URL) async -> Bool {
+    guard url.absoluteString == ollamaProbe else { return false }
+    return lock.withLock { _probes += 1; return _ollama }
+  }
   func hasStoredAPIKey(_ provider: ProviderID) -> Bool { false }
 }
 
@@ -212,6 +219,14 @@ private final class HostCounter: @unchecked Sendable {
   private let lock = NSLock()
   private var value = 0
   func next() -> Int { lock.withLock { value += 1; return value } }
+}
+
+/// Primeira leitura sem chave, as seguintes com chave.
+private final class CountingReads: @unchecked Sendable {
+  private let lock = NSLock()
+  private var _count = 0
+  var count: Int { lock.withLock { _count } }
+  func next() -> Bool { lock.withLock { _count += 1; return _count > 1 } }
 }
 
 @MainActor private func turnEvents(_ host: EngineHost, choice: ModelRef?) async -> [EngineEvent] {
@@ -434,6 +449,94 @@ extension LogicTests {
       #expect(!again.terminated)
       await host.shutdown()
       #expect(again.terminated)
+    }
+
+    @Test("G33.43 um único host é compartilhado")
+    func sharedHost() {
+      let first = EngineChatGenerator.production(), second = EngineChatGenerator.production()
+      #expect(first.host === EngineHost.shared)
+      #expect(first.host === second.host)
+    }
+
+    @Test("G33.44 prontidão indisponível sem provedor")
+    func readiness() async {
+      let scripted = ScriptedHost([])
+      let generator = EngineChatGenerator(host: scripted, instructions: { _ in "" })
+      #expect(generator.readiness == .available)
+      scripted.hasReadyProvider = false
+      #expect(generator.readiness == .unavailable("Nenhum provedor pronto. Abra Provedores."))
+
+      let directory = tempDirectory()
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let host = makeHost(
+        HostEnvironment(endpoints: [ollamaProbe]), http: FakeEngineHTTP(), directory: directory)
+      await host.refresh()
+      #expect(host.hasReadyProvider)
+      await host.update(EngineSettings(disabledProviders: [.ollama]))
+      #expect(!host.hasReadyProvider)
+    }
+
+    @Test("G33.45 ligar a preferência troca o gerador sem reabrir")
+    func livePreference() async throws {
+      let suite = "engine-live-\(UUID().uuidString)"
+      let defaults = try #require(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      let engine = ScriptedHost([.finished("do motor", .done)])
+      let model = LocalChatViewModel(
+        generator: SlowChatGenerator(delay: .milliseconds(200)), defaults: defaults, responseTimeout: nil,
+        makeGenerator: {
+          defaults.bool(forKey: CompanionPreferences.useAgentEngineKey)
+            ? EngineChatGenerator(host: engine, instructions: { _ in "" }) as any LocalChatGenerating
+            : SlowChatGenerator(delay: .milliseconds(200))
+        })
+      let id = try #require(await model.create(.sig))
+      func reply(_ during: () -> Void = {}) async -> String? {
+        model.drafts[id] = "oi"
+        model.send(to: id)
+        during()
+        while model.generatingID != nil { try? await Task.sleep(for: .milliseconds(10)) }
+        return model.conversations.first?.messages.last?.text
+      }
+      // Ligada no meio do turno: ele termina no gerador antigo.
+      #expect(await reply { defaults.set(true, forKey: CompanionPreferences.useAgentEngineKey) } == "Pronto")
+      #expect(engine.requests.isEmpty)
+      #expect(await reply() == "do motor")
+      #expect(model.usesEngine)
+      defaults.set(false, forKey: CompanionPreferences.useAgentEngineKey)
+      #expect(await reply() == "Pronto")
+    }
+
+    @Test("G33.47 refresh automático respeita o cache de 30 s")
+    func refreshCache() async {
+      let directory = tempDirectory()
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let environment = MutableHostEnvironment()
+      environment.ollama = true
+      let clock = HostClock()
+      let host = EngineHost(
+        environment: environment, process: NoProcess(), http: FakeEngineHTTP(lines: sse("Olá")),
+        secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
+        usage: nil, stateDirectory: directory, clock: { clock.now },
+        sleep: { try? await Task.sleep(for: $0) })
+      _ = await turnEvents(host, choice: ollamaModel)
+      _ = await turnEvents(host, choice: ollamaModel)
+      #expect(environment.probes == 1)
+      await host.update(EngineSettings())
+      #expect(environment.probes == 2)
+      clock.advance(EngineHost.refreshCacheDuration + 1)
+      _ = await turnEvents(host, choice: ollamaModel)
+      #expect(environment.probes == 3)
+    }
+
+    @Test("G33.47b a presença da chave só é relida depois de invalidar")
+    func keyPresenceCached() {
+      let store = CountingReads()
+      let presence = EngineKeyPresence { _ in store.next() }
+      #expect(!presence.hasKey(.openAI))
+      #expect(!presence.hasKey(.openAI))
+      presence.invalidate()
+      #expect(presence.hasKey(.openAI))
+      #expect(store.count == 2)
     }
 
     @Test("G32.40 descanso de autenticação sai com login refeito e não atravessa reinício")

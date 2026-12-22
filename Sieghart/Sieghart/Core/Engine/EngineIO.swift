@@ -1,5 +1,10 @@
-import Darwin
 import Foundation
+
+#if canImport(Darwin)
+  import Darwin
+#else
+  import Glibc
+#endif
 
 /// Erros da camada de processo e HTTP do motor. Nunca carregam stderr nem corpo bruto.
 enum EngineIOError: Error, Sendable, Equatable {
@@ -131,11 +136,12 @@ struct SystemEngineProcess: EngineProcess {
   }
 }
 
-/// `Foundation.Process` com stdout em linhas, escrita não bloqueante e término
-/// SIGTERM → SIGKILL (1 s). Mesma ideia de `AgentRPCProcess`, sem `@MainActor`.
+/// Processo filho no próprio grupo, com stdout em linhas e escrita não bloqueante.
+/// Encerrar manda SIGTERM ao grupo inteiro e, 1 s depois, SIGKILL: os netos das CLIs
+/// (shells, servidores) não ficam órfãos.
 final class SystemEngineProcessHandle: EngineProcessHandle, @unchecked Sendable {
   let lines: AsyncStream<String>
-  private let process = Process()
+  private let group: EngineProcessGroup
   private let writer: EngineInputWriter
   private let stdout: FileHandle
   private let stderr: FileHandle
@@ -148,34 +154,38 @@ final class SystemEngineProcessHandle: EngineProcessHandle, @unchecked Sendable 
     lines = stream
     pump = EngineLinePump(continuation: continuation, maxLineBytes: SystemEngineProcess.maxLineBytes)
     let input = Pipe(), output = Pipe(), errors = Pipe()
-    process.executableURL = URL(fileURLWithPath: executable)
-    process.arguments = arguments
-    process.environment = environment
-    process.currentDirectoryURL = URL(
-      fileURLWithPath: workingDirectory ?? FileManager.default.temporaryDirectory.path)
-    process.standardInput = input
-    process.standardOutput = output
-    process.standardError = errors
     writer = try EngineInputWriter(input.fileHandleForWriting)
     stdout = output.fileHandleForReading
     stderr = errors.fileHandleForReading
-
-    stdout.readabilityHandler = { [weak self] handle in self?.consume(handle.availableData) }
-    // Descarta stderr: pode conter credenciais ou diagnóstico arbitrário.
-    stderr.readabilityHandler = { handle in _ = handle.availableData }
-    process.terminationHandler = { [weak self] _ in
-      // Um neto pode segurar o stdout aberto: depois de um respiro, encerra mesmo assim.
-      guard let handle = self else { return }
-      DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { handle.finish() }
-    }
-    continuation.onTermination = { [weak self] _ in self?.stop() }
     do {
-      try process.run()
+      group = try EngineProcessGroup.spawn(
+        executable: executable, arguments: arguments, environment: environment,
+        workingDirectory: workingDirectory ?? FileManager.default.temporaryDirectory.path,
+        stdin: input.fileHandleForReading.fileDescriptor,
+        stdout: output.fileHandleForWriting.fileDescriptor,
+        stderr: errors.fileHandleForWriting.fileDescriptor,
+        parentEnds: [
+          input.fileHandleForWriting.fileDescriptor, output.fileHandleForReading.fileDescriptor,
+          errors.fileHandleForReading.fileDescriptor,
+        ])
     } catch {
-      finish()
+      pump.finish()
       writer.close()
       throw EngineIOError.startFailed
     }
+    // As pontas do filho fecham aqui; senão o stdout nunca chegaria ao fim.
+    try? input.fileHandleForReading.close()
+    try? output.fileHandleForWriting.close()
+    try? errors.fileHandleForWriting.close()
+
+    stdout.readabilityHandler = { [weak self] handle in self?.consume(handle.availableData) }
+    // Descarta stderr: pode conter credenciais ou diagnóstico arbitrário.
+    stderr.readabilityHandler = { handle in
+      if handle.availableData.isEmpty { handle.readabilityHandler = nil }
+    }
+    continuation.onTermination = { [weak self] _ in self?.stop() }
+    // Um neto pode segurar o stdout aberto: depois de um respiro, encerra mesmo assim.
+    group.watch { [weak self] in self?.finish() }
   }
 
   func write(_ line: String) async throws {
@@ -193,8 +203,11 @@ final class SystemEngineProcessHandle: EngineProcessHandle, @unchecked Sendable 
     writer.closeAfterWrites()
   }
 
+  /// Volta quando o grupo saiu ou recebeu SIGKILL (no máximo pouco mais de 1 s): ao fechar
+  /// o app ninguém mais estaria aqui para mandar o segundo sinal.
   func terminate() async {
     stop()
+    await group.waitUntilStopped()
   }
 
   private func consume(_ data: Data) {
@@ -212,17 +225,125 @@ final class SystemEngineProcessHandle: EngineProcessHandle, @unchecked Sendable 
     stderr.readabilityHandler = nil
   }
 
-  /// SIGTERM agora, SIGKILL 1 s depois se ainda estiver vivo.
   private func stop() {
     writer.close()
-    let child = process
-    if child.isRunning {
-      child.terminate()
-      DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
-        if child.isRunning { kill(child.processIdentifier, SIGKILL) }
+    group.stop()
+    finish()
+  }
+}
+
+/// Filho líder do próprio grupo. O líder só é recolhido (`waitpid`) depois do último sinal:
+/// enquanto não for, o número do grupo não pode ser reaproveitado por outro processo.
+private final class EngineProcessGroup: @unchecked Sendable {
+  static let graceSeconds = 1.0
+  /// Tempo entre a saída do líder e o fim forçado do stream.
+  static let drainSeconds = 0.5
+
+  private let pid: pid_t
+  private let lock = NSLock()
+  private var stopping = false
+  private var stopped = false
+  private var reaped = false
+
+  private init(pid: pid_t) { self.pid = pid }
+
+  static func spawn(
+    executable: String, arguments: [String], environment: [String: String], workingDirectory: String,
+    stdin: Int32, stdout: Int32, stderr: Int32, parentEnds: [Int32]
+  ) throws -> EngineProcessGroup {
+    #if canImport(Darwin)
+      var actions: posix_spawn_file_actions_t?
+      var attributes: posix_spawnattr_t?
+      // Só os três descritores abaixo passam ao filho (nada de sockets ou pipes de outro filho).
+      let closeOthers = Int16(POSIX_SPAWN_CLOEXEC_DEFAULT)
+    #else
+      var actions = posix_spawn_file_actions_t()
+      var attributes = posix_spawnattr_t()
+      let closeOthers: Int16 = 0
+    #endif
+    for descriptor in parentEnds { _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC) }
+    guard posix_spawn_file_actions_init(&actions) == 0 else { throw EngineIOError.startFailed }
+    defer { posix_spawn_file_actions_destroy(&actions) }
+    guard posix_spawnattr_init(&attributes) == 0 else { throw EngineIOError.startFailed }
+    defer { posix_spawnattr_destroy(&attributes) }
+
+    // Sinais no padrão: o filho não herda o que o app ignora ou bloqueia.
+    var defaults = sigset_t(), mask = sigset_t()
+    sigfillset(&defaults)
+    sigdelset(&defaults, SIGKILL)
+    sigdelset(&defaults, SIGSTOP)
+    sigemptyset(&mask)
+    let flags =
+      Int16(POSIX_SPAWN_SETPGROUP) | Int16(POSIX_SPAWN_SETSIGDEF) | Int16(POSIX_SPAWN_SETSIGMASK)
+      | closeOthers
+    guard posix_spawnattr_setflags(&attributes, flags) == 0,
+      posix_spawnattr_setpgroup(&attributes, 0) == 0,
+      posix_spawnattr_setsigdefault(&attributes, &defaults) == 0,
+      posix_spawnattr_setsigmask(&attributes, &mask) == 0,
+      posix_spawn_file_actions_adddup2(&actions, stdin, 0) == 0,
+      posix_spawn_file_actions_adddup2(&actions, stdout, 1) == 0,
+      posix_spawn_file_actions_adddup2(&actions, stderr, 2) == 0,
+      posix_spawn_file_actions_addchdir_np(&actions, workingDirectory) == 0
+    else { throw EngineIOError.startFailed }
+
+    var argv: [UnsafeMutablePointer<CChar>?] = ([executable] + arguments).map { strdup($0) }
+    var envp: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") }
+    defer { for pointer in argv + envp { free(pointer) } }
+    argv.append(nil)
+    envp.append(nil)
+    var pid: pid_t = 0
+    guard posix_spawn(&pid, executable, &actions, &attributes, argv, envp) == 0, pid > 0 else {
+      throw EngineIOError.startFailed
+    }
+    return EngineProcessGroup(pid: pid)
+  }
+
+  /// Espera a saída do líder numa thread própria (o Codex fica vivo por horas), avisa e o
+  /// recolhe quando não houver mais sinal a mandar.
+  func watch(_ onExit: @escaping @Sendable () -> Void) {
+    Thread.detachNewThread { [self] in
+      var info = siginfo_t()
+      while waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) == -1 && errno == EINTR {}
+      Thread.sleep(forTimeInterval: Self.drainSeconds)
+      onExit()
+      while !reap() { Thread.sleep(forTimeInterval: 0.05) }
+    }
+  }
+
+  private func reap() -> Bool {
+    lock.withLock {
+      guard !stopping || stopped else { return false }
+      var status: Int32 = 0
+      while waitpid(pid, &status, 0) == -1 && errno == EINTR {}
+      reaped = true
+      return true
+    }
+  }
+
+  /// SIGTERM ao grupo agora, SIGKILL 1 s depois ao que sobrar. Repetir não faz nada.
+  func stop() {
+    let first = lock.withLock { () -> Bool in
+      guard !stopping, !reaped else { return false }
+      stopping = true
+      _ = kill(-pid, SIGTERM)
+      return true
+    }
+    guard first else { return }
+    DispatchQueue.global().asyncAfter(deadline: .now() + Self.graceSeconds) { [self] in
+      lock.withLock {
+        _ = kill(-pid, SIGKILL)
+        stopped = true
       }
     }
-    finish()
+  }
+
+  func waitUntilStopped() async {
+    while lock.withLock({ stopping && !stopped && kill(-pid, 0) == 0 }) {
+      // Tarefa cancelada não encurta a espera: `sleep` voltaria na hora e giraria em falso.
+      await withCheckedContinuation { done in
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.02) { done.resume() }
+      }
+    }
   }
 }
 

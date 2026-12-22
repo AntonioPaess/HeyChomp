@@ -9,9 +9,14 @@ import Foundation
   func respond(_ key: String, allow: Bool, always: Bool) async
   /// Modelos que o usuário pode escolher na conversa.
   func modelOptions() async -> [ModelRef]
+  /// Algum provedor pode responder agora.
+  var hasReadyProvider: Bool { get }
+  func refreshProviders() async
 }
 
 extension EngineChatHosting {
+  var hasReadyProvider: Bool { true }
+  func refreshProviders() async {}
   func modelOptions() async -> [ModelRef] { [] }
 }
 
@@ -19,7 +24,9 @@ extension EngineChatHosting {
 @MainActor final class EngineChatGenerator: LocalChatGenerating {
   static let expiredNotice = "Pedido expirou sem resposta."
 
-  private let host: any EngineChatHosting
+  static let noProvider = "Nenhum provedor pronto. Abra Provedores."
+
+  let host: any EngineChatHosting
   private let center: EnginePermissionCenter
   /// Modelo escolhido para a conversa (id do chat); `nil` deixa o motor rotear.
   var userChoice: (@MainActor (String) -> ModelRef?)?
@@ -48,7 +55,10 @@ extension EngineChatHosting {
       + "\n<actual_app_context>\n" + String(context.prefix(6500)) + "\n</actual_app_context>"
   }
 
-  var readiness: LocalChatReadiness { .available }
+  var readiness: LocalChatReadiness {
+    host.hasReadyProvider ? .available : .unavailable(Self.noProvider)
+  }
+  func refreshProviders() async { await host.refreshProviders() }
   var modelName: String { "Motor de agentes" }
   func modelOptions() async -> [ModelRef] { await host.modelOptions() }
 

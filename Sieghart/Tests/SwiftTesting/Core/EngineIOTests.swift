@@ -43,6 +43,51 @@ final class FakeEngineProcess: EngineProcess, @unchecked Sendable {
 extension LogicTests {
   @Suite(.tags(.engine))
   struct EngineIOTests {
+    @Test("G33.46 terminate encerra o grupo inteiro", .timeLimit(.minutes(1)))
+    func terminateKillsGroup() async throws {
+      let handle = try SystemEngineProcess().start(
+        executable: "/bin/sh", arguments: ["-c", "sleep 30 & echo $!; wait"], environment: [:],
+        workingDirectory: nil)
+      var lines = handle.lines.makeAsyncIterator()
+      let grandchild = try #require(await lines.next().flatMap { pid_t($0) })
+      #expect(kill(grandchild, 0) == 0)
+      let started = ContinuousClock.now
+      await handle.terminate()
+      // O neto órfão é recolhido pelo launchd logo depois.
+      for _ in 0..<100 where kill(grandchild, 0) == 0 { try await Task.sleep(for: .milliseconds(10)) }
+      #expect(kill(grandchild, 0) == -1)
+      #expect(ContinuousClock.now - started < .seconds(5))
+      #expect(await lines.next() == nil)
+    }
+
+    @Test("G33.46b filho que ignora SIGTERM leva SIGKILL; entrada, ambiente e pasta chegam", .timeLimit(.minutes(1)))
+    func stubbornChild() async throws {
+      let handle = try SystemEngineProcess().start(
+        executable: "/bin/sh",
+        arguments: ["-c", "trap '' TERM; read x; echo \"$x $NOME $(pwd)\"; echo $$; while :; do sleep 1; done"],
+        environment: ["NOME": "teste", "PATH": "/bin:/usr/bin"], workingDirectory: "/usr")
+      var lines = handle.lines.makeAsyncIterator()
+      try await handle.write("oi")
+      #expect(await lines.next() == "oi teste /usr")
+      let child = try #require(await lines.next().flatMap { pid_t($0) })
+      await handle.terminate()
+      for _ in 0..<200 where kill(child, 0) == 0 { try await Task.sleep(for: .milliseconds(10)) }
+      #expect(kill(child, 0) == -1)
+    }
+
+    @Test("G33.46c executável ausente falha ao iniciar; saída normal fecha o stream", .timeLimit(.minutes(1)))
+    func startFailureAndNormalExit() async throws {
+      #expect(throws: EngineIOError.startFailed) {
+        _ = try SystemEngineProcess().start(
+          executable: "/nao/existe", arguments: [], environment: [:], workingDirectory: nil)
+      }
+      let handle = try SystemEngineProcess().start(
+        executable: "/bin/sh", arguments: ["-c", "echo a; echo b"], environment: [:], workingDirectory: nil)
+      var output: [String] = []
+      for await line in handle.lines { output.append(line) }
+      #expect(output == ["a", "b"])
+    }
+
     @Test("G32.01 linhas do processo simulado chegam na ordem e o stream termina")
     func fakeProcessLines() async throws {
       let process: any EngineProcess = FakeEngineProcess(lines: ["a", "b"])

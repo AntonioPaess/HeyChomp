@@ -281,8 +281,10 @@ struct LocalChatPrompt: View {
     }
     @ViewBuilder private var availabilityActions: some View {
         Button("Check again") { Task { await chat.prepare() } }.buttonStyle(CompanionButtonStyle(compact: true)).disabled(chat.loading)
-        Button("Apple Intelligence settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!) }
-            .buttonStyle(CompanionButtonStyle(compact: true))
+        if !chat.usesEngine {
+            Button("Apple Intelligence settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!) }
+                .buttonStyle(CompanionButtonStyle(compact: true))
+        }
     }
     private func noticeCard(_ notice: String) -> some View {
         HStack(alignment: .top, spacing: 8) {

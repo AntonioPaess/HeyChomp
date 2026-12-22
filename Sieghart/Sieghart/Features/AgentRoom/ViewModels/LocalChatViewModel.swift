@@ -30,7 +30,11 @@ struct LocalChatMessageFocus: Equatable {
     @Published private(set) var noticeDetail: String?
     @Published private(set) var messageFocus: LocalChatMessageFocus?
     var artifactLibrary: CompanionArtifactLibrary?
-    private let generator: any LocalChatGenerating
+    private var generator: any LocalChatGenerating
+    /// Refaz o gerador quando a preferência do motor muda; `nil` mantém sempre o mesmo.
+    private let makeGenerator: (@MainActor () -> any LocalChatGenerating)?
+    private var engineEnabled = false
+    private var preferenceObserver: AnyCancellable?
     private let store: any LocalChatStoring
     private let defaults: UserDefaults?
     private var loaded = false
@@ -38,7 +42,7 @@ struct LocalChatMessageFocus: Equatable {
     private var preparation: Task<Void, Never>?
     private var generation: Task<Void, Never>?
     private var deadlineTask: Task<Void, Never>?
-    private let responseTimeout: Duration?
+    private var responseTimeout: Duration?
     private var pendingTurn: (chat: String, user: LocalChatMessage, reply: LocalChatMessage, previousReply: LocalChatMessage?)?
     var awakeStatusProvider: (@MainActor () -> KeepAwakeViewModel?)?
     var screenRetryHandler: (@MainActor (String, String, ScreenSelection?) async -> String?)?
@@ -51,7 +55,8 @@ struct LocalChatMessageFocus: Equatable {
 
     init(generator: any LocalChatGenerating, store: any LocalChatStoring = MemoryLocalChatStore(),
          configuration: AppleChatConfiguration = .init(), github: AdaGitHubViewModel? = nil, defaults: UserDefaults? = nil,
-         responseTimeout: Duration? = .seconds(45)) {
+         responseTimeout: Duration? = .seconds(45), makeGenerator: (@MainActor () -> any LocalChatGenerating)? = nil) {
+        self.makeGenerator = makeGenerator
         self.generator = generator; self.store = store
         self.responseTimeout = responseTimeout
         self.github = github ?? AdaGitHubViewModel(); self.defaults = defaults
@@ -61,6 +66,28 @@ struct LocalChatMessageFocus: Equatable {
         self.configuration = selection
         generator.configure(selection); modelName = generator.modelName
         connectEngine()
+        guard makeGenerator != nil, let defaults else { return }
+        engineEnabled = defaults.bool(forKey: CompanionPreferences.useAgentEngineKey)
+        preferenceObserver = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .sink { [weak self] _ in Task { @MainActor in self?.followEnginePreference() } }
+    }
+    /// A preferência vale sem reabrir o app. Um turno em andamento termina no gerador antigo.
+    private func followEnginePreference() {
+        guard let makeGenerator, let defaults, generatingID == nil else { return }
+        let enabled = defaults.bool(forKey: CompanionPreferences.useAgentEngineKey)
+        guard enabled != engineEnabled else { return }
+        engineEnabled = enabled
+        generator = makeGenerator(); responseTimeout = Self.responseTimeout(for: generator)
+        generator.configure(configuration); connectEngine()
+        readiness = generator.readiness; modelName = generator.modelName
+        if usesEngine { Task { await refreshEngine() } }
+    }
+    /// Detecta os provedores do motor e atualiza a prontidão mostrada.
+    private func refreshEngine() async {
+        guard let engine = generator as? EngineChatGenerator else { return }
+        await engine.refreshProviders()
+        guard engine === generator else { return }
+        readiness = engine.readiness
     }
     var usesEngine: Bool { generator is EngineChatGenerator }
     private func connectEngine() {
@@ -73,9 +100,10 @@ struct LocalChatMessageFocus: Equatable {
     }
     static func production(defaults: UserDefaults = .standard) -> LocalChatViewModel {
         let service = AdaGitHubContext()
-        let generator = makeGenerator(github: service, defaults: defaults)
+        let make: @MainActor () -> any LocalChatGenerating = { makeGenerator(github: service, defaults: defaults) }
+        let generator = make()
         return LocalChatViewModel(generator: generator, store: JSONLocalChatStore(),
-            github: AdaGitHubViewModel(service: service), defaults: defaults, responseTimeout: responseTimeout(for: generator))
+            github: AdaGitHubViewModel(service: service), defaults: defaults, responseTimeout: responseTimeout(for: generator), makeGenerator: make)
     }
     /// Com `useAgentEngine` desligado (padrão) devolve o gerador de sempre; ligado, o do motor de agentes.
     static func makeGenerator(github: AdaGitHubContext?, defaults: UserDefaults,
@@ -95,7 +123,9 @@ struct LocalChatMessageFocus: Equatable {
     }
     var canSend: Bool { selectedID != nil && readiness.available && generatingID == nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     func prepare() async {
+        followEnginePreference()
         readiness = generator.readiness; modelName = generator.modelName
+        if usesEngine { Task { await refreshEngine() } }
         guard !loaded else { return }
         if let preparation { await preparation.value; return }
         loading = true
@@ -222,6 +252,7 @@ struct LocalChatMessageFocus: Equatable {
     }
     func send(to id: String) { send(to: id, screenRetry: nil) }
     private func send(to id: String, screenRetry: String?) {
+        followEnginePreference()
         guard screenRetry != nil || id == selectedID, let index = conversations.firstIndex(where: { $0.id == id }) else { return }
         readiness = generator.readiness
         guard readiness.available || screenRetry != nil else { notice = readiness.reason; return }
