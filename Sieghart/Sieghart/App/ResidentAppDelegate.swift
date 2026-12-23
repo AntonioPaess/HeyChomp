@@ -56,6 +56,13 @@ final class ResidentAppDelegate: NSObject, NSApplicationDelegate, UNUserNotifica
         return .terminateLater
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        let eraser = PersonalDataEraser()
+        guard eraser.isPending else { return }
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        eraser.runIfPending(finishing: false)
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         activation?.recoverShortcuts()
         return false

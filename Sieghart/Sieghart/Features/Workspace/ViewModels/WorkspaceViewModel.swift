@@ -14,12 +14,12 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
     /// The sidebar, grouped by who looks after each page.
     static let teamGroups: [(LocalChatPersona, [Self])] = [
-        (.sig, [.desktop, .displayPower, .keepAwake, .system, .settings]),
+        (.sig, [.desktop, .displayPower, .keepAwake, .capture, .audio, .system, .settings]),
         (.rita, [.focus]),
-        (.gantt, [.calendar]),
+        (.gantt, [.calendar, .files, .clipboard]),
         (.ada, [.aiLimits]),
         (.elinor, []),
-        (.toni, [.files, .capture, .clipboard, .audio]),
+        (.toni, []),
     ]
     func title(english: Bool) -> String {
         if let person = boardPersona { return person.title }
@@ -79,9 +79,9 @@ enum AppSection: String, CaseIterable, Identifiable {
     var owner: LocalChatPersona? {
         switch self {
         case .focus: .rita
-        case .clipboard, .audio, .files, .capture: .toni
+        case .clipboard, .files: .gantt
         // Mac utilities belong to Chomp, the orchestrator; Elinor is finances only.
-        case .desktop, .displayPower, .keepAwake, .system: .sig
+        case .desktop, .displayPower, .keepAwake, .system, .capture, .audio: .sig
         case .aiLimits: .ada
         case .calendar: .gantt
         case .settings: .sig

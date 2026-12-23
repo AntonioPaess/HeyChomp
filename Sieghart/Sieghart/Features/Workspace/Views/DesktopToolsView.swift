@@ -17,8 +17,8 @@ struct DesktopToolsView: View {
                     TextField("Find an app or window", text: $query).textFieldStyle(.plain)
                 }
                 .padding(.horizontal, 10).frame(height: 30)
-                .background(CompanionStyle.edge.opacity(0.05), in: Capsule())
-                .overlay { Capsule().strokeBorder(CompanionStyle.edge.opacity(0.10), lineWidth: 0.75) }
+                .background(CompanionStyle.edge.opacity(0.05), in: SoftRect())
+                .overlay { SoftRect().strokeBorder(CompanionStyle.edge.opacity(0.10), lineWidth: 0.75) }
                 Button { model.refresh() } label: { Label("Refresh list", systemImage: "arrow.clockwise").modifier(ChompPill(primary: true)) }
                     .buttonStyle(.plain).focusEffectDisabled()
                 Menu {

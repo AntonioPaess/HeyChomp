@@ -97,7 +97,7 @@ struct ClipboardHistoryView: View {
         Button(LocalizedStringKey(title), action: action).font(.system(size: compact ? 10 : 11, weight: .medium)).buttonStyle(.plain)
             .padding(.horizontal, compact ? 7 : 10).padding(.vertical, 6)
             .foregroundStyle(selected ? CompanionStyle.accentInk : CompanionStyle.muted)
-            .background(CompanionStyle.edge.opacity(selected ? 0.10 : 0.035), in: Capsule())
+            .background(CompanionStyle.edge.opacity(selected ? 0.10 : 0.035), in: SoftRect())
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
     private func row(_ item: ClipboardEntry) -> some View {

@@ -59,8 +59,8 @@ private struct LocalAgentRoomView: View {
                     }.buttonStyle(.plain)
                 }
                 .padding(2.5)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay { Capsule().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7) }
+                .background(.ultraThinMaterial, in: SoftRect())
+                .overlay { SoftRect().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7) }
 
                 Spacer(minLength: 0)
 
@@ -82,8 +82,8 @@ private struct LocalAgentRoomView: View {
                 }
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay { Capsule().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7) }
+                .background(.ultraThinMaterial, in: SoftRect())
+                .overlay { SoftRect().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7) }
                 .help(Text(LocalizedStringKey(chat.configuration.mode.explanation)))
 
                 Button { settings = true } label: {
@@ -292,7 +292,7 @@ struct WorkspaceConversations: View {
                 TextField(en ? "Search" : "Buscar", text: $query).textFieldStyle(.plain).font(.system(size: 13))
             }
             .padding(.horizontal, 12).frame(height: 32)
-            .background(Color.white.opacity(0.06), in: Capsule())
+            .background(Color.white.opacity(0.06), in: SoftRect())
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(item).cascade(min(index, 8)) }

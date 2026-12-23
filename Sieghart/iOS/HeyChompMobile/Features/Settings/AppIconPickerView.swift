@@ -14,11 +14,6 @@ struct AppIconPickerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .top, spacing: 12) {
-                    AgentAvatar(agent: .chomp, size: 40, showsRing: false)
-                    SpeechBubble(text: "Eu começo no ícone, mas pode chamar qualquer um da equipe para a tela de início.", tailPosition: 0.08)
-                }
-
                 LazyVGrid(columns: columns, spacing: 18) {
                     ForEach(viewModel.options) { agent in
                         Button {
@@ -26,7 +21,7 @@ struct AppIconPickerView: View {
                         } label: {
                             IconOption(agent: agent, isSelected: viewModel.isSelected(agent))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hapticPlain)
                         .disabled(!viewModel.isAvailable || viewModel.isApplying)
                     }
                 }
@@ -78,16 +73,9 @@ private struct IconOption: View {
             Text(agent.name)
                 .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
                 .foregroundStyle(isSelected ? Palette.ink : Palette.muted)
-            // Todas as opções reservam a altura da pílula, para a grade ficar alinhada.
-            SoonPill(text: "Padrão").opacity(agent == .chomp ? 1 : 0)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Ícone \(agent.name)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
-}
-
-#Preview("Ícone do app") {
-    NavigationStack { AppIconPickerView(viewModel: AppIconPickerViewModel(service: PreviewAppIconService())) }
-        .previewEnvironment()
 }

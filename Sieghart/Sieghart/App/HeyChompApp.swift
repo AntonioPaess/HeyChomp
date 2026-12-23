@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 @main
@@ -11,10 +12,15 @@ struct HeyChompApp: App {
     @StateObject private var preferences: CompanionPreferences
     @StateObject private var codexUsage: CodexUsageViewModel
     @StateObject private var aiUsage: AIUsageViewModel
+    @State private var account = AccountViewModel(erase: {
+        try await PersonalDataEraser().schedule(credentials: KeychainAdaGitHubCredentials())
+    })
 
     init() {
         // Antes de qualquer ViewModel ler o UserDefaults.
         LegacyIdentifierMigration.run()
+        // Apagar conta termina aqui, antes de qualquer tela carregar os dados.
+        PersonalDataEraser().runIfPending(finishing: true)
         let preferences = CompanionPreferences()
         let codexUsage = CodexUsageViewModel()
         let aiUsage = AIUsageViewModel()
@@ -70,6 +76,11 @@ struct HeyChompApp: App {
                 .environmentObject(codexUsage)
                 .environmentObject(aiUsage)
                 .environmentObject(notch.audio)
+                .environment(account)
+                .task { await account.refresh() }
+                .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
+                    Task { await account.refresh() }
+                }
         }
         .defaultSize(width: 1240, height: 800)
         // Black floor edge to edge: no title bar, the traffic lights float over the sidebar.

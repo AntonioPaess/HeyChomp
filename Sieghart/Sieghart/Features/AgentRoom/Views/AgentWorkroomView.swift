@@ -117,7 +117,7 @@ struct AgentWorkroomView: View {
             }.padding(.horizontal, 6).padding(.top, 10)
             if roster.count > 6 {
                 Text("+\(roster.count - 6)").font(.system(size: 8, weight: .semibold)).padding(3)
-                    .background(Color.black.opacity(0.7), in: Capsule()).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(4)
+                    .background(Color.black.opacity(0.7), in: SoftRect()).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(4)
             }
         }.clipShape(RoundedRectangle(cornerRadius: 8))
     }

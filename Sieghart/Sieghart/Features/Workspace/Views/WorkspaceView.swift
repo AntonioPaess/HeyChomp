@@ -117,7 +117,7 @@ struct ContentView: View {
                 TextField(en ? "Search" : "Buscar", text: $sidebarQuery).textFieldStyle(.plain).font(.system(size: 12))
             }
             .padding(.horizontal, 10).frame(height: 28)
-            .background(CompanionStyle.edge.opacity(0.07), in: Capsule())
+            .background(CompanionStyle.edge.opacity(0.07), in: SoftRect())
             .listRowBackground(Color.clear)
             HStack(spacing: 10) {
                 CompanionCharacter(size: 34, avatar: preferences.avatar, animates: preferences.characterMotion && !preferences.usesReducedMotion)
@@ -265,6 +265,7 @@ struct ContentView: View {
                     islandHoverSettings
                     IslandLayoutEditor(preferences: preferences, onPreview: { notch.show() })
                 case "input": inputSettings
+                case "account": AccountSettingsView(en: en)
                 case "alerts":
                     RitaNudgeSettings(nudges: notch.ritaNudges).companionCard()
                     TaskNotificationPreferences(events: notch.files.events, module: .files).companionCard()
@@ -367,7 +368,7 @@ struct ContentView: View {
                 TextField(en ? "Search" : "Buscar", text: $sidebarQuery).textFieldStyle(.plain).font(.system(size: 12))
             }
             .padding(.horizontal, 10).frame(height: 28)
-            .background(CompanionStyle.edge.opacity(0.06), in: Capsule())
+            .background(CompanionStyle.edge.opacity(0.06), in: SoftRect())
             .padding(.bottom, 6)
             Group {
                 if preview { sidebarNavigation }
@@ -925,8 +926,8 @@ private struct ToolPageHeading: View {
                 Text(en ? "With \(owner.title)" : "Com \(owner.title == "Rita" || owner.title == "Ada" || owner.title == "Elinor" ? "a" : "o") \(owner.title)")
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.ink)
             }
-            .padding(.leading, 4).padding(.trailing, 14).frame(height: 36)
-            .glassPanel(radius: 18)
+            .padding(.leading, 5).padding(.trailing, 14).frame(height: 38)
+            .glassPanel(radius: 12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 4)
@@ -934,7 +935,7 @@ private struct ToolPageHeading: View {
     }
 }
 
-/// The sections of Ajustes, as a row of capsules.
+/// The sections of Ajustes, as a row of tabs.
 private struct SettingsSectionBar: View {
     @Binding var selection: String
     let en: Bool
@@ -944,7 +945,8 @@ private struct SettingsSectionBar: View {
          ("appearance", en ? "Appearance" : "Aparência", "paintbrush"),
          ("widget", en ? "Widget" : "Widget", "rectangle.topthird.inset.filled"),
          ("input", en ? "Mouse and keyboard" : "Mouse e teclado", "computermouse"),
-         ("alerts", en ? "Alerts" : "Avisos", "bell")]
+         ("alerts", en ? "Alerts" : "Avisos", "bell"),
+         ("account", en ? "Account" : "Conta", "person.crop.circle")]
     }
     var body: some View {
         // All tabs in one row when they fit; otherwise a row that scrolls with no visible bar.
@@ -961,9 +963,9 @@ private struct SettingsSectionBar: View {
                         Label(title, systemImage: symbol).font(.system(size: 12, weight: on ? .semibold : .regular))
                             .foregroundStyle(on ? CompanionStyle.ink : CompanionStyle.ink.opacity(0.7))
                             .padding(.horizontal, 12).frame(height: 30)
-                            .background(on ? Color.white.opacity(0.16) : Color.white.opacity(0.05), in: Capsule())
-                            .overlay { Capsule().strokeBorder(Color.white.opacity(on ? 0.18 : 0.06), lineWidth: 1) }
-                            .contentShape(Capsule())
+                            .background(on ? Color.white.opacity(0.16) : Color.white.opacity(0.05), in: SoftRect())
+                            .overlay { SoftRect().strokeBorder(Color.white.opacity(on ? 0.18 : 0.06), lineWidth: 1) }
+                            .contentShape(SoftRect())
                     }.buttonStyle(.plain).focusEffectDisabled()
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
@@ -1060,12 +1062,12 @@ struct DashSidebar: View {
             .padding(.horizontal, 11).frame(height: 40)
             .background {
                 if selectedPlace == id {
-                    Capsule().fill(Color.white.opacity(0.16))
-                        .overlay { Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1) }
+                    SoftRect().fill(Color.white.opacity(0.16))
+                        .overlay { SoftRect().strokeBorder(Color.white.opacity(0.18), lineWidth: 1) }
                         .matchedGeometryEffect(id: "pill", in: pill)
                 }
             }
-            .contentShape(Capsule())
+            .contentShape(SoftRect())
         }
         .buttonStyle(PressScale()).focusEffectDisabled()
         .help(shortcut.map { "\(title)  \($0)" } ?? title).accessibilityLabel(title)
@@ -1083,8 +1085,8 @@ struct DashSidebar: View {
                         if page == .aiLimits { Text("⌘3").font(.system(size: 10)).foregroundStyle(CompanionStyle.muted) }
                     }
                     .padding(.leading, 22).padding(.trailing, 10).frame(height: 30)
-                    .background(section == page ? Color.white.opacity(0.10) : .clear, in: Capsule())
-                    .contentShape(Capsule())
+                    .background(section == page ? Color.white.opacity(0.10) : .clear, in: SoftRect())
+                    .contentShape(SoftRect())
                 }.buttonStyle(PressScale()).focusEffectDisabled()
             }
         }
@@ -1111,9 +1113,7 @@ struct DashTopBar: View {
         TimeZone.current.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? ""
     }
     private var initials: String {
-        let parts = userName.split(separator: " ").prefix(2)
-        let text = parts.compactMap(\.first).map(String.init).joined().uppercased()
-        return text.isEmpty ? "?" : text
+        PersonInitials.text(userName) ?? "?"
     }
     var body: some View {
         HStack(spacing: 10) {
@@ -1127,7 +1127,7 @@ struct DashTopBar: View {
                 }.buttonStyle(.plain).help(en ? "Command menu  ⌘K" : "Menu de comandos  ⌘K")
             }
             .padding(.horizontal, 16).frame(height: 44).frame(maxWidth: 460)
-            .glassPanel(radius: 22, live: true)
+            .glassPanel(radius: 14, live: true)
             Spacer(minLength: 12)
             TimelineView(.everyMinute) { context in
                 HStack(spacing: 6) {
@@ -1140,22 +1140,22 @@ struct DashTopBar: View {
                     Text("· " + context.date.formatted(.dateTime.hour().minute())).foregroundStyle(CompanionStyle.muted).monospacedDigit()
                 }
                 .font(.system(size: 13)).foregroundStyle(CompanionStyle.ink)
-                .padding(.horizontal, 14).frame(height: 44).glassPanel(radius: 22, live: true)
+                .padding(.horizontal, 14).frame(height: 44).glassPanel(radius: 14, live: true)
             }
             GlassIconButton(symbol: tasks.tasks.contains { $0.state == .running || $0.state == .failed } ? "bell.badge" : "bell", label: en ? "Activity" : "Atividade", size: 44) { activityOpen.toggle() }
                 .popover(isPresented: $activityOpen, arrowEdge: .bottom) { activity }
             Button(action: profile) { HStack(spacing: 10) {
-                Circle().fill(LinearGradient(colors: [Color.white.opacity(0.9), CompanionStyle.accent.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                Circle().fill(CompanionStyle.accent)
                     .frame(width: 32, height: 32)
                     .overlay { Text(initials).font(.system(size: 12, weight: .semibold)).foregroundStyle(.black.opacity(0.75)) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(userName.isEmpty ? (en ? "You" : "Você") : userName).font(.system(size: 13, weight: .medium)).foregroundStyle(CompanionStyle.ink)
-                    Text(userRole.isEmpty ? (en ? "Founder" : "Fundador") : userRole).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+                    if !userRole.isEmpty { Text(userRole).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted) }
                 }
             }
             .padding(.leading, 6).padding(.trailing, 16).frame(height: 44)
-            .glassPanel(radius: 22, live: true)
-            .contentShape(Capsule())
+            .glassPanel(radius: 14, live: true)
+            .contentShape(SoftRect())
             }.buttonStyle(PressScale()).focusEffectDisabled().help(en ? "Settings  ⌘4" : "Ajustes  ⌘4")
         }
         .task {
@@ -1188,7 +1188,7 @@ struct DashTopBar: View {
     }
 }
 
-/// "Pergunte ao Chomp": a glass pill floating at the bottom of Hoje (our signature).
+/// "Pergunte ao Chomp": a glass bar floating at the bottom of Hoje (our signature).
 struct DashAskBar: View {
     let en: Bool
     let type: () -> Void
@@ -1207,12 +1207,12 @@ struct DashAskBar: View {
             }.buttonStyle(PressScale()).focusEffectDisabled().help(en ? "Talk to Chomp" : "Falar com o Chomp")
         }
         .padding(.leading, 12).padding(.trailing, 6).frame(width: 520, height: 50)
-        .glassPanel(radius: 25, live: true)
+        .glassPanel(radius: 16, live: true)
         .shadow(color: .black.opacity(0.6), radius: 24, y: 10)
         .scaleEffect(hovered ? 1.015 : 1)
         .animation(.spring(duration: 0.3, bounce: 0.25), value: hovered)
         .onHover { hovered = $0 }
-        .contentShape(Capsule())
+        .contentShape(SoftRect())
         .onTapGesture(perform: type)
         .help(en ? "Ask Chomp  ⌘K" : "Pergunte ao Chomp  ⌘K")
         .overlay(alignment: .bottom) {

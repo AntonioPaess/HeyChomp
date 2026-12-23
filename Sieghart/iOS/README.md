@@ -1,96 +1,48 @@
-# HeyChomp para iPhone: protótipo de telas
+# HeyChomp para iPhone e Apple Watch
 
-Protótipo navegável de **todas as telas** do app iOS, em SwiftUI e MVVM. Não tem lógica de negócio, rede, persistência nem permissões reais. Todos os dados são fictícios e ficam em um único arquivo (`Services/MockDataSource.swift`).
+App em SwiftUI, com dados e ações reais do aparelho. O que ainda não existe aparece como "em breve" ou como tela vazia que explica o que falta. Não há dados de exemplo.
 
-Ele segue a direção visual aprovada em [`Design/Concepts/mobile-2026-11-17/`](../Design/Concepts/mobile-2026-11-17/README.md): personagens espiando por cima dos cartões, balões do Chomp, pílulas de ação e a mistura v1 + v2 nos widgets.
+![Telas do iPhone](Docs/telas-escuro.png)
 
-| Tema claro | Tema escuro |
+## O que funciona
+
+| Parte | De onde vem |
 |---|---|
-| ![Telas no tema claro](Docs/telas-claro.png) | ![Telas no tema escuro](Docs/telas-escuro.png) |
+| Hoje, Gantt | Calendário e Lembretes do aparelho (EventKit) e o diário que a pessoa escreve |
+| Rita | Apple Saúde (HealthKit), foco com Live Activity e aviso, levantar |
+| Elinor | Extratos OFX ou CSV importados, contas a pagar, salário e limites. O cálculo fica em `Sieghart/Shared/Finance`, o mesmo do Mac |
+| Conversas e bots | Modelo da Apple no aparelho (iOS 26 ou mais recente). Pedidos simples de foco, lembrete e evento funcionam sem modelo (`QuickRequest`) |
+| Toni | Prepara busca no Mapas, mensagem no WhatsApp e ligação. Sempre pede Permitir, em qualquer nível de acesso |
+| Watch | Recebe o resumo do iPhone, responde pedidos, controla o foco e conversa (WatchConnectivity) |
+| Widgets | Agenda, foco, finanças e equipe, lidos do App Group |
+| Conta | Entrar com a Apple, desligado até a configuração. Ver `../Cloud/revoke-apple-login/README.md` |
 
-## O que é e o que não é
+## O que falta
 
-- **É:** todas as telas, a navegação entre elas, os estados de interface (passos do primeiro uso, abas, filtros, interruptores, foco iniciado ou pausado, valores ocultos) e a galeria de widgets em tamanho real.
-- **Não é:** nada é enviado, salvo ou lido do aparelho.
-  - O microfone **não** é aberto e nenhum áudio é tocado.
-  - O pareamento com o Mac, o Apple Health e o Apple Pay não existem.
-  - Enviar uma mensagem só mostra o balão e um aviso de que nenhuma resposta é gerada. O projeto proíbe respostas prontas fingindo inferência.
-- Exceção: a escolha do ícone do app é real, porque o usuário pediu para personalizar o avatar.
-- Os widgets ainda **não** são uma extensão WidgetKit. São views comuns, mostradas em **Ajustes → Widgets e tela bloqueada**.
+- Ligação entre iPhone e Mac. Finanças, diário e foco **não** passam de um para o outro.
+- E-mail, PRs da Ada e cofre, que dependem dessa ligação.
+- Conexão direta com banco.
+- Tempo de tela por app: precisa de autorização especial da Apple.
+- Aprovar pedidos dentro do widget (hoje ele abre o app), controles da Central de Controle e complicações do Watch.
 
 ## Abrir e rodar
 
-Requer Xcode 26 ou mais recente (o projeto usa pastas sincronizadas, `objectVersion 77`). O alvo mínimo é iOS 17 e a linguagem é Swift 6, com concorrência estrita.
-
-1. Abra `Sieghart/iOS/HeyChompMobile.xcodeproj`.
-2. Escolha o esquema **HeyChompMobile** e um simulador de iPhone.
-3. Rode (⌘R). O app começa pelo primeiro uso.
-
-Pela linha de comando:
+Xcode 26 ou mais recente. Alvos: iOS 17, watchOS 10 e Swift 6 com concorrência estrita. Esquemas: **HeyChompMobile** (app, widgets, testes) e **HeyChompWatch**.
 
 ```bash
-cd Sieghart/iOS && xcodebuild -project HeyChompMobile.xcodeproj -scheme HeyChompMobile -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/heychomp-ios-dd build
+cd Sieghart/iOS && xcodebuild -project HeyChompMobile.xcodeproj -scheme HeyChompMobile -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath /tmp/heychomp-ios-dd test
 ```
 
-### Abrir direto numa tela
-
-Para revisar sem passar pelo primeiro uso, use os argumentos de lançamento. No Xcode, eles já estão no esquema, desligados (Edit Scheme → Run → Arguments).
-
-```bash
-xcrun simctl launch booted com.heychomp.ios -startScreen rita -appearance dark
-```
+### Argumentos de revisão (só em Debug)
 
 | Argumento | Valores |
 |---|---|
-| `-startScreen` | `onboarding` (padrão), `home`, `chat`, `conversations`, `voice`, `team`, `chomp`, `rita`, `ada`, `gantt`, `elinor`, `toni`, `settings`, `widgets`, `pair`, `icon` |
-| `-appearance` | `system` (padrão), `light`, `dark` |
+| `-startScreen` | `today`, `chats`, `projects`, `settings`, `account`, `deleteAccount`, `icon`, `mac`, `spending`, `commitments`, `accounts`, `chat`, `team` ou o nome de um agente |
+| `-ask "texto" -askTo rita` | Manda um pedido de verdade para a conversa |
+| `-reviewHealth YES` | Números de teste na Rita, para conferir o layout no simulador |
+| `-reviewAccount` | `signedOut`, `signedIn`, `revokeFails` |
 
-### Regerar as pranchas de telas
-
-```bash
-Sieghart/iOS/Tools/capture-screens.sh "iPhone 17"
-```
-
-O script compila, instala no simulador, captura as 15 telas nos dois temas e monta `Docs/telas-claro.png` e `Docs/telas-escuro.png`. Precisa de Python 3 com Pillow.
-
-## Telas
-
-| Tela | Arquivos | O que mostra |
-|---|---|---|
-| Primeiro uso | `Features/Onboarding` | 1. O Chomp se apresenta num balão e pergunta o nome. 2. A equipe em cartões com o personagem espiando e as pílulas "em breve". 3. Permissões, cada uma com o agente dono (interruptores só visuais). Também tem a opção "Já uso o HeyChomp no Mac". |
-| Início | `Features/Home` | Saudação, fileira da equipe com status, sugestão do Chomp com pílulas, "Hoje" (agenda do Gantt), resumos de Rita, Elinor, Ada e Toni, e a barra fixa "Pergunte ao Chomp" (+, texto e microfone). |
-| Conversa | `Features/Chat` | Balões da pessoa e do Chomp, cartões de repasse com o especialista espiando, "digitando", sugestões em pílulas e campo com microfone. |
-| Conversas | `Features/Conversations` | Histórico com busca e os avatares de quem participou. |
-| Voz | `Features/Voice` | Tela cheia escura: Chomp com brilho, transcrição, onda sonora, equipe acompanhando e os controles silenciar, escrever e encerrar. |
-| Equipe | `Features/Team` | Os seis em grade, de rosto, com status. |
-| Chomp | `Features/Agents/Chomp` | Como um pedido anda pela equipe, repasses recentes e especialistas. |
-| Rita | `Features/Agents/Rita` | Anel de foco, modelos de sessão, silenciar notificações, sessões de hoje e Saúde (em breve). |
-| Gantt | `Features/Agents/Gantt` | Abas Agenda (faixa da semana, próximo evento e linha do tempo) e Diário (bullet journal), além de E-mail (em breve). |
-| Elinor | `Features/Agents/Elinor` | Orçamento do mês, categorias, próximas contas, lançamentos, ocultar valores e Apple Pay (em breve). |
-| Ada | `Features/Agents/Ada` | Projetos, tarefas com filtro e trecho de código guardado. |
-| Toni | `Features/Agents/Toni` | Área de transferência, arquivos recentes, saída de áudio com volume e atalhos de captura. Também tem a folha de anexos do "+". |
-| Ajustes | `Features/Settings` | Nome, tema (Sistema, Claro ou Escuro, aplicado de verdade na interface), ícone do app, Mac, widgets, atalho de voz, notificações por agente e "Rever o primeiro uso". |
-| Ícone do app | `Features/Settings/AppIconPicker*` | Escolha do avatar do ícone: o Chomp é o padrão e qualquer agente pode aparecer. **Troca o ícone de verdade** (`setAlternateIconName`); o iOS mostra o próprio aviso de confirmação. |
-| Parear com o Mac | `Features/Settings/PairMacView.swift` | Explicação visual em três passos. |
-| Widgets | `Features/WidgetGallery` | Início (médio, pequenos e grande), Bloqueio (acessórios monocromáticos) e Ao vivo (Dynamic Island de voz e duas Live Activities). |
-
-## Organização
-
-```
-Sieghart/iOS/
-├── HeyChompMobile.xcodeproj    projeto separado do Mac, com pastas sincronizadas
-├── HeyChompMobile/
-│   ├── App/                    entrada, estado global, navegação e opções de lançamento
-│   ├── DesignSystem/           tokens (Theme) e componentes reutilizáveis
-│   ├── Models/                 structs e enums puros (Sendable), sem SwiftUI
-│   ├── Services/               protocolo DataSource + MockDataSource (dados fictícios)
-│   ├── Features/<Tela>/        <Tela>View.swift + <Tela>ViewModel.swift
-│   └── Resources/              ícone do app e cor de destaque
-├── Docs/                       pranchas com as telas
-├── Tools/                      captura das telas
-├── README.md                   este arquivo
-└── ARCHITECTURE.md             MVVM, navegação, design system e próximos passos
-```
+`Tools/capture-screens.sh "iPhone 17 Pro"` refaz a prancha de telas.
 
 ### Ícone do app
 
@@ -100,6 +52,6 @@ O ícone "Espiando" tem as variantes clara, escura e tingida. O **ícone princip
 cd Sieghart && python3 Tools/app-icon/generate_app_icons.py
 ```
 
-Os personagens (`Peek-*` e `Companion-*`) **não foram copiados**. O projeto referencia o asset catalog do Mac (`../Sieghart/Shared/Resources/ProviderAssets.xcassets`), que aparece no Xcode no grupo "Compartilhado com o Mac".
+Os personagens em vetor ficam em `Shared/Personagens.xcassets` (`Agente-*` de corpo inteiro, `Rosto-*` para tamanhos pequenos) e são usados pelo iPhone, Watch, widgets e Mac.
 
-Detalhes de arquitetura e de como adicionar uma tela estão em [ARCHITECTURE.md](ARCHITECTURE.md).
+A arquitetura está em [ARCHITECTURE.md](ARCHITECTURE.md).

@@ -1,56 +1,44 @@
 import SwiftUI
 
-/// Destinos empilhados no `NavigationStack` a partir da tela inicial.
 enum Route: Hashable {
-    /// Conversa com o Chomp. `nil` abre a conversa mais recente.
-    case chat(Conversation.ID?)
-    case conversations
-    case team
     case agent(Agent)
-    case settings
-    case widgetGallery
-    case appIcon
-    case pairMac
+    case chat(Conversation.Kind)
+    case spending, commitments, accounts
+    case project(UUID)
+    case bot(UUID)
+    case account, deleteAccount, appIcon, mac
 }
 
-/// Telas apresentadas por cima (folhas).
-enum Sheet: String, Identifiable {
-    /// Anexos do "+" (Toni: foto, arquivo, captura).
-    case attachments
-    /// Parear com o Mac a partir do primeiro uso.
-    case pairMac
+enum Sheet: Identifiable, Hashable {
+    case newProject
+    case newBot(project: UUID)
+    case request(UUID)
 
-    var id: String { rawValue }
+    var id: Self { self }
 }
 
-/// Navegação do app num único lugar, para as telas não se conhecerem diretamente.
+/// Navegação do app num único lugar.
 @MainActor
 @Observable
 final class AppRouter {
+    enum Tab: String, CaseIterable { case today = "Hoje", chats = "Conversas", projects = "Projetos", settings = "Ajustes" }
+
+    var tab = Tab.today
     var path: [Route] = []
     var sheet: Sheet?
-    /// Sessão de voz em tela cheia.
-    var isVoiceSessionPresented = false
+    /// Conversa por voz em tela cheia.
+    var voice: Conversation.Kind?
 
-    func push(_ route: Route) {
-        path.append(route)
-    }
+    func push(_ route: Route) { path.append(route) }
+    func popToRoot() { path.removeAll() }
 
-    func popToRoot() {
-        path.removeAll()
-    }
-
-    func present(_ sheet: Sheet) {
-        self.sheet = sheet
-    }
-
-    func startVoiceSession() {
-        isVoiceSessionPresented = true
-    }
-
-    /// Fecha a voz e abre a conversa, como no botão de teclado da sessão de voz.
-    func switchVoiceToChat() {
-        isVoiceSessionPresented = false
-        push(.chat(nil))
+    /// Endereços dos widgets: heychomp://agente/rita e heychomp://hoje.
+    func open(_ url: URL) {
+        guard url.scheme == "heychomp" else { return }
+        sheet = nil; voice = nil; path = []; tab = .today
+        if url.host() == "agente", let agent = Agent(rawValue: url.lastPathComponent) { path = [.agent(agent)] }
+        if url.host() == "conversa", let agent = Agent(rawValue: url.lastPathComponent) { path = [.chat(.agent(agent))] }
     }
 }
+
+extension Conversation.Kind: Identifiable { var id: Self { self } }

@@ -1,48 +1,41 @@
+#if DEBUG
 import Foundation
 
-/// Opções de lançamento para revisar telas sem passar pelo primeiro uso.
+/// Abre uma tela direto, para revisar e capturar. Só em Debug; não cria nenhum dado.
 ///
-/// Os argumentos `-chave valor` caem em `UserDefaults` automaticamente:
+///     xcrun simctl launch booted com.heychomp.ios -startScreen rita
 ///
-///     xcrun simctl launch booted com.heychomp.ios -startScreen rita -appearance dark
-///
-/// `-startScreen`: onboarding (padrão), home, chat, conversations, voice, team,
-/// chomp, rita, ada, gantt, elinor, toni, settings, widgets, pair, icon.
-/// `-appearance`: system (padrão), light, dark.
-struct LaunchOptions {
-    var startScreen: String?
-    var appearance: String?
+/// `-startScreen`: today, chats, projects, settings, account, deleteAccount, icon, mac, spending,
+/// commitments, accounts, chat, team, voice ou o nome de um agente.
+/// `-reviewAccount`: signedOut, signedIn, revokeFails. Ver `ReviewAccount`.
+@MainActor
+enum LaunchOptions {
+    static var reviewAccount: String? { UserDefaults.standard.string(forKey: "reviewAccount") }
 
-    static var current: LaunchOptions {
-        let defaults = UserDefaults.standard
-        return LaunchOptions(
-            startScreen: defaults.string(forKey: "startScreen"),
-            appearance: defaults.string(forKey: "appearance")
-        )
-    }
-
-    @MainActor
-    func apply(to model: AppModel, router: AppRouter) {
-        if let appearance, let value = AppModel.Appearance(rawValue: appearance) {
-            model.appearance = value
+    static func apply(to app: AppModel, router: AppRouter) {
+        guard let screen = UserDefaults.standard.string(forKey: "startScreen") else { return }
+        app.profile.finishedOnboarding = true
+        // `-ask "texto"` manda um pedido de verdade para a conversa de `-askTo` (agente ou team).
+        if let text = UserDefaults.standard.string(forKey: "ask") {
+            let target = Agent(rawValue: UserDefaults.standard.string(forKey: "askTo") ?? "chomp")
+            app.send(text, to: target.map { .agent($0) } ?? .team)
         }
-        guard let startScreen, startScreen != "onboarding" else { return }
-        model.hasCompletedOnboarding = true
-
-        if let agent = Agent(rawValue: startScreen) {
-            router.path = [.team, .agent(agent)]
-            return
-        }
-        switch startScreen {
-        case "chat": router.path = [.chat(nil)]
-        case "conversations": router.path = [.conversations]
-        case "voice": router.isVoiceSessionPresented = true
-        case "team": router.path = [.team]
-        case "settings": router.path = [.settings]
-        case "widgets": router.path = [.settings, .widgetGallery]
-        case "pair": router.path = [.settings, .pairMac]
-        case "icon": router.path = [.settings, .appIcon]
+        if let agent = Agent(rawValue: screen) { router.path = [.agent(agent)]; return }
+        switch screen {
+        case "chats": router.tab = .chats
+        case "projects": router.tab = .projects
+        case "settings": router.tab = .settings
+        case "account": router.tab = .settings; router.path = [.account]
+        case "deleteAccount": router.tab = .settings; router.path = [.account, .deleteAccount]
+        case "icon": router.tab = .settings; router.path = [.appIcon]
+        case "mac": router.tab = .settings; router.path = [.mac]
+        case "spending": router.path = [.agent(.elinor), .spending]
+        case "commitments": router.path = [.agent(.elinor), .commitments]
+        case "accounts": router.path = [.agent(.elinor), .accounts]
+        case "chat": router.path = [.chat(.agent(.chomp))]
+        case "team": router.path = [.chat(.team)]
         default: break
         }
     }
 }
+#endif

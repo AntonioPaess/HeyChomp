@@ -133,7 +133,7 @@ struct CompanionOnboardingView: View {
                         .foregroundStyle(current ? CompanionStyle.ink : CompanionStyle.muted).lineLimit(1)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(current ? CompanionStyle.edge.opacity(0.06) : .clear, in: Capsule())
+                .background(current ? CompanionStyle.edge.opacity(0.06) : .clear, in: SoftRect())
                 if index < 3 { Rectangle().fill(CompanionStyle.edge.opacity(0.12)).frame(height: 1).frame(maxWidth: 28) }
             }
         }
@@ -178,8 +178,8 @@ struct CompanionOnboardingView: View {
                                 .accessibilityLabel(en ? "Send" : "Enviar")
                         }
                         .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
-                        .background(CompanionStyle.edge.opacity(0.05), in: Capsule())
-                        .overlay { Capsule().strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 0.75) }
+                        .background(CompanionStyle.edge.opacity(0.05), in: SoftRect())
+                        .overlay { SoftRect().strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 0.75) }
                         .frame(maxWidth: 420)
                     }.transition(.move(edge: .bottom).combined(with: .opacity))
                 }

@@ -2,6 +2,48 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: design novo no app de verdade (iPhone, Mac e Watch), 23/12/2026
+
+Pedido do usuário (22/12): implementar todo o design novo no app, sem dados de mentira. Feito nesta cópia (`claude/distracted-payne-03e60e`). **Em commit nesta branch, sem push, junto com o lote da conta abaixo. O app instalado em `/Applications` não foi trocado.**
+
+- **iPhone:** app refeito com dados reais. O protótipo (`MockDataSource`, ViewModels por tela, galeria de widgets) saiu. O que funciona e o que falta está em `Sieghart/iOS/README.md`.
+- **Watch e widgets:** alvos novos no projeto do iPhone.
+- **Finanças:** `Shared/Finance` (contas, extrato OFX/CSV, valor livre, parcelas, cobranças repetidas, metas) é usado pelos dois apps. No Mac, `Features/Finance` grava em `Finance/finance.json`, dentro da pasta já coberta por "Baixar meus dados" e "Apagar conta".
+- **Mac:** Elinor com cinco abas; Rita com foco por dia (`FocusLog`, conta a partir de agora); Gantt com diário e arquivos; Toni assistente pessoal (Mapas, WhatsApp, ligação); captura e áudio com o Chomp. Personagens em vetor. Saíram os números de exemplo, as pílulas dos botões e o cargo "Fundador" que aparecia sem ninguém informar.
+- **Verificado:** 545 testes no Mac (novos G36.01 a G36.06) e 28 no iPhone, todos passando; os três apps compilam. Telas do Mac desenhadas fora da tela, com dados, vazias e em inglês. No simulador do iPhone: abertura inteira, importar extrato, apagar tudo (nenhum arquivo sobrou), foco com Live Activity. Watch: tela da equipe e da Rita abertas.
+- **Não verificado:** respostas do modelo da Apple (o modelo não está pronto neste Mac nem nos simuladores), microfone e voz (sem autorização), widgets na tela de início, tocar em pedidos pelo Watch, aparelho físico, uso do Mac com o app aberto.
+- **Falta no motor (sessão do motor):** a conversa da Elinor no Mac ainda não lê as finanças; os papéis novos de Toni e Gantt precisam entrar nas instruções de IA (`CompanionSpecialist*`). O motor também mexe em `WorkspaceViewModel.swift` (`.providers`): conferir ao juntar.
+- **Depende do usuário:** autorizar a junção das três linhas (motor, design premium, conta + este lote); fonte de dados bancários; portal da Apple.
+
+## Lote: entrar com a Apple e apagar conta, 22/12/2026
+
+Decisão do usuário (22/12): **iCloud e função mínima**. Mesma branch do lote abaixo. **Sem commit.** Nada foi criado no portal da Apple nem publicado.
+
+- **Desligado até a configuração:** o botão da Apple só aparece com `AppleSignInSetup.revocationAddress` preenchido (e, no Mac, com o entitlement). O passo a passo está em `Sieghart/Cloud/revoke-apple-login/README.md`.
+- **Compartilhado pelos dois apps:** `Shared/Services/Account/` (conta no Keychain, login, revogação, `AccountViewModel`).
+- **Apagar conta:** digitar APAGAR, confirmar com a Apple, apagar os dados, revogar, esquecer a conta. Se a revogação falha, os dados somem do mesmo jeito e o app ensina a remover o login nos Ajustes.
+- **Mac:** `PersonalData.swift` é a lista única do que é pessoal, usada em "Baixar meus dados" e em apagar. **Recurso novo que grave conteúdo pessoal em preferências precisa entrar nela.** O app apaga ao fechar e confere ao abrir, porque as telas abertas regravariam as cópias em memória.
+- **Corrigido:** "Baixar meus dados" deixava de fora a conversa por voz, tarefas, rotinas e lembretes, que ficam nas preferências.
+- **iPhone em Debug:** `-reviewAccount signedOut|signedIn|revokeFails` mostra as telas com uma conta de mentira.
+- **Verificado:** 539 testes no Mac (novos G35.04 a G35.11), 5 da função, e no simulador o botão real da Apple, a recusa sem conta no aparelho e o fluxo de apagar com a conta de mentira.
+- **Release do iPhone:** não compilava, porque `previewEnvironment` só existia em Debug. Corrigido em `PreviewSupport.swift`.
+- **Não existe ainda:** sincronização pelo iCloud (CloudKit). Hoje a conta só guarda nome e e-mail no aparelho, e as telas dizem isso. Quando a sincronização entrar, apagar conta precisa apagar também a zona do iCloud.
+- **Não verificado:** login, confirmação e revogação reais com a Apple; apagar no app real do Mac (só a lógica foi testada, em pasta e preferências temporárias).
+- **Próximo passo:** os passos do portal, que são do usuário, e depois a sincronização pelo iCloud.
+
+## Lote: conta, haptics do iPhone e links legais, 22/12/2026
+
+Itens de conta exigidos pelo usuário para o lançamento (10/12). Branch `claude/distracted-payne-03e60e`, avançada até `design/visual-gelo` (PR #14) para usar as abas novas dos Ajustes. **Sem commit.**
+
+- **Haptics no iPhone:** `iOS/HeyChompMobile/DesignSystem/Haptics.swift`. Todo botão dá um toque leve quando a ação roda; rolar a lista não vibra. Seletores segmentados usam o retorno de seleção. A raiz, as folhas e a tela de voz aplicam o estilo, porque folhas não herdam o da raiz.
+- **iPhone, Ajustes › Conta:** `Features/Settings/AccountView.swift` (`-startScreen account`).
+- **Mac, Ajustes › Conta:** `Features/Account/Views/AccountSettingsView.swift`, com "Baixar meus dados" de verdade (`PersonalDataExport.swift`): .zip com permissão 0600, sem ajustes do app nem Keychain.
+- **Links legais:** `Shared/Models/LegalDocument.swift`, compilado pelos dois projetos. Sem endereço https, a linha é texto e não botão. **O usuário precisa preencher os dois endereços.**
+- **Fora da tela de propósito:** Cofre, que ainda não existe. Entrar, sair e apagar conta estão no lote acima.
+- **Testes:** 531 passaram no Mac, com os novos G35.01 a G35.03. O G35.03 pegou um erro real, já corrigido: ao substituir um .zip antigo, o novo herdava as permissões dele. No simulador (iPhone 17 Pro, iOS 26.5), um registro temporário confirmou um toque por botão nas telas conferidas, e um endereço temporário abriu o documento. Os dois foram removidos.
+- **Não verificado:** a vibração em aparelho físico e o painel de salvar do Mac clicado na janela real.
+- **Watch:** não há alvo no projeto, então não há haptics a pôr. **Mac:** os haptics (`IslandHaptics`) estão sem commit no checkout principal, de outra sessão, e não foram duplicados.
+
 ## Lote — identificadores padronizados (com.heychomp.*), 18/11/2026
 
 Pedido do usuário: padronizar com o mesmo prefixo e aceitar conceder as permissões de novo. **Sem commit.**

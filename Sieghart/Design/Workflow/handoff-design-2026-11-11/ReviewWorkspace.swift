@@ -205,6 +205,12 @@ private struct ReviewChrome<Content: View>: View {
             notch.keepAwake.request.mode = .duration; notch.keepAwake.request.minutes = 60
             try shot(KeepAwakeRunningRow(controller:notch.keepAwake).padding(16).background(Color(nsColor:.windowBackgroundColor)),NSSize(width:340,height:180),"keepawake-idle-row")
             try shot(ContentView(initialSection:.settings,scrollable:true),NSSize(width:1000,height:900),"settings")
+            UserDefaults.standard.set("account",forKey:"settings.tab")
+            try shot(ContentView(initialSection:.settings,scrollable:true),NSSize(width:1000,height:700),"settings-account")
+            let signedIn=AccountViewModel(isAvailable:true,store:ReviewAccountStore(),erase:{})
+            try shot(ContentView(initialSection:.settings,scrollable:true).environment(signedIn),NSSize(width:1100,height:700),"settings-account-signed-in")
+            try shot(DeleteAccountSheet(en:false,model:signedIn).background(Color(nsColor:.windowBackgroundColor)),NSSize(width:420,height:400),"settings-account-delete")
+            UserDefaults.standard.removeObject(forKey:"settings.tab")
             try shot(ContentView(initialSection:.team,scrollable:true),NSSize(width:1000,height:760),"team")
             try shot(ContentView(initialSection:.files,scrollable:true),NSSize(width:1000,height:760),"library")
             if let first = chat.conversations.first { chat.select(first.id) }
@@ -368,4 +374,10 @@ private struct ReviewChrome<Content: View>: View {
         }
     }
     @MainActor static func run(_ app:NSApplication) { app.run() }
+}
+
+private struct ReviewAccountStore: AppleAccountStoring {
+    func load() -> AppleAccount? { .init(userID:"review",name:"Alex Lima",email:"abc@privaterelay.appleid.com") }
+    func save(_ account:AppleAccount) {}
+    func clear() {}
 }

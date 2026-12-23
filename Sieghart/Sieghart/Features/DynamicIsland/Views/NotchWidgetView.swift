@@ -119,7 +119,7 @@ struct NotchWidgetView: View {
                             Circle().fill(tint).frame(width: 6, height: 6)
                             Text(en ? "With \(pageOwner.title)" : "Com \([.rita, .ada, .elinor].contains(pageOwner) ? "a" : "o") \(pageOwner.title)")
                                 .font(.system(size: 10, weight: .semibold))
-                        }.padding(.horizontal, 8).frame(height: 20).background(tint.opacity(0.16), in: Capsule())
+                        }.padding(.horizontal, 8).frame(height: 20).background(tint.opacity(0.16), in: SoftRect())
                     }
                 }
             }
@@ -503,7 +503,7 @@ struct NotchWidgetView: View {
         if activation.commandAcknowledged { return en ? "Got it." : "Pronto." }
         switch reactions.mood {
         case .happy: return en ? "Hey, that tickles!" : "Ei, faz cócegas!"
-        case .annoyed: return en ? "Okay, okay — I’m here!" : "Tá bom, tô aqui!"
+        case .annoyed: return en ? "Okay, okay. I’m here!" : "Tá bom, tô aqui!"
         case .asleep: return en ? "Tiny nap. Be right back." : "Um cochilo rápido. Já volto."
         case .waking: return en ? "I’m awake! What’s next?" : "Acordei! Qual é a próxima?"
         case .startled: return en ? "Oh! You surprised me." : "Opa! Você me surpreendeu."
@@ -715,7 +715,7 @@ struct NotchWidgetView: View {
 
     private var completionMessage: String {
         if let minutes = notch.latestCompletion?.automaticBreakMinutes { return "You did it. Your \(minutes)-minute break has started." }
-        return notch.latestCompletion?.interval == .focus ? "One thing done. Take a breath — you earned a break." : "Rested and ready. Start your next session whenever you like."
+        return notch.latestCompletion?.interval == .focus ? "One thing done. Take a breath, you earned a break." : "Rested and ready. Start your next session whenever you like."
     }
 
     private var timer: some View {
@@ -891,8 +891,8 @@ struct ChompPill: ViewModifier {
         content.font(.system(size: 11, weight: .semibold))
             .foregroundStyle(primary ? CompanionStyle.accentOnFill : CompanionStyle.ink)
             .padding(.horizontal, 10).frame(height: 24)
-            .background(primary ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(0.08)), in: Capsule())
-            .contentShape(Capsule())
+            .background(primary ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(0.08)), in: SoftRect())
+            .contentShape(SoftRect())
     }
 }
 

@@ -488,14 +488,27 @@ struct AgentDisc: View {
         Circle()
             .fill(RadialGradient(colors: [CompanionStyle.edge.opacity(scheme == .dark ? 0.16 : 0.10), CompanionStyle.edge.opacity(0.04), CompanionStyle.edge.opacity(0.01)],
                                  center: UnitPoint(x: 0.5, y: 0.62), startRadius: 0, endRadius: size * 0.55))
-            .overlay {
-                Image(nsImage: CompanionArtwork.portrait(for: persona.avatar)).resizable().interpolation(.high).scaledToFit()
-                    .padding(size * 0.11).offset(y: size * 0.1)
-            }
+            .overlay { AgentPortrait(persona: persona, size: size) }
             .clipShape(Circle())
             .overlay { Circle().strokeBorder(tint.opacity(0.85), lineWidth: max(1.5, size * 0.025)) }
             .frame(width: size, height: size)
             .accessibilityLabel(persona.title)
+    }
+}
+
+/// The vector character, the same file the iPhone and the Watch use. Small sizes use the face alone.
+struct AgentPortrait: View {
+    let persona: LocalChatPersona
+    let size: CGFloat
+    private var name: String { persona == .sig ? "chomp" : persona.rawValue }
+    var body: some View {
+        if let image = NSImage(named: (size >= 40 ? "Agente-" : "Rosto-") + name) {
+            Image(nsImage: image).resizable().scaledToFit().padding(size * 0.11)
+        } else {
+            // Checks and previews run without the app's asset catalog.
+            Image(nsImage: CompanionArtwork.portrait(for: persona.avatar)).resizable().interpolation(.high).scaledToFit()
+                .padding(size * 0.11).offset(y: size * 0.08)
+        }
     }
 }
 
@@ -506,11 +519,8 @@ struct AgentRingAvatar: View {
     /// `nil` hides the status dot.
     var working: Bool? = nil
     var body: some View {
-        Circle().fill(CompanionStyle.background)
-            .overlay {
-                Image(nsImage: CompanionArtwork.portrait(for: persona.avatar)).resizable().interpolation(.high).scaledToFit()
-                    .scaleEffect(1.12).offset(y: size * 0.08)
-            }
+        Circle().fill(Color(red: 0.067, green: 0.067, blue: 0.075))
+            .overlay { AgentPortrait(persona: persona, size: size) }
             .clipShape(Circle())
             .padding(max(2, size * 0.06))
             .overlay { Circle().strokeBorder(CompanionStyle.agent(persona), lineWidth: size > 36 ? 2 : 1.5) }
@@ -526,7 +536,17 @@ struct AgentRingAvatar: View {
     }
 }
 
-/// A small status capsule: mint while someone is on it, neutral when free.
+/// The shape of every chip, tab and button: rounded corners that follow the height, never a pill.
+struct SoftRect: InsettableShape {
+    var inset: CGFloat = 0
+    func path(in rect: CGRect) -> Path {
+        let area = rect.insetBy(dx: inset, dy: inset)
+        return Path(roundedRect: area, cornerRadius: min(14, area.height * 0.32), style: .continuous)
+    }
+    func inset(by amount: CGFloat) -> SoftRect { SoftRect(inset: inset + amount) }
+}
+
+/// A small status chip: mint while someone is on it, neutral when free.
 struct StatusPill: View {
     let text: LocalizedStringKey
     var on = false
@@ -534,7 +554,7 @@ struct StatusPill: View {
         Text(text).font(.system(size: 10, weight: .semibold))
             .foregroundStyle(on ? CompanionStyle.accentOnFill : CompanionStyle.muted)
             .padding(.horizontal, 8).frame(height: 18)
-            .background(on ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(0.08)), in: Capsule())
+            .background(on ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(0.08)), in: SoftRect())
     }
 }
 
@@ -554,15 +574,15 @@ struct AskChompBar: View {
             }.buttonStyle(.plain).focusEffectDisabled().help(Text("Talk to Chomp"))
         }
         .padding(.leading, 16).padding(.trailing, 6).frame(height: 44)
-        .background(Capsule().fill(CompanionStyle.surface))
-        .overlay { Capsule().strokeBorder(CompanionStyle.edge.opacity(0.08), lineWidth: 0.5) }
-        .contentShape(Capsule())
+        .background(SoftRect().fill(CompanionStyle.surface))
+        .overlay { SoftRect().strokeBorder(CompanionStyle.edge.opacity(0.08), lineWidth: 0.5) }
+        .contentShape(SoftRect())
         .onTapGesture(perform: type)
         .accessibilityElement(children: .contain)
     }
 }
 
-/// The iPhone app's large capsule button: mint for the main step, neutral otherwise.
+/// The iPhone app's large button: mint for the main step, neutral otherwise.
 struct CapsuleActionStyle: ButtonStyle {
     var primary = true
     @Environment(\.isEnabled) private var enabled
@@ -571,11 +591,11 @@ struct CapsuleActionStyle: ButtonStyle {
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(primary ? CompanionStyle.accentOnFill : CompanionStyle.ink)
             .padding(.horizontal, 22).frame(minWidth: primary ? 150 : 0, minHeight: 38)
-            .background(primary ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(0.08)), in: Capsule())
+            .background(primary ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(0.08)), in: SoftRect())
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(InterfaceMotion.feedback, value: configuration.isPressed)
-            .contentShape(Capsule())
+            .contentShape(SoftRect())
     }
 }
 
@@ -671,7 +691,7 @@ struct DashChip: View {
         Text(text).font(.system(size: 12, weight: .medium))
             .foregroundStyle(on ? CompanionStyle.accent : CompanionStyle.muted)
             .padding(.horizontal, 10).frame(height: 24)
-            .background((on ? CompanionStyle.accent : Color.white).opacity(on ? 0.13 : 0.06), in: Capsule())
+            .background((on ? CompanionStyle.accent : Color.white).opacity(on ? 0.13 : 0.06), in: SoftRect())
     }
 }
 

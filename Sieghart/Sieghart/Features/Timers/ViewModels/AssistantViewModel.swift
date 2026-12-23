@@ -19,6 +19,7 @@ final class AssistantViewModel: ObservableObject {
     @Published private(set) var sessionsPerCycle = 4
     @Published private(set) var autoStartBreaks = true
     @Published private(set) var completedSessions = 0
+    @Published private(set) var focusLog = FocusLog()
     @Published private(set) var cycleSessions = 0
     @Published private(set) var lastAction = "Ready when you are"
     @Published private(set) var impactCount = 0
@@ -44,6 +45,7 @@ final class AssistantViewModel: ObservableObject {
         longBreakMinutes = Self.savedChoice("longBreakMinutes", choices: Self.longBreakLengths, fallback: 15, defaults: defaults)
         sessionsPerCycle = Self.savedChoice("sessionsPerCycle", choices: Self.roundCounts, fallback: 4, defaults: defaults)
         autoStartBreaks = defaults.object(forKey: "pomodoro.autoStartBreaks") as? Bool ?? true
+        focusLog = FocusLog(minutes: defaults.dictionary(forKey: FocusLog.key) as? [String: Int] ?? [:])
         completedSessions = max(0, defaults.integer(forKey: "pomodoro.completedSessions"))
         cycleSessions = min(max(0, defaults.integer(forKey: "pomodoro.cycleSessions")), sessionsPerCycle)
         interval = PomodoroInterval(rawValue: defaults.string(forKey: "pomodoro.interval") ?? "") ?? .focus
@@ -186,9 +188,13 @@ final class AssistantViewModel: ObservableObject {
     }
 
     private func completeInterval(allowAutomaticBreak: Bool) {
+        // A session that ended while the app was closed counts for the day it ended.
+        let finished = endDate ?? now()
         stopTimer()
         remainingSeconds = 0
         if interval == .focus {
+            focusLog.add(minutes: Int(intervalDuration / 60), on: finished)
+            defaults.set(focusLog.minutes, forKey: FocusLog.key)
             completedSessions += 1
             cycleSessions = min(cycleSessions + 1, sessionsPerCycle)
         } else if interval == .longBreak {

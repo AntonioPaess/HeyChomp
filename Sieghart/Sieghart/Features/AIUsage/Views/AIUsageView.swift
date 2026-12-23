@@ -45,7 +45,7 @@ struct AIUsageView: View {
                         Button(choice == .today ? "Today" : choice == .week ? "Week" : "Month") { period = choice }
                             .buttonStyle(.plain).font(.caption.weight(.semibold)).padding(.horizontal, 11).frame(height: 26)
                             .foregroundStyle(period == choice ? CompanionStyle.accentInk : CompanionStyle.muted)
-                            .background(period == choice ? CompanionStyle.accent.opacity(0.14) : .clear, in: Capsule())
+                            .background(period == choice ? CompanionStyle.accent.opacity(0.14) : .clear, in: SoftRect())
                             .accessibilityValue(period == choice ? "Selected" : "")
                     }
                 }
@@ -491,7 +491,7 @@ struct AIUsageOverview: View {
                     .annotation(position: .top, spacing: 6) {
                         if index == data.count - 1, let today, total > 0, grown {
                             Text("\(en ? "Today" : "Hoje") · \(compact(today.1))").font(.system(size: 11, weight: .medium)).foregroundStyle(.black.opacity(0.85))
-                                .padding(.horizontal, 8).frame(height: 22).background(Color.white.opacity(0.9), in: Capsule())
+                                .padding(.horizontal, 8).frame(height: 22).background(Color.white.opacity(0.9), in: SoftRect())
                         }
                     }
             }
