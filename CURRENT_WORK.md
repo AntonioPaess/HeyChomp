@@ -2,6 +2,66 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote — motor de agentes, plano 3 pronto, 22/12/2026
+
+- **Estado:** as 10 tarefas, a revisão final e as correções estão na branch `feature/motor-ferramentas`, com commits locais e sem push. 735 testes passando e o esquema `HeyChomp` compila.
+- **Não verificado:** nada rodou com modelo, CLI ou chave real, e as telas novas não foram vistas no app aberto. A preferência `useAgentEngine` segue desligada.
+- **Próximo passo:** o novo design ainda é proposta, em edição no chat "Fechar redesign", e não está em código; o PR #14 (`design/visual-gelo`) é a versão anterior, de 02 e 03/12. Quando o novo for aprovado, implementá-lo sobre o motor e então seguir `docs/superpowers/checklists/motor-clis-reais.md`.
+- **Decisões e pendências:** `docs/superpowers/handoffs/2026-12-22-motor-handoff.md`.
+- **Regra nova, sem commit:** em "Liberado", o motor também pergunta antes de enviar, apagar e publicar. 736 testes passando.
+- **Requisitos novos (ligações do Toni, voz do usuário e o que falta para o TestFlight):** `docs/superpowers/specs/2026-12-22-equipe-ligacoes-e-voz-requisitos.md`. Só anotados.
+- **Referência nova do usuário (22/12): Roamies** (`KenKaiii/Roamies`, AGPL-3.0). Ele quer explicações desenhadas na tela, visual pixelado com o próprio Chomp e voz fluida no Mac, iPhone e Watch. Recriar em Swift; não copiar código sem decisão sobre a licença. REA pronta em `research_notes/Engenharia reversa 2026-12-23/`; nada implementado. **Ordem do usuário (23/12):** terminar o design, mergear tudo na `main`, e só então Watch e recursos no estilo Roamies. Voz pt-BR preferida: Chatterbox, com mais vozes; Piper rejeitado.
+
+## Lote — engenharia reversa do Muse (Meta) para o Toni, 09/12/2026
+
+Pedido (sessão filha): REA do Muse para orientar o Toni; depois o usuário pediu a REA no `/Applications/Muse.app` e no `~/Downloads/Muse-15.1.dmg` e a UI inteira (6 capturas). **Sem commit e sem mexer em código do app.**
+
+- **Resultado:** `research_notes/Engenharia reversa 2026-12-09/engenharia-reversa-muse-2026-12-09.md` e uma linha nova no `RESEARCH_INDEX.md`.
+- **Como:** 19 fontes públicas lidas (Meta EUA e Brasil, post de segurança do Muse, Stripe, TechCrunch, CNBC, Engadget, Canaltech, CSA e outras). REA 6.10.1 em análise estática: o DMG é o mesmo build 15.1 do app instalado; casca nativa em Swift com UI web React ("Hatch", 941 módulos) embutida. Nada foi executado nem logado pela análise; sem decompilação (sem Hopper/Ghidra).
+- **Principais achados:** VM na nuvem por usuário com o Sentinel aprovando conectores e saída de rede; compras pelo Link da Stripe com cartão de uso único e aprovação do total; ligações só nos EUA e pagas, sem dizer claramente que é IA; no Brasil não há iFood nem restaurantes (Rappi só mercado e farmácia); WhatsApp é canal de conversa e, no Mac, só leitura. O Mac é um "nó" local (iMessage, Mail, Notas, WhatsApp, controle do computador) e tem um daemon root para rodar tarefas com o Mac bloqueado.
+- **Falhas:** o `inspect-artifact` da REA recusa o `.app` (sem `CFBundleExecutable` no Info.plist) e a primeira passada no DMG falhou por estar montado em paralelo; ambos foram contornados. Algumas fontes (Reuters, Help Center da Meta) não carregaram e estão marcadas no relatório.
+- **Próximo passo sugerido:** levar o modelo de permissão (permitir/negar/perguntar fora do modelo, escritas sensíveis sem "Sempre permitir", aprovação do total) para o cartão de Permitir do plano 3 do motor; verificar programas oficiais do iFood e do WhatsApp Business antes de desenhar o pedido de comida.
+
+## Lote — motor de agentes, plano 2 (drivers reais), 08/12/2026
+
+Pedido do usuário: deixar todo o núcleo do motor pronto antes do PCC ("mete bala"). Branch `feature/motor-integracao`, criada a partir de `feature/motor-de-agentes` (PR #15). Commits locais de `c98e2b2` a `9c868f6`, **sem push**.
+
+- **Feito:**
+  - EngineIO (processos e HTTP), com a guarda de 90 s renovada por `.activity`.
+  - Drivers OpenAI-compatível, Codex (`app-server`), Claude Code (`-p stream-json`) e Apple no dispositivo.
+  - Chaves no Keychain.
+  - Leitura de uso do Codex com troca preventiva.
+  - `EngineHost` com estado em disco (0600) e drivers reaproveitados entre turnos.
+  - `EngineChatGenerator` ligado pela preferência `useAgentEngine`, que vem desligada; desligada, o chat é o de antes.
+  - Voz e PCC não foram tocados.
+- **Verificação:** 646 testes passando; o build do esquema HeyChomp passou. Houve revisão por tarefa, revisão final da branch e uma rodada de correções: vazamento do app-server, `model: "default"` no Codex, guarda de 90 s, login que deixava o provedor parado para sempre, corrida no EngineIO e redação antes do corte.
+- **Pendências:** `docs/superpowers/plans/2026-12-08-motor-drivers-pendencias.md`. Antes de ligar a preferência é preciso resolver memória e persona no chat do motor, a escolha de modelo e a conferência das CLIs reais.
+- **Próximo passo:** plano 3 (ferramentas e MCP, cartão de permissão, tela Provedores, escolha de modelo, ACP e drivers Anthropic e Google), depois o plano 4 (voz). O PCC fica para quando o App ID tiver o perfil.
+
+## Lote — haptics no notch (Mac), 22/12/2026
+
+Pedido do usuário, a partir da REA do Perssua. **Sem commit. Instalado como build 128 a pedido do usuário (ver abaixo).**
+
+- **Novo:** `Shared/Services/Input/IslandHaptics.swift`, que usa o `NSHapticFeedbackManager` com dois padrões: alinhamento e passo. Há um intervalo mínimo de 35 ms entre passos, mas o alinhamento sempre toca. O macOS só vibra num trackpad Force Touch com o dedo apoiado e segue o ajuste do sistema "Clique Forte e retorno tátil", por isso não há preferência própria.
+- **Ligado em:**
+  - `DurationRuler`, em `TimerToolsView.swift`: o mostrador de minutos do timer e do pomodoro, que também aparece no notch. Cada passo dá um toque leve; as marcas com número e as pontas dão alinhamento. O ajuste pelo teclado ou VoiceOver não vibra.
+  - `IslandLayoutEditor`: alinhamento quando o botão arrastado entra numa posição (trilho e ferramentas).
+- **Testes:** `Tests/SwiftTesting/Core/IslandHapticsTests.swift` (G34.01 e G34.02). G34.01, G34.02, G01.01 a G01.07 e G12.05 passaram: 10 testes.
+- **Atenção, trabalho de outra sessão neste checkout (branch `feature/motor-ferramentas`, arquivos de 08/12, sem commit):** `ClaudeCodeDriver`, `CodexDriver` e `ChildEnvironment` usam `MCPLink`, que fica em `MCPToolEndpoint.swift`, e esse arquivo não está no pbxproj. O `EngineMCPTests` usa `LocalMCPServer`, que ainda não existe. Assim, nem o app nem os testes compilam no estado em que ela deixou. Para testar, o `MCPToolEndpoint` entrou e o `EngineMCPTests` saiu do pbxproj só durante a execução. Depois o pbxproj voltou ao estado dela, mais os 2 arquivos novos de haptics. Não mexi nos arquivos dela.
+- **Instalação, 22/12 às ~17:50:** build **128** (Debug, universal, time JZ8TU3BZ38) em `/Applications/HeyChomp.app`. Ele compilou com o checkout das 17:47, inclusive o motor em andamento da outra IA, que continua atrás da preferência `useAgentEngine` desligada. Fluxo do Keep Awake: abrir o 127 com `--resume-keep-awake-session`, `prepare`, fechar normalmente, `install-current-app.sh` e abrir o 128 com `--resume-keep-awake-session` ("handoff verified"). O Keep Awake está ativo, sem prazo e com a tela acordada. O 127 ficou em `/private/tmp/heychomp-previous-app.MurRb6/HeyChomp.app`, uma pasta temporária.
+- **Incidente com o pbxproj:** outra IA estava trabalhando neste checkout ao mesmo tempo (commit `1846bb4`, 17:47, servidor MCP local). Ao restaurar o pbxproj depois do build, sobrescrevi os registros dela de `MCPToolEndpoint` e `LocalMCPServer`. Corrigi: o pbxproj foi reconstruído a partir do `HEAD` com `update-project-sources.py`, que também registrou os arquivos novos dela ainda sem commit (`EngineSettings`, `ModelCatalog`, `EngineModelCatalogTests`) e os dois de haptics. **A outra IA deve conferir o pbxproj.**
+- **Não verificado:** a vibração real no trackpad, que precisa da mão do usuário no trackpad.
+
+## Lote — engenharia reversa do Perssua 0.28.3, 08/12/2026
+
+Pedido do usuário: fazer a REA do `/Applications/Perssua.app` e incluir na análise do OpenBot, do Grok Bot e dos outros. **Sem commit.**
+
+- **Resultado:** seção 6 de `research_notes/Engenharia reversa 2026-11-30/engenharia-reversa-5-apps-2026-11-30.md`, mais a coluna do Perssua no quadro comparativo, os itens nas seções 8 e 9 e o anexo da REA. Também há uma linha nova no `RESEARCH_INDEX.md`.
+- **Como:** análise estática, sem abrir o app. O `app.asar` foi extraído no scratchpad. A REA 6.10.1 (`analyze-javascript-application`) rodou nos 358 arquivos do próprio app (sem `node_modules`). Os nativos foram lidos com `otool`, `nm` e `strings`. O DMG de `~/Downloads` é o mesmo build do app instalado (SHA-256 do `app.asar` igual).
+- **Principais achados:** é um copiloto de conversa ao vivo, não um app de agentes. O modo invisível é `setContentProtection` + Dock escondido. O login do ChatGPT finge ser a Codex CLI. As chaves de API ficam em texto puro. O driver de áudio é fork do BlackHole (GPL-3.0). O áudio do sistema vem do Core Audio Process Tap, e a transcrição local usa o `SpeechTranscriber` e o whisper.cpp. Há ainda a ponte MCP com Codex, Claude, Cursor e Grok e a bolha no notch com "eagerness".
+- **Nesta máquina:** o app já tinha sido aberto (`~/.perssua/bridge.json` e `~/Library/Application Support/Perssua`). Nenhuma config de Codex ou Claude tem o MCP `perssua`, e o driver de áudio não está instalado.
+- **Próximo passo sugerido:** haptics no notch, "eagerness" da ilha e modelo rápido na primeira resposta da voz, em lotes separados e só com pedido do usuário.
+
 ## Lote — identificadores padronizados (com.heychomp.*), 18/11/2026
 
 Pedido do usuário: padronizar com o mesmo prefixo e aceitar conceder as permissões de novo. **Sem commit.**
@@ -699,3 +759,6 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 - Motor de agentes, Task 9: ProviderDriver e TurnRunner (troca de modelo com HandoffPack, espera quando todos descansam, tomada com cartão e idempotência, até 2 continuações pela verificação), testes G31.31-36; 567 testes passando.
 - Motor de agentes, Task 9 (correção 1): ferramenta liberada sem confirmação vira passo em dúvida e chave concluída na troca de modelo; troca durante continuação leva o pedido original no pacote; testes G31.34b e G31.36b; 569 testes passando.
 - 07/12/2026: motor (revisão final) — redator cobre sk-or-, AIza, xai- e bearer minúsculo; ferramenta sem confirmação não se repete na continuação; cartão em segundo plano expira em 30 min como negado (.denied "expirou"); nova tentativa curta (3 s) no mesmo modelo para rede/timeout/falha ao iniciar; TurnRunner.release encerra descanso de autenticação; testes G31.16b/16c, 31b, 33b, 34c, 36c; 574 testes passando.
+- 22/12/2026: design (Claude). Personagens e ícone redesenhados em vetor e publicados só na proposta (artefato); o app real ainda usa os PNGs antigos. REA do Pierre Finance em `research_notes/Engenharia reversa 2026-12-22/`, com recomendações para a Elinor e anexo da API de cantos concêntricos da Apple. Nenhum código do app alterado, sem commit. Próximo passo: usuário decidir se as telas da Elinor são redesenhadas na proposta.
+- 22/12/2026: design (Claude). Elinor redesenhada na proposta publicada: 5 telas no Mac e 4 no iPhone, com "Livre até o salário" como número principal. Dados de exemplo. App real não alterado, sem commit. Próximo passo: avaliação do usuário; depois, levar ao SwiftUI (`ElinorBoard` e `ElinorFinanceView`).
+- 22/12/2026: design (Claude). Proposta publicada com as telas do motor: Modelos de IA, cartão de permissão (chat e ilha), estados do chat e uso sem dado. App e motor não alterados, sem commit. Decidido pelo usuário: no nível "Liberado", o motor também deve perguntar antes de enviar, apagar e publicar (falta implementar em `SimpleActionPolicy`). Em aberto: comandos de Terminal nesse nível.
