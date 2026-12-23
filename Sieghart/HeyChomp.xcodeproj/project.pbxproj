@@ -571,9 +571,12 @@
 		CB888229FE4D65D36A923E5E /* LocalMCPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */; };
 		C1F0008E0FAE129990E4BFBD /* EngineSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90687DE34AFCB1F86148DDC /* EngineSettings.swift */; };
 		C8F76DB9299405E789254E03 /* ModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC641AAED114A289B365E4F0 /* ModelCatalog.swift */; };
+		CC6BF6D303E023B84DC16C22 /* IslandHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3C2FA57C2B85B051B93D804 /* IslandHaptics.swift */; };
 		CA8BA7479F919B1EF53B048B /* EngineSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90687DE34AFCB1F86148DDC /* EngineSettings.swift */; };
 		CA8E193E9C85DA8FDD428161 /* ModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC641AAED114A289B365E4F0 /* ModelCatalog.swift */; };
+		C29D7C2FE829425E0E39DD11 /* IslandHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3C2FA57C2B85B051B93D804 /* IslandHaptics.swift */; };
 		CADD0B2EADDB4930D7A7CE30 /* EngineModelCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6464C3B92AA1100497E6005 /* EngineModelCatalogTests.swift */; };
+		CF79E5922485A8E612509913 /* IslandHapticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A9BAB1160F7CF84EA4985F /* IslandHapticsTests.swift */; };
 		C0CBB35F9C73A162B79680C9 /* EnginePermissionCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C955DC2D8FCF622D916A2E09 /* EnginePermissionCenter.swift */; };
 		C0F2881092AC11666AFAD1A0 /* EngineModelPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEC2B245D5D88A4C63A1E52B /* EngineModelPicker.swift */; };
 		C83E4BB13860234AB031E247 /* EnginePermissionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C626ACF71A871D364FE635A1 /* EnginePermissionCard.swift */; };
@@ -936,9 +939,11 @@
 		C4CAD200FF784027760539F8 /* EngineMCPTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineMCPTests.swift; sourceTree = "<group>"; };
 		C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMCPServer.swift; sourceTree = "<group>"; };
 		CF1E86773DF807CAA4D8F55E /* MCPToolEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPToolEndpoint.swift; sourceTree = "<group>"; };
+		C3C2FA57C2B85B051B93D804 /* IslandHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandHaptics.swift; sourceTree = "<group>"; };
 		C90687DE34AFCB1F86148DDC /* EngineSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineSettings.swift; sourceTree = "<group>"; };
 		CC641AAED114A289B365E4F0 /* ModelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelCatalog.swift; sourceTree = "<group>"; };
 		C6464C3B92AA1100497E6005 /* EngineModelCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineModelCatalogTests.swift; sourceTree = "<group>"; };
+		C7A9BAB1160F7CF84EA4985F /* IslandHapticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandHapticsTests.swift; sourceTree = "<group>"; };
 		C955DC2D8FCF622D916A2E09 /* EnginePermissionCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnginePermissionCenter.swift; sourceTree = "<group>"; };
 		CEC2B245D5D88A4C63A1E52B /* EngineModelPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineModelPicker.swift; sourceTree = "<group>"; };
 		C626ACF71A871D364FE635A1 /* EnginePermissionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnginePermissionCard.swift; sourceTree = "<group>"; };
@@ -1811,6 +1816,7 @@
 				B3BA1D9FC10AF34062AEEF00 /* ImpactGestureCoordinator.swift */,
 				C722F7E470E9E4EEC1037C62 /* InputGuards.swift */,
 				C4D7026BFE161F7046CB7735 /* InputGuardsController.swift */,
+				C3C2FA57C2B85B051B93D804 /* IslandHaptics.swift */,
 				B705D5020102031A4F84F975 /* MiddleClickController.swift */,
 				CD9CC46279F95FFE88EA0718 /* MouseButtonActions.swift */,
 				CAAD9E875CF09F66D7AC3396 /* MouseButtonBackend.swift */,
@@ -1927,6 +1933,7 @@
 				C0AFF1937B327B57C51A0E00 /* ExchangeQuoteTests.swift */,
 				C5900A79D34BC416D118C6FF /* ExpandedHistoryTests.swift */,
 				C92BFCD6ABB32D2C76943FE6 /* InputGuardsTests.swift */,
+				C7A9BAB1160F7CF84EA4985F /* IslandHapticsTests.swift */,
 				C6143E0FB048B8B97C75C390 /* IslandToolPreferenceTests.swift */,
 				CB44E38BAEB77237A2B5F04E /* KeepAwakeTests.swift */,
 				CC9F0D6FD98EA480D192CF2C /* LocalTokenReaderTests.swift */,
@@ -2482,6 +2489,7 @@
 				BE78F1B04E965C35941847F0 /* ImpactGestureCoordinator.swift in Sources */,
 				CF8E6C65C8E7D99A60B8A259 /* InputGuards.swift in Sources */,
 				CEACF6DC80E7315BE8780015 /* InputGuardsController.swift in Sources */,
+				CC6BF6D303E023B84DC16C22 /* IslandHaptics.swift in Sources */,
 				BF7D254CAD92DCAEDF635382 /* MiddleClickController.swift in Sources */,
 				C6340A346241CFE111C75292 /* MouseButtonActions.swift in Sources */,
 				C9C1A59CACFE1BC73DFB94D4 /* MouseButtonBackend.swift in Sources */,
@@ -2719,6 +2727,7 @@
 				C9A3C7468CA32F3A60BA9393 /* ImpactGestureCoordinator.swift in Sources */,
 				C8A7EE26C27A19ED7502C509 /* InputGuards.swift in Sources */,
 				CE17A5C1677AD1665DE43917 /* InputGuardsController.swift in Sources */,
+				C29D7C2FE829425E0E39DD11 /* IslandHaptics.swift in Sources */,
 				C32F4E115048E7686AD44D51 /* MiddleClickController.swift in Sources */,
 				C3F2E9FE75D71B34501C81CC /* MouseButtonActions.swift in Sources */,
 				C7E77E67B3638BB5EA671940 /* MouseButtonBackend.swift in Sources */,
@@ -2796,6 +2805,7 @@
 				C35C6B4F0EDD93FC3350E679 /* ExchangeQuoteTests.swift in Sources */,
 				CDA1F3AB8921F5B7394ED52F /* ExpandedHistoryTests.swift in Sources */,
 				C40310182DE403BB832EBDF9 /* InputGuardsTests.swift in Sources */,
+				CF79E5922485A8E612509913 /* IslandHapticsTests.swift in Sources */,
 				C7688BBC764F807187F5964C /* IslandToolPreferenceTests.swift in Sources */,
 				C7CD8AA7883D520551315188 /* KeepAwakeTests.swift in Sources */,
 				CBBD202FEC1C235CF503BF3C /* LocalTokenReaderTests.swift in Sources */,

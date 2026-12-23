@@ -143,6 +143,7 @@ struct IslandLayoutEditor: View {
                     dropTool = nil
                     return true
                 } isTargeted: { targeted in
+                    if targeted, dropTool != slot { IslandHaptics.shared.play(.alignment) }
                     dropTool = targeted ? slot : nil
                 }
         }
@@ -209,6 +210,7 @@ struct IslandLayoutEditor: View {
                       preferences.railActions[source] != .none else { return false }
                 preferences.moveRail(from: source, to: slot); viewModel.editingSlot = nil; viewModel.dropSlot = nil; return true
             } isTargeted: { targeted in
+                if targeted, viewModel.dropSlot != slot { IslandHaptics.shared.play(.alignment) }
                 if targeted { viewModel.dropSlot = slot }
                 else if viewModel.dropSlot == slot { viewModel.dropSlot = nil }
             }

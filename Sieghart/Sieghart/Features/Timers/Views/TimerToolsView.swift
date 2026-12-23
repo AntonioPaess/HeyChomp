@@ -131,10 +131,10 @@ struct DurationRuler: View {
     let step: Double
     var compact = false
     private var fraction: Double { (value - range.lowerBound) / (range.upperBound - range.lowerBound) }
+    private var labels: [Int] { compact ? (range.upperBound == 60 ? [5, 25, 60] : [1, 60, 120, 180]) : range.upperBound == 60 ? [5, 15, 25, 35, 45, 60] : [1, 30, 60, 90, 120, 150, 180] }
     var body: some View {
         VStack(spacing: 10) {
             GeometryReader { geometry in
-                let labels = compact ? (range.upperBound == 60 ? [5, 25, 60] : [1, 60, 120, 180]) : range.upperBound == 60 ? [5, 15, 25, 35, 45, 60] : [1, 30, 60, 90, 120, 150, 180]
                 ForEach(labels, id: \.self) { minute in
                     Text("\(minute)").font(.caption.weight(.medium)).foregroundStyle(CompanionStyle.muted)
                         .position(x: min(geometry.size.width - 10, max(10, geometry.size.width * (Double(minute) - range.lowerBound) / (range.upperBound - range.lowerBound))), y: 8)
@@ -153,7 +153,11 @@ struct DurationRuler: View {
                 }.frame(height: 44).contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0).onChanged { event in
                         let position = min(1, max(0, event.location.x / max(1, geometry.size.width)))
-                        value = min(range.upperBound, max(range.lowerBound, ((range.lowerBound + position * (range.upperBound - range.lowerBound)) / step).rounded() * step))
+                        let snapped = min(range.upperBound, max(range.lowerBound, ((range.lowerBound + position * (range.upperBound - range.lowerBound)) / step).rounded() * step))
+                        // The tick follows the snap, so the hand feels each step and each labelled minute.
+                        let feedback = IslandHaptics.rulerPattern(from: value, to: snapped, range: range, marks: labels.map(Double.init))
+                        value = snapped
+                        IslandHaptics.shared.play(feedback)
                     })
             }.frame(height: 56)
         }.accessibilityElement(children: .ignore).accessibilityLabel("Duration in minutes").accessibilityValue("\(Int(value)) minutes")
