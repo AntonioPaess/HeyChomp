@@ -4,7 +4,7 @@ Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabal
 
 ## Lote: design novo no app de verdade (iPhone, Mac e Watch), 23/12/2026
 
-Pedido do usuário (22/12): implementar todo o design novo no app, sem dados de mentira. Feito nesta cópia (`claude/distracted-payne-03e60e`). **Em commit nesta branch, sem push, junto com o lote da conta abaixo. O app instalado em `/Applications` não foi trocado.**
+Pedido do usuário (22/12): implementar todo o design novo no app, sem dados de mentira. Feito nesta cópia (`claude/distracted-payne-03e60e`). **No PR #18 (sobre o #14), junto com o lote da conta abaixo. Ainda sem merge. O app instalado em `/Applications` não foi trocado.**
 
 - **iPhone:** app refeito com dados reais. O protótipo (`MockDataSource`, ViewModels por tela, galeria de widgets) saiu. O que funciona e o que falta está em `Sieghart/iOS/README.md`.
 - **Watch e widgets:** alvos novos no projeto do iPhone.
