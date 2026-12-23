@@ -428,7 +428,7 @@ extension LogicTests {
         script: [.failed(ProviderFailure(cause: .network, message: "caiu", resetsAt: nil))],
         callTool: ("mail.send", "{\"target\":\"ana\"}"))
       let backup = ToolDriver(.claudeCode, script: [.finished("ok")])
-      let provider = FakeProvider(toolSpecs: [Self.spec("mail.send", effect: .send)], executor: FakeExecutor())
+      let provider = FakeProvider(toolSpecs: [Self.spec("mail.send", effect: .write)], executor: FakeExecutor())
       let allowGate = ActionGate(
         policy: SimpleActionPolicy(),
         state: GateState(levels: [Self.agent.id: .allowed], standingGrants: [], completedKeys: []),

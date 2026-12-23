@@ -41,6 +41,20 @@ extension LogicTests {
       }
     }
 
+    @Test("G33.64 liberado ainda pergunta antes de enviar, apagar e publicar",
+      arguments: [ActionKind.send, .delete, .publish])
+    func allowedStillAsksForIrreversible(kind: ActionKind) async {
+      #expect(decide(kind, .allowed) == .ask)
+      #expect(decide(.write, .allowed) == .allow)
+      // "Sempre para este bot" segue valendo, só para aquela ferramenta.
+      let gate = ActionGate(policy: SimpleActionPolicy(), state: state(.allowed), now: { self.t0 })
+      let first = request(kind, tool: "a", key: "1")
+      #expect(await gate.check(first) == .ask)
+      await gate.answer(first, allow: true, always: true)
+      #expect(await gate.check(request(kind, tool: "a", key: "2")) == .allow)
+      #expect(await gate.check(request(kind, tool: "b", key: "3")) == .ask)
+    }
+
     @Test("G31.24 'sempre para este bot' vale só para aquela ferramenta")
     func standingGrant() async {
       let gate = ActionGate(policy: SimpleActionPolicy(), state: state(), now: { self.t0 })

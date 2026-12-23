@@ -62,7 +62,11 @@ struct SimpleActionPolicy: ActionPolicy {
     }
     switch state.levels[request.agent.id] ?? .askAlways {
     case .allowed:
-      return .allow
+      // Sem volta: "Liberado" não basta para enviar, apagar ou publicar (decisão do usuário).
+      switch request.kind {
+      case .send, .delete, .publish, .spend: return .ask
+      case .read, .screenRead, .write, .shell, .screenControl: return .allow
+      }
     case .readAllowed:
       return request.kind == .read || request.kind == .screenRead ? .allow : .ask
     case .askAlways:
