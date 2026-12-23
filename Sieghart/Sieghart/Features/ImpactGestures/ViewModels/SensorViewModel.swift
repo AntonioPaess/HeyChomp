@@ -38,7 +38,7 @@ final class SensorViewModel: ObservableObject {
             try reader.start()
             isRunning = true
             sampleCount = 0
-            status = "Sensor active — waiting for the first report"
+            status = "Sensor active, waiting for the first report"
         } catch {
             isRunning = false
             status = error.localizedDescription
@@ -56,11 +56,11 @@ final class SensorViewModel: ObservableObject {
         sampleCount += 1
         lastSample = sample
         if sampleCount == 1 {
-            status = "Sensor active — receiving reports"
+            status = "Sensor active, receiving reports"
         }
         if let impact = detector.process(sample) {
             lastImpact = impact
-            status = "Impact detected — intensity \(impact.intensity.formatted(.number.precision(.fractionLength(2))))g"
+            status = "Impact detected, intensity \(impact.intensity.formatted(.number.precision(.fractionLength(2))))g"
             onImpact?(impact)
         }
     }

@@ -1,0 +1,6 @@
+{
+  "name": "heychomp-revoke-apple-login",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}

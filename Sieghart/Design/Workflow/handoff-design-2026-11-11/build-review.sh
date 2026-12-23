@@ -24,6 +24,8 @@ cat > "$review/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>HeyChomp Início</string>
 <key>CFBundleDisplayName</key><string>HeyChomp Início</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconName</key><string>AppIcon</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

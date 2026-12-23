@@ -108,7 +108,7 @@ struct AudioControlsView: View {
             .padding(.horizontal, 14).frame(height: 48)
             .background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             HStack(spacing: 12) {
-                Image(systemName: "waveform").font(.system(size: 15, weight: .medium)).foregroundStyle(CompanionStyle.agent(.toni)).frame(width: 22)
+                Image(systemName: "waveform").font(.system(size: 15, weight: .medium)).foregroundStyle(CompanionStyle.wash(.toni)).frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(audio.hiddenApps.isEmpty ? "Your audio apps appear here." : "No apps shown.").font(.callout.weight(.semibold))
                     Text(audio.hiddenApps.isEmpty ? "Play audio on this output to adjust an app separately." : "Use Hidden apps to restore one to the mixer.").font(.caption).foregroundStyle(CompanionStyle.muted)

@@ -17,7 +17,7 @@ struct KeepAwakeInlineCard: View {
                 Image(systemName: "cup.and.saucer.fill").foregroundStyle(current ? .mint : .secondary)
                 Text("Keep Awake").font(.callout.weight(.semibold))
                 Spacer()
-                Circle().fill(current && model.holding ? Color.mint : Color.secondary).frame(width: 6, height: 6)
+                Circle().fill(current && model.holding ? CompanionStyle.accent : Color.secondary).frame(width: 6, height: 6)
                 Text(current ? (model.holding ? (en ? "Active" : "Ativo") : model.error != nil ? (en ? "Needs attention" : "Precisa de atenção") : (en ? "Paused" : "Em pausa")) : (en ? "Ended" : "Encerrado")).font(.caption)
             }
             HStack(alignment: .firstTextBaseline) {
@@ -43,7 +43,7 @@ struct KeepAwakeInlineCard: View {
                     .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
         }.padding(16).frame(maxWidth: 390, alignment: .leading)
-            .background(Color.mint.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+            .background(CompanionStyle.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(.mint.opacity(0.18)))
             .accessibilityElement(children: .combine)
     }

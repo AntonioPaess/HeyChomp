@@ -1,0 +1,7 @@
+/* Permission texts shown by macOS (App Store review: explain every access). */
+"NSMicrophoneUsageDescription" = "HeyChomp listens only while you hold or press the voice button. Audio is not saved.";
+"NSSpeechRecognitionUsageDescription" = "HeyChomp turns what you say into text after you start listening, so Chomp can act on it.";
+"NSCalendarsFullAccessUsageDescription" = "HeyChomp shows your upcoming events on Today and in the island. Events stay on this Mac.";
+"NSAppleEventsUsageDescription" = "HeyChomp reads your Finder selection and destination only when you use its file tools.";
+"NSAudioCaptureUsageDescription" = "HeyChomp adjusts audio from apps you choose. Audio is processed on this Mac and never saved.";
+"NSBluetoothAlwaysUsageDescription" = "HeyChomp reconnects the devices you chose to disconnect during sleep.";

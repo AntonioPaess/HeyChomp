@@ -14,12 +14,13 @@ Sieghart/Sieghart/
 │   ├── Onboarding/             First-run view and consent/selection state
 │   ├── Workspace/              Main-window navigation
 │   ├── MenuBar/                Menu subpage navigation
+│   ├── Finance/                Elinor: accounts, bills, spending, goals and statement import
 │   ├── Timers/                 Focus, countdown and stopwatch
 │   ├── SystemMonitor/          Monitor screen and readings/history state
 │   ├── KeepAwake/              Keep-awake screen and session state
 │   ├── DisplayPower/           Display/power screen and settings state
 │   ├── ImpactGestures/         Optional sensor feature state
-│   └── Calendar/               Existing calendar state for the upcoming feature
+│   └── Calendar/               Calendar, reminders and Gantt's journal
 │       ├── Views/              SwiftUI screens and feature-specific subviews
 │       └── ViewModels/         Observable state and user actions
 ├── Core/
@@ -37,6 +38,7 @@ Sieghart/Sieghart/
 │   └── Helpers/                Voice parsing, URL encoding, shortcuts, timer/notch rules
 └── Shared/
     ├── Components/             Reusable controls, styles, provider marks and avatars
+    ├── Finance/                Money rules and statement reader, also compiled by the iPhone app
     ├── Models/                 Common appearance/layout options
     ├── Services/               Preferences, resident activation and gesture coordinators
     └── Resources/              Provider assets and bundled pricing

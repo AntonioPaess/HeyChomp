@@ -538,7 +538,7 @@ final class ActivationController: ObservableObject {
         let captureGeneration = voiceCaptureGeneration
         voiceSession.start(at: voiceNow())
         isListening = true
-        voiceStatus = heldVoiceCapture ? "Listening — release your shortcut to send" : "Listening — your command runs when you finish speaking"
+        voiceStatus = heldVoiceCapture ? "Listening. Release your shortcut to send" : "Listening. Your command runs when you finish speaking"
         notch.showVoice()
         do {
             try voiceCapture.start(language: voiceLanguage) { [weak self] event in

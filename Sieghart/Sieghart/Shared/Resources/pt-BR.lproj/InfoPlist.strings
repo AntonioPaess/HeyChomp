@@ -1,0 +1,7 @@
+/* Textos de permissão mostrados pelo macOS (revisão da App Store: explicar cada acesso). */
+"NSMicrophoneUsageDescription" = "O HeyChomp só escuta enquanto você segura ou aperta o botão de voz. O áudio não é guardado.";
+"NSSpeechRecognitionUsageDescription" = "O HeyChomp transforma o que você fala em texto depois que você começa a falar, para o Chomp poder agir.";
+"NSCalendarsFullAccessUsageDescription" = "O HeyChomp mostra seus próximos compromissos em Hoje e na ilha. Os eventos ficam neste Mac.";
+"NSAppleEventsUsageDescription" = "O HeyChomp lê a seleção e o destino do Finder só quando você usa as ferramentas de arquivos.";
+"NSAudioCaptureUsageDescription" = "O HeyChomp ajusta o áudio dos apps que você escolher. O áudio é processado neste Mac e nunca é guardado.";
+"NSBluetoothAlwaysUsageDescription" = "O HeyChomp reconecta os dispositivos que você escolheu desconectar durante o repouso.";

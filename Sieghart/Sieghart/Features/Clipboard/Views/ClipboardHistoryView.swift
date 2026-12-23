@@ -97,7 +97,7 @@ struct ClipboardHistoryView: View {
         Button(LocalizedStringKey(title), action: action).font(.system(size: compact ? 10 : 11, weight: .medium)).buttonStyle(.plain)
             .padding(.horizontal, compact ? 7 : 10).padding(.vertical, 6)
             .foregroundStyle(selected ? CompanionStyle.accentInk : CompanionStyle.muted)
-            .background(CompanionStyle.edge.opacity(selected ? 0.10 : 0.035), in: Capsule())
+            .background(CompanionStyle.edge.opacity(selected ? 0.10 : 0.035), in: SoftRect())
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
     private func row(_ item: ClipboardEntry) -> some View {
@@ -174,8 +174,8 @@ struct ClipboardHistoryView: View {
     }
     private func empty(_ title: String, detail: String, symbol: String, action: String? = nil, perform: @escaping () -> Void = {}) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 19, weight: .medium)).foregroundStyle(CompanionStyle.agent(.toni))
-                .frame(width: 44, height: 44).background(CompanionStyle.agent(.toni).opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Image(systemName: symbol).font(.system(size: 19, weight: .medium)).foregroundStyle(CompanionStyle.wash(.toni))
+                .frame(width: 44, height: 44).background(CompanionStyle.wash(.toni).opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 Text(LocalizedStringKey(title)).font(.headline)
                 Text(LocalizedStringKey(detail)).font(.caption).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)

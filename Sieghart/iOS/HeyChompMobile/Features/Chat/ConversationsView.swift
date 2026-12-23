@@ -1,0 +1,79 @@
+import SwiftUI
+
+struct ConversationsView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(AppRouter.self) private var router
+    @State private var isSearching = false
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
+
+    /// Todos da equipe aparecem sempre; quem conversou por último vem primeiro.
+    private var kinds: [Conversation.Kind] {
+        var all: [Conversation.Kind] = [.team] + Agent.allCases.map { .agent($0) }
+        all += app.archive.projects.filter { !$0.bots.isEmpty }.map { .project($0.id) } + app.archive.projects.flatMap(\.bots).map { .bot($0.id) }
+        let term = query.trimmingCharacters(in: .whitespaces)
+        if !term.isEmpty {
+            all = all.filter { kind in app.title(of: kind).localizedStandardContains(term) || app.conversation(kind).messages.contains { $0.text.localizedStandardContains(term) } }
+        }
+        let dates = Dictionary(uniqueKeysWithValues: all.map { ($0, app.conversation($0).messages.last?.date ?? .distantPast) })
+        return all.enumerated().sorted { (dates[$1.element]!, $0.offset) < (dates[$0.element]!, $1.offset) }.map(\.element)
+    }
+
+    var body: some View {
+        ScreenScroll(spacing: 4) {
+            HStack {
+                Text("Conversas").font(Typography.title).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button {
+                    withAnimation(Motion.feedback) { isSearching.toggle() }
+                    query = ""; searchFocused = isSearching
+                } label: { Image(systemName: isSearching ? "xmark" : "magnifyingglass").frame(width: 40, height: 40).background(Circle().fill(Palette.card)) }
+                    .buttonStyle(.hapticPlain).accessibilityLabel(isSearching ? "Fechar busca" : "Buscar")
+            }
+            if isSearching {
+                TextField("Buscar nas conversas", text: $query).focused($searchFocused).submitLabel(.search)
+                    .padding(13).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.card)).padding(.vertical, 6)
+            }
+            ForEach(kinds) { kind in
+                Button { router.push(.chat(kind)) } label: { row(kind) }.buttonStyle(.hapticPlain)
+            }
+            if kinds.isEmpty { Text("Nada com “\(query)”.").foregroundStyle(Palette.muted).padding(.top, 30).frame(maxWidth: .infinity) }
+        }
+    }
+
+    private func row(_ kind: Conversation.Kind) -> some View {
+        let last = app.conversation(kind).messages.last
+        return HStack(spacing: 14) {
+            SpeakerFace(kind: kind, size: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(app.title(of: kind)).font(.body.weight(.semibold))
+                    Spacer()
+                    if app.thinking == kind { Text("respondendo").font(.footnote).foregroundStyle(Palette.accent) }
+                    else if let last { Text(Self.stamp(last.date)).font(.footnote).foregroundStyle(Palette.muted) }
+                }
+                Text(preview(kind, last)).font(.subheadline).foregroundStyle(Palette.muted).lineLimit(1)
+            }
+        }
+        .padding(.vertical, 9).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func preview(_ kind: Conversation.Kind, _ last: ChatMessage?) -> String {
+        guard let last else {
+            switch kind {
+            case .team: return "Pergunte a todos de uma vez"
+            case .agent(let agent): return agent.role.capitalizedFirst
+            case .bot(let id): return app.bot(id)?.job ?? ""
+            case .project: return "Grupo do projeto"
+            }
+        }
+        return last.speaker == .person ? "Você: \(last.text)" : last.text
+    }
+
+    static func stamp(_ date: Date) -> String {
+        if Calendar.current.isDateInToday(date) { return Clock.time(date) }
+        if Calendar.current.isDateInYesterday(date) { return "ontem" }
+        return date.formatted(.dateTime.day().month(.twoDigits).locale(Locale(identifier: "pt_BR")))
+    }
+}

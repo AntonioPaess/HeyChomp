@@ -183,7 +183,7 @@ import Darwin
         copying = true; defer { copying = false }
         generation += 1
         guard let count = await access.write(item.payload) else { lastCount = nil; status = "Could not copy. Try again."; return false }
-        lastCount = count; status = "Copied — paste with ⌘V"; return true
+        lastCount = count; status = "Copied. Paste with ⌘V"; return true
     }
     var canPaste: Bool { monitorsSystem && AXIsProcessTrusted() && pasteTarget?.isTerminated == false }
     func paste(_ item: ClipboardEntry, dismiss: () -> Void) async {

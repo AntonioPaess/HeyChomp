@@ -15,7 +15,7 @@ struct IslandLayoutEditor: View {
         VStack(alignment: .leading, spacing: 22) {
             if !workspace {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Dynamic Island").font(.system(size: 29, weight: .semibold))
+                Text("Dynamic Island").font(.system(size: 29, weight: .light))
                 Text("Your companion, controls and everyday tools, together at the top of your screen.")
                     .foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             }

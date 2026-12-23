@@ -100,6 +100,29 @@ extension LogicTests {
       #expect(answer.allow && !answer.always)
     }
 
+    @Test("G33.65 pedido longo só libera depois de lido; negar vale sempre")
+    func longRequestNeedsReading() {
+      for choice in [EnginePermissionCard.Choice.once, .always] {
+        #expect(!EnginePermissionCard.canAnswer(choice, hasDetail: true, reachedEnd: false))
+        #expect(EnginePermissionCard.canAnswer(choice, hasDetail: true, reachedEnd: true))
+        #expect(EnginePermissionCard.canAnswer(choice, hasDetail: false, reachedEnd: false))
+      }
+      #expect(EnginePermissionCard.canAnswer(.deny, hasDetail: true, reachedEnd: false))
+    }
+
+    @Test("G33.67 ferramenta conhecida ganha nome comum; desconhecida aparece como veio")
+    func toolNames() {
+      #expect(EnginePermissionCard.toolTitle("codex.commandExecution", english: false) == "comandos no Terminal")
+      #expect(EnginePermissionCard.toolTitle("nova.ferramenta", english: false) == "nova.ferramenta")
+    }
+
+    @Test("G33.66 cada provedor aparece com quem paga por ele")
+    func providerCost() {
+      #expect(ProviderCost.of(.codex) == .subscription && ProviderCost.of(.claudeCode) == .subscription)
+      #expect(ProvidersViewModel.keyProviders.allSatisfy { ProviderCost.of($0) == .apiKey })
+      #expect(ProviderCost.of(.ollama) == .onDevice && ProviderCost.of(.appleOnDevice) == .onDevice)
+    }
+
     @Test("G33.38 escolha de modelo vai como userChoice")
     func choicePerConversation() async throws {
       let host = AskingHost(nil)

@@ -2,6 +2,61 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: design e motor juntos, 23/12/2026
+
+Autorizado pelo usuário ("Pode juntar"): branch local `integracao/design-e-motor`, com `feature/motor-ferramentas` e `claude/distracted-payne-03e60e` (`f9d668d`). **Sem push e sem tocar na `main`.** O merge na `main` só depois da crítica do usuário.
+
+- **Telas do motor no visual novo:** Provedores virou a aba "Modelos de IA" em Ajustes (também no ⌘K); a barra lateral nova não tinha caminho até ela. O seletor de modelo foi para a caixa de texto e mostra quem paga. O cartão de permissão tem rosto, frase simples e só libera um pedido longo depois de rolar até o fim.
+- **Corrigido:** "Apagar conta" agora remove também as chaves de API do motor.
+- **Verificado:** 756 testes no Mac (novos G33.65 a G33.67) e 28 no iPhone; os três apps compilam. Modelos de IA e cartão de permissão desenhados fora da tela.
+- **Instalado, a pedido do usuário:** build **129** em `/Applications/HeyChomp.app`, mesma identidade, Keep Awake transferido e confirmado. Reversão: `HeyChomp-128.zip` e `dados-antes-129.zip` em `~/Library/Application Support/HeyChomp-reversao/`.
+- **Não verificado:** motor com modelo ou chave real (`useAgentEngine` desligado por padrão), voz, seletor de modelo na janela real.
+- **Falta:** cartão de permissão na ilha com "Ler tudo"; aba "Modelos de IA" em inglês; a conversa da Elinor ler as finanças; papéis novos de Toni e Gantt nas instruções de IA.
+- **Fora do commit:** `Sieghart/Design/Concepts/peeking-team-2026-11-16/bots-sem-fundo.zip` (7,5 MB, arte do usuário).
+- **Próximo passo:** pitacos do usuário no app aberto, ajustes, e então a `main`.
+
+## Lote: design novo no app de verdade (iPhone, Mac e Watch), 23/12/2026
+
+Pedido do usuário (22/12): implementar todo o design novo no app, sem dados de mentira. Feito nesta cópia (`claude/distracted-payne-03e60e`). **No PR #18 (sobre o #14), junto com o lote da conta abaixo. Ainda sem merge. O app instalado em `/Applications` não foi trocado.**
+
+- **iPhone:** app refeito com dados reais. O protótipo (`MockDataSource`, ViewModels por tela, galeria de widgets) saiu. O que funciona e o que falta está em `Sieghart/iOS/README.md`.
+- **Watch e widgets:** alvos novos no projeto do iPhone.
+- **Finanças:** `Shared/Finance` (contas, extrato OFX/CSV, valor livre, parcelas, cobranças repetidas, metas) é usado pelos dois apps. No Mac, `Features/Finance` grava em `Finance/finance.json`, dentro da pasta já coberta por "Baixar meus dados" e "Apagar conta".
+- **Mac:** Elinor com cinco abas; Rita com foco por dia (`FocusLog`, conta a partir de agora); Gantt com diário e arquivos; Toni assistente pessoal (Mapas, WhatsApp, ligação); captura e áudio com o Chomp. Personagens em vetor. Saíram os números de exemplo, as pílulas dos botões e o cargo "Fundador" que aparecia sem ninguém informar.
+- **Verificado:** 545 testes no Mac (novos G36.01 a G36.06) e 28 no iPhone, todos passando; os três apps compilam. Telas do Mac desenhadas fora da tela, com dados, vazias e em inglês. No simulador do iPhone: abertura inteira, importar extrato, apagar tudo (nenhum arquivo sobrou), foco com Live Activity. Watch: tela da equipe e da Rita abertas.
+- **Não verificado:** respostas do modelo da Apple (o modelo não está pronto neste Mac nem nos simuladores), microfone e voz (sem autorização), widgets na tela de início, tocar em pedidos pelo Watch, aparelho físico, uso do Mac com o app aberto.
+- **Falta no motor (sessão do motor):** a conversa da Elinor no Mac ainda não lê as finanças; os papéis novos de Toni e Gantt precisam entrar nas instruções de IA (`CompanionSpecialist*`). O motor também mexe em `WorkspaceViewModel.swift` (`.providers`): conferir ao juntar.
+- **Depende do usuário:** autorizar a junção das três linhas (motor, design premium, conta + este lote); fonte de dados bancários; portal da Apple.
+
+## Lote: entrar com a Apple e apagar conta, 22/12/2026
+
+Decisão do usuário (22/12): **iCloud e função mínima**. Mesma branch do lote abaixo. **Sem commit.** Nada foi criado no portal da Apple nem publicado.
+
+- **Desligado até a configuração:** o botão da Apple só aparece com `AppleSignInSetup.revocationAddress` preenchido (e, no Mac, com o entitlement). O passo a passo está em `Sieghart/Cloud/revoke-apple-login/README.md`.
+- **Compartilhado pelos dois apps:** `Shared/Services/Account/` (conta no Keychain, login, revogação, `AccountViewModel`).
+- **Apagar conta:** digitar APAGAR, confirmar com a Apple, apagar os dados, revogar, esquecer a conta. Se a revogação falha, os dados somem do mesmo jeito e o app ensina a remover o login nos Ajustes.
+- **Mac:** `PersonalData.swift` é a lista única do que é pessoal, usada em "Baixar meus dados" e em apagar. **Recurso novo que grave conteúdo pessoal em preferências precisa entrar nela.** O app apaga ao fechar e confere ao abrir, porque as telas abertas regravariam as cópias em memória.
+- **Corrigido:** "Baixar meus dados" deixava de fora a conversa por voz, tarefas, rotinas e lembretes, que ficam nas preferências.
+- **iPhone em Debug:** `-reviewAccount signedOut|signedIn|revokeFails` mostra as telas com uma conta de mentira.
+- **Verificado:** 539 testes no Mac (novos G35.04 a G35.11), 5 da função, e no simulador o botão real da Apple, a recusa sem conta no aparelho e o fluxo de apagar com a conta de mentira.
+- **Release do iPhone:** não compilava, porque `previewEnvironment` só existia em Debug. Corrigido em `PreviewSupport.swift`.
+- **Não existe ainda:** sincronização pelo iCloud (CloudKit). Hoje a conta só guarda nome e e-mail no aparelho, e as telas dizem isso. Quando a sincronização entrar, apagar conta precisa apagar também a zona do iCloud.
+- **Não verificado:** login, confirmação e revogação reais com a Apple; apagar no app real do Mac (só a lógica foi testada, em pasta e preferências temporárias).
+- **Próximo passo:** os passos do portal, que são do usuário, e depois a sincronização pelo iCloud.
+
+## Lote: conta, haptics do iPhone e links legais, 22/12/2026
+
+Itens de conta exigidos pelo usuário para o lançamento (10/12). Branch `claude/distracted-payne-03e60e`, avançada até `design/visual-gelo` (PR #14) para usar as abas novas dos Ajustes. **Sem commit.**
+
+- **Haptics no iPhone:** `iOS/HeyChompMobile/DesignSystem/Haptics.swift`. Todo botão dá um toque leve quando a ação roda; rolar a lista não vibra. Seletores segmentados usam o retorno de seleção. A raiz, as folhas e a tela de voz aplicam o estilo, porque folhas não herdam o da raiz.
+- **iPhone, Ajustes › Conta:** `Features/Settings/AccountView.swift` (`-startScreen account`).
+- **Mac, Ajustes › Conta:** `Features/Account/Views/AccountSettingsView.swift`, com "Baixar meus dados" de verdade (`PersonalDataExport.swift`): .zip com permissão 0600, sem ajustes do app nem Keychain.
+- **Links legais:** `Shared/Models/LegalDocument.swift`, compilado pelos dois projetos. Sem endereço https, a linha é texto e não botão. **O usuário precisa preencher os dois endereços.**
+- **Fora da tela de propósito:** Cofre, que ainda não existe. Entrar, sair e apagar conta estão no lote acima.
+- **Testes:** 531 passaram no Mac, com os novos G35.01 a G35.03. O G35.03 pegou um erro real, já corrigido: ao substituir um .zip antigo, o novo herdava as permissões dele. No simulador (iPhone 17 Pro, iOS 26.5), um registro temporário confirmou um toque por botão nas telas conferidas, e um endereço temporário abriu o documento. Os dois foram removidos.
+- **Não verificado:** a vibração em aparelho físico e o painel de salvar do Mac clicado na janela real.
+- **Watch:** não há alvo no projeto, então não há haptics a pôr. **Mac:** os haptics (`IslandHaptics`) estão sem commit no checkout principal, de outra sessão, e não foram duplicados.
+
 ## Lote — motor de agentes, plano 3 pronto, 22/12/2026
 
 - **Estado:** as 10 tarefas, a revisão final e as correções estão na branch `feature/motor-ferramentas`, com commits locais e sem push. 735 testes passando e o esquema `HeyChomp` compila.
@@ -762,3 +817,15 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 - 22/12/2026: design (Claude). Personagens e ícone redesenhados em vetor e publicados só na proposta (artefato); o app real ainda usa os PNGs antigos. REA do Pierre Finance em `research_notes/Engenharia reversa 2026-12-22/`, com recomendações para a Elinor e anexo da API de cantos concêntricos da Apple. Nenhum código do app alterado, sem commit. Próximo passo: usuário decidir se as telas da Elinor são redesenhadas na proposta.
 - 22/12/2026: design (Claude). Elinor redesenhada na proposta publicada: 5 telas no Mac e 4 no iPhone, com "Livre até o salário" como número principal. Dados de exemplo. App real não alterado, sem commit. Próximo passo: avaliação do usuário; depois, levar ao SwiftUI (`ElinorBoard` e `ElinorFinanceView`).
 - 22/12/2026: design (Claude). Proposta publicada com as telas do motor: Modelos de IA, cartão de permissão (chat e ilha), estados do chat e uso sem dado. App e motor não alterados, sem commit. Decidido pelo usuário: no nível "Liberado", o motor também deve perguntar antes de enviar, apagar e publicar (falta implementar em `SimpleActionPolicy`). Em aberto: comandos de Terminal nesse nível.
+
+01/12 (noite) — Visual Gelo, lote 1 (branch `design/visual-gelo`, worktree `.claude/worktrees/heychomp-visual-gelo`, a partir da main 840565f). DesignSystem v6: grafite azulado, destaque azul-gelo único (#A9D4F5 escuro / #3472A8 claro), `ink` próprio, `negative` rosa discreto só para texto, cartões com borda fria e mais sombra, títulos em fonte fina (28 light) e números grandes finos. `CompanionStyle.wash(_)` substitui a cor do agente em todas as views (vira gelo); a cor do agente sobra só nos anéis (AgentDisc, AgentRingAvatar, AvatarView). Fundo: textura `Weather-frost` quase invisível com brilhos de gelo. Barra lateral: ícones monocromáticos, seleção em pílula discreta, sem fundo nas linhas dos agentes. Gráficos da Elinor e da Rita monocromáticos. Widget da ilha ~15% mais estreito. Testes: 528/528. PCC: o Xcode registrou o Mac e o App ID, mas recusou `com.apple.developer.private-cloud-compute` (capacidade gerenciada não liberada para com.heychomp.mac); falta o usuário ativar no portal. Próximo: aceite do usuário na prévia, depois instalar (pede as permissões de novo por causa do com.heychomp.mac) e abrir o PR.
+
+01/12 (madrugada) — Estrutura premium (correção do usuário: seguir a disposição e o movimento do app de referência, fundo preto liso, vidro, um só modo de cor, destaque menta). Janela sem barra de título; casca própria em `ContentView.workspace` (sem NavigationSplitView): `DashSidebar` (vidro flutuante, Hoje/Conversas/Ferramentas/Ajustes, submenu de Ferramentas em vidro, pílula que desliza com matchedGeometry, rostos da equipe, recolher), `DashTopBar` (busca que abre página ou manda ao Chomp, chip de tempo/cidade/hora, sino, chip do usuário) e `DashAskBar` flutuante em Hoje. Hoje novo: título fino, painel "Resumo do dia" 2×2 (Mensagens hoje, Agentes trabalhando com pirulitos, Próximo evento, Cota de IA em arco), Em andamento (barra segmentada) e Mensagens recentes; cartão abre no lugar (matchedGeometry) e fecha de volta. Uso de IA novo (`AIUsageOverview`): 3 números, anel por provedor, barras por dia com balão de hoje, limites em arco; o detalhe antigo abre no ↗. Kit novo no DesignSystem: glassPanel, cascade, CountingNumber (numericText), ArcGauge, KPITile, AreaSpark, Lollipops, DayDots, SegmentedProgress, PressScale. Prévia: modo `--render-dash` e dados de exemplo só na prévia. Imagens lado a lado em `Design/Concepts/redesign-minimalista-2026-12-01/premium/`. Testes 528/528. Aguardando aprovação antes de aplicar nas outras telas.
+
+02/12 — Listas do usuário aplicadas em Hoje e Uso de IA: esqueleto nos cartões enquanto carrega, ⌘K (menu de comandos com páginas, painéis e ações; texto livre vai para o Chomp), ⌘1–⌘4 com dicas nos tooltips, clima com último valor salvo (atualiza por trás), troca de tela animada, sino com a atividade recente (tarefas), chip do usuário abre Ajustes, áreas de clique maiores, cantos contínuos, aviso discreto de envio para IA sob a barra do Chomp. App Store: textos de permissão em pt-BR e en (`InfoPlist.strings`, registrado no pbxproj); sem beta/Android/©/chaves. Pendências de lançamento em KNOWN_ISSUES (K27). Testes 528/528. Observação: a prévia (`build-review.sh`) passou a levar ~11 min para compilar.
+
+02/12 (noite) — Aprovado pelo usuário ("ficou bem melhor"). 4 correções: estados vazios úteis (Próximo evento mostra "Sem eventos hoje" e o próximo dia com evento; Em andamento sem tarefa mostra a equipe livre e "Pedir algo ao Chomp"; cota sem leitura diz como conectar), menta só no destaque (curvas brancas com o ponto atual em menta; segmentos secundários em branco), Uso de IA cabe na janela padrão (limites compactos ao lado), pirulitos com rostos. Motion: achatamento ao pressionar com retorno elástico (PressScale), recuo antes do cartão abrir, mola com overshoot leve. Resto do app: cabeçalho fino com chip do dono em todas as páginas, BoardTile no estilo indicador, peeks só fora da janela principal, Equipe sem lavagem colorida, gráficos da Rita e da Elinor em branco com só o principal em menta, ícones da ilha em vidro monocromático, abas dos Ajustes em pílulas de vidro, páginas mais largas. Capturas em `Design/Concepts/redesign-minimalista-2026-12-01/premium/`.
+
+03/12 — Build 127 (com.heychomp.mac, visual premium, Debug, time JZ8TU3BZ38) instalado com autorização do usuário. O 126 estava fechado de novo (terceira vez, sem relatório de crash); reaberto com --resume (script antigo de 6e10301, porque o atual só aceita com.heychomp.mac), prepare → quit → install (migração com.sieghart.app → com.heychomp.mac) → launch --resume. O 127 segura PreventUserIdleDisplaySleep. O macOS vai pedir as permissões de novo. Reversão: ~/Library/Application Support/HeyChomp-reversao/HeyChomp-126.zip.
+
+03/12 — Correções pedidas pelo usuário depois de ver o 127: cartões da mesma linha com o mesmo tamanho e números que se ajustam (CountingNumber sem fixedSize, minimumScaleFactor, notação compacta "808 mil"; BoardTile com altura fixa); Ferramentas virou submenu dentro da barra lateral (antes sobrepunha a página e não abria nada); janela mínima 1100×720 (formato de iPad, sem a janela estreita e alta); cartão aberto em Hoje esconde a barra do Chomp; legenda dos arcos fora do traço; topo da Rita refeito em três cartões iguais; abas dos Ajustes sem barra de rolagem; Conversas no padrão de OpenBot/Codync/Orca (lista de agentes em vidro + conversa ocupando a janela, sua mensagem em pílula discreta, resposta em texto limpo, cabeçalho numa linha, campo de mensagem em vidro com + e modelo). Grok Bot exige plano pago; OpenBot e Codync conferidos abertos no Mac. Testes 528/528.

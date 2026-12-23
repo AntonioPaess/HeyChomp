@@ -25,6 +25,19 @@ protocol EngineSecretsWriting: Sendable {
 extension KeychainEngineSecrets: EngineSecretsWriting {}
 extension EngineHost: EngineHostControlling {}
 
+/// Quem paga pelo uso; agrupa a lista de provedores e o menu de modelos.
+enum ProviderCost: CaseIterable {
+  case subscription, apiKey, onDevice
+
+  static func of(_ id: ProviderID) -> Self {
+    switch id {
+    case .openAI, .anthropic, .google, .xai, .openRouter: .apiKey
+    case .ollama, .lmStudio, .appleOnDevice, .applePCC: .onDevice
+    default: .subscription
+    }
+  }
+}
+
 struct ProviderRow: Identifiable, Equatable {
   let id: ProviderID
   let title: String
@@ -155,6 +168,14 @@ struct ProviderRow: Identifiable, Equatable {
     case .needsKey: "Falta a chave"
     case .notInstalled: "Não instalado"
     case .unavailable(let message): message
+    }
+  }
+
+  static func explanation(_ level: AccessLevel) -> String {
+    switch level {
+    case .askAlways: "pede antes de tudo, até de ler"
+    case .readAllowed: "lê sozinho, pede para mudar"
+    case .allowed: "age sozinho, com a exceção abaixo"
     }
   }
 

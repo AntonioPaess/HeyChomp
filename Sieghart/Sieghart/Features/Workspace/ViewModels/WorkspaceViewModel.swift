@@ -3,7 +3,7 @@ import SwiftUI
 enum AppSection: String, CaseIterable, Identifiable {
     case overview = "Overview", calendar = "Calendar", focus = "Timers", activation = "Activation", appearance = "Appearance", dynamicIsland = "Dynamic Island", aiLimits = "AI agents", audio = "Audio", clipboard = "Clipboard", system = "System", keepAwake = "Keep awake", displayPower = "Display & power"
     var id: String { rawValue }
-    case desktop = "Windows", files = "Files", capture = "Capture", agentRoom = "Ada’s room", team = "Team", settings = "Settings", providers = "Providers"
+    case desktop = "Windows", files = "Files", capture = "Capture", agentRoom = "Ada’s room", team = "Team", settings = "Settings"
     // Each teammate's own board, opened from their group in the sidebar.
     case chompBoard = "Chomp's board", ritaBoard = "Rita's board", adaBoard = "Ada's board", ganttBoard = "Gantt's board", elinorBoard = "Elinor's board", toniBoard = "Toni's board"
     static func board(_ persona: LocalChatPersona) -> Self {
@@ -14,12 +14,12 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
     /// The sidebar, grouped by who looks after each page.
     static let teamGroups: [(LocalChatPersona, [Self])] = [
-        (.sig, [.desktop, .displayPower, .keepAwake, .system, .settings, .providers]),
+        (.sig, [.desktop, .displayPower, .keepAwake, .capture, .audio, .system, .settings]),
         (.rita, [.focus]),
-        (.gantt, [.calendar]),
+        (.gantt, [.calendar, .files, .clipboard]),
         (.ada, [.aiLimits]),
         (.elinor, []),
-        (.toni, [.files, .capture, .clipboard, .audio]),
+        (.toni, []),
     ]
     func title(english: Bool) -> String {
         if let person = boardPersona { return person.title }
@@ -28,7 +28,6 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .overview: return "Hoje"
         case .team: return "Equipe"
         case .settings: return "Ajustes"
-        case .providers: return "Provedores"
         case .agentRoom: return "Conversas"
         case .calendar: return "Agenda"
         case .focus: return "Timers"
@@ -51,14 +50,13 @@ enum AppSection: String, CaseIterable, Identifiable {
     static let places: [Self] = [.overview, .agentRoom, .team, .files]
     /// Everything else lives under a collapsed "Ferramentas" group. Settings pages
     /// will merge into a single "Ajustes" page in a later step.
-    static let tools: [Self] = [.calendar, .focus, .capture, .clipboard, .desktop, .displayPower, .keepAwake, .audio, .aiLimits, .system, .settings, .providers]
+    static let tools: [Self] = [.calendar, .focus, .capture, .clipboard, .desktop, .displayPower, .keepAwake, .audio, .aiLimits, .system, .settings]
     func subtitle(english: Bool) -> String {
         if let person = boardPersona { return CompanionTeamCopy.long(person, en: english) }
         return switch self {
         case .overview: english ? "What happened and what needs you." : "O que aconteceu e o que precisa de você."
         case .team: english ? "Chomp and the specialists, and what each one can notice." : "O Chomp e os especialistas, e o que cada um pode notar."
         case .settings: english ? "How to call Chomp, how it looks and where the widget sits." : "Como chamar o Chomp, a aparência e onde fica o widget."
-        case .providers: english ? "Which models the team can use, their keys and what each agent may do." : "Quais modelos a equipe pode usar, as chaves e o que cada agente pode fazer."
         case .agentRoom: english ? "Start with Chomp. Bring a specialist into the conversation when you need one." : "Comece com o Chomp e conte com um especialista quando precisar."
         case .calendar: english ? "A clear view of your commitments and reminders." : "Seus compromissos e lembretes, em uma visão clara."
         case .focus: english ? "One thing at a time. Choose your pace." : "Uma coisa de cada vez. Escolha seu ritmo."
@@ -81,12 +79,12 @@ enum AppSection: String, CaseIterable, Identifiable {
     var owner: LocalChatPersona? {
         switch self {
         case .focus: .rita
-        case .clipboard, .audio, .files, .capture: .toni
+        case .clipboard, .files: .gantt
         // Mac utilities belong to Chomp, the orchestrator; Elinor is finances only.
-        case .desktop, .displayPower, .keepAwake, .system: .sig
+        case .desktop, .displayPower, .keepAwake, .system, .capture, .audio: .sig
         case .aiLimits: .ada
         case .calendar: .gantt
-        case .settings, .providers: .sig
+        case .settings: .sig
         case .overview, .team, .agentRoom, .activation, .appearance, .dynamicIsland: nil
         default: boardPersona
         }
@@ -97,7 +95,6 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .overview: "sun.max"
         case .team: "person.2"
         case .settings: "gearshape"
-        case .providers: "server.rack"
         case .calendar: "calendar"
         case .focus: "timer"
         case .activation: "keyboard"

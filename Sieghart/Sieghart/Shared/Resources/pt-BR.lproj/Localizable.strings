@@ -579,7 +579,7 @@
 "History cleared" = "Histórico limpo";
 "Direct paste is ready" = "Pronto para colar diretamente";
 "Paste requested" = "Colagem solicitada";
-"Copied — paste with ⌘V" = "Copiado · cole com ⌘V";
+"Copied. Paste with ⌘V" = "Copiado · cole com ⌘V";
 "Allow HeyChomp in Accessibility, then return here" = "Autorize o HeyChomp em Acessibilidade e volte aqui";
 "Keep a file nearby." = "Deixe um arquivo por perto.";
 "Files stay on this Mac." = "Os arquivos ficam neste Mac.";
@@ -672,8 +672,8 @@
 "Let’s try again" = "Vamos tentar novamente";
 
 "Checking microphone and speech access…" = "Verificando acesso ao microfone e à fala…";
-"Listening — release your shortcut to send" = "Escutando · solte o atalho para enviar";
-"Listening — your command runs when you finish speaking" = "Escutando · termine de falar para enviar seu pedido";
+"Listening. Release your shortcut to send" = "Escutando · solte o atalho para enviar";
+"Listening. Your command runs when you finish speaking" = "Escutando · termine de falar para enviar seu pedido";
 "Finishing your search…" = "Finalizando sua pesquisa…";
 "No speech heard. Try again." = "Não ouvi sua fala. Tente novamente.";
 "That command was too long. Try a shorter command; nothing was run." = "O pedido ficou longo demais. Tente uma frase mais curta. Nenhuma ação foi executada.";
@@ -1157,7 +1157,7 @@
 "Pin copy" = "Fixar cópia";
 "Codex limits" = "Limites do Codex";
 "Limits unavailable" = "Limites indisponíveis";
-"Reset due — refresh to update" = "Renovação prevista — atualize para ver";
+"Reset due. Refresh to update" = "Renovação prevista. Atualize para ver";
 "Inputs and permissions" = "Entradas e permissões";
 "Not now" = "Agora não";
 "No AI costs recorded this month." = "Nenhum custo de IA registrado neste mês.";

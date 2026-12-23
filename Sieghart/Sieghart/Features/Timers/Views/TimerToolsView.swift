@@ -25,7 +25,7 @@ struct TimerToolsView: View {
                         Text(LocalizedStringKey(option.title)).font(.system(size: compact ? 11 : 13, weight: .semibold))
                             .foregroundStyle(mode == option ? CompanionStyle.ink : CompanionStyle.muted)
                             .padding(.vertical, 9)
-                            .overlay(alignment: .bottom) { if mode == option { Capsule().fill(CompanionStyle.accent).frame(height: 2) } }
+                            .overlay(alignment: .bottom) { if mode == option { SoftRect().fill(CompanionStyle.accent).frame(height: 2) } }
                     }.buttonStyle(.plain).accessibilityAddTraits(mode == option ? .isSelected : [])
                 }
                 Spacer(minLength: 4)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tela Provedores: quais modelos o motor pode usar, as chaves e o acesso de cada agente.
+/// Ajustes, aba "Modelos de IA": quais modelos o motor pode usar, as chaves e o acesso de cada agente.
 struct ProvidersView: View {
   @StateObject private var model: ProvidersViewModel
 
@@ -8,57 +8,100 @@ struct ProvidersView: View {
     _model = StateObject(wrappedValue: model())
   }
 
+  private static let levels: [AccessLevel] = [.askAlways, .readAllowed, .allowed]
+
   var body: some View {
     VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) {
       ToolGroup(title: "Motor de agentes") {
         ToolToggleRow(
-          title: "Usar o motor de agentes no chat",
-          status: "Desligado, o chat usa só o modelo da Apple, como antes.", isOn: $model.engineOn)
+          title: "Usar vários modelos no chat",
+          status: "Desligado, o chat usa só o modelo da Apple.", isOn: $model.engineOn)
       }
-      ToolGroup(title: "Provedores") {
-        if model.rows.isEmpty {
-          Text(verbatim: "Procurando provedores…").font(.callout).foregroundStyle(CompanionStyle.muted)
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .top, spacing: WorkspaceMetrics.sectionGap) {
+          providers.frame(minWidth: 460)
+          access.frame(minWidth: 360, maxWidth: 420)
         }
-        ForEach(model.rows) { row in
-          ProviderRowView(row: row, model: model)
-          if row.id != model.rows.last?.id { Divider() }
-        }
-        HStack {
-          Spacer()
-          Button("Procurar de novo") { Task { await model.load() } }
-            .buttonStyle(CompanionButtonStyle(compact: true)).disabled(model.loading)
-        }
-      }
-      ToolGroup(title: "Acesso dos agentes") {
-        ForEach(LocalChatPersona.allCases, id: \.rawValue) { persona in
-          HStack {
-            Text(verbatim: persona.title).font(.system(size: 13, weight: .medium))
-            Spacer()
-            Picker(persona.title, selection: Binding(
-              get: { model.access(persona) },
-              set: { level in Task { await model.setAccess(persona, level) } })
-            ) {
-              ForEach([AccessLevel.askAlways, .readAllowed, .allowed], id: \.self) { level in
-                Text(verbatim: ProvidersViewModel.title(level)).tag(level)
-              }
-            }
-            .labelsHidden().frame(width: 190)
-          }
-          if let always = model.grants[persona.rawValue], !always.isEmpty {
-            HStack(alignment: .firstTextBaseline) {
-              Text(verbatim: "Sempre permitido: " + always.joined(separator: ", "))
-                .font(.caption).foregroundStyle(CompanionStyle.muted)
-              Spacer()
-              Button("Revogar") { Task { await model.revokeGrants(persona) } }
-                .buttonStyle(CompanionButtonStyle(compact: true))
-            }
-          }
-        }
-        Text(verbatim: "Gastos sempre pedem permissão, em qualquer nível.")
-          .font(.caption).foregroundStyle(CompanionStyle.muted)
+        VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) { providers; access }
       }
     }
     .task { await model.load() }
+  }
+
+  private var providers: some View {
+    ToolGroup(title: "Provedores") {
+      if model.rows.isEmpty {
+        Text(verbatim: "Procurando provedores…").font(.callout).foregroundStyle(CompanionStyle.muted)
+      }
+      ForEach(ProviderCost.allCases, id: \.self) { cost in
+        let rows = model.rows.filter { ProviderCost.of($0.id) == cost }
+        if !rows.isEmpty {
+          Text(verbatim: Self.title(cost)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            .padding(.top, 4)
+          ForEach(rows) { row in
+            ProviderRowView(row: row, model: model)
+            if row.id != rows.last?.id { Divider() }
+          }
+        }
+      }
+      HStack {
+        Spacer()
+        Button("Procurar de novo") { Task { await model.load() } }
+          .buttonStyle(CompanionButtonStyle(compact: true)).disabled(model.loading)
+      }
+    }
+  }
+
+  private static func title(_ cost: ProviderCost) -> String {
+    switch cost {
+    case .subscription: "Com a sua assinatura"
+    case .apiKey: "Com chave de API, cobrados à parte"
+    case .onDevice: "No seu Mac, sem custo"
+    }
+  }
+
+  private var access: some View {
+    ToolGroup(title: "Acesso dos agentes") {
+      ForEach(Self.levels, id: \.self) { level in
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+          Text(verbatim: ProvidersViewModel.title(level)).font(.system(size: 13, weight: .medium))
+            .frame(width: 136, alignment: .leading)
+          Text(verbatim: ProvidersViewModel.explanation(level)).font(.system(size: 12))
+            .foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      ForEach(LocalChatPersona.allCases, id: \.rawValue) { persona in
+        Divider()
+        HStack(spacing: 12) {
+          AgentRingAvatar(persona: persona, size: 28).accessibilityHidden(true)
+          Text(verbatim: persona.title).font(.system(size: 13, weight: .medium))
+          Spacer(minLength: 8)
+          Picker(persona.title, selection: Binding(
+            get: { model.access(persona) },
+            set: { level in Task { await model.setAccess(persona, level) } })
+          ) {
+            ForEach(Self.levels, id: \.self) { level in
+              Text(verbatim: ProvidersViewModel.title(level)).tag(level)
+            }
+          }
+          .labelsHidden().frame(width: 170)
+        }
+        if let always = model.grants[persona.rawValue], !always.isEmpty {
+          HStack(alignment: .firstTextBaseline) {
+            Text(verbatim: "Sempre permitido: " + always.map { EnginePermissionCard.toolTitle($0, english: false) }.joined(separator: ", "))
+              .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+              .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("Revogar") { Task { await model.revokeGrants(persona) } }
+              .buttonStyle(CompanionButtonStyle(compact: true))
+          }.padding(.leading, 40)
+        }
+      }
+      Text(verbatim: "Gastar sempre pede permissão. Enviar, apagar e publicar também, a menos que você escolha “Sempre para este bot”.")
+        .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 14).padding(.vertical, 11).frame(maxWidth: .infinity, alignment: .leading)
+        .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
   }
 }
 
@@ -73,7 +116,11 @@ private struct ProviderRowView: View {
       HStack(spacing: 12) {
         VStack(alignment: .leading, spacing: 3) {
           Text(verbatim: row.title).font(.system(size: 13, weight: .medium))
-          Text(verbatim: row.state).font(.caption).foregroundStyle(CompanionStyle.muted)
+          HStack(spacing: 6) {
+            Circle().fill(row.state == ProvidersViewModel.state(.ready) ? CompanionStyle.accent : CompanionStyle.controlStroke)
+              .frame(width: 7, height: 7).accessibilityHidden(true)
+            Text(verbatim: row.state).font(.caption).foregroundStyle(CompanionStyle.muted)
+          }
         }
         Spacer(minLength: 8)
         if !row.models.isEmpty {
@@ -90,7 +137,7 @@ private struct ProviderRowView: View {
             if let saved = row.defaultModel, !row.models.contains(saved) { Text(verbatim: saved).tag(saved) }
             ForEach(row.models, id: \.self) { Text(verbatim: $0).tag($0) }
           }
-          .labelsHidden().frame(maxWidth: 220)
+          .labelsHidden().frame(maxWidth: 220, alignment: .trailing)
         }
         Toggle("Ativar", isOn: Binding(
           get: { row.enabled }, set: { on in Task { await model.setEnabled(row.id, on) } }))

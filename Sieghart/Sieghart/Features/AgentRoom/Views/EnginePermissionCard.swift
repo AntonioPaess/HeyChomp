@@ -23,46 +23,119 @@ struct EnginePermissionCard: View {
     kind == .spend ? [.once, .deny] : [.once, .always, .deny]
   }
 
-  private var english: Bool { locale.language.languageCode?.identifier == "en" }
-  private var agentName: String {
-    LocalChatPersona(rawValue: request.agent.id)?.title ?? request.agent.id
+  /// "Gantt quer enviar algo": quem pede e o que vai fazer, em uma linha.
+  static func headline(_ agent: String, _ kind: ActionKind, english: Bool) -> String {
+    let action = switch kind {
+    case .read: english ? "wants to read something" : "quer ler algo"
+    case .screenRead: english ? "wants to look at your screen" : "quer ver a sua tela"
+    case .write: english ? "wants to change something" : "quer alterar algo"
+    case .send: english ? "wants to send something" : "quer enviar algo"
+    case .delete: english ? "wants to delete something" : "quer apagar algo"
+    case .publish: english ? "wants to publish something" : "quer publicar algo"
+    case .spend: english ? "wants to spend money" : "quer gastar dinheiro"
+    case .shell: english ? "wants to run a command" : "quer rodar um comando"
+    case .screenControl: english ? "wants to control your screen" : "quer controlar a sua tela"
+    }
+    return "\(agent) \(action)"
   }
 
+  /// Nome comum da ferramenta; uma que o app não conhece aparece como veio.
+  static func toolTitle(_ tool: String, english: Bool) -> String {
+    switch tool {
+    case "codex.commandExecution": english ? "commands in Terminal" : "comandos no Terminal"
+    case "codex.fileChange": english ? "file changes" : "mudanças em arquivos"
+    case "codex.permissions": english ? "extra Codex access" : "acesso extra do Codex"
+    default: tool
+    }
+  }
+
+  /// Um pedido longo só pode ser permitido depois de lido até o fim. Negar vale sempre.
+  static func canAnswer(_ choice: Choice, hasDetail: Bool, reachedEnd: Bool) -> Bool {
+    choice == .deny || !hasDetail || reachedEnd
+  }
+
+  private static let detailHeight: CGFloat = 160
+  @State private var reachedEnd = false
+  private var english: Bool { locale.language.languageCode?.identifier == "en" }
+  private var persona: LocalChatPersona? { LocalChatPersona(rawValue: request.agent.id) }
+  private var toolName: String { Self.toolTitle(request.tool, english: english) }
+  private var agentName: String { persona?.title ?? request.agent.id }
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(english ? "\(agentName) needs your permission" : "\(agentName) precisa da sua permissão")
-        .font(.callout.weight(.semibold))
-      VStack(alignment: .leading, spacing: 2) {
-        if let detail = request.detail {
-          // O pedido inteiro, para ninguém aprovar um comando sem ver o fim dele.
-          ScrollView {
-            Text(verbatim: detail).font(.caption.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
-          }
-          .frame(height: 120)
-        } else if !request.summary.isEmpty {
-          Text(verbatim: request.summary).fixedSize(horizontal: false, vertical: true)
+    VStack(alignment: .leading, spacing: 12) {
+      HStack(spacing: 12) {
+        if let persona { AgentRingAvatar(persona: persona, size: 32).accessibilityHidden(true) }
+        VStack(alignment: .leading, spacing: 2) {
+          Text(verbatim: Self.headline(agentName, request.kind, english: english))
+            .font(.system(size: 14, weight: .medium)).foregroundStyle(CompanionStyle.ink)
+          Text(verbatim: request.target.isEmpty ? toolName : "\(toolName): \(request.target)")
+            .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            .lineLimit(2).truncationMode(.middle).help(request.target).textSelection(.enabled)
         }
-        Text(verbatim: request.target.isEmpty ? request.tool : "\(request.tool): \(request.target)")
-          .foregroundStyle(CompanionStyle.muted)
-          .lineLimit(2).truncationMode(.middle)
-          .help(request.target)
       }
-      .font(.caption).textSelection(.enabled)
+      if let detail = request.detail {
+        fullText(detail)
+      } else if !request.summary.isEmpty {
+        Text(verbatim: request.summary).font(.system(size: 13)).textSelection(.enabled)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+          .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+      }
       ViewThatFits(in: .horizontal) {
         HStack(spacing: 8) { buttons }
         VStack(alignment: .leading, spacing: 6) { buttons }
       }
+      if let hint {
+        Text(verbatim: hint).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+          .fixedSize(horizontal: false, vertical: true)
+      }
     }
-    .padding(12)
+    .padding(16)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+    .background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    .overlay {
+      RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 1)
+        .allowsHitTesting(false)
+    }
     .accessibilityElement(children: .contain)
+  }
+
+  /// O pedido inteiro, para ninguém aprovar um comando sem ver o fim dele.
+  private func fullText(_ detail: String) -> some View {
+    ScrollView {
+      Text(verbatim: detail).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+          GeometryReader { text in
+            let atEnd = text.frame(in: .named("permission-detail")).maxY <= Self.detailHeight + 8
+            Color.clear.onChange(of: atEnd, initial: true) { _, now in if now { reachedEnd = true } }
+          }
+        }
+    }
+    .coordinateSpace(name: "permission-detail")
+    .frame(height: Self.detailHeight)
+    .background(CompanionStyle.sidebar, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay {
+      RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.1), lineWidth: 1)
+        .allowsHitTesting(false)
+    }
+  }
+
+  private var hint: String? {
+    if request.detail != nil, !reachedEnd {
+      return english ? "Scroll to the end to be able to allow it." : "Role até o fim para poder permitir."
+    }
+    guard Self.choices(for: request.kind).contains(.always) else { return nil }
+    return english
+      ? "“Always” lets \(agentName) use \(toolName) without asking. You can revoke it in Settings."
+      : "“Sempre” libera \(toolName) para \(agentName) sem perguntar. Dá para revogar em Ajustes."
   }
 
   private var buttons: some View {
     ForEach(Self.choices(for: request.kind), id: \.self) { choice in
       Button(choice.title(english: english)) { onAnswer(choice) }
-        .buttonStyle(CompanionButtonStyle(compact: true))
+        .buttonStyle(CompanionButtonStyle(primary: choice == .once))
+        .disabled(!Self.canAnswer(choice, hasDetail: request.detail != nil, reachedEnd: reachedEnd))
     }
   }
 }

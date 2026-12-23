@@ -31,7 +31,7 @@ struct CompanionVoiceTutorial: View {
                 if let selected { RoundedRectangle(cornerRadius: 8).stroke(.purple, style: StrokeStyle(lineWidth: 2, dash: [6,4])).background(.purple.opacity(0.08)).frame(width: selected.width, height: selected.height).position(x: selected.midX, y: selected.midY) }
                 if holding {
                     HStack(spacing: 3) { CompanionCharacter(size: 32, avatar: .sig, animates: !reduceMotion, listening: true); Text(en ? "Listening" : "Escutando").font(.caption) }
-                        .padding(6).background(.thinMaterial, in: Capsule()).position(x: min(450, pointer.x+65), y: min(200, pointer.y+25))
+                        .padding(6).background(.thinMaterial, in: SoftRect()).position(x: min(450, pointer.x+65), y: min(200, pointer.y+25))
                 }
             }.frame(height: 230).contentShape(Rectangle()).focusable().focused($focused)
                 .onContinuousHover { if case .active(let point) = $0 { pointer = point } }

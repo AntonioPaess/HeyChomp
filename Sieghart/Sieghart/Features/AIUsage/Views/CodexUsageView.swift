@@ -102,7 +102,7 @@ struct QuotaWindowView: View {
                     }
             }.frame(height: dense ? 5 : compact ? 8 : 3).accessibilityHidden(true)
             if !compact, let reset = window.resetDate {
-                Text(reset <= now ? "Reset due — refresh to update" : "Resets \(reset.formatted(date: .abbreviated, time: .shortened)) · \(countdown(to: reset, from: now))")
+                Text(reset <= now ? "Reset due. Refresh to update" : "Resets \(reset.formatted(date: .abbreviated, time: .shortened)) · \(countdown(to: reset, from: now))")
                     .font(.caption).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             } else if !compact {
                 Text("Reset time unavailable").font(.caption).foregroundStyle(CompanionStyle.muted)

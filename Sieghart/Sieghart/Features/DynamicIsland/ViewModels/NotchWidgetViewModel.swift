@@ -945,12 +945,13 @@ final class NotchWidgetViewModel: ObservableObject {
         let width: CGFloat
         switch presentation {
         case .island: width = 240
-        case .aiLimits: width = 800
-        case .agentRoom: width = agentRoom.page == .chat ? 620 : 760
-        case .tools, .audio, .clipboard, .calendar, .system, .displayPower, .files, .capture: width = 760
-        case .keepAwake: width = 700
-        case .focusSetup, .timer: width = 720
-        default: width = 620
+        // Gelo (01/12): a smaller widget, about 15% narrower on every page.
+        case .aiLimits: width = 680
+        case .agentRoom: width = agentRoom.page == .chat ? 540 : 650
+        case .tools, .audio, .clipboard, .calendar, .system, .displayPower, .files, .capture: width = 650
+        case .keepAwake: width = 600
+        case .focusSetup, .timer: width = 620
+        default: width = 540
         }
         if managesWindows, let screen = notchScreen {
             let measured = NotchGeometry(screen: screen, bodyHeight: height, compact: presentation == .island)

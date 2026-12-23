@@ -142,6 +142,15 @@ enum PomodoroInterval: String, Equatable {
         case .longBreak: "Long break"
         }
     }
+
+    func title(_ en: Bool) -> String {
+        if en { return title }
+        switch self {
+        case .focus: return "Foco"
+        case .shortBreak: return "Pausa curta"
+        case .longBreak: return "Pausa longa"
+        }
+    }
 }
 
 struct SessionCompletion: Equatable {
