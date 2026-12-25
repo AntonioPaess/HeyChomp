@@ -60,7 +60,7 @@ struct CompanionPlacementSettings: View {
 }
 
 /// O desenho pequeno de cada lugar: uma tela preta e onde o Chomp aparece nela.
-private struct PlacementMiniature: View {
+struct PlacementMiniature: View {
     let place: CompanionPlacement
     var body: some View {
         ZStack {

@@ -12,6 +12,8 @@ struct AccountSettingsView: View {
     var height: CGFloat = 0
     @AppStorage("companion.userName") private var userName = ""
     @Environment(AccountViewModel.self) private var model: AccountViewModel?
+    @State private var about = AboutPerson()
+    @State private var editingAbout = false
     @State private var confirmingDeletion = false
     @State private var exporting = false
     @State private var exportStatus: String?
@@ -31,6 +33,16 @@ struct AccountSettingsView: View {
                     }.accessibilityElement(children: .combine)
                 }
                 PageSetting(title: en ? "What to call you" : "Como te chamar") { TextField(en ? "Your name" : "Seu nome", text: $userName, prompt: Text(en ? "Your name" : "Seu nome").foregroundStyle(CompanionStyle.muted)).textFieldStyle(.plain).padding(.horizontal, 10).frame(width: 160, height: 28).background(Color.white.opacity(0.06), in: SoftRect()) }
+                PageSetting(title: en ? "What the team knows about you" : "O que a equipe sabe de você") {
+                    Button(en ? "Change…" : "Mudar…") { about = AboutPerson(.standard); editingAbout = true }.buttonStyle(IslandActionStyle(height: 28))
+                        .popover(isPresented: $editingAbout, arrowEdge: .bottom) {
+                            VStack(alignment: .leading, spacing: 14) {
+                                AboutPersonPicker(about: $about, en: en)
+                                Text(en ? "Goes along in your conversations, to the AI you use." : "Vai junto nas conversas, para a IA que você usa.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                            }.padding(20).frame(width: 420)
+                                .onChange(of: about) { _, now in var now = now; now.name = userName; now.save(.standard) }
+                        }
+                }
                 Spacer(minLength: 0)
                 if let model, model.account != nil {
                     HStack(spacing: 8) {

@@ -51,7 +51,7 @@ import CoreAudio
                 .environmentObject(codex).environmentObject(usage).environmentObject(audio).environment(\.islandPreview, true)
             try save(view, path: "Sieghart/Design/Concepts/app-\(name)-preview.png")
         }
-        try save(CompanionOnboardingView(scrollable: false).frame(width: 900, height: 720).environmentObject(codex).environmentObject(usage).environmentObject(preferences).environment(\.islandPreview, true), path: "Sieghart/Design/Concepts/onboarding-preview.png")
+        try save(CompanionOnboardingView(defaults: defaults).frame(width: 900, height: 720).environmentObject(codex).environmentObject(usage).environmentObject(preferences).environment(\.islandPreview, true), path: "Sieghart/Design/Concepts/onboarding-preview.png")
         notch.showIsland(); notch.setPointerInsideHoverZone(true)
         let compact = NotchWidgetView().environmentObject(notch).environmentObject(assistant).environmentObject(activation).environmentObject(preferences).environmentObject(codex).environmentObject(usage).environmentObject(audio).environment(\.islandPreview, true)
         try save(VStack(spacing: 20) {

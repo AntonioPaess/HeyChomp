@@ -46,9 +46,9 @@ private final class NoPreviewSensor: AccelerometerProviding {
         try png(MenuBarView(initialPage: "Clipboard").environmentObject(notch).environmentObject(assistant).environmentObject(activation).environmentObject(prefs), "menu-clipboard-preview")
         let sensor = SensorViewModel(reader: NoPreviewSensor()), gestures = ImpactGestureCoordinator(assistant: assistant, notch: notch)
         try png(ContentView(initialSection: .clipboard, scrollable: false).frame(width: 1050, height: 760).environmentObject(notch).environmentObject(assistant).environmentObject(activation).environmentObject(prefs).environmentObject(codex).environmentObject(usage).environmentObject(sensor).environmentObject(gestures), "app-clipboard-preview")
-        for step in 0...2 {
-            let view = CompanionOnboardingView(scrollable: false, clipboard: clipboard, initialStep: step, arrivalPreviewTime: 1.5, prepareVoice: { "Preview only" }).frame(width: 900, height: 740).environmentObject(prefs).environmentObject(codex).environmentObject(usage)
-            try png(view, "onboarding-\(["welcome", "companions", "tools"][step])-preview")
+        for step in OnboardingStep.allCases {
+            let view = CompanionOnboardingView(defaults: defaults, initialStep: step, clipboard: clipboard).frame(width: 900, height: 740).environmentObject(prefs).environmentObject(codex).environmentObject(usage)
+            try png(view, "onboarding-\(step)-preview")
         }
         let url = URL(fileURLWithPath: "Sieghart/Design/Concepts/companion-welcome-motion.gif")
         let frames = 72

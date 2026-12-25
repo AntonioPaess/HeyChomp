@@ -29,7 +29,10 @@ struct ContentView: View {
     var body: some View {
         Group {
             if preferences.onboardingComplete { workspace }
-            else { CompanionOnboardingView(clipboard: notch.clipboard, onFinish: { notch.showWelcome() }, prepareVoice: { await activation.prepareVoiceAccess() }, showCompanion: { notch.show() }) }
+            else { 
+                CompanionOnboardingView(clipboard: notch.clipboard, calendar: notch.calendar, chat: notch.agentRoom.localChat, activation: activation,
+                                        access: .live { _ = await activation.prepareVoiceAccess() }, showCompanion: { notch.show() }, onFinish: { notch.showWelcome() })
+            }
         }
         // An iPad-like canvas: wide enough for the floating sidebar and two columns of panels.
         .frame(minWidth: 1040, minHeight: 720)

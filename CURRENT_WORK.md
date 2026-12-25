@@ -2,6 +2,19 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: onboarding novo no Mac, build 141, 25/12/2026
+
+Pedido: "o onboarding novo (as telas novas e o fluxo novo) feito na aba de design". Não estava implementado no Mac; o app usava o de quatro missões.
+
+- **Fonte:** boards `MacOnboarding`, `2`, `3` e `MacPermissoes` da proposta de design (artifact de 23/12).
+- **Passos (`OnboardingStep`):** boas-vindas, nome, equipe, lugar, gostos, IA e agenda, permissões, fale comigo, exemplo de permissão, autonomia, projeto, pronto. Volta ao mesmo passo se o macOS reabrir o app.
+- **Diferenças do board, de propósito:** IA e permissões vêm antes de falar, porque sem IA não há resposta. No lugar de "31 arquivos em 4 pastas", a resposta é real. Saíram o QR de pareamento e o resumo das 8h (não existem). As teclas são o atalho real (⌃⌥V). O nível do meio chama "Ler sozinha, perguntar para mudar", que é o que ele faz.
+- **Gostos (`AboutPerson`):** nome e escolhas entram nas instruções da IA; a tela avisa. Mudam em Ajustes › Conta; "Baixar meus dados" e "Apagar conta" cobrem.
+- **Níveis:** rever a apresentação não troca níveis escolhidos um a um.
+- **Conferido:** 12 telas em janela real de teste; pergunta digitada respondida pelo Claude Code em 3 a 4 s. 840 testes; G16.08 (OCR da Apple) falhou uma vez com a máquina cheia, erro `e5rt` do sistema, e passou nas duas repetições.
+- **Não conferido:** falar pelo microfone, ligar permissões de verdade, arrastar o ícone para os Ajustes, app instalado.
+- Reversão: `HeyChomp-140.zip` e `dados-antes-141.zip`.
+
 ## Lote: menção, anexos, ditado e menu do chat, build 140, 25/12/2026
 
 Pedido: @ sem autocomplete nem clique; menu de três pontos fora do padrão; grupo sem imagem, áudio e transcrição; fundo claro atrás dos personagens.

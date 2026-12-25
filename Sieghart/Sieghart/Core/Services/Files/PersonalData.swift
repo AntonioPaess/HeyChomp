@@ -12,7 +12,7 @@ enum PersonalData {
     /// Preferences with the person's content. The rest are app settings, and some hold the
     /// original macOS values to restore (pointer speed, Spaces), so they are never wiped.
     static let preferenceKeys = [
-        "companion.userName", "companion.userRole",
+        "companion.userName", "companion.userRole", AboutPerson.likesKey, AboutPerson.choresKey,
         "sieg.conversation.context", "sieg.weather.context", "sieg.tasks.v1", "sieg.routines.v1", "tasks.seen", FocusLog.key,
         "input.guards.snippets",
         "calendar.reminders", "calendar.scheduledEventKeys", "calendar.dismissedEventKeys", "calendar.snoozedEventKeys", "calendar.excludedIDs",
@@ -20,7 +20,7 @@ enum PersonalData {
     ]
     /// Connections and first use: reset on deletion, pointless in a download.
     static let resetKeys = ["integrations.claudeUsage", "integrations.codexUsage", "integrations.antigravityUsage", "integrations.autoDetect",
-                            "onboarding.completed.v1"]
+                            "onboarding.completed.v1", OnboardingViewModel.stepKey]
 }
 
 /// Deletes the person's data from this Mac.

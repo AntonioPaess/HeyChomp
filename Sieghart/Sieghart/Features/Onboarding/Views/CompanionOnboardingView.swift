@@ -1,273 +1,378 @@
 import SwiftUI
 
+/// A apresentação: doze passos, uma ideia por tela (boards MacOnboarding 1 a 3 e MacPermissoes).
+/// Tudo o que ela mostra acontece de verdade, menos o pedido de permissão, que diz ser um exemplo.
 struct CompanionOnboardingView: View {
-    @State private var tutorial = false
-    @State private var arrivalStarted = Date()
-    @StateObject private var viewModel: OnboardingViewModel
+    @StateObject private var model: OnboardingViewModel
     @StateObject private var providers: ProvidersViewModel
+    @ObservedObject private var projects: ProjectsViewModel
     @EnvironmentObject private var preferences: CompanionPreferences
     @EnvironmentObject private var codex: CodexUsageViewModel
     @EnvironmentObject private var usage: AIUsageViewModel
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
-    var scrollable: Bool
-    var clipboard: ClipboardViewModel?
-    var prepareVoice: (() async -> String)?
-    var onFinish: () -> Void
-    var arrivalPreviewTime: Double?
-    var showCompanion: (() -> Void)?
-    @State private var hello = ""
-    @State private var greeted = false
-    @State private var greetReplay = 0
-    @State private var calledCompanion = false
-    /// What Chomp calls you. Asked in the first mission and used by the island greeting.
-    @AppStorage("companion.userName") private var userName = ""
+    @Environment(\.islandPreview) private var preview
+    private let clipboard: ClipboardViewModel?
+    private let calendar: CalendarViewModel?
+    private let chat: LocalChatViewModel?
+    private let activation: ActivationController?
+    private let access: MacAccessService
+    private let showCompanion: () -> Void
+    private let onFinish: () -> Void
+    @State private var met: LocalChatPersona?
+    @State private var answered = false
+    @State private var decision: Bool?
     @State private var arrived = false
-    private var en: Bool { preferences.introductionLanguage == .english }
-    init(scrollable: Bool = true, clipboard: ClipboardViewModel? = nil, initialStep: Int = 0, arrivalPreviewTime: Double? = nil, onFinish: @escaping () -> Void = {}, prepareVoice: (() async -> String)? = nil, showCompanion: (() -> Void)? = nil, providers: @autoclosure @escaping () -> ProvidersViewModel = .production()) {
+    @FocusState private var typing: Bool
+
+    init(defaults: UserDefaults = .standard, initialStep: OnboardingStep? = nil, clipboard: ClipboardViewModel? = nil, calendar: CalendarViewModel? = nil,
+         chat: LocalChatViewModel? = nil, activation: ActivationController? = nil, access: MacAccessService = .none, projects: ProjectsViewModel = .shared,
+         providers: @autoclosure @escaping () -> ProvidersViewModel = .production(), showCompanion: @escaping () -> Void = {}, onFinish: @escaping () -> Void = {}) {
+        _model = StateObject(wrappedValue: OnboardingViewModel(defaults: defaults, initialStep: initialStep))
         _providers = StateObject(wrappedValue: providers())
-        self.scrollable = scrollable; self.clipboard = clipboard; self.arrivalPreviewTime = arrivalPreviewTime; self.onFinish = onFinish; self.prepareVoice = prepareVoice; self.showCompanion = showCompanion
-        _viewModel = StateObject(wrappedValue: OnboardingViewModel(initialStep: initialStep))
+        self.projects = projects; self.clipboard = clipboard; self.calendar = calendar; self.chat = chat; self.activation = activation
+        self.access = access; self.showCompanion = showCompanion; self.onFinish = onFinish
     }
+
+    private var en: Bool { preferences.introductionLanguage == .english }
     /// Alguma IA pronta para responder.
     private var connected: Bool { providers.rows.contains(where: OnboardingViewModel.answers) }
-    private var moves: Bool { preferences.characterMotion && !preferences.usesReducedMotion && !reducedMotion }
+    private var moves: Bool { preferences.characterMotion && !preferences.usesReducedMotion && !reducedMotion && !preview }
+    private var name: String { AboutPerson.clean(model.about.name) }
+
     var body: some View {
-        VStack(spacing: 22) {
-            // HeyClicky-style: you learn by doing. Four short missions, checked off as you go.
-            // One idea per screen, centred, with the character on stage.
-            missionStrip.frame(maxWidth: 860).padding(.horizontal, 40).padding(.top, 40)
+        VStack(spacing: 0) {
+            top
             GeometryReader { proxy in
-                Group {
-                    if scrollable {
-                        // Full window width so glows and characters are never clipped by the column.
-                        ScrollView { page.frame(maxWidth: 860).padding(.horizontal, 40).padding(.vertical, 24).frame(maxWidth: .infinity, minHeight: proxy.size.height) }
-                            .scrollIndicators(.hidden)
-                    } else { page.frame(maxWidth: 860).padding(.horizontal, 40).frame(maxWidth: .infinity, maxHeight: .infinity) }
-                }
+                ScrollView {
+                    page.frame(maxWidth: 720).padding(.horizontal, 40).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                        .id(model.step).transition(.opacity.combined(with: .offset(x: moves ? 18 : 0)))
+                }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
             }
-            HStack {
-                if viewModel.step > 0 { Button("Back") { viewModel.step -= 1 }.buttonStyle(CapsuleActionStyle(primary: false)) }
-                Spacer()
-                VStack(spacing: 6) {
-                    HStack(spacing: 6) { ForEach(0..<4) { index in Capsule().fill(viewModel.step == index ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.15)).frame(width: viewModel.step == index ? 20 : 6, height: 6) } }
-                    Text("\(viewModel.step + 1) of 4").font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted)
-                }.accessibilityElement(children: .ignore).accessibilityLabel("Step \(viewModel.step + 1) of 4")
-                Spacer()
-                Button(LocalizedStringKey(viewModel.step == 3 ? (connected ? "Start using Chomp" : "Start without an AI") : (viewModel.step == 0 && !greeted) || (viewModel.step == 2 && !calledCompanion) ? "Skip" : "Continue")) {
-                    if viewModel.step < 3 { viewModel.step += 1 }
-                    else {
-                        if connected { providers.engineOn = true }
-                        viewModel.complete(preferences: preferences, usage: usage, codex: codex, clipboard: clipboard)
-                        onFinish()
-                    }
-                }.buttonStyle(CapsuleActionStyle(primary: !((viewModel.step == 0 && !greeted) || (viewModel.step == 2 && !calledCompanion))))
-                    .disabled(viewModel.preparingAccess)
-            }.frame(maxWidth: 860).padding(.horizontal, 40).padding(.bottom, 40)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            .foregroundStyle(CompanionStyle.ink).background { WorkspaceBackdrop() }.preferredColorScheme(preferences.appearance.colorScheme)
-            .environment(\.workspaceGlass, true).environment(\.surfaceGlassEnabled, preferences.windowGlass)
-            .environment(\.islandReduceMotion, preferences.usesReducedMotion)
-            .animation(moves ? .spring(response: 0.55, dampingFraction: 0.86) : nil, value: viewModel.step)
-            .sheet(isPresented: $tutorial) { CompanionVoiceTutorial(language: preferences.introductionLanguage == .english ? "en" : "pt") }
-            // Procura as IAs desde a primeira missão: na última, a resposta já está pronta.
-            .task { if arrivalPreviewTime == nil { await providers.load() } }
-            .onAppear { viewModel.loadTools(usage: usage, clipboard: clipboard) }
-            .onChange(of: viewModel.step) { _, step in if step == 0 { arrivalStarted = Date() } }
-            .onChange(of: moves) { _, enabled in if enabled { arrivalStarted = Date() } }
-    }
-    private var page: some View {
-        VStack(alignment: .center, spacing: 18) {
-            if viewModel.step == 0 { helloMission }
-            else if viewModel.step == 1 { teamMission }
-            else if viewModel.step == 2 { anywhereMission }
-            else {
-                HStack(alignment: .center, spacing: 36) {
-                    // Larger and lower, so the team sits level with the copy instead of above it.
-                    OnboardingTeamCluster(animates: moves).scaleEffect(1.12).offset(y: 44).frame(width: 340, height: 440)
-                    VStack(alignment: .leading, spacing: 16) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(en ? "Connect an AI" : "Conecte uma IA").font(.system(size: 30, weight: .light))
-                            Text(en ? "The team answers with the subscription you already have. One is enough to start; you can add others in Settings." : "A equipe responde com a assinatura que você já tem. Uma basta para começar; as outras entram depois, em Ajustes.")
-                                .font(.system(size: 15)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
-                        }
-                        OnboardingConnect(model: providers, en: en)
-                        optionCard(symbol: "cpu", title: "Follow local AI usage",
-                                   detail: "Lets Chomp read, on this Mac, token counts and work status of your AI tools. Conversation text is not saved.",
-                                   isOn: $viewModel.allowUsage)
-                        optionCard(symbol: "doc.on.clipboard", title: "Save clipboard history",
-                                   detail: "Lets Chomp keep, on this Mac, a history of what you copy so you can find, pin and reuse it. Password managers are skipped.",
-                                   isOn: $viewModel.allowClipboard)
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }
-                HStack(spacing: 10) {
-                    if let prepareVoice {
-                        Button(viewModel.preparingAccess ? "Preparing voice…" : "Set up voice access") {
-                            viewModel.prepareVoice(using: prepareVoice)
-                        }.buttonStyle(CompanionButtonStyle(compact: true)).disabled(viewModel.preparingAccess)
-                    }
-                    if viewModel.allowClipboard, let clipboard { Button("Set up direct paste") { clipboard.requestPasteAccess(); viewModel.accessStatus = clipboard.status }.buttonStyle(CompanionButtonStyle(compact: true)) }
-                }
-                if !viewModel.accessStatus.isEmpty { Text(viewModel.accessStatus).font(.caption).foregroundStyle(CompanionStyle.accentInk) }
-                Text("Your companion and timers work offline with both options off. Access setup is optional; you can also grant it when using voice or direct paste later.")
-                    .font(.caption).foregroundStyle(CompanionStyle.muted)
-            }
-        }.id(viewModel.step).transition(.opacity.combined(with: .offset(x: moves ? 14 : 0)))
+            bottom
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(CompanionStyle.ink).background(Color.black.ignoresSafeArea())
+        .animation(moves ? .spring(response: 0.5, dampingFraction: 0.88) : nil, value: model.step)
+        // Procura as IAs desde a primeira tela: na hora de conectar, a resposta já está pronta.
+        .task { if !preview { await providers.load() } }
+        // Os níveis guardados chegam depois da busca; sem isto, "Continuar" passaria por cima deles.
+        .onChange(of: providers.accessLevels) { _, saved in model.readLevel(saved) }
+        .onAppear { model.loadTools(usage: usage, clipboard: clipboard); model.readLevel(providers.accessLevels); calendar?.prepare() }
     }
 
-    private var missionStrip: some View {
-        let titles: [LocalizedStringKey] = ["Say hi", "Meet the team", "Call me anywhere", "Your AIs"]
-        let done = [greeted, viewModel.step > 1, calledCompanion, connected]
-        return HStack(spacing: 8) {
-            ForEach(0..<4) { index in
-                let current = viewModel.step == index
+    // MARK: moldura
+
+    private var top: some View {
+        HStack {
+            if model.step != .welcome {
+                Button { model.back() } label: { Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).frame(width: 34, height: 30).contentShape(Rectangle()) }
+                    .buttonStyle(PressScale()).foregroundStyle(CompanionStyle.muted).accessibilityLabel(en ? "Back" : "Voltar")
+            }
+            Spacer()
+            if model.step != .welcome {
+                HStack(spacing: 5) {
+                    ForEach(OnboardingStep.allCases, id: \.self) { step in Capsule().fill(step.rawValue <= model.step.rawValue ? CompanionStyle.accent : Color.white.opacity(0.2)).frame(width: 20, height: 4) }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(en ? "Step \(model.step.rawValue + 1) of \(OnboardingStep.allCases.count)" : "Passo \(model.step.rawValue + 1) de \(OnboardingStep.allCases.count)")
+            }
+        }.frame(height: 30).padding(.horizontal, 28).padding(.top, 22)
+    }
+
+    private var bottom: some View {
+        ZStack {
+            Button(action: advance) { Text(verbatim: action) }.buttonStyle(OnboardingActionStyle()).disabled(blocked)
+                // Em "Fale comigo", Return envia a mensagem.
+                .keyboardShortcut(model.step == .talk ? nil : .defaultAction)
+            if canSkip {
+                HStack { Spacer(); Button(en ? "Skip" : "Pular", action: skip).buttonStyle(.plain).font(.system(size: 14)).foregroundStyle(CompanionStyle.muted) }.frame(maxWidth: 720)
+            }
+        }.frame(maxWidth: .infinity).padding(.horizontal, 40).padding(.top, 14).padding(.bottom, 44)
+    }
+
+    private var action: String {
+        switch model.step {
+        case .welcome: en ? "Start" : "Começar"
+        case .connect where !connected: en ? "Continue without an AI" : "Continuar sem IA"
+        case .talk where answered: en ? "Nice, next" : "Legal, próximo"
+        case .project where model.createdProject == nil && !model.cleanProject.isEmpty: en ? "Create \(model.cleanProject)" : "Criar \(model.cleanProject)"
+        case .ready: en ? "Open HeyChomp" : "Abrir o HeyChomp"
+        default: en ? "Continue" : "Continuar"
+        }
+    }
+    private var blocked: Bool { model.step == .name && name.isEmpty || providers.signingIn != nil && model.step == .connect }
+    private var canSkip: Bool {
+        switch model.step {
+        // Quem abriu "Rever" em Ajustes já conhece o app.
+        case .welcome: !name.isEmpty
+        case .name: name.isEmpty
+        case .project: model.createdProject == nil && !model.cleanProject.isEmpty
+        default: false
+        }
+    }
+    private func skip() {
+        if model.step == .welcome { finish(); return }
+        if model.step == .project { model.projectName = "" }
+        model.next()
+    }
+
+    private func advance() {
+        switch model.step {
+        case .connect:
+            if connected { providers.engineOn = true }
+            model.next()
+        case .autonomy:
+            Task { await model.applyLevel(providers) }
+            model.next()
+        case .project: model.createProject(in: projects, en: en); model.next()
+        case .ready: finish()
+        default: model.next()
+        }
+    }
+    private func finish() {
+        model.complete(preferences: preferences, usage: usage, codex: codex, clipboard: clipboard)
+        onFinish()
+    }
+
+    // MARK: telas
+
+    @ViewBuilder private var page: some View {
+        switch model.step {
+        case .welcome: welcome
+        case .name: naming
+        case .team: team
+        case .place: place
+        case .likes: likes
+        case .connect: connecting
+        case .access: OnboardingAccess(service: access, en: en, clipboard: $model.allowClipboard)
+        case .talk:
+            if let chat, let activation { OnboardingTalk(chat: chat, activation: activation, connected: connected, en: en, answered: $answered) { model.go(.connect) } }
+        case .approval: approval
+        case .autonomy: autonomy
+        case .project: project
+        case .ready: ready
+        }
+    }
+
+    private var welcome: some View {
+        ZStack {
+            floating(.rita, -285, -135, 138, -10); floating(.gantt, 270, -150, 130, 8); floating(.ada, -265, 125, 122, 5)
+            floating(.elinor, 245, 150, 132, -6); floating(.toni, 370, 0, 112, 0)
+            VStack(spacing: 14) {
+                FollowingPointer(enabled: moves) { pointer in CompanionCharacter(size: 150, avatar: .sig, animates: moves, gaze: pointer, animation: .hello) }.frame(width: 190, height: 176)
+                Text(verbatim: "HeyChomp").font(.system(size: 44, weight: .light)).accessibilityAddTraits(.isHeader)
+                Text(en ? "A whole team inside your Mac." : "Uma equipe inteira dentro do seu Mac.").font(.system(size: 17)).foregroundStyle(CompanionStyle.ink.opacity(0.8))
+            }
+        }
+        .frame(maxWidth: .infinity).frame(height: 460)
+        .onAppear { withAnimation(moves ? .spring(duration: 0.9, bounce: 0.35).delay(0.25) : nil) { arrived = true } }
+    }
+    private func floating(_ persona: LocalChatPersona, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ tilt: Double) -> some View {
+        let here = arrived || !moves
+        return AgentPortrait(persona: persona, size: size).rotationEffect(.degrees(tilt)).scaleEffect(here ? 1 : 0.4).opacity(here ? 1 : 0).offset(x: here ? x : x * 0.4, y: here ? y : y * 0.4).accessibilityHidden(true)
+    }
+
+    private var naming: some View {
+        VStack(spacing: 20) {
+            FollowingPointer(enabled: moves) { pointer in CompanionCharacter(size: 140, avatar: .sig, animates: moves, gaze: pointer, animation: .wink) }.frame(width: 180, height: 164)
+            OnboardingSpeech(text: en ? "Hi! I'm Chomp and I'll coordinate your team. What should I call you?" : "Oi! Eu sou o Chomp e vou coordenar sua equipe. Como prefere que eu te chame?").frame(maxWidth: 460)
+            TextField(en ? "Your name" : "Seu nome", text: $model.about.name).textFieldStyle(.plain).font(.system(size: 17)).focused($typing)
+                .padding(.horizontal, 20).frame(width: 420, height: 54)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.13), lineWidth: 1) }
+        }.onAppear { typing = true }
+    }
+
+    private var team: some View {
+        VStack(spacing: 34) {
+            OnboardingHeading(title: name.isEmpty ? (en ? "This is your team." : "Esta é a sua equipe.") : (en ? "Nice to meet you, \(name). This is your team." : "Prazer, \(name). Esta é a sua equipe."))
+            HStack(alignment: .top, spacing: 8) {
+                ForEach([LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni], id: \.self) { persona in
+                    Button { met = persona } label: {
+                        VStack(spacing: 8) {
+                            AgentRingAvatar(persona: persona, size: 88).scaleEffect(met == persona && moves ? 1.08 : 1)
+                            Text(verbatim: persona.title).font(.system(size: 15))
+                            Text(verbatim: job(persona)).font(.system(size: 12.5)).foregroundStyle(CompanionStyle.muted)
+                        }.frame(maxWidth: .infinity).contentShape(Rectangle())
+                    }.buttonStyle(.plain).onHover { if $0 { met = persona } }.accessibilityHint(CompanionTeamProfile.of(persona, en: en).intro)
+                }
+            }.animation(moves ? .spring(duration: 0.3, bounce: 0.4) : nil, value: met)
+            Group {
+                if let met { OnboardingSpeech(text: CompanionTeamProfile.of(met, en: en).intro) }
+                else { Text(en ? "Hover over each one: they introduce themselves." : "Passe o mouse em cada um: eles se apresentam.").font(.system(size: 14)).foregroundStyle(CompanionStyle.muted) }
+            }.frame(height: 72)
+        }
+    }
+    private func job(_ persona: LocalChatPersona) -> String {
+        switch persona {
+        case .sig: en ? "coordinates" : "coordena"
+        case .rita: en ? "focus and health" : "foco e saúde"
+        case .ada: en ? "code and AI" : "código e IA"
+        case .gantt: en ? "calendar" : "agenda"
+        case .elinor: en ? "finances" : "finanças"
+        case .toni: en ? "assistant" : "assistente"
+        }
+    }
+
+    private var place: some View {
+        VStack(spacing: 26) {
+            OnboardingHeading(title: en ? "Where do you want Chomp?" : "Onde você quer o Chomp?", detail: en ? "It changes right away. You can switch later in Settings." : "Muda na hora. Dá para trocar depois, em Ajustes.")
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(CompanionPlacement.allCases) { place in
+                    let on = (preferences.savedPlacement ?? .notch) == place, shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    Button { preferences.savedPlacement = place; showCompanion() } label: {
+                        VStack(spacing: 9) {
+                            PlacementMiniature(place: place).frame(height: 84)
+                            Text(verbatim: short(place)).font(.system(size: 13.5))
+                        }.padding(10).frame(maxWidth: .infinity)
+                            .background(on ? AnyShapeStyle(CompanionStyle.accent.opacity(0.08)) : AnyShapeStyle(Color.white.opacity(0.06)), in: shape)
+                            .overlay { shape.strokeBorder(on ? CompanionStyle.accent : Color.white.opacity(0.1), lineWidth: 1) }.contentShape(shape)
+                    }.buttonStyle(PressScale()).accessibilityLabel(place.title(en)).accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            Text(verbatim: sentence((preferences.savedPlacement ?? .notch).detail(en))).font(.system(size: 14)).foregroundStyle(CompanionStyle.ink.opacity(0.8))
+        }
+    }
+    private func sentence(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() + "." }
+    private func short(_ place: CompanionPlacement) -> String {
+        switch place {
+        case .notch: "Notch"
+        case .bubble: en ? "Bubble" : "Bolha"
+        case .cursor: "Cursor"
+        case .side: en ? "Side" : "Lateral"
+        case .menuBar: en ? "Menu bar" : "Barra"
+        }
+    }
+
+    private var likes: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            HStack(alignment: .top, spacing: 14) {
+                AgentPortrait(persona: .sig, size: 60)
+                OnboardingSpeech(text: en ? "Tell me a little about you. The team uses this to answer your way." : "Me conta um pouco de você. A equipe usa isso para responder do seu jeito.")
+            }
+            AboutPersonPicker(about: $model.about, en: en)
+            Text(en ? "Your name and these choices go along in your conversations, to the AI you connect next. Change them in Settings › Account." : "Seu nome e estas escolhas vão junto nas conversas, para a IA que você conectar a seguir. Para mudar: Ajustes › Conta.")
+                .font(.system(size: 12.5)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var connecting: some View {
+        VStack(spacing: 20) {
+            OnboardingHeading(title: en ? "Connect an AI" : "Conecte uma IA", detail: en ? "The team answers with the subscription you already have. One is enough to start." : "A equipe responde com a assinatura que você já tem. Uma basta para começar.")
+            OnboardingConnect(model: providers, en: en)
+            HStack(spacing: 14) {
+                Text(en ? "Show how much of each AI you have used" : "Mostrar quanto você já usou de cada IA").font(.system(size: 13.5))
+                Text(en ? "read on this Mac" : "lido neste Mac").font(.system(size: 12.5)).foregroundStyle(CompanionStyle.muted)
+                Spacer(); Toggle(en ? "Show AI usage" : "Mostrar o uso das IAs", isOn: $model.allowUsage).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+            }.padding(.horizontal, 16)
+            if let calendar { OnboardingSources(calendar: calendar, en: en) }
+        }
+    }
+
+    private var approval: some View {
+        VStack(spacing: 18) {
+            OnboardingHeading(title: en ? "Nothing goes out without you." : "Nada sai sem você.", detail: en ? "Sending, paying, deleting and publishing always ask. Try it: this one is just an example." : "Enviar, pagar, apagar e publicar sempre pedem. Experimente: este é só um exemplo.")
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 9) { AgentRingAvatar(persona: .gantt, size: 28); Text(en ? "Gantt wants to send an e-mail" : "Gantt quer enviar um e-mail").font(.system(size: 14)); Spacer(); Text(en ? "example" : "exemplo").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
+                Text(verbatim: en ? "To team@company.com · “Tomorrow's review agenda”" : "Para time@empresa.com · “Pauta da revisão de amanhã”").font(.system(size: 15))
+                HStack(spacing: 8) {
+                    Button(en ? "Allow" : "Permitir") { decision = true }.buttonStyle(IslandActionStyle(primary: true, height: 34))
+                    Button(en ? "Deny" : "Negar") { decision = false }.buttonStyle(IslandActionStyle(height: 34))
+                }.padding(.top, 4)
+            }
+            .padding(18).frame(maxWidth: 540).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(CompanionStyle.accent.opacity(0.4), lineWidth: 1) }
+            Text(verbatim: decision == nil ? " " : decision == true ? (en ? "For real, only now would it be sent." : "De verdade, só agora ele seria enviado.") : (en ? "Denied: nothing happens, and Gantt is told." : "Negado: nada acontece, e o Gantt fica sabendo."))
+                .font(.system(size: 14)).foregroundStyle(CompanionStyle.accentInk)
+            if let label = activation?.companionShortcut?.label {
                 HStack(spacing: 7) {
-                    ZStack {
-                        Circle().fill(done[index] ? CompanionStyle.accent : current ? CompanionStyle.edge.opacity(0.12) : CompanionStyle.edge.opacity(0.05))
-                        if done[index] { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(CompanionStyle.accentOnFill) }
-                        else { Text("\(index + 1)").font(.system(size: 11, weight: .semibold)).foregroundStyle(current ? CompanionStyle.ink : CompanionStyle.muted) }
-                    }.frame(width: 22, height: 22)
-                    Text(titles[index]).font(.system(size: 13, weight: current ? .semibold : .regular))
-                        .foregroundStyle(current ? CompanionStyle.ink : CompanionStyle.muted).lineLimit(1)
-                }
-                .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(current ? CompanionStyle.edge.opacity(0.06) : .clear, in: SoftRect())
-                if index < 3 { Rectangle().fill(CompanionStyle.edge.opacity(0.12)).frame(height: 1).frame(maxWidth: 28) }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .animation(moves ? .spring(duration: 0.3, bounce: 0.2) : nil, value: done)
-    }
-
-    private func heading(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey? = nil) -> some View {
-        VStack(spacing: 8) {
-            Text(title).font(.system(size: 30, weight: .light)).multilineTextAlignment(.center)
-            if let subtitle {
-                Text(subtitle).font(.system(size: 15)).foregroundStyle(CompanionStyle.muted)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 520)
+                    Text(en ? "Press" : "Aperte"); Text(verbatim: label).foregroundStyle(CompanionStyle.ink).padding(.horizontal, 9).padding(.vertical, 3).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
+                    Text(en ? "in any app to call Chomp and see what is waiting." : "em qualquer app para chamar o Chomp e ver o que espera você.")
+                }.font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
             }
         }
     }
 
-    /// Mission 1: watch the team arrive; then Chomp asks your name and waves when you answer.
-    private var helloMission: some View {
-        VStack(spacing: 18) {
-            if greeted {
-                FollowingPointer(enabled: moves) { pointer in
-                    CompanionCharacter(size: 170, avatar: .sig, animates: moves, gaze: pointer, animation: .hello, replay: greetReplay)
-                }
-                    .frame(height: 200).transition(.scale(scale: 0.8).combined(with: .opacity))
-                heading(LocalizedStringKey(en ? "Nice to meet you, \(userName)!" : "Prazer, \(userName)!"),
-                        "Type or speak to Chomp whenever you need. Next, meet the team that works with him.")
-            } else {
-                CompanionTeamArrival(animates: moves, previewTime: arrivalPreviewTime, started: arrivalStarted,
-                                     language: preferences.introductionLanguage)
-                    .id(arrivalStarted).frame(width: 600, height: 320)
-                    // The 3D stage draws its spotlight inside a rectangle; fade every edge so it never shows.
-                    .mask { Rectangle().padding(36).blur(radius: 28) }
-                if arrived || !moves || arrivalPreviewTime != nil {
-                    VStack(spacing: 16) {
-                        heading("What should I call you?")
-                        HStack(spacing: 8) {
-                            TextField(en ? "Your name…" : "Seu nome…", text: $hello)
-                                .textFieldStyle(.plain).font(.system(size: 15)).onSubmit(greet)
-                            Button { greet() } label: { Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)) }
-                                .buttonStyle(AgentChatSendStyle()).disabled(hello.trimmingCharacters(in: .whitespaces).isEmpty)
-                                .accessibilityLabel(en ? "Send" : "Enviar")
-                        }
-                        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
-                        .background(CompanionStyle.edge.opacity(0.05), in: SoftRect())
-                        .overlay { SoftRect().strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 0.75) }
-                        .frame(maxWidth: 420)
-                    }.transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .task(id: arrivalStarted) {
-            // The question appears once the team has finished arriving.
-            arrived = false
-            guard moves, arrivalPreviewTime == nil else { arrived = true; return }
-            try? await Task.sleep(for: .seconds(6))
-            withAnimation(.spring(duration: 0.5, bounce: 0.25)) { arrived = true }
-        }
-    }
-    private func greet() {
-        let name = hello.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-        userName = String(name.prefix(32))
-        withAnimation(moves ? .spring(duration: 0.45, bounce: 0.3) : nil) { greeted = true }
-        greetReplay += 1
-    }
-
-    /// Mission 2: the character select, so each specialist introduces themself.
-    private var teamMission: some View {
+    private var autonomy: some View {
         VStack(spacing: 22) {
-            heading("Meet your team.", "Hover over each one. They'll tell you what they do.")
-            CompanionTeamPage(language: en ? "en" : "pt", animates: moves, showsChat: false)
+            OnboardingHeading(title: en ? "You choose how much the team does alone." : "Você escolhe o quanto a equipe age sozinha.",
+                              detail: model.level == nil ? (en ? "Each agent already has its own level. Choose only to make them all equal." : "Cada agente já tem o seu nível. Escolha só se quiser igualar todos.") : nil)
+            VStack(spacing: 10) {
+                OnboardingChoice(title: en ? "Always ask" : "Sempre perguntar", detail: en ? "before anything, even reading" : "antes de tudo, até de ler", on: model.level == .askAlways) { model.choose(.askAlways) }
+                OnboardingChoice(title: en ? "Read alone, ask to change" : "Ler sozinha, perguntar para mudar", detail: en ? "looks at your calendar and files; any change asks" : "consulta agenda e arquivos; qualquer mudança pede", tag: en ? "recommended" : "recomendado", on: model.level == .readAllowed) { model.choose(.readAllowed) }
+                OnboardingChoice(title: en ? "Do it and tell me later" : "Fazer e me contar depois", detail: en ? "paying, sending, deleting and publishing still ask" : "pagar, enviar, apagar e publicar ainda pedem", on: model.level == .allowed) { model.choose(.allowed) }
+            }.frame(maxWidth: 600)
+            Text(en ? "For the six of the team. Change it for each one in Settings." : "Vale para os seis da equipe. Em Ajustes dá para mudar um por um.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
         }
     }
 
-    /// Mission 3: bring Chomp up for real, at the top of the screen.
-    private var anywhereMission: some View {
-        VStack(spacing: 18) {
-            FollowingPointer(enabled: moves) { pointer in
-                CompanionCharacter(size: 170, avatar: .sig, animates: moves, gaze: pointer, animation: calledCompanion ? .proud : .wink, replay: calledCompanion ? 1 : 0)
-            }
-                .frame(width: 240, height: 220)
-            heading("Call me from anywhere.", "Chomp lives at the top of your screen, in any app. Click him there, or use your shortcut and just talk.")
-            HStack(spacing: 12) {
-                Button { showCompanion?(); withAnimation { calledCompanion = true } } label: { Label("Show Chomp now", systemImage: "arrow.up.to.line") }
-                    .buttonStyle(CompanionButtonStyle(primary: !calledCompanion))
-                Button(en ? "Rehearse voice and selection" : "Ensaiar voz e seleção") { tutorial = true }.buttonStyle(CompanionButtonStyle())
-            }
-            if calledCompanion {
-                Label("There he is, at the top of the screen.", systemImage: "checkmark.circle.fill")
-                    .font(WorkspaceTypography.body).foregroundStyle(CompanionStyle.ink)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }.frame(maxWidth: .infinity)
-    }
-
-    private func featureRow(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 15)).frame(width: 34, height: 34)
-                .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            Text(text).font(.system(size: 14, weight: .medium))
+    private var project: some View {
+        VStack(spacing: 24) {
+            OnboardingHeading(title: en ? "Want a group for a project?" : "Quer um grupo para um projeto?", detail: en ? "The Board, with the whole team, is already there." : "A Diretoria, com a equipe toda, já está pronta.")
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: -10) { ForEach([LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni], id: \.self) { AgentRingAvatar(persona: $0, size: 34) } }
+                    Text(en ? "Board" : "Diretoria").font(.system(size: 16)).padding(.top, 4)
+                    Text(en ? "6 agents · ready" : "6 agentes · pronta").font(.system(size: 12.5)).foregroundStyle(CompanionStyle.muted)
+                }.padding(18).frame(width: 220, alignment: .leading).frame(maxHeight: .infinity, alignment: .topLeading).background(Color.white.opacity(0.05), in: card).overlay { card.strokeBorder(Color.white.opacity(0.1), lineWidth: 1) }
+                VStack(alignment: .leading, spacing: 12) {
+                    if let created = model.createdProject {
+                        Label { Text(verbatim: en ? "\(created) created. It's in Projects." : "\(created) criado. Está em Projetos.") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(CompanionStyle.accent) }.font(.system(size: 15))
+                    } else {
+                        TextField(en ? "Project name" : "Nome do projeto", text: $model.projectName).textFieldStyle(.plain).font(.system(size: 15)).padding(.horizontal, 13).frame(height: 42).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        Text(en ? "Suggested bots. Click to leave one out." : "Bots sugeridos. Clique para deixar um de fora.").font(.system(size: 12.5)).foregroundStyle(CompanionStyle.muted)
+                        HStack(spacing: 8) { ForEach(model.suggestions(en), id: \.name) { bot in
+                            let on = !model.leftOut.contains(bot.name)
+                            Button { model.leftOut.formSymmetricDifference([bot.name]) } label: {
+                                HStack(spacing: 8) { BotRingAvatar(look: BotLook(trait: bot.job.trait, paint: bot.paint), size: 34); Text(verbatim: bot.name).font(.system(size: 13)).lineLimit(1) }
+                                    .padding(6).padding(.trailing, 6).opacity(on ? 1 : 0.35).contentShape(Rectangle())
+                            }.buttonStyle(PressScale()).help(bot.brief).accessibilityAddTraits(on ? .isSelected : [])
+                        } }
+                    }
+                }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(CompanionStyle.accent.opacity(0.06), in: card).overlay { card.strokeBorder(CompanionStyle.accent, lineWidth: 1) }
+            }.fixedSize(horizontal: false, vertical: true)
+            Text(en ? "Bots read only the folder you choose for them, later, in Projects." : "Os bots só leem a pasta que você escolher para eles, depois, em Projetos.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
         }
     }
+    private var card: RoundedRectangle { RoundedRectangle(cornerRadius: 18, style: .continuous) }
 
-    private func optionCard(symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(CompanionStyle.ink)
-                .frame(width: 40, height: 40)
-                .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 14, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                Text(detail).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+    private var ready: some View {
+        VStack(spacing: 20) {
+            HStack(spacing: -14) {
+                AgentRingAvatar(persona: .rita, size: 66); AgentRingAvatar(persona: .ada, size: 66)
+                CompanionCharacter(size: 104, avatar: .sig, animates: moves, animation: .proud).frame(width: 124, height: 118).zIndex(1)
+                AgentRingAvatar(persona: .gantt, size: 66); AgentRingAvatar(persona: .elinor, size: 66); AgentRingAvatar(persona: .toni, size: 66)
             }
-            Spacer(minLength: 8)
-            Toggle(title, isOn: isOn).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
+            OnboardingHeading(title: name.isEmpty ? (en ? "All set." : "Tudo pronto.") : (en ? "All set, \(name)." : "Tudo pronto, \(name)."))
+            VStack(alignment: .leading, spacing: 11) {
+                let ais = providers.rows.filter(OnboardingViewModel.answers).map(\.title)
+                fact(!ais.isEmpty, ais.isEmpty ? (en ? "No AI connected yet: Settings › AIs" : "Nenhuma IA conectada ainda: conecte em Ajustes") : (en ? "Answers with \(ais.joined(separator: ", "))" : "Responde com \(ais.joined(separator: ", "))"))
+                fact(true, (en ? "Chomp: " : "Chomp: ") + (preferences.savedPlacement ?? .notch).title(en).lowercased())
+                if let label = activation?.voiceShortcut?.label { fact(true, en ? "Hold \(label) to talk, in any app" : "Segure \(label) para falar, em qualquer app") }
+                if let created = model.createdProject { fact(true, en ? "Project \(created) created" : "Projeto \(created) criado") }
+            }.padding(20).background(Color.white.opacity(0.05), in: card).overlay { card.strokeBorder(Color.white.opacity(0.1), lineWidth: 1) }
+            Text(en ? "To see this again: Settings › General › Introduction." : "Para rever: Ajustes › Geral › Apresentação.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
         }
-        .padding(16)
-        .background(CompanionStyle.edge.opacity(0.03), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.08), lineWidth: 0.5) }
+    }
+    private func fact(_ on: Bool, _ text: String) -> some View {
+        HStack(spacing: 10) { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? CompanionStyle.accent : CompanionStyle.muted).accessibilityHidden(true); Text(verbatim: text).font(.system(size: 14)) }
     }
 }
 
-/// The whole team gathered around Chomp's sparkle, for the last onboarding step.
-private struct OnboardingTeamCluster: View {
-    let animates: Bool
+/// De onde a equipe lê além da IA. Só a agenda se liga por aqui; o resto diz onde fica.
+private struct OnboardingSources: View {
+    @ObservedObject var calendar: CalendarViewModel
+    let en: Bool
     var body: some View {
-        ZStack {
-            Ellipse().fill(CompanionStyle.edge.opacity(0.06)).frame(width: 280, height: 60).blur(radius: 10).offset(y: 140)
-            Image(systemName: "sparkle").font(.system(size: 26, weight: .light)).foregroundStyle(Color(red: 0.16, green: 0.82, blue: 0.56)).offset(x: 6, y: -4)
-            CompanionCharacter(size: 112, avatar: .gantt, animates: animates).offset(x: -70, y: -96)
-            CompanionCharacter(size: 108, avatar: .toni, animates: animates).offset(x: 62, y: -100)
-            CompanionCharacter(size: 118, avatar: .rita, animates: animates).offset(x: -96, y: 8)
-            CompanionCharacter(size: 108, avatar: .elinor, animates: animates).offset(x: 92, y: 0)
-            CompanionCharacter(size: 132, avatar: .sig, animates: animates).offset(x: -24, y: 92)
-            CompanionCharacter(size: 112, avatar: .ada, animates: animates).offset(x: 92, y: 100)
-        }
-        .accessibilityHidden(true)
+        let on = calendar.accessState == .fullAccess
+        HStack(spacing: 14) {
+            AgentRingAvatar(persona: .gantt, size: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(en ? "Mac calendar" : "Agenda do Mac").font(.system(size: 14))
+                Text(en ? "so Gantt knows your day. GitHub and statements: on Ada's and Elinor's pages." : "para o Gantt saber do seu dia. GitHub e extratos ficam nas páginas da Ada e da Elinor.").font(.system(size: 12.5)).foregroundStyle(CompanionStyle.muted)
+            }
+            Spacer(minLength: 8)
+            if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(CompanionStyle.accent).accessibilityLabel(en ? "Connected" : "Conectada") }
+            else { Button(en ? "Connect" : "Conectar") { calendar.requestAccessAndRefresh() }.buttonStyle(IslandActionStyle(height: 32)).disabled(calendar.isRequestingAccess) }
+        }.padding(.horizontal, 16)
     }
 }

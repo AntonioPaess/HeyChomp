@@ -719,6 +719,16 @@
 		C7C018DB5CAB620736954233 /* TmpLiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA419D5CC5ED8C628511E4DE /* TmpLiveTests.swift */; };
 		C9E54C324CFAFA6BB7129890 /* OnboardingConnect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA602429111FE7FEFBCCCB91 /* OnboardingConnect.swift */; };
 		CEB2D1998D41DD79DE2E9375 /* OnboardingConnect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA602429111FE7FEFBCCCB91 /* OnboardingConnect.swift */; };
+		C9300CE29C40BBF856BCCAA7 /* OnboardingAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3D92FB597363AE9761C264 /* OnboardingAccess.swift */; };
+		CB4F04BCA53981424D1EC333 /* OnboardingParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90B1D0204A4099A215772D0 /* OnboardingParts.swift */; };
+		CF7FB8F18D932D1ECBB847D0 /* OnboardingTalk.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2762F3C710974F6A4D5F35 /* OnboardingTalk.swift */; };
+		C4F0B29D855B2F4503B14FD9 /* AboutPerson.swift in Sources */ = {isa = PBXBuildFile; fileRef = C67C82A0F50D6511C65919E7 /* AboutPerson.swift */; };
+		C79E0C4F15F42902607CB8F5 /* OnboardingAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3D92FB597363AE9761C264 /* OnboardingAccess.swift */; };
+		C5B0F6BCEF7073E83468FF5D /* OnboardingParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90B1D0204A4099A215772D0 /* OnboardingParts.swift */; };
+		C3B1F5A4208FBBC3511B6138 /* OnboardingTalk.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2762F3C710974F6A4D5F35 /* OnboardingTalk.swift */; };
+		C55635DC1B26AD8220F502CF /* AboutPerson.swift in Sources */ = {isa = PBXBuildFile; fileRef = C67C82A0F50D6511C65919E7 /* AboutPerson.swift */; };
+		C2D0684AD30A8BE166FE8858 /* OnboardingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5BD8A5828F10B4846461885 /* OnboardingTests.swift */; };
+		CDB56E1E890EE9BD3EAD2320 /* TmpOnbTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C984C0F346C7AE178F3D6F26 /* TmpOnbTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1155,6 +1165,12 @@
 		CFBE4B4993A00F876513F005 /* ChatAttachmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAttachmentTests.swift; sourceTree = "<group>"; };
 		CA419D5CC5ED8C628511E4DE /* TmpLiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLiveTests.swift; sourceTree = "<group>"; };
 		CA602429111FE7FEFBCCCB91 /* OnboardingConnect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingConnect.swift; sourceTree = "<group>"; };
+		CE3D92FB597363AE9761C264 /* OnboardingAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingAccess.swift; sourceTree = "<group>"; };
+		C90B1D0204A4099A215772D0 /* OnboardingParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingParts.swift; sourceTree = "<group>"; };
+		CB2762F3C710974F6A4D5F35 /* OnboardingTalk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTalk.swift; sourceTree = "<group>"; };
+		C67C82A0F50D6511C65919E7 /* AboutPerson.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutPerson.swift; sourceTree = "<group>"; };
+		C5BD8A5828F10B4846461885 /* OnboardingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTests.swift; sourceTree = "<group>"; };
+		C984C0F346C7AE178F3D6F26 /* TmpOnbTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpOnbTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1841,7 +1857,10 @@
 			children = (
 				B0B042F383C37922E2AAB6AE /* CompanionOnboardingView.swift */,
 				C685A38222C6C08E410A128B /* CompanionVoiceTutorial.swift */,
+				CE3D92FB597363AE9761C264 /* OnboardingAccess.swift */,
 				CA602429111FE7FEFBCCCB91 /* OnboardingConnect.swift */,
+				C90B1D0204A4099A215772D0 /* OnboardingParts.swift */,
+				CB2762F3C710974F6A4D5F35 /* OnboardingTalk.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -2001,6 +2020,7 @@
 			path = Models;
 			isa = PBXGroup;
 			children = (
+				C67C82A0F50D6511C65919E7 /* AboutPerson.swift */,
 				BE1A517022FA881086CBB2E7 /* AppearanceOptions.swift */,
 				B48723602DB0DBA887A1A2A2 /* AppleChatConfiguration.swift */,
 				CCE088824DE778DF2B97B3F5 /* CanvasDiagram.swift */,
@@ -2237,6 +2257,7 @@
 				C8C6BCAC55BDC38616DCCC4A /* InteractionStateTests.swift */,
 				C7CB1EF965689737EC23AD61 /* IslandFlowTests.swift */,
 				C1DB7A1E0DDF368F889E8A22 /* IslandFormsTests.swift */,
+				C5BD8A5828F10B4846461885 /* OnboardingTests.swift */,
 				CD77C42B6E1AD8A58DF0E6C3 /* ProductCompletionTests.swift */,
 				CEDA5A962B72F0AB843DE9A4 /* ProductPolishTests.swift */,
 				C9134C92A13D353AAD2568BB /* ProductRecoveryTests.swift */,
@@ -2802,7 +2823,10 @@
 				BE15E5CCBA721712FB459C8C /* OnboardingViewModel.swift in Sources */,
 				B9AE53A4A017AC7CA2B64CB3 /* CompanionOnboardingView.swift in Sources */,
 				C18536E3CA1609667414CA99 /* CompanionVoiceTutorial.swift in Sources */,
+				C9300CE29C40BBF856BCCAA7 /* OnboardingAccess.swift in Sources */,
 				C9E54C324CFAFA6BB7129890 /* OnboardingConnect.swift in Sources */,
+				CB4F04BCA53981424D1EC333 /* OnboardingParts.swift in Sources */,
+				CF7FB8F18D932D1ECBB847D0 /* OnboardingTalk.swift in Sources */,
 				C309841B2AC798C0AA76B369 /* ProjectsViewModel.swift in Sources */,
 				C19E17F86D4265E2CCE896C8 /* BotFigure.swift in Sources */,
 				C9993E6173A7A5219CC8FF3D /* ProjectEditors.swift in Sources */,
@@ -2869,6 +2893,7 @@
 				C23D744BA0DB9341BAAB37B4 /* FinanceModels.swift in Sources */,
 				C3CB401660CE36898F4A0A06 /* FinanceSummary.swift in Sources */,
 				CC26865C11588A843697AD23 /* StatementImport.swift in Sources */,
+				C4F0B29D855B2F4503B14FD9 /* AboutPerson.swift in Sources */,
 				BC513A03E00225F8AC7407F1 /* AppearanceOptions.swift in Sources */,
 				BE22F51A30F83A09BBBCDE61 /* AppleChatConfiguration.swift in Sources */,
 				CFB9FF0FCFA8FEC46CBB41E5 /* CanvasDiagram.swift in Sources */,
@@ -3093,7 +3118,10 @@
 				C91DEDE21255704D99B23D6E /* OnboardingViewModel.swift in Sources */,
 				C80A3CDD384C280539B9E709 /* CompanionOnboardingView.swift in Sources */,
 				CA9F704EF6F09C815806E473 /* CompanionVoiceTutorial.swift in Sources */,
+				C79E0C4F15F42902607CB8F5 /* OnboardingAccess.swift in Sources */,
 				CEB2D1998D41DD79DE2E9375 /* OnboardingConnect.swift in Sources */,
+				C5B0F6BCEF7073E83468FF5D /* OnboardingParts.swift in Sources */,
+				C3B1F5A4208FBBC3511B6138 /* OnboardingTalk.swift in Sources */,
 				C635DBBE9154FC3450A15E10 /* ProjectsViewModel.swift in Sources */,
 				C6BC3E898CF5FB139EEA2368 /* BotFigure.swift in Sources */,
 				C1F36D267C5CD07689C9B6E4 /* ProjectEditors.swift in Sources */,
@@ -3160,6 +3188,7 @@
 				C6A4A842CAFF76FC2956415B /* FinanceModels.swift in Sources */,
 				C7688B2C3D432F672A6E8B06 /* FinanceSummary.swift in Sources */,
 				CFDEFC211AC97B83263F01EF /* StatementImport.swift in Sources */,
+				C55635DC1B26AD8220F502CF /* AboutPerson.swift in Sources */,
 				CC44EAF54C8BEA28A44CEEDA /* AppearanceOptions.swift in Sources */,
 				CBAD5AABF63B0813491F812B /* AppleChatConfiguration.swift in Sources */,
 				CE4929E7C7FC3B34148A1386 /* CanvasDiagram.swift in Sources */,
@@ -3313,6 +3342,7 @@
 				C06520F2EDDF039FC180F36B /* InteractionStateTests.swift in Sources */,
 				C2A585332BA4179A4155BD32 /* IslandFlowTests.swift in Sources */,
 				CBFFF74811B53049217703AB /* IslandFormsTests.swift in Sources */,
+				C2D0684AD30A8BE166FE8858 /* OnboardingTests.swift in Sources */,
 				C825D553A86A9426125E15D8 /* ProductCompletionTests.swift in Sources */,
 				CAD8A96B5E0E50459269B6E8 /* ProductPolishTests.swift in Sources */,
 				CDB6766B4E4A046388B41294 /* ProductRecoveryTests.swift in Sources */,

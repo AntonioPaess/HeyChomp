@@ -579,23 +579,6 @@ struct AskChompBar: View {
     }
 }
 
-/// The iPhone app's large button: mint for the main step, neutral otherwise.
-struct CapsuleActionStyle: ButtonStyle {
-    var primary = true
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(primary ? CompanionStyle.accentOnFill : CompanionStyle.ink)
-            .padding(.horizontal, 22).frame(minWidth: primary ? 150 : 0, minHeight: 38)
-            .background(primary ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(0.08)), in: SoftRect())
-            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(InterfaceMotion.feedback, value: configuration.isPressed)
-            .contentShape(SoftRect())
-    }
-}
-
 extension View {
     /// The island's version of a card: the same frosted surface, a little tighter.
     func islandCard() -> some View { heyCard(padding: 14, radius: 18) }
