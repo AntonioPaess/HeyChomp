@@ -8,8 +8,10 @@ struct NotchGeometry: Equatable {
     let cutoutHeight: CGFloat
     let bodyHeight: CGFloat
     var compact = false
+    /// Fora do notch (bolha, cursor, lateral, barra de menus): um cartão solto, sem ombros nem câmera.
+    var floating = false
     static let cornerRadius: CGFloat = 24
-    var contentTop: CGFloat { compact ? 0 : cutoutHeight + 6 }
+    var contentTop: CGFloat { compact || floating ? 0 : cutoutHeight + 6 }
     var height: CGFloat { contentTop + bodyHeight }
     var size: CGSize { CGSize(width: width, height: height) }
     // The camera gap is part of the activation target, just like both wings.
@@ -17,7 +19,8 @@ struct NotchGeometry: Equatable {
     var activationSize: CGSize { CGSize(width: width, height: compact ? height : max(6, cutoutHeight)) }
     static let fallback = NotchGeometry(width: 480, cutoutWidth: 180, cutoutHeight: 0)
 
-    init(width: CGFloat, cutoutWidth: CGFloat, cutoutHeight: CGFloat, bodyHeight: CGFloat = 192, compact: Bool = false) {
+    init(width: CGFloat, cutoutWidth: CGFloat, cutoutHeight: CGFloat, bodyHeight: CGFloat = 192, compact: Bool = false, floating: Bool = false) {
+        self.floating = floating
         self.width = width; self.cutoutWidth = cutoutWidth; self.cutoutHeight = cutoutHeight
         // The compact island grows sideways around the camera, never below
         // its physical cutout. Displays without a notch use a 36-point pill.
@@ -51,5 +54,5 @@ enum NotchOverlayPolicy {
 }
 
 extension NotchGeometry {
-    var canvasGeometry: IslandCanvasGeometry { IslandCanvasGeometry(size: size, cutoutWidth: cutoutWidth, cutoutHeight: cutoutHeight, compact: compact) }
+    var canvasGeometry: IslandCanvasGeometry { IslandCanvasGeometry(size: size, cutoutWidth: cutoutWidth, cutoutHeight: cutoutHeight, compact: compact, floating: floating) }
 }

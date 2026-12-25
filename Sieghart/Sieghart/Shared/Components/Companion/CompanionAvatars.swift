@@ -298,7 +298,7 @@ struct CompanionFace: View {
         let image: NSImage
         if animation == .idle, let bundled = NSImage(named: "Companion-\(avatar.rawValue)") { image = bundled }
         else {
-            image = CompanionScene.snapshot(avatar: avatar, animation: animation, time: animation == .sleeping ? 1 : 0, size: CGSize(width: 1024, height: 1024))
+            image = CompanionScene.snapshot(avatar: avatar, animation: animation, time: animation.stillTime, size: CGSize(width: 1024, height: 1024))
             image.size = CGSize(width: 512, height: 512)
         }
         portraits[key] = image

@@ -3,7 +3,7 @@ import SwiftUI
 enum AppSection: String, CaseIterable, Identifiable {
     case overview = "Overview", calendar = "Calendar", focus = "Timers", activation = "Activation", appearance = "Appearance", dynamicIsland = "Dynamic Island", aiLimits = "AI agents", audio = "Audio", clipboard = "Clipboard", system = "System", keepAwake = "Keep awake", displayPower = "Display & power"
     var id: String { rawValue }
-    case desktop = "Windows", files = "Files", capture = "Capture", agentRoom = "Ada’s room", team = "Team", settings = "Settings"
+    case desktop = "Windows", files = "Files", capture = "Capture", agentRoom = "Ada’s room", team = "Team", settings = "Settings", projects = "Projects"
     // Each teammate's own board, opened from their group in the sidebar.
     case chompBoard = "Chomp's board", ritaBoard = "Rita's board", adaBoard = "Ada's board", ganttBoard = "Gantt's board", elinorBoard = "Elinor's board", toniBoard = "Toni's board"
     static func board(_ persona: LocalChatPersona) -> Self {
@@ -23,14 +23,15 @@ enum AppSection: String, CaseIterable, Identifiable {
     ]
     func title(english: Bool) -> String {
         if let person = boardPersona { return person.title }
-        if english { return self == .overview ? "Today" : self == .agentRoom ? "Conversations" : self == .files ? "Library" : rawValue }
+        if english { return self == .overview ? "Today" : self == .focus ? "Timers and Keep Awake" : self == .agentRoom ? "Conversations" : self == .files ? "Library" : rawValue }
         switch self {
         case .overview: return "Hoje"
         case .team: return "Equipe"
+        case .projects: return "Projetos"
         case .settings: return "Ajustes"
         case .agentRoom: return "Conversas"
         case .calendar: return "Agenda"
-        case .focus: return "Timers"
+        case .focus: return "Timers e Keep Awake"
         case .activation: return "Ativação"
         case .appearance: return "Aparência"
         case .dynamicIsland: return "Widget"
@@ -48,9 +49,11 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
     /// The four places that always stay in the sidebar (⌘1 to ⌘4).
     static let places: [Self] = [.overview, .agentRoom, .team, .files]
-    /// Everything else lives under a collapsed "Ferramentas" group. Settings pages
-    /// will merge into a single "Ajustes" page in a later step.
-    static let tools: [Self] = [.calendar, .focus, .capture, .clipboard, .desktop, .displayPower, .keepAwake, .audio, .aiLimits, .system, .settings]
+    /// O menu "Ferramentas": só o que o dono do app escolheu manter (24/12/2026).
+    static let tools: [Self] = [.aiLimits, .calendar, .focus, .system, .audio] + (ParkedFeatures.visible ? parked : [])
+    /// Guardadas: as páginas continuam no código, fora do menu e da busca.
+    static let parked: [Self] = [.desktop, .displayPower, .files, .capture, .clipboard]
+    static var reachable: [Self] { allCases.filter { ParkedFeatures.visible || !parked.contains($0) } }
     func subtitle(english: Bool) -> String {
         if let person = boardPersona { return CompanionTeamCopy.long(person, en: english) }
         return switch self {
@@ -59,7 +62,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .settings: english ? "How to call Chomp, how it looks and where the widget sits." : "Como chamar o Chomp, a aparência e onde fica o widget."
         case .agentRoom: english ? "Start with Chomp. Bring a specialist into the conversation when you need one." : "Comece com o Chomp e conte com um especialista quando precisar."
         case .calendar: english ? "A clear view of your commitments and reminders." : "Seus compromissos e lembretes, em uma visão clara."
-        case .focus: english ? "One thing at a time. Choose your pace." : "Uma coisa de cada vez. Escolha seu ritmo."
+        case .focus: english ? "Your pace, and your Mac awake for as long as you need." : "Seu ritmo, e o Mac acordado pelo tempo que você precisar."
         case .files: english ? "Keep useful documents and finished work within reach." : "Seus documentos e resultados úteis, sempre por perto."
         case .capture: english ? "Save a moment, highlight a detail, read what's on screen." : "Guarde uma imagem, destaque um detalhe e leia o que está na tela."
         case .clipboard: english ? "Find and reuse what you've copied on this Mac." : "Encontre e reutilize o que você copiou neste Mac."
@@ -85,7 +88,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .aiLimits: .ada
         case .calendar: .gantt
         case .settings: .sig
-        case .overview, .team, .agentRoom, .activation, .appearance, .dynamicIsland: nil
+        case .overview, .team, .projects, .agentRoom, .activation, .appearance, .dynamicIsland: nil
         default: boardPersona
         }
     }
@@ -94,6 +97,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .desktop: "macwindow.on.rectangle"
         case .overview: "sun.max"
         case .team: "person.2"
+        case .projects: "briefcase"
         case .settings: "gearshape"
         case .calendar: "calendar"
         case .focus: "timer"

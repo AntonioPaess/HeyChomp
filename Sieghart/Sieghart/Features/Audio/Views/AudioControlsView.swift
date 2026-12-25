@@ -8,7 +8,102 @@ struct AudioControlsView: View {
     @State private var unmutedGains: [String: Float] = [:]
     var compact = false
 
+    @EnvironmentObject private var activation: ActivationController
+    private var en: Bool { activation.voiceLanguage.hasPrefix("en") }
+
     var body: some View {
+        Group { if compact { island } else { workspace } }.foregroundStyle(CompanionStyle.ink)
+            .onAppear { if !preview { audio.observe() } }
+            .onDisappear { if !preview { audio.stopObserving() } }
+    }
+
+    /// A página: saída e microfone lado a lado, o volume por app e as preferências. Nada escondido em aba.
+    private var workspace: some View {
+        VStack(spacing: PageGrid.gap) {
+            PageRow(height: 144) {
+                device(en ? "Output" : "Saída", input: false, value: audio.state.outputVolume) { EmptyView() }
+                device(en ? "Microphone" : "Microfone", input: true, value: audio.state.inputVolume) {
+                    if let muted = audio.state.inputMuted {
+                        Button(LocalizedStringKey(muted ? "Unmute microphone" : "Mute microphone")) { audio.muteInput(!muted) }.buttonStyle(IslandActionStyle(primary: muted))
+                    }
+                }
+            }.cascade(1)
+            PageRow(height: 172) { apps; shortcuts }.cascade(2)
+            preferred.cascade(3)
+            if let error = audio.error { Text(error).font(.system(size: 12)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+    private func device<A: View>(_ title: String, input: Bool, value: Float?, @ViewBuilder action: () -> A) -> some View {
+        let found = (input ? audio.state.input : audio.state.output) != 0
+        return PageCard(title: title, spacing: 6) { if found { deviceMenu(input: input) } } content: {
+            HStack(alignment: .lastTextBaseline) {
+                Text(verbatim: value.map { "\(Int(($0 * 100).rounded()))%" } ?? (!found ? (en ? "None connected" : "Nenhum aparelho") : en ? "Fixed volume" : "Volume fixo")).font(.system(size: value == nil ? 22 : 46, weight: .thin)).monospacedDigit().foregroundStyle(value == nil ? CompanionStyle.muted : CompanionStyle.ink)
+                Spacer(minLength: 8)
+                action()
+            }.frame(height: 56)
+            Spacer(minLength: 0)
+            if let value {
+                HorizontalAudioSlider(value: value) { audio.setVolume($0, input: input) }.accessibilityLabel(title)
+            } else if found {
+                Text(verbatim: input ? (en ? "This microphone has no volume control on the Mac." : "Este microfone não tem controle de volume no Mac.") : (en ? "This device sets its own volume." : "Este aparelho controla o próprio volume.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            }
+        }
+    }
+    private var apps: some View {
+        PageCard(title: en ? "Volume by app" : "Volume por app") {
+            if audio.access == .requesting { ProgressView().controlSize(.small) }
+            else if audio.perAppEnabled { Button(en ? "Turn off" : "Desligar") { audio.disableApplications() }.buttonStyle(IslandActionStyle()) }
+        } content: {
+            if audio.visibleApps.isEmpty || !audio.perAppEnabled {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(verbatim: audio.perAppEnabled ? (en ? "Nothing is playing now." : "Nada tocando agora.") : (en ? "Turn down one app without touching the others." : "Abaixe um app sem mexer nos outros.")).font(.system(size: 17, weight: .light))
+                        Text(verbatim: audio.perAppEnabled ? (en ? "Apps show up here when they play sound on this output." : "Os apps aparecem aqui quando tocarem som nesta saída.") : (en ? "macOS asks for system audio access. The sound stays on your Mac and is never saved." : "O macOS pede acesso ao áudio do sistema. O som fica no seu Mac e nunca é gravado.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    if !audio.perAppEnabled { HStack(spacing: 8) {
+                        if audio.access == .permissionRequired || audio.access == .failed { Button("Audio permission") { audio.openAudioPermissionSettings() }.buttonStyle(IslandActionStyle(height: 34)) }
+                        Button(audio.access == .off ? (en ? "Turn on" : "Ligar") : (en ? "Try again" : "Tentar de novo")) { Task { await audio.enableApplications() } }.buttonStyle(IslandActionStyle(primary: true, height: 34)).disabled(audio.access == .requesting)
+                    } }
+                }.frame(maxHeight: .infinity)
+            } else {
+                VStack(spacing: 6) { ForEach(audio.visibleApps) { app in appRow(app) } }
+            }
+            if !audio.hiddenApps.isEmpty {
+                Menu(en ? "\(audio.hiddenApps.count) hidden" : "\(audio.hiddenApps.count) escondidos") { ForEach(audio.hiddenApps) { app in Button(en ? "Show \(app.name)" : "Mostrar \(app.name)") { audio.restoreApp(app.id) } } }.menuStyle(.borderlessButton).fixedSize().font(.system(size: 12))
+            }
+        }
+    }
+    private func appRow(_ app: AudioApplicationInfo) -> some View {
+        let gain = audio.routedApps.contains(app.id) ? audio.gains[app.id] ?? 1 : 1, live = !app.processes.isEmpty
+        return HStack(spacing: 14) {
+            if let icon = AudioAppIdentity.icon(for: app) { Image(nsImage: icon).resizable().scaledToFit().frame(width: 26, height: 26) } else { Image(systemName: "waveform").frame(width: 26) }
+            Text(verbatim: app.name).lineLimit(1).frame(width: 84, alignment: .leading)
+            HorizontalAudioSlider(value: gain, enabled: live) { audio.setGain($0, app: app) }.accessibilityLabel(app.name)
+            Text(verbatim: live ? "\(Int((gain * 100).rounded()))%" : (en ? "quiet" : "em silêncio")).font(.system(size: 12)).monospacedDigit().foregroundStyle(CompanionStyle.muted).frame(width: 66, alignment: .trailing)
+            Button { if gain > 0 { unmutedGains[app.id] = gain; audio.setGain(0, app: app) } else { audio.setGain(unmutedGains[app.id] ?? 1, app: app) } } label: { Image(systemName: gain == 0 ? "speaker.slash" : "speaker.wave.2").frame(width: 28, height: 28).contentShape(Rectangle()) }
+                .buttonStyle(.plain).disabled(!live).accessibilityLabel(gain == 0 ? "Unmute \(app.name)" : "Mute \(app.name)")
+            Menu {
+                Button(audio.favoriteApps.contains(app.id) ? (en ? "Remove favorite" : "Tirar dos favoritos") : (en ? "Favorite" : "Favoritar")) { audio.toggleFavorite(app) }
+                Button(en ? "Hide from this list" : "Esconder da lista") { audio.hideApp(app) }
+            } label: { Image(systemName: "ellipsis").frame(width: 28, height: 28).contentShape(Rectangle()) }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel("\(app.name) mixer options")
+        }.frame(height: 38)
+    }
+    private var preferred: some View {
+        PageCard(title: en ? "Preferred devices" : "Aparelhos preferidos") {
+            PageToggle(title: en ? "Switch by itself when one connects" : "Trocar sozinho quando um conectar", detail: en ? "Your choice stays until something connects or disconnects." : "A sua escolha vale até algo conectar ou desconectar.", isOn: $audio.automaticDevices)
+            if audio.state.devices.isEmpty { Text(en ? "No devices found." : "Nenhum aparelho encontrado.").foregroundStyle(CompanionStyle.muted) }
+            else { HStack(alignment: .top, spacing: 24) { priorityList(input: false); priorityList(input: true) } }
+        }
+    }
+    private var shortcuts: some View {
+        PageCard(title: en ? "Shortcuts" : "Atalhos", spacing: 18) {
+            PageSetting(title: en ? "Switch output" : "Trocar a saída", detail: NSLocalizedString(activation.audioShortcutStatuses[.nextOutput] ?? "Shortcut off", comment: "")) { ShortcutRecorder(action: .nextOutput) }
+            PageSetting(title: en ? "Mute the microphone" : "Silenciar o microfone", detail: NSLocalizedString(activation.audioShortcutStatuses[.muteMicrophone] ?? "Shortcut off", comment: "")) { ShortcutRecorder(action: .muteMicrophone) }
+        }
+    }
+
+    private var island: some View {
         VStack(alignment: .leading, spacing: compact ? 14 : 20) {
             ViewThatFits(in: .horizontal) {
                 HStack { deviceMenu(input: false); Spacer(); audioTabs }
@@ -49,9 +144,7 @@ struct AudioControlsView: View {
                 }
             }
             if let error = audio.error { Text(error).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true).lineLimit(3).help(error) }
-        }.foregroundStyle(CompanionStyle.ink)
-            .onAppear { if !preview { audio.observe() } }
-            .onDisappear { if !preview { audio.stopObserving() } }
+        }
     }
     private var audioTabs: some View {
         UtilityTabs(choices: AudioPage.allCases, selection: $page, title: { $0.rawValue })
@@ -180,17 +273,17 @@ struct AudioControlsView: View {
         let priority = input ? audio.inputPriority : audio.outputPriority
         let devices = audio.state.devices.filter { (input ? $0.inputChannels : $0.outputChannels) > 0 }.sorted { (priority.firstIndex(of: $0.uid) ?? 999) < (priority.firstIndex(of: $1.uid) ?? 999) }
         return VStack(alignment: .leading, spacing: 10) {
-            Text(LocalizedStringKey(input ? "Preferred microphones" : "Preferred outputs")).font(.caption.weight(.semibold))
+            Text(verbatim: input ? (en ? "Microphones, in order" : "Microfones, em ordem") : (en ? "Outputs, in order" : "Saídas, em ordem")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
             ForEach(devices) { device in
                 HStack {
-                    Label(device.name, systemImage: device.symbol).font(.caption).lineLimit(1)
+                    Label(device.name, systemImage: device.symbol).font(.system(size: 13)).lineLimit(1)
                     Spacer()
                     if let rank = priority.firstIndex(of: device.uid) { Text("\(rank + 1)").font(.caption).foregroundStyle(CompanionStyle.accentInk) }
                     Menu {
-                        Button("Prefer / move up") { audio.preferDevice(device, input: input) }
-                        Button("Move down") { audio.preferDevice(device, input: input, direction: 1) }
-                        Button("Remove preference") { audio.removePriority(device, input: input) }.disabled(!priority.contains(device.uid))
-                    } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel("\(device.name) priority")
+                        Button(en ? "Prefer or move up" : "Preferir ou subir") { audio.preferDevice(device, input: input) }
+                        Button(en ? "Move down" : "Descer") { audio.preferDevice(device, input: input, direction: 1) }
+                        Button(en ? "Remove preference" : "Tirar da lista") { audio.removePriority(device, input: input) }.disabled(!priority.contains(device.uid))
+                    } label: { Image(systemName: "ellipsis").frame(width: 28, height: 20).contentShape(Rectangle()) }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel(en ? "\(device.name), order" : "\(device.name), ordem")
                 }
             }
         }

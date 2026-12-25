@@ -28,20 +28,13 @@ struct CompanionResponseCard: View {
     var reviewSummary: String? = nil
     var confirmReview: (() -> Void)? = nil
     var cancelReview: (() -> Void)? = nil
+    /// Na ilha o cartão é a própria ilha: sem fundo nem borda.
+    var flat = false
+    struct Drawing { var code: String?; var close: (() -> Void)? }
+    var drawing: Drawing? = nil
     @State private var copied = false
     @Environment(\.islandPreview) private var preview
     private var english: Bool { language.hasPrefix("en") }
-    private var symbol: String {
-        if !response.succeeded { return "exclamationmark.circle" }
-        switch response.kind {
-        case .answer: return "bubble.left.and.text.bubble.right"
-        case .screen: return "viewfinder"
-        case .canvas: return "point.3.connected.trianglepath.dotted"
-        case .action: return "checkmark.circle"
-        case .research: return "books.vertical"
-        case .guidance: return "arrow.turn.down.right"
-        }
-    }
     private var title: String {
         if needsScreenPermission { return english ? "Screen access" : "Acesso à tela" }
         if !response.succeeded { return english ? "Let’s try again" : "Vamos tentar novamente" }
@@ -56,13 +49,19 @@ struct CompanionResponseCard: View {
         }
         return heading + " · " + response.speaker.title
     }
+    /// Na ilha, quem responde está ali, falando de verdade só enquanto a voz toca.
     var body: some View {
+        if flat {
+            HStack(alignment: .center, spacing: 2) {
+                IslandActor(persona: response.speaker, animation: !response.succeeded ? .failure : speaks ? .speaking : .idle, size: 92)
+                card
+            }.padding(.leading, 16)
+        } else { card }
+    }
+    private var card: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                Image(systemName: needsScreenPermission ? "lock.open" : symbol)
-                    .foregroundStyle(response.succeeded || needsScreenPermission ? CompanionStyle.accentInk : .orange)
-                    .frame(width: 26, height: 26)
-                    .background(CompanionStyle.edge.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                if !flat { AgentRingAvatar(persona: response.speaker, size: 26) }
                 Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(CompanionStyle.ink)
                 Spacer(minLength: 4)
                 if speaks {
@@ -89,11 +88,15 @@ struct CompanionResponseCard: View {
                     NSPasteboard.general.clearContents(); NSPasteboard.general.setString(response.text, forType: .string)
                     copied = true
                 } label: { Label(copied ? (english ? "Copied" : "Copiado") : (english ? "Copy" : "Copiar"), systemImage: copied ? "checkmark" : "doc.on.doc") }
+                if let code = drawing?.code {
+                    Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(code, forType: .string) } label: { Label(english ? "Copy code" : "Copiar código", systemImage: "curlybraces") }
+                }
+                if let close = drawing?.close { Button(action: close) { Label(english ? "Close drawing" : "Fechar desenho", systemImage: "xmark") } }
                 Spacer(minLength: 4)
                 Button(action: clearContext) { Text(english ? "Clear context" : "Limpar contexto") }
             }.font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).buttonStyle(.plain)
         }.padding(16).frame(height: Self.preferredHeight(needsScreenPermission: needsScreenPermission, reviewingAction: reviewSummary != nil))
-            .modifier(WorkspaceSurface(radius: 18))
+            .background { if !flat { Color.clear.modifier(WorkspaceSurface(radius: 18)) } }
             .onChange(of: response.id) { _, _ in copied = false }
     }
     static func preferredHeight(needsScreenPermission: Bool, reviewingAction: Bool) -> CGFloat {

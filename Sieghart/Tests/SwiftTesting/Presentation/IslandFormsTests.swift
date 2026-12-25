@@ -1,0 +1,135 @@
+import AppKit
+import Foundation
+import Testing
+
+extension MacContractsTests {
+    @MainActor @Suite(.tags(.isolated, .interactions)) struct IslandFormsTests {
+        private func make() throws -> (f: PresentationFixture, center: EnginePermissionCenter) {
+            let center = EnginePermissionCenter()
+            return (try PresentationFixture(permissions: center, createActivation: false), center)
+        }
+        private func request(_ key: String, summary: String = "Enviar a pauta", target: String = "time@exemplo.com", detail: String? = nil) -> ActionRequest {
+            ActionRequest(agent: AgentRef(role: .gantt, id: "gantt", project: nil), tool: "mail", kind: .send, target: target, summary: summary,
+                          idempotencyKey: key, userInitiated: true, background: false, requestedAt: .now, detail: detail)
+        }
+
+        @Test("Ilha · sem nada acontecendo repousa; trabalho, pedido e resposta trocam a forma") func forms() async throws {
+            let (f, center) = try make(), notch = f.notch; defer { f.cleanup() }
+            #expect(notch.islandForm == .rest && notch.homeForm == .panel && !notch.hasIslandActivity)
+            let journal = notch.spatialAssistant.taskJournal
+            let id = journal.begin(kind: .workflow, request: "Proposta", language: "pt-BR")
+            journal.update(id, workflow: [.init(persona: .ada, request: "revisar", result: "ok"), .init(persona: .toni, request: "resumir")])
+            notch.updateSnapshot(); notch.showIsland()
+            #expect(notch.islandForm == .working && notch.presentation == .island && notch.geometry.width == IslandMetrics.workingWidth)
+            let work = try #require(notch.snapshot.works.first)
+            #expect(work.persona == .toni && work.progress == 0.5)
+
+            let answer = Task { await center.ask(request("a")) }
+            while center.pending.isEmpty { await Task.yield() }
+            notch.updateSnapshot()
+            #expect(notch.islandForm == .approval)
+            notch.clickIsland(); #expect(notch.presentation == .home && notch.activeTab == .now)
+            notch.answer(try #require(notch.snapshot.approvals.first), allow: false)
+            let result = await answer.value
+            #expect(!result.allow && !result.always && notch.snapshot.approvals.isEmpty)
+        }
+
+        @Test("Ilha · quem termina aparece uma vez, sem inventar etapas para trabalho sem etapas") func finish() throws {
+            let (f, _) = try make(), notch = f.notch; defer { f.cleanup() }
+            notch.surfacesActivity = true
+            let journal = notch.spatialAssistant.taskJournal
+            let id = journal.begin(kind: .research, request: "Comparar planos", language: "pt-BR")
+            notch.updateSnapshot()
+            #expect(notch.snapshot.works.first?.progress == nil)
+            journal.update(id, state: .completed, result: "ok"); notch.updateSnapshot()
+            #expect(notch.islandForm == .finished && notch.snapshot.finish?.text == "Comparar planos")
+            notch.clearFinish(); notch.updateSnapshot()
+            #expect(notch.snapshot.finish == nil && notch.islandForm == .rest)
+        }
+
+        @Test("Aprovação · destino sempre aparece e texto cortado ou longo exige ler o cartão") func approvals() {
+            let short = IslandApproval.engine(request("a"))
+            #expect(short.detail(false) == "Enviar a pauta · time@exemplo.com" && !short.needsReading && short.fits(34))
+            #expect(IslandApproval.engine(request("b", detail: "texto completo")).needsReading)
+            #expect(IslandApproval.engine(request("c", summary: String(repeating: "x", count: 140))).needsReading)
+            #expect(IslandApproval.engine(request("d", summary: "uma linha\noutra linha")).needsReading)
+            let system = IslandApproval.system(PendingSystemConfirmation(title: "Esvaziar", detail: "Apaga 3 itens", commandKey: "k"))
+            #expect(system.detail(false) == "Apaga 3 itens")
+        }
+
+        @Test("Trabalho · uma linha por pessoa; o terminal aberto pelo próprio pedido não conta de novo") func onePerPerson() {
+            let asked = Date(timeIntervalSince1970: 1_800_000_000)
+            func work(_ id: String, _ persona: LocalChatPersona, _ source: IslandWork.Source, _ after: TimeInterval) -> IslandWork {
+                IslandWork(id: id, persona: persona, detail: id, startedAt: asked.addingTimeInterval(after), source: source)
+            }
+            let same = IslandSnapshot.onePerPerson([work("revisar", .ada, .chat("1"), 0), work("codex", .ada, .cli, 3)])
+            #expect(same.count == 1 && same[0].line(false) == "revisar")
+            let other = IslandSnapshot.onePerPerson([work("revisar", .ada, .chat("1"), 0), work("codex", .ada, .cli, -600), work("resumo", .toni, .task(UUID()), 0)])
+            #expect(other.map(\.persona) == [.ada, .toni] && other[0].line(false) == "revisar e mais 1" && other[0].line(true) == "revisar and 1 more")
+        }
+
+        @Test("Aprovações · a altura acompanha o pedido aberto e nunca mostra o nome interno") func openApproval() {
+            let short = IslandApproval.engine(request("a")), long = IslandApproval.engine(request("b", detail: "texto completo"))
+            let both = IslandSnapshot(approvals: [short, long])
+            #expect(IslandMetrics.approvals(both, open: "b") > IslandMetrics.approvals(both) && IslandMetrics.approvals(IslandSnapshot()) == 0)
+            #expect(IslandMetrics.approvals(both) > IslandMetrics.approvals(IslandSnapshot(approvals: [short])))
+            #expect(EnginePermissionCard.place(request("a"), english: false) == "por e-mail · time@exemplo.com")
+            let shell = ActionRequest(agent: AgentRef(role: .ada, id: "ada", project: nil), tool: "add_reminder", kind: .write, target: "add_reminder", summary: "", idempotencyKey: "s", userInitiated: true, background: false, requestedAt: .now, detail: nil)
+            #expect(IslandApproval.engine(shell).detail(false) == "lembretes")
+        }
+
+        @Test("Atalhos · no máximo quatro, sem recurso congelado, e tirar um não traz outro") func shortcuts() throws {
+            let (f, _) = try make(), preferences = f.preferences; defer { f.cleanup() }
+            #expect(preferences.visibleRail == [.tools, .timer, .preferences, .audio])
+            preferences.editRail(.none, at: preferences.railSlots[1])
+            #expect(preferences.visibleRail == [.tools, .preferences, .audio] && preferences.railSlots.count == 4)
+            let free = try #require(preferences.railSlots.first { preferences.railActions[$0] == .none })
+            preferences.editRail(.calendar, at: free)
+            #expect(preferences.visibleRail.count == 4 && preferences.visibleRail.contains(.calendar))
+        }
+
+        @Test("Bolha · gruda no ponto mais perto e o painel nunca sai da tela", arguments: BubbleSpot.allCases) func bubble(_ spot: BubbleSpot) {
+            let area = CGRect(x: -1200, y: 40, width: 1200, height: 760)
+            let origin = spot.origin(in: area), bubble = CGRect(origin: origin, size: CGSize(width: BubbleSpot.size, height: BubbleSpot.size))
+            #expect(area.contains(bubble))
+            #expect(BubbleSpot.nearest(to: CGPoint(x: origin.x + 9, y: origin.y - 7), in: area) == spot)
+            for place in CompanionPlacement.allCases {
+                let frame = FloatingPlacement.frame(size: CGSize(width: 480, height: 420), placement: place, area: area, anchor: bubble)
+                #expect(area.contains(frame))
+            }
+        }
+
+        @Test("Lugar · a escolha fica salva e muda as abas") func placement() throws {
+            let (f, _) = try make(), notch = f.notch, preferences = f.preferences; defer { f.cleanup() }
+            #expect(notch.placement == .notch && notch.homeTabs == [.now])
+            preferences.savedPlacement = .side
+            #expect(notch.homeTabs.first == .chat && notch.activeTab == .chat)
+            #expect(CompanionPreferences(defaults: f.defaults).savedPlacement == .side)
+        }
+
+        @Test("Onda · respeita o ritmo e volta ao silêncio") func meter() {
+            let meter = VoiceLevelMeter()
+            meter.push(decibels: -10, at: 1); meter.push(decibels: -10, at: 1.01); meter.push(decibels: .nan, at: 2)
+            #expect(meter.levels.last == 1 && meter.levels.filter { $0 > 0 }.count == 1 && meter.levels.count == VoiceLevelMeter.count)
+            meter.reset(); #expect(meter.levels.allSatisfy { $0 == 0 })
+        }
+
+        @Test("Ícone da barra · cada estado tem forma própria") func menuIcon() throws {
+            #expect(MenuBarIconState(IslandSnapshot()) == .idle)
+            #expect(MenuBarIconState(IslandSnapshot(listening: true)) == .listening)
+            let sizes = try [MenuBarIconState.idle, .working, .listening].map { try #require(MenuBarIcon.image(.sig, $0)).size.width }
+            #expect(Set(sizes).count == 3)
+        }
+
+        @Test("Hoje · conta só o que terminou, no dia em que terminou") func delivered() {
+            let calendar = Calendar(identifier: .gregorian), now = Date(timeIntervalSince1970: 1_800_000_000)
+            func task(_ state: CompanionTaskRecord.State, _ days: Int) -> CompanionTaskRecord {
+                let date = calendar.date(byAdding: .day, value: -days, to: now)!
+                return CompanionTaskRecord(id: UUID(), kind: .research, request: "r", language: "pt-BR", createdAt: date, updatedAt: date, state: state, progress: "", result: "")
+            }
+            let days = TodayNumbers.delivered([task(.completed, 0), task(.completed, 0), task(.running, 0), task(.completed, 2), task(.completed, 9)], now: now, calendar: calendar)
+            #expect(days == [0, 0, 0, 0, 1, 0, 2])
+            #expect(TodayNumbers.duration(50) == "50min" && TodayNumbers.duration(120) == "2h" && TodayNumbers.duration(125) == "2h05")
+        }
+    }
+}

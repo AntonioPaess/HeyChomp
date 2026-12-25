@@ -50,21 +50,21 @@ final class HoverZoneView: FileDropTargetView {
     }
 }
 
-// MARK: - Chomp's sparkle beside the pointer
+// MARK: - Chomp's face beside the pointer
 
-/// Pure placement rules for the mint sparkle that keeps the pointer company.
-/// The panel is larger than the sparkle so its glow is never clipped.
+/// Pure placement rules for the face that keeps the pointer company.
+/// The panel is larger than the face so its ring is never clipped.
 enum CursorCompanionLayout {
     static let size: CGFloat = 30
-    static let sparkle: CGFloat = 14
+    static let face: CGFloat = 24
     /// The gap between the pointer tip and the panel.
     static let gap = CGSize(width: 6, height: 8)
-    /// Pointer stillness, in seconds, before the sparkle dims.
+    /// Pointer stillness, in seconds, before the face dims.
     static let sleepAfter: TimeInterval = 8
-    /// Band below the top of a screen where the island lives; the sparkle steps aside there.
+    /// Band below the top of a screen where the island lives; the face steps aside there.
     static let islandBand: CGFloat = 70
 
-    /// Bottom-left origin of the panel, in AppKit screen coordinates. The sparkle sits
+    /// Bottom-left origin of the panel, in AppKit screen coordinates. The face sits
     /// below and to the right of the pointer, and moves to its left near the right edge.
     static func origin(pointer: CGPoint, screen: CGRect) -> (origin: CGPoint, onLeft: Bool) {
         let onLeft = pointer.x + gap.width + size > screen.maxX
@@ -76,7 +76,7 @@ enum CursorCompanionLayout {
 
     static func hidesNearIsland(pointer: CGPoint, screen: CGRect) -> Bool { pointer.y > screen.maxY - islandBand }
 
-    /// Eases toward the target so the sparkle trails the pointer instead of being glued to it.
+    /// Eases toward the target so the face trails the pointer instead of being glued to it.
     static func follow(_ current: CGPoint, toward target: CGPoint, rate: CGFloat = 0.24) -> CGPoint {
         CGPoint(x: current.x + (target.x - current.x) * rate, y: current.y + (target.y - current.y) * rate)
     }
@@ -94,38 +94,30 @@ final class CursorCompanionPanel: NSPanel {
     @Published var busy = false
 }
 
-/// Chomp's mint sparkle, the same one beside his eyes on the island. It is also the
-/// tip of his pen when he draws or circles part of the screen.
-private struct CursorSparkleView: View {
+/// O rosto do Chomp ao lado do cursor: discreto em repouso, com anel menta enquanto ele cuida de algo.
+struct CursorFaceView: View {
     @ObservedObject var state: CursorCompanionState
     let animates: Bool
-    private static let mint = Color(red: 0.38, green: 0.98, blue: 0.73)
-    private static let glow = Color(red: 0.24, green: 0.86, blue: 0.6)
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !(animates && state.busy))) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let pulse = animates && state.busy ? (sin(t * 5) + 1) / 2 : 0
-            Image(systemName: "sparkle")
-                .font(.system(size: CursorCompanionLayout.sparkle, weight: .semibold))
-                .foregroundStyle(Self.mint)
-                // A thin dark rim keeps the mint legible on white pages.
-                .shadow(color: .black.opacity(0.28), radius: 0.6)
-                .shadow(color: Self.glow.opacity(state.resting ? 0 : 0.55 + 0.4 * pulse), radius: 3 + 3 * pulse)
-                .scaleEffect(state.resting ? 0.8 : 1 + 0.22 * pulse)
-                .rotationEffect(.degrees(animates && state.busy ? t.truncatingRemainder(dividingBy: 4) * 90 : 0))
-                .opacity(state.resting ? 0.45 : 1)
-        }
-        .frame(width: CursorCompanionLayout.size, height: CursorCompanionLayout.size)
-        .animation(animates ? .easeOut(duration: 0.35) : nil, value: state.resting)
+        AgentPortrait(persona: .sig, size: CursorCompanionLayout.face)
+            .background(Color.black.opacity(0.72), in: Circle())
+            .overlay { Circle().strokeBorder(state.busy ? CompanionStyle.accent : Color.white.opacity(0.22), lineWidth: state.busy ? 1.5 : 0.75) }
+            .scaleEffect(state.resting ? 0.86 : 1).opacity(state.resting ? 0.45 : state.busy ? 1 : 0.85)
+            .frame(width: CursorCompanionLayout.size, height: CursorCompanionLayout.size)
+            .animation(animates ? .easeOut(duration: 0.35) : nil, value: state.resting)
+            .animation(animates ? .easeOut(duration: 0.2) : nil, value: state.busy)
+            .environment(\.colorScheme, .dark)
     }
 }
 
-/// Chomp's mint sparkle trailing the pointer across every app. The panel never takes
+/// Chomp's face trailing the pointer across every app. The panel never takes
 /// focus or clicks, joins every Space but not full-screen apps, steps aside under the
-/// island, dims when the pointer rests and pulses while Chomp is busy.
+/// island, hides while you type, dims when the pointer rests and lights its ring while Chomp is busy.
 @MainActor final class CursorCompanion {
     /// Read each frame; whatever Chomp is doing for the user right now.
     var phase: () -> CompanionVoicePhase = { .inactive }
+    /// Some enquanto a pessoa digita, para não cobrir o texto.
+    var isTyping: () -> Bool = { false }
     private var panel: CursorCompanionPanel?
     private let state = CursorCompanionState()
     private var timer: Timer?
@@ -163,7 +155,7 @@ private struct CursorSparkleView: View {
     }
 
     private func host() -> NSView {
-        let view = NSHostingView(rootView: CursorSparkleView(state: state, animates: animates))
+        let view = NSHostingView(rootView: CursorFaceView(state: state, animates: animates))
         view.frame = NSRect(x: 0, y: 0, width: CursorCompanionLayout.size, height: CursorCompanionLayout.size)
         return view
     }
@@ -186,7 +178,7 @@ private struct CursorSparkleView: View {
             position = next
             panel.setFrameOrigin(next)
         }
-        let visible = !CursorCompanionLayout.hidesNearIsland(pointer: pointer, screen: screen)
+        let visible = !CursorCompanionLayout.hidesNearIsland(pointer: pointer, screen: screen) && !(now.timeIntervalSince(lastMove) > 0.4 && isTyping())
         if visible != shown {
             shown = visible
             if visible { panel.orderFrontRegardless() }

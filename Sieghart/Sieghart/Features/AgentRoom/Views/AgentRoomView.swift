@@ -35,7 +35,7 @@ private struct LocalAgentRoomView: View {
                             .padding(.vertical, 4)
                             .background {
                                 if room.page == .room {
-                                    Capsule().fill(CompanionStyle.edge.opacity(0.10))
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.13))
                                 }
                             }
                     }.buttonStyle(.plain)
@@ -53,37 +53,23 @@ private struct LocalAgentRoomView: View {
                             .padding(.vertical, 4)
                             .background {
                                 if room.page == .chat {
-                                    Capsule().fill(CompanionStyle.edge.opacity(0.10))
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.13))
                                 }
                             }
                     }.buttonStyle(.plain)
                 }
-                .padding(2.5)
-                .background(.ultraThinMaterial, in: SoftRect())
-                .overlay { SoftRect().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7) }
 
                 Spacer(minLength: 0)
 
                 HStack(spacing: 5) {
                     Image(systemName: "apple.intelligence")
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [
-                                    Color(red: 0.52, green: 0.62, blue: 1.0),
-                                    Color(red: 0.78, green: 0.48, blue: 0.98)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+                        .foregroundStyle(CompanionStyle.muted)
                     Text(en ? chat.configuration.mode.shortTitle : (chat.configuration.mode == .privateCloudThinking ? "Apple Cloud" : "Neste Mac"))
                         .font(AdaRoomTheme.badgeFont(size: 10.5))
                         .foregroundStyle(CompanionStyle.ink.opacity(0.85))
                 }
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
-                .background(.ultraThinMaterial, in: SoftRect())
-                .overlay { SoftRect().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7) }
                 .help(Text(LocalizedStringKey(chat.configuration.mode.explanation)))
 
                 Button { settings = true } label: {
@@ -91,8 +77,7 @@ private struct LocalAgentRoomView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(CompanionStyle.ink.opacity(0.85))
                         .frame(width: 24, height: 24)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay { Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7) }
+                        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help(en ? "Conversation settings · model and GitHub" : "Configurações das conversas · modelo e GitHub")
@@ -238,12 +223,59 @@ private struct LocalChatRooms: View {
     }
 }
 
+/// Sem conversa aberta: a equipe inteira, de pé, para escolher com quem falar.
+struct WhoToTalkTo: View {
+    let en: Bool
+    let start: (LocalChatPersona) -> Void
+    /// Escreveu direto: o Chomp recebe e chama quem for preciso.
+    var ask: (String) -> Void = { _ in }
+    @State private var text = ""
+    @EnvironmentObject private var preferences: CompanionPreferences
+    @State private var hovered: LocalChatPersona?
+    private var ready: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private func send() { guard ready else { return }; ask(text); text = "" }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(en ? "Who do you want to talk to?" : "Com quem você quer falar?").font(.system(size: 28, weight: .thin))
+                Text(en ? "Not sure? Chomp calls the right person." : "Na dúvida, o Chomp chama a pessoa certa.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+            }
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) { ForEach([[LocalChatPersona.sig, .rita, .ada], [.gantt, .elinor, .toni]], id: \.self) { line in GridRow {
+                ForEach(line, id: \.self) { person in
+                    Button { start(person) } label: {
+                        VStack(spacing: 10) {
+                            IslandActor(persona: person, animation: hovered == person ? .hello : .idle, size: 124, animates: preferences.characterMotion && !preferences.usesReducedMotion)
+                            VStack(spacing: 2) {
+                                Text(verbatim: person.title).font(.system(size: 16, weight: .regular))
+                                Text(verbatim: CompanionTeamCopy.short(person, en: en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            }.padding(.horizontal, 8)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 190, maxHeight: 340).background(Color.white.opacity(hovered == person ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 24, style: .continuous)).dashCard()
+                        .contentShape(Rectangle())
+                    }.buttonStyle(PressScale()).focusEffectDisabled().onHover { hovered = $0 ? person : hovered == person ? nil : hovered }
+                    .accessibilityLabel(en ? "Talk to \(person.title)" : "Falar com \(person.title)")
+                }
+            } } }
+            Spacer(minLength: 0)
+            HStack(spacing: 10) {
+                TextField(en ? "Message Chomp…" : "Mensagem para o Chomp…", text: $text, axis: .vertical).textFieldStyle(.plain).font(.system(size: 14)).lineLimit(1...4).onSubmit(send)
+                Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .medium)).foregroundStyle(ready ? CompanionStyle.accentOnFill : CompanionStyle.muted).frame(width: 32, height: 32).background(ready ? CompanionStyle.accent : Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
+                    .buttonStyle(PressScale()).disabled(!ready).accessibilityLabel(en ? "Send" : "Enviar")
+            }.padding(.leading, 16).padding(.trailing, 10).frame(minHeight: 52).dashCard(radius: 18)
+        }.frame(maxWidth: 860).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 /// Conversas on the workspace page, in the iPhone app's language: a list of cards with
 /// the teammates' faces on the left and the open conversation on the right, so the
 /// page is used edge to edge instead of a small chat in a large empty area.
 struct WorkspaceConversations: View {
     @ObservedObject var room: AgentRoomViewModel
     @ObservedObject var chat: LocalChatViewModel
+    var openProject: (String) -> Void = { _ in }
+    @ObservedObject private var projects = ProjectsViewModel.shared
+    @EnvironmentObject private var preferences: CompanionPreferences
+    @State private var onlyGroups = false
     @State private var query = ""
     @State private var hovered: String?
     @State private var settings = false
@@ -265,7 +297,29 @@ struct WorkspaceConversations: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .task { if !preview { await chat.prepare() } }
+        .onChange(of: chat.selectedID) { projects.openGroup = nil }
         .sheet(isPresented: $settings) { AdaChatSettingsView(chat: chat) }
+    }
+
+    private func groupRow(_ group: String) -> some View {
+        let on = projects.openGroup == group, members = projects.members(of: group), last = projects.messages(group).last
+        return Button { projects.openGroup = group } label: {
+            HStack(spacing: 10) {
+                ZStack {
+                    ForEach(Array(members.prefix(2).enumerated()), id: \.element.id) { index, member in
+                        Group {
+                            if case .team(let person) = member.author { AgentRingAvatar(persona: person, size: 25) } else { BotRingAvatar(look: member.look ?? BotLook(), size: 25) }
+                        }.offset(x: index == 0 ? -5 : 5, y: index == 0 ? -4 : 5)
+                    }
+                    if members.isEmpty { Image(systemName: "briefcase").font(.system(size: 14)).foregroundStyle(CompanionStyle.muted) }
+                }.frame(width: 34, height: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: GroupConversation.title(group, model: projects, en: en)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text(verbatim: last?.text ?? (group == ProjectBook.board ? (en ? "Group · the whole team" : "Grupo · a equipe toda") : (en ? "Group · " : "Grupo · ") + ProjectsPage.count(members.count, en).lowercased())).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }.padding(.horizontal, 10).frame(height: 54).background(Color.white.opacity(on ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+        }.buttonStyle(PressScale()).focusEffectDisabled().accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
     private var list: some View {
@@ -293,10 +347,12 @@ struct WorkspaceConversations: View {
             }
             .padding(.horizontal, 12).frame(height: 32)
             .background(Color.white.opacity(0.06), in: SoftRect())
+            PageChoices(values: [false, true], selection: $onlyGroups, columns: 2, height: 28) { $0 ? (en ? "Groups" : "Grupos") : (en ? "All" : "Todas") }
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(item).cascade(min(index, 8)) }
-                    if items.isEmpty {
+                    if query.isEmpty { ForEach([ProjectBook.board] + projects.book.projects.map(\.id), id: \.self) { groupRow($0) } }
+                    if !onlyGroups { ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(item).cascade(min(index, 8)) } }
+                    if items.isEmpty && !onlyGroups {
                         Text(query.isEmpty
                              ? (en ? "No conversations yet. Start one with the pencil above." : "Nenhuma conversa ainda. Comece uma no lápis acima.")
                              : (en ? "Nothing matches that search." : "Nada combina com essa busca."))
@@ -311,9 +367,9 @@ struct WorkspaceConversations: View {
     }
 
     private func row(_ item: LocalChatConversation) -> some View {
-        let isOn = chat.selected?.id == item.id
+        let isOn = projects.openGroup == nil && chat.selected?.id == item.id
         let working = chat.generatingID == item.id
-        return Button { chat.select(item.id); room.page = .chat } label: {
+        return Button { projects.openGroup = nil; chat.select(item.id); room.page = .chat } label: {
             HStack(alignment: .center, spacing: 10) {
                 AgentRingAvatar(persona: item.persona, size: 34, working: working ? true : nil)
                 VStack(alignment: .leading, spacing: 2) {
@@ -353,16 +409,14 @@ struct WorkspaceConversations: View {
 
     @ViewBuilder private var conversation: some View {
         Group {
-            if let selected = chat.selected {
+            if let group = projects.openGroup {
+                GroupConversation(group: group, en: en, animates: preferences.characterMotion && !preferences.usesReducedMotion, openProject: { openProject(group) }).id(group)
+            } else if let selected = chat.selected {
                 LocalChatPrompt(chat: chat, conversation: selected, compact: false, active: true)
             } else {
-                VStack(spacing: 12) {
-                    AgentDisc(persona: .sig, size: 96)
-                    Text(en ? "A small next step, together." : "Um próximo passo, juntos.").font(.system(size: 17, weight: .semibold))
-                    Button { Task { _ = await chat.create(); room.page = .chat } } label: {
-                        Text(en ? "New conversation" : "Nova conversa").modifier(ChompPill(primary: true))
-                    }.buttonStyle(.plain)
-                }.frame(maxWidth: .infinity, minHeight: 560)
+                WhoToTalkTo(en: en, start: { person in Task { _ = await chat.create(person); room.page = .chat } }, ask: { text in
+                    Task { if let id = await chat.create(.sig) { chat.drafts[id] = text; chat.send(to: id); room.page = .chat } }
+                })
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 /// "Delete account" once someone is signed in. The Vault row waits for the Vault.
 struct AccountSettingsView: View {
     let en: Bool
+    var height: CGFloat = 0
     @AppStorage("companion.userName") private var userName = ""
     @Environment(AccountViewModel.self) private var model: AccountViewModel?
     @State private var confirmingDeletion = false
@@ -17,56 +18,41 @@ struct AccountSettingsView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        HStack(spacing: 14) {
-            badge
-            VStack(alignment: .leading, spacing: 3) {
-                Text(displayName.isEmpty ? (en ? "You" : "Você") : displayName).font(.system(size: 16))
-                Text(status).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
-                if let issue = model?.issue, !confirmingDeletion {
-                    Text(issue.message(english: en)).font(WorkspaceTypography.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+        PageRow(height: height) {
+            PageCard(title: en ? "You" : "Você") {
+                HStack(spacing: 14) {
+                    badge
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(displayName.isEmpty ? (en ? "No name yet" : "Ainda sem nome") : displayName).font(.system(size: 16, weight: .medium)).lineLimit(1)
+                        Text(status).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+                        if let issue = model?.issue, !confirmingDeletion {
+                            Text(issue.message(english: en)).font(.system(size: 12)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }.accessibilityElement(children: .combine)
+                }
+                PageSetting(title: en ? "What to call you" : "Como te chamar") { TextField(en ? "Your name" : "Seu nome", text: $userName, prompt: Text(en ? "Your name" : "Seu nome").foregroundStyle(CompanionStyle.muted)).textFieldStyle(.plain).padding(.horizontal, 10).frame(width: 160, height: 28).background(Color.white.opacity(0.06), in: SoftRect()) }
+                Spacer(minLength: 0)
+                if let model, model.account != nil {
+                    HStack(spacing: 8) {
+                        Button(en ? "Sign out" : "Sair") { model.signOut() }.buttonStyle(IslandActionStyle())
+                        Button(en ? "Delete account…" : "Apagar conta…") { model.issue = nil; confirmingDeletion = true }.buttonStyle(IslandActionStyle())
+                    }.sheet(isPresented: $confirmingDeletion) { DeleteAccountSheet(en: en, model: model) }
+                } else if let model, model.isAvailable {
+                    SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName, .email] } onCompletion: { model.finishSignIn($0) }
+                        .signInWithAppleButtonStyle(.white).frame(width: 210, height: 32)
                 }
             }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
-            if let model, model.account != nil {
-                Button(en ? "Sign out" : "Sair") { model.signOut() }.buttonStyle(CompanionButtonStyle(compact: true))
-            } else if let model, model.isAvailable {
-                SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName, .email] } onCompletion: { model.finishSignIn($0) }
-                    .signInWithAppleButtonStyle(.white).frame(width: 210, height: 32)
-            }
-        }
-        .companionCard()
-
-        VStack(alignment: .leading, spacing: 12) {
-            Text(en ? "Privacy and data" : "Privacidade e dados").font(.system(size: 16, weight: .light))
-            row(en ? "Download my data" : "Baixar meus dados",
-                detail: exportStatus ?? (en ? "A .zip with conversations, results, tasks, reminders, clipboard history and the shelf list saved on this Mac. Passwords and keys stay out."
-                                            : "Um .zip com conversas, resultados, tarefas, lembretes, histórico da área de transferência e a lista da estante, salvos neste Mac. Senhas e chaves ficam de fora.")) {
-                Button(exporting ? (en ? "Preparing…" : "Preparando…") : (en ? "Download…" : "Baixar…"), action: export)
-                    .buttonStyle(CompanionButtonStyle(compact: true)).disabled(exporting)
-            }
-            ForEach(LegalDocument.allCases) { document in
-                Divider()
-                row(document.title(english: en)) {
-                    if let url = document.url {
-                        Button(en ? "Open" : "Abrir") { openURL(url) }.buttonStyle(CompanionButtonStyle(compact: true))
-                    } else {
-                        Text(en ? "Not available yet" : "Ainda indisponível").font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted)
-                    }
+            PageCard(title: en ? "Privacy and data" : "Privacidade e dados", spacing: 8) { VStack(spacing: 0) {
+                PageSetting(title: en ? "Download my data" : "Baixar meus dados", detail: exportStatus ?? (en ? "A .zip with what is saved on this Mac. Passwords and keys stay out." : "Um .zip com o que está salvo neste Mac. Senhas e chaves ficam de fora.")) {
+                    Button(exporting ? (en ? "Preparing…" : "Preparando…") : (en ? "Download…" : "Baixar…"), action: export).buttonStyle(IslandActionStyle(height: 28)).disabled(exporting)
+                }.pageLine(first: true)
+                ForEach(LegalDocument.allCases) { document in
+                    PageSetting(title: document.title(english: en)) {
+                        if let url = document.url { Button(en ? "Open" : "Abrir") { openURL(url) }.buttonStyle(IslandActionStyle(height: 28)) }
+                        else { Text(en ? "Not available yet" : "Ainda indisponível").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
+                    }.pageLine()
                 }
-            }
-        }
-        .companionCard()
-
-        if let model, model.account != nil {
-            row(en ? "Delete account" : "Apagar conta",
-                detail: en ? "Deletes what HeyChomp saved on this Mac and revokes the login with Apple."
-                           : "Apaga o que o HeyChomp salvou neste Mac e revoga o login com a Apple.") {
-                Button(en ? "Delete account…" : "Apagar conta…") { model.issue = nil; confirmingDeletion = true }
-                    .buttonStyle(CompanionButtonStyle(compact: true))
-            }
-            .companionCard()
-            .sheet(isPresented: $confirmingDeletion) { DeleteAccountSheet(en: en, model: model) }
+            } }
         }
     }
 
@@ -96,20 +82,6 @@ struct AccountSettingsView: View {
                 .foregroundStyle(Color(.sRGB, red: 11 / 255, green: 26 / 255, blue: 18 / 255))
             }
             .accessibilityHidden(true)
-    }
-
-    private func row<Control: View>(_ title: String, detail: String? = nil, @ViewBuilder control: () -> Control) -> some View {
-        HStack(spacing: 24) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 13, weight: .medium))
-                if let detail {
-                    Text(detail).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 0)
-            control().fixedSize()
-        }
-        .frame(minHeight: 28)
     }
 
     private func export() {

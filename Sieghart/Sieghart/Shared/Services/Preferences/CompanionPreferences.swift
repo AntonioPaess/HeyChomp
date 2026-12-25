@@ -30,6 +30,20 @@ final class CompanionPreferences: ObservableObject {
         if action != .none, let other = next.firstIndex(of: action), other != slot { next[other] = next[slot] }
         next[slot] = action; railActions = next; defaults.set(next.map(\.rawValue), forKey: "island.rails")
     }
+    /// O widget mostra no máximo quatro atalhos, os primeiros que existem de verdade.
+    static let railLimit = 4
+    var visibleRail: [IslandRailAction] { Array(railActions.filter { $0 != .none && !$0.isParked }.prefix(Self.railLimit)) }
+    /// As quatro casas do editor: as que aparecem no widget e, se faltar, casas livres.
+    var railSlots: [Int] {
+        let shown = railActions.indices.filter { railActions[$0] != .none && !railActions[$0].isParked }.prefix(Self.railLimit)
+        return (shown + railActions.indices.filter { !shown.contains($0) }.prefix(Self.railLimit - shown.count)).sorted()
+    }
+    /// Editar fixa as quatro casas: tirar um atalho não traz outro que estava escondido.
+    func editRail(_ action: IslandRailAction, at slot: Int) {
+        let kept = railSlots
+        for other in railActions.indices where !kept.contains(other) || railActions[other].isParked { railActions[other] = .none }
+        setRail(action, at: slot)
+    }
     func applyRailPreset(_ preset: IslandRailPreset) {
         railActions = preset.actions; defaults.set(railActions.map(\.rawValue), forKey: "island.rails")
     }
@@ -46,6 +60,12 @@ final class CompanionPreferences: ObservableObject {
     @Published var compactTimer: Bool { didSet { save(compactTimer, "compactTimer") } }
     @Published var launchGreeting: Bool { didSet { save(launchGreeting, "launchGreeting") } }
     @Published var cursorCompanion: Bool { didSet { save(cursorCompanion, "cursorCompanion") } }
+    /// Onde o companheiro fica; `nil` deixa o app escolher (notch, ou bolha em telas sem notch).
+    @Published var savedPlacement: CompanionPlacement? { didSet { defaults.set(savedPlacement?.rawValue, forKey: "companion.placement") } }
+    /// Aparecer sozinho quando alguém termina ou precisa de uma resposta.
+    @Published var surfacesEvents: Bool { didSet { save(surfacesEvents, "surfacesEvents") } }
+    @Published var showsWorkingFaces: Bool { didSet { save(showsWorkingFaces, "workingFaces") } }
+    @Published var hidesInFullScreen: Bool { didSet { save(hidesInFullScreen, "hidesInFullScreen") } }
     @Published var introductionLanguage: CompanionIntroductionLanguage { didSet { defaults.set(introductionLanguage.rawValue, forKey: "appearance.introductionLanguage") } }
     @Published var characterMotion: Bool { didSet { save(characterMotion, "characterMotion") } }
     @Published var reduceMotion: Bool { didSet { save(reduceMotion, "reduceMotion") } }
@@ -94,7 +114,11 @@ final class CompanionPreferences: ObservableObject {
         impactsEnabled = defaults.object(forKey: "appearance.impacts") as? Bool ?? false
         compactTimer = defaults.object(forKey: "appearance.compactTimer") as? Bool ?? true
         launchGreeting = defaults.object(forKey: "appearance.launchGreeting") as? Bool ?? true
-        cursorCompanion = defaults.object(forKey: "appearance.cursorCompanion") as? Bool ?? true
+        cursorCompanion = defaults.object(forKey: "appearance.cursorCompanion") as? Bool ?? false
+        savedPlacement = defaults.string(forKey: "companion.placement").flatMap(CompanionPlacement.init(rawValue:))
+        surfacesEvents = defaults.object(forKey: "appearance.surfacesEvents") as? Bool ?? true
+        showsWorkingFaces = defaults.object(forKey: "appearance.workingFaces") as? Bool ?? true
+        hidesInFullScreen = defaults.object(forKey: "appearance.hidesInFullScreen") as? Bool ?? true
         introductionLanguage = defaults.string(forKey: "appearance.introductionLanguage").flatMap(CompanionIntroductionLanguage.init(rawValue:)) ?? .english
         characterMotion = defaults.object(forKey: "appearance.characterMotion") as? Bool ?? true
         reduceMotion = defaults.object(forKey: "appearance.reduceMotion") as? Bool ?? false

@@ -687,9 +687,7 @@ struct CompanionTeamPage: View {
             }
             .frame(maxWidth: .infinity).padding(.top, 22).padding(.bottom, 18).padding(.horizontal, 16)
             .background {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(LinearGradient(colors: [tint.opacity(0.20), tint.opacity(0.0)], startPoint: .top, endPoint: .center))
-                    .background(HeyCardSurface(radius: 20))
+                HeyCardSurface(radius: 20)
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text(en ? "What \(selected.title) does" : "O que \(selected == .rita || selected == .ada || selected == .elinor ? "a" : "o") \(selected.title) faz")
@@ -698,7 +696,7 @@ struct CompanionTeamPage: View {
                     ForEach(Array(profile.abilities.enumerated()), id: \.offset) { index, ability in
                         HStack(spacing: 12) {
                             Image(systemName: ability.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(CompanionStyle.ink)
-                                .frame(width: 30, height: 30).background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .frame(width: 30, height: 30).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             Text(ability.text).font(.system(size: 13))
                             Spacer(minLength: 0)
                         }
@@ -875,10 +873,10 @@ struct AgentBoard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if persona != .elinor { askBar }
+            if persona != .elinor, persona != .rita { askBar }
             switch persona {
             case .sig: ChompBoard(go: go, en: en)
-            case .rita: RitaBoard(nudges: notch.ritaNudges, en: en)
+            case .rita: RitaBoard(nudges: notch.ritaNudges, en: en); askBar
             case .gantt: GanttBoard(calendar: notch.calendar, files: notch.files, clipboard: notch.clipboard, journal: journal, en: en, locale: locale, go: go)
             case .ada: AdaBoard(chat: notch.agentRoom.localChat, en: en, locale: locale, go: go, open: { id in
                 notch.agentRoom.localChat.select(id); notch.agentRoom.page = .chat; go(.agentRoom) })
@@ -1286,69 +1284,70 @@ private struct RitaBoard: View {
     @ObservedObject var nudges: RitaStandNudges
     let en: Bool
     @EnvironmentObject private var assistant: AssistantViewModel
+    @Environment(\.pageHeight) private var pageHeight
     private var locale: Locale { Locale(identifier: en ? "en_US" : "pt_BR") }
 
+    /// O foco do dia manda; a semana é o contexto dele. Embaixo, o mês em pontos e a pausa.
     var body: some View {
-        let week = assistant.focusLog.lastDays(7), today = week.last?.minutes ?? 0
-        HStack(alignment: .top, spacing: 14) {
-            focus(today)
-            VStack(alignment: .leading, spacing: 10) {
-                Text(en ? "Your day" : "Seu dia").font(.system(size: 15, weight: .medium))
-                DayArc(tint: CompanionStyle.accent).frame(height: 84)
-                Spacer(minLength: 0)
-                ToolToggleRow(title: LocalizedStringKey(en ? "Remind me to stand" : "Lembrar de levantar"),
-                              status: LocalizedStringKey(en ? "Every \(nudges.thresholdMinutes) min of use" : "A cada \(nudges.thresholdMinutes) min de uso"), isOn: $nudges.enabled)
-            }
-            .padding(22).frame(maxWidth: .infinity, minHeight: 250, alignment: .topLeading).glassPanel(radius: 24)
+        let room = PageGrid.body(pageHeight, below: 98) - PageGrid.gap
+        VStack(spacing: PageGrid.gap) {
+            hero.frame(height: max(230, room * 0.54)).cascade(1)
+            PageRow(height: max(176, room * 0.46)) { month; breaks }.cascade(2)
+            Text(en ? "Sleep, workouts and heart are on your iPhone, from Apple Health. Coming to the Mac." : "Sono, treinos e coração estão no iPhone, lidos do Apple Saúde. No Mac, em breve.")
+                .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
         }
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(en ? "Focus, last 7 days" : "Foco, últimos 7 dias").font(.system(size: 15, weight: .medium))
-                Spacer()
-                Text(verbatim: duration(week.reduce(0) { $0 + $1.minutes })).font(.system(size: 13)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
-            }
-            if week.allSatisfy({ $0.minutes == 0 }) {
-                Text(en ? "Finish a focus session and it shows up here." : "Termine uma sessão de foco e ela aparece aqui.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
-            } else {
-                Chart(week) { day in
-                    BarMark(x: .value("d", day.date, unit: .day), y: .value("min", day.minutes), width: 26).cornerRadius(5)
-                        .foregroundStyle(Calendar.current.isDateInToday(day.date) ? CompanionStyle.accent : Color.white.opacity(0.38))
-                        .annotation(position: .top) { if day.minutes > 0 { Text(verbatim: duration(day.minutes)).font(.system(size: 10)).monospacedDigit().foregroundStyle(CompanionStyle.muted) } }
-                }
-                .chartYAxis(.hidden)
-                .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.abbreviated).locale(locale), centered: true) } }
-                .frame(height: 130)
-            }
-        }
-        .padding(22).frame(maxWidth: .infinity, alignment: .leading).glassPanel(radius: 24)
-        ComingSoon(title: en ? "Sleep, workouts and heart" : "Sono, treinos e coração",
-                   detail: en ? "They are in HeyChomp on your iPhone, from Apple Health. Seeing them here needs the link between iPhone and Mac." : "Estão no HeyChomp do iPhone, lidos do Apple Saúde. Para ver aqui falta a ligação entre o iPhone e o Mac.", symbol: "heart", en: en)
     }
 
-    private func focus(_ today: Int) -> some View {
-        HStack(spacing: 24) {
-            ZStack {
-                Circle().stroke(Color.white.opacity(0.10), lineWidth: 10)
-                Circle().trim(from: 0, to: assistant.hasActiveSession ? 1 - assistant.pomodoroProgress : 0)
-                    .stroke(CompanionStyle.accent, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
-            }
-            .frame(width: 128, height: 128).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(assistant.hasActiveSession ? assistant.interval.title(en) : (en ? "Focus" : "Foco")).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
-                Text(verbatim: assistant.pomodoroTimeLabel).font(.system(size: 52, weight: .thin)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                Text(verbatim: (en ? "today " : "hoje ") + duration(today)).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+    private var hero: some View {
+        let week = assistant.focusLog.lastDays(7), today = week.last?.minutes ?? 0, before = week.dropLast().last?.minutes ?? 0, active = assistant.hasActiveSession
+        return HStack(alignment: .bottom, spacing: 32) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: active ? assistant.interval.title(en) : (en ? "Focus today" : "Foco hoje")).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+                Text(verbatim: active ? assistant.pomodoroTimeLabel : TodayNumbers.duration(today)).font(.system(size: 76, weight: .thin)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
+                Text(verbatim: active ? (en ? "today " : "hoje ") + TodayNumbers.duration(today) : before == 0 ? (en ? "none yesterday" : "ontem, nada") : (en ? "yesterday " : "ontem ") + TodayNumbers.duration(before)).font(.system(size: 13)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
+                if active { IslandBar(progress: assistant.pomodoroProgress).padding(.top, 14) }
+                Spacer(minLength: 12)
                 HStack(spacing: 8) {
-                    Button(assistant.isRunning ? (en ? "Pause" : "Pausar") : assistant.hasActiveSession ? (en ? "Resume" : "Retomar") : (en ? "Start" : "Começar")) {
-                        if assistant.hasActiveSession { assistant.togglePomodoro() } else { assistant.startFocusSession() }
-                    }.buttonStyle(FinanceButton(primary: true))
-                    if assistant.hasActiveSession { Button(en ? "End" : "Encerrar") { assistant.resetPomodoro() }.buttonStyle(FinanceButton()) }
-                }.padding(.top, 8)
-            }
-        }
-        .padding(22).frame(maxWidth: .infinity, minHeight: 250, alignment: .leading).glassPanel(radius: 24)
+                    Button(assistant.isRunning ? (en ? "Pause" : "Pausar") : active ? (en ? "Resume" : "Retomar") : (en ? "Start focus" : "Começar foco")) {
+                        if active { assistant.togglePomodoro() } else { assistant.startFocusSession() }
+                    }.buttonStyle(IslandActionStyle(primary: true, height: 34))
+                    if active { Button(en ? "End" : "Encerrar") { assistant.resetPomodoro() }.buttonStyle(IslandActionStyle(height: 34)) }
+                }.fixedSize()
+            }.frame(width: 250, alignment: .leading)
+            WeekBars(days: week, locale: locale, lit: .white, width: 40)
+        }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).dashCard()
     }
 
-    private func duration(_ minutes: Int) -> String { minutes < 60 ? "\(minutes) min" : String(format: "%dh%02d", minutes / 60, minutes % 60) }
+    private var month: some View {
+        let days = assistant.focusLog.lastDays(35), top = Double(max(1, days.map(\.minutes).max() ?? 1)), total = days.reduce(0) { $0 + $1.minutes }
+        return PageCard(title: en ? "Five weeks" : "Cinco semanas", spacing: 12) { Text(verbatim: total == 0 ? "" : TodayNumbers.duration(total)).monospacedDigit() } content: {
+            VStack(spacing: 4) {
+                ForEach(0..<5, id: \.self) { week in
+                    HStack(spacing: 4) {
+                        ForEach(0..<7, id: \.self) { at in
+                            let day = days[week * 7 + at]
+                            RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(day.minutes == 0 ? 0.07 : 0.2 + 0.75 * Double(day.minutes) / top))
+                                .help(day.date.formatted(.dateTime.day().month(.abbreviated).locale(locale)) + " · " + TodayNumbers.duration(day.minutes))
+                        }
+                    }
+                }
+            }.frame(maxHeight: .infinity).accessibilityElement().accessibilityLabel(en ? "Focus in the last five weeks" : "Foco nas últimas cinco semanas").accessibilityValue(TodayNumbers.duration(total))
+            Text(verbatim: total == 0 ? (en ? "Each finished focus session lights up its day." : "Cada sessão de foco terminada acende o dia dela.") : (en ? "Lighter days had more focus" : "Quanto mais claro, mais foco no dia")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+        }
+    }
+    private var breaks: some View {
+        PageCard(title: en ? "Time to stand up" : "Hora de levantar", spacing: 8) { Toggle(en ? "Time to stand up" : "Hora de levantar", isOn: $nudges.enabled).labelsHidden().toggleStyle(WorkspaceSwitchStyle()) } content: {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: "\(nudges.thresholdMinutes) min").font(.system(size: 38, weight: .thin)).monospacedDigit()
+                    Text(en ? "without leaving the Mac" : "sem sair do Mac").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                }
+                Spacer(minLength: 0)
+                Stepper(en ? "Remind after" : "Avisar depois de", value: $nudges.thresholdMinutes, in: 20...120, step: 5).labelsHidden().disabled(!nudges.enabled)
+            }.opacity(nudges.enabled ? 1 : 0.5).frame(maxHeight: .infinity)
+            Text(en ? "A 5-minute pause counts as a break." : "Uma pausa de 5 minutos já conta.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+        }
+    }
 }
 
 // Toni: personal assistant. He fills everything in and opens the right app; the person sends or calls.

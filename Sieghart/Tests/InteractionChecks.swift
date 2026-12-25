@@ -254,7 +254,7 @@ struct InteractionChecks {
         notch.showIsland()
         precondition(notch.isVisible && notch.presentation == .island && notch.geometry.height == 36)
         hitZone.mouseDown(with: click)
-        precondition(notch.presentation == .aiLimits)
+        precondition(notch.presentation == .home && notch.homeForm == .panel)
         hitZone.mouseDown(with: click)
         precondition(notch.presentation == .island)
         notch.setPointerInsidePanel(true)
@@ -262,7 +262,7 @@ struct InteractionChecks {
         precondition(notch.presentation == .island && notch.isPointerHovering) // Hover highlights; it never expands.
         notch.setPointerInsidePanel(false)
         notch.showCurrentTask()
-        precondition(notch.presentation == .aiLimits) // No focus timer needed for live AI.
+        precondition(notch.presentation == .home && notch.homeForm == .panel) // No focus timer needed for live AI.
         notch.hide()
         precondition(notch.presentation == .island)
         let disconnected = CodexUsageViewModel(defaults: defaults, load: { throw CodexUsageError.unavailable })

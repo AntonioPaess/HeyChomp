@@ -11,6 +11,29 @@ final class NotchWidgetViewModel: ObservableObject {
     @Published private(set) var presentation: NotchPresentation = .home
 
     @Published private(set) var welcomeStartedAt: Date?
+    /// Tudo o que as formas da ilha mostram, numa leitura só (ver IslandForms.swift).
+    @Published private(set) var snapshot = IslandSnapshot()
+    @Published private(set) var peeking = false
+    @Published private(set) var quietUntil: Date?
+    @Published var pinned = false
+    /// O pedido aberto na aba Aprovações; sem escolha, o primeiro da fila.
+    @Published var openApproval: String? { didSet { if openApproval != oldValue { screenDidChange() } } }
+    @Published var homeTab = IslandHomeTab.now { didSet { if homeTab != oldValue { screenDidChange() } } }
+    /// Avisos sozinhos ficam fora das checagens sem janela, a menos que o teste peça.
+    var surfacesActivity = false
+    let permissions: EnginePermissionCenter
+    private(set) lazy var accessory = CompanionAccessory(defaults: preferences.featureDefaults)
+    private var finish: IslandFinish?
+    private var finishTask: Task<Void, Never>?
+    private var snoozeTask: Task<Void, Never>?
+    private var snoozedApprovals: Set<String> = []
+    private var lastGenerating: String?
+    private var lastTaskStates: [UUID: CompanionTaskRecord.State]?
+    private var snapshotObservation: AnyCancellable?
+    private var activationObservation: AnyCancellable?
+    private var restHost: NSView?
+    private var floatingAnchor = CGRect.zero
+    private var coversNotch = false
     private var welcomeTask: Task<Void, Never>?
     @Published private(set) var latestCompletion: SessionCompletion?
     private var shownCompletionID: UUID?
@@ -25,7 +48,11 @@ final class NotchWidgetViewModel: ObservableObject {
     private var completionObservation: AnyCancellable?
     private let preferences: CompanionPreferences
     private let assistant: AssistantViewModel
-    var activation: ActivationController?
+    var activation: ActivationController? {
+        didSet {
+            activationObservation = activation?.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateSnapshot() }
+        }
+    }
     var codexUsage: CodexUsageViewModel?
     var aiUsage: AIUsageViewModel?
     let agentRoom: AgentRoomViewModel
@@ -79,7 +106,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private var pointerInsideInteractiveArea: Bool {
         guard managesWindows else { return isPointerInsidePanel || isPointerInsideHoverZone }
         let point = NSEvent.mouseLocation
-        return trackingIslandMenu || (hoverPanel?.frame.contains(point) ?? false) || (isVisible && (panel?.frame.contains(point) ?? false))
+        return trackingIslandMenu || (!placement.floats && (hoverPanel?.frame.contains(point) ?? false)) || (accessory.frame?.contains(point) ?? false) || (isVisible && (panel?.frame.contains(point) ?? false))
     }
     private var lastPointerInside = false
     private var pointerPresenceTask: Task<Void, Never>?
@@ -101,7 +128,8 @@ final class NotchWidgetViewModel: ObservableObject {
     private var overlayLevel: NSWindow.Level = NotchOverlayPolicy.level(fullScreen: false)
     private func refreshOverlayLevel() {
         guard managesWindows else { return }
-        overlayLevel = NotchOverlayPolicy.level(fullScreen: foregroundCoversNotchScreen)
+        coversNotch = foregroundCoversNotchScreen
+        overlayLevel = NotchOverlayPolicy.level(fullScreen: coversNotch)
     }
 
     private var foregroundCoversNotchScreen: Bool {
@@ -121,8 +149,10 @@ final class NotchWidgetViewModel: ObservableObject {
         }
     }
 
-    init(assistant: AssistantViewModel, preferences: CompanionPreferences, audio: AudioViewModel? = nil, monitor: SystemMonitorViewModel? = nil, keepAwake: KeepAwakeViewModel? = nil, displayPower: DisplayPowerViewModel? = nil, clipboard: ClipboardViewModel? = nil, calendar: CalendarViewModel? = nil, events: CompanionEventCenter? = nil, files: FilesViewModel? = nil, capture: CaptureViewModel? = nil, fileReception: FileReceptionViewModel? = nil, agentRoom: AgentRoomViewModel? = nil, voiceGenerator: (any LocalChatGenerating)? = nil, voiceWeather: any VoiceWeatherProviding = VoiceWeatherService(), spatialContent: (any SpatialContentGenerating)? = nil, managesWindows: Bool = true, announcementDelay: Duration = .seconds(5), pointerExitDelay: Duration = NotchWidgetViewModel.pointerExitDelay, keyboardRevealDelay: Duration = NotchWidgetViewModel.keyboardRevealDelay) {
+    init(assistant: AssistantViewModel, preferences: CompanionPreferences, audio: AudioViewModel? = nil, monitor: SystemMonitorViewModel? = nil, keepAwake: KeepAwakeViewModel? = nil, displayPower: DisplayPowerViewModel? = nil, clipboard: ClipboardViewModel? = nil, calendar: CalendarViewModel? = nil, events: CompanionEventCenter? = nil, files: FilesViewModel? = nil, capture: CaptureViewModel? = nil, fileReception: FileReceptionViewModel? = nil, agentRoom: AgentRoomViewModel? = nil, voiceGenerator: (any LocalChatGenerating)? = nil, voiceWeather: any VoiceWeatherProviding = VoiceWeatherService(), permissions: EnginePermissionCenter = .shared, spatialContent: (any SpatialContentGenerating)? = nil, managesWindows: Bool = true, announcementDelay: Duration = .seconds(5), pointerExitDelay: Duration = NotchWidgetViewModel.pointerExitDelay, keyboardRevealDelay: Duration = NotchWidgetViewModel.keyboardRevealDelay) {
         self.assistant = assistant
+        self.permissions = permissions
+        self.surfacesActivity = managesWindows
         self.agentRoom = agentRoom ?? AgentRoomViewModel(services: [:], defaults: preferences.featureDefaults,
             localChat: managesWindows ? .production(defaults: preferences.featureDefaults) : .isolated())
         self.desktop = DesktopController(defaults: preferences.featureDefaults)
@@ -248,7 +278,7 @@ final class NotchWidgetViewModel: ObservableObject {
                     self.activation?.cancelVoiceCommand()
                     self.fileReception.cancel()
                     self.panel?.orderOut(nil)
-                    self.hoverPanel?.orderOut(nil)
+                    self.refreshResting()
                 } else {
                     self.sessionIsActive = true
                     self.refreshWorkspacePresence()
@@ -269,10 +299,20 @@ final class NotchWidgetViewModel: ObservableObject {
                 .receive(on: RunLoop.main)
                 .sink { [weak self] _ in
                     guard let self, self.sessionIsActive else { return }
-                    self.hoverPanel?.orderFrontRegardless()
+                    self.placementMayHaveChanged()
                     self.screenDidChange()
                 }
         }
+        // As fontes reais das formas: conversas, tarefas, pedidos de permissão, foco e Keep Awake.
+        snapshotObservation = Publishers.MergeMany([
+            self.agentRoom.localChat.objectWillChange.eraseToAnyPublisher(),
+            self.spatialAssistant.taskJournal.objectWillChange.eraseToAnyPublisher(),
+            self.spatialAssistant.systemExecutor.objectWillChange.eraseToAnyPublisher(),
+            permissions.objectWillChange.eraseToAnyPublisher(),
+            self.keepAwake.objectWillChange.eraseToAnyPublisher(),
+            self.calendar.objectWillChange.eraseToAnyPublisher(),
+            self.ritaNudges.objectWillChange.eraseToAnyPublisher()
+        ]).throttle(for: .milliseconds(100), scheduler: RunLoop.main, latest: true).sink { [weak self] _ in self?.updateSnapshot() }
         self.monitor.onReading = { [weak self] reading in
             guard let self else { return }
             let sustained = self.monitor.history.suffix(3).filter { ($0.cpu ?? 0) > 0.9 }.count == 3
@@ -334,7 +374,7 @@ final class NotchWidgetViewModel: ObservableObject {
                 self.reveal(approachGrace: false)
                 self.scheduleHide(delay: self.announcementDelay)
             } else if !self.isVisible && self.assistant.hasTimerActivity { self.showIsland() }
-            else if self.presentation == .island && !self.assistant.hasTimerActivity && self.activation?.voicePresented != true && (self.aiUsage?.analytics.work.isEmpty ?? true) { self.dismissPanel() }
+            else if self.presentation == .island && !self.hasIslandActivity { self.dismissPanel() }
         }
     }
 
@@ -373,14 +413,18 @@ final class NotchWidgetViewModel: ObservableObject {
 
     func showCurrentTask() {
         if activation?.isVoiceBusy == true || (voiceCollapsed && activation?.voicePresented == true) { showVoice(resetCollapse: true); return }
-        if !(aiUsage?.analytics.work.isEmpty ?? true) { presentation = .aiLimits }
+        peeking = false
+        updateSnapshot()
+        if let finish, let chat = finish.conversationID { clearFinish(); openChat(chat); return }
+        if snapshot.isBusy { homeTab = snapshot.approvals.count > 1 ? .approvals : .now; presentation = .home }
         else if assistant.hasTimerActivity { assistant.selectTimerMode(assistant.activeTimerMode); presentation = .timer }
         else { presentation = .home }
         reveal()
     }
 
     func showIsland() {
-        guard assistant.hasTimerActivity || !(aiUsage?.analytics.work.isEmpty ?? true) || activation?.voicePresented == true else { dismissPanel(); return }
+        updateSnapshot()
+        guard hasIslandActivity else { dismissPanel(); return }
         presentation = .island
         reveal()
     }
@@ -389,13 +433,13 @@ final class NotchWidgetViewModel: ObservableObject {
     /// so every compact state can be inspected side by side.
     func presentCompactForPreview() { presentation = .island }
 
-    func restoreSessionPresence() { if assistant.hasTimerActivity || !(aiUsage?.analytics.work.isEmpty ?? true) { showIsland() } }
+    func restoreSessionPresence() { if hasIslandActivity { showIsland() } }
 
     func observeAIActivity() {
         activityObservation = aiUsage?.$analytics.receive(on: RunLoop.main).sink { [weak self] analytics in
             guard let self else { return }
             if !analytics.work.isEmpty && !self.isVisible { self.showIsland() }
-            else if analytics.work.isEmpty && !self.assistant.hasTimerActivity && self.activation?.voicePresented != true && self.presentation == .island { self.dismissPanel() }
+            else { self.updateSnapshot(); if analytics.work.isEmpty && !self.hasIslandActivity && self.presentation == .island { self.dismissPanel() } }
         }
     }
 
@@ -512,14 +556,15 @@ final class NotchWidgetViewModel: ObservableObject {
         if managesWindows { ritaNudges.start(); followPointerPreference() }
     }
 
-    /// Keeps Chomp's sparkle beside the pointer in step with its setting and with motion preferences.
+    /// Keeps Chomp's face beside the pointer in step with its setting and with motion preferences.
     func followPointerPreference() {
+        cursorCompanion.isTyping = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 1.5 }
         cursorCompanion.phase = { [weak self] in self?.activation?.companionVoicePhase ?? .inactive }
         cursorCompanionObservation = preferences.objectWillChange.receive(on: RunLoop.main).prepend(())
             .sink { [weak self] _ in
                 guard let self else { return }
                 let animates = self.preferences.characterMotion && !self.preferences.usesReducedMotion
-                if self.preferences.cursorCompanion && self.preferences.onboardingComplete { self.cursorCompanion.start(animates: animates) }
+                if (self.preferences.cursorCompanion || self.placement == .cursor) && self.preferences.onboardingComplete { self.cursorCompanion.start(animates: animates) }
                 else { self.cursorCompanion.stop() }
             }
     }
@@ -532,7 +577,7 @@ final class NotchWidgetViewModel: ObservableObject {
     func stopUtilities() {
         ritaNudges.stop(); ritaObservation?.cancel(); ritaObservation = nil
         cursorCompanionObservation?.cancel(); cursorCompanionObservation = nil; cursorCompanion.stop()
-        removeCameraMonitor()
+        removeCameraMonitor(); accessory.hide(); finishTask?.cancel(); snoozeTask?.cancel()
         pointerPresenceTask?.cancel()
         pointerPresenceTask = nil
         hideTask?.cancel()
@@ -564,12 +609,12 @@ final class NotchWidgetViewModel: ObservableObject {
         finishWelcome()
         captureWasVisible = isVisible; capturePreviousPage = presentation; captureHidesOverlay = true; capturePendingReveal = false
         hideTask?.cancel(); pointerPresenceTask?.cancel(); isVisible = false
-        panel?.orderOut(nil); hoverPanel?.orderOut(nil)
+        panel?.orderOut(nil); refreshResting()
     }
     private func finishCaptureSelection() {
         captureHidesOverlay = false
         if capturePendingReveal || (captureWasVisible && capturePreviousPage == presentation) { reveal() }
-        else if sessionIsActive { hoverPanel?.orderFrontRegardless() }
+        else if sessionIsActive { refreshResting() }
         capturePreviousPage = nil; captureWasVisible = false; capturePendingReveal = false
     }
     func showAgentRoom() { finishWelcome(); agentRoom.page = .room; presentation = .agentRoom; reveal(approachGrace: false); panel?.makeKey() }
@@ -597,7 +642,9 @@ final class NotchWidgetViewModel: ObservableObject {
     func collapseAfterPointerExit() {
         // Explicit Cancel/Close still works. Automatic pointer departure never
         // hides the transcript or controls during preparation/capture/draining.
-        guard activation?.isVoiceBusy != true, !fileReception.receiving, presentation != .agentRoom else { return }
+        guard activation?.isVoiceBusy != true, !fileReception.receiving, presentation != .agentRoom, !(pinned && placement == .side) else { return }
+        if isTyping { heldForTyping = true; return }
+        peeking = false
         guard activation?.voicePresented == true else { hide(); return }
         guard !voiceCollapsed || presentation != .island else { return }
         voiceCollapsed = true
@@ -628,6 +675,10 @@ final class NotchWidgetViewModel: ObservableObject {
         let inside = pointerInsideInteractiveArea
         isPointerHovering = inside && preferences.hoverEnabled
         lastPointerInside = inside
+        if inside && preferences.hoverEnabled && isVisible && presentation == .island && !peeking {
+            updateSnapshot()
+            if snapshot.previews { peeking = true; screenDidChange() }
+        }
         if inside { revealGraceDeadline = nil; hideTask?.cancel() }
         else if isVisible { scheduleHide(delay: pointerExitDelay) }
     }
@@ -644,23 +695,26 @@ final class NotchWidgetViewModel: ObservableObject {
         voiceCollapsed = false
         completionTask?.cancel()
         if activation?.voicePresented == true || activation?.isVoiceBusy == true { activation?.cancelVoiceCommand(); return }
-        if assistant.hasTimerActivity || !(aiUsage?.analytics.work.isEmpty ?? true) { showIsland() }
+        peeking = false; clearFinish(); homeTab = .now
+        updateSnapshot()
+        if hasIslandActivity { showIsland() }
         else { dismissPanel() }
     }
 
     private func dismissPanel() {
         hideTask?.cancel()
         hideTask = nil
-        isVisible = false
+        isVisible = false; peeking = false
+        defer { refreshResting(delayed: true) }
         trackingIslandMenu = false
         revealGraceDeadline = nil
         pointerPresenceTask?.cancel(); pointerPresenceTask = nil
         guard let panel, panel.isVisible else { return }
-        guard let canvas, let screen = notchScreen, !preferences.usesReducedMotion else { panel.orderOut(nil); return }
-        let compact = NotchGeometry(screen: screen, compact: true)
+        guard let canvas, let screen = notchScreen, !preferences.usesReducedMotion, !placement.floats else { panel.orderOut(nil); return }
+        let compact = restGeometry(screen)
         canvas.prepare(target: compact.canvasGeometry, reserved: panel.frame.size, animated: true, closing: true, appearance: preferences.appearance, glassEnabled: preferences.islandGlass) { [weak self, weak panel] in
             guard self?.isVisible == false else { return }
-            panel?.orderOut(nil)
+            panel?.orderOut(nil); self?.refreshResting()
         }
     }
 
@@ -711,6 +765,9 @@ final class NotchWidgetViewModel: ObservableObject {
             let pointer = NSEvent.mouseLocation
             presentationScreen = NSScreen.screens.first { $0.frame.contains(pointer) }
         }
+        if managesWindows, placement == .cursor, !isVisible || presentation == .island {
+            floatingAnchor = CGRect(origin: NSEvent.mouseLocation, size: .zero).insetBy(dx: -18, dy: -18)
+        }
         isVisible = true
         screenDidChange()
         if approachGrace && !pointerInsideInteractiveArea && presentation != .island && presentation != .celebration {
@@ -727,10 +784,10 @@ final class NotchWidgetViewModel: ObservableObject {
         if let hoverPanel { configureOverlay(hoverPanel) }
         positionPanel()
         panel.alphaValue = 1
-        panel.orderFrontRegardless()
+        orderPanel()
         // Keep the activation strip available when expanded, without covering
         // any controls below the camera. A second strip click tucks it away.
-        hoverPanel?.orderFrontRegardless()
+        refreshResting()
         trackPointerPresence()
     }
 
@@ -788,16 +845,23 @@ final class NotchWidgetViewModel: ObservableObject {
         canvas.updateAppearance(compact: geometry.compact, stripHeight: geometry.cutoutHeight, appearance: preferences.appearance, glassEnabled: preferences.islandGlass)
         // Repeated status/layout notifications must not restart the same morph.
         // Still reanchor a settled or animating panel after a display change.
-        if canvas.targetGeometry == geometry.canvasGeometry && !canvas.isDeparting {
+        if !geometry.floating, canvas.targetGeometry == geometry.canvasGeometry && !canvas.isDeparting {
             let size = panel.frame.size
             panel.setFrame(NSRect(x: notchCenterX(on: screen) - size.width / 2,
                                   y: screen.frame.maxY - size.height + 1 / screen.backingScaleFactor,
                                   width: size.width, height: size.height), display: true)
             return
         }
-        let margin: CGFloat = geometry.compact ? 0 : 144
-        let bottom: CGFloat = geometry.compact ? 0 : 64
-        let size = CGSize(width: max(canvas.currentSurface.width, geometry.width) + margin, height: max(canvas.currentSurface.height, geometry.height) + bottom)
+        if geometry.floating {
+            let frame = floatingFrame(on: screen)
+            panel.hasShadow = true
+            panel.setFrame(frame, display: true)
+            canvas.prepare(target: geometry.canvasGeometry, reserved: frame.size, animated: false, closing: false, appearance: preferences.appearance, glassEnabled: true, settled: {})
+            panel.invalidateShadow()
+            return
+        }
+        panel.hasShadow = false
+        let size = CGSize(width: max(canvas.currentSurface.width, geometry.width), height: max(canvas.currentSurface.height, geometry.height))
         let centerX = notchCenterX(on: screen)
         let frame = NSRect(x: centerX - size.width / 2, y: screen.frame.maxY - size.height + 1 / screen.backingScaleFactor, width: size.width, height: size.height)
         panel.setFrame(frame, display: true)
@@ -805,8 +869,8 @@ final class NotchWidgetViewModel: ObservableObject {
     }
 
     private func settlePanel() {
-        guard let panel, let canvas, let screen = notchScreen, isVisible else { return }
-        let size = CGSize(width: geometry.width + (geometry.compact ? 0 : 144), height: geometry.height + (geometry.compact ? 0 : 64))
+        guard let panel, let canvas, let screen = notchScreen, isVisible, !geometry.floating else { return }
+        let size = geometry.size
         panel.setFrame(NSRect(x: notchCenterX(on: screen) - size.width / 2, y: screen.frame.maxY - size.height + 1 / screen.backingScaleFactor, width: size.width, height: size.height), display: true)
         canvas.prepare(target: geometry.canvasGeometry, reserved: size, animated: false, closing: false, appearance: preferences.appearance, glassEnabled: preferences.islandGlass, settled: {})
     }
@@ -841,15 +905,20 @@ final class NotchWidgetViewModel: ObservableObject {
             self?.clickIsland()
         }
         hover.contentView = view
+        // Em repouso a ilha continua à vista: só os olhos do Chomp, desenhados na própria faixa de toque.
+        let rest = NSHostingView(rootView: IslandRestView(notch: self, preferences: preferences))
+        rest.sizingOptions = []; rest.frame = view.bounds; rest.autoresizingMask = [.width, .height]
+        view.addSubview(rest); restHost = rest
         hoverPanel = hover
         positionHoverPanel()
-        hover.orderFrontRegardless()
+        configureAccessory()
+        refreshResting()
         // The WindowServer can route an event over the physical camera gap to
         // another app. Observe that click only within our activation rectangle.
         // Global monitors exclude our own events, so native clicks fire once.
         cameraClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.sessionIsActive, self.hoverPanel?.frame.contains(NSEvent.mouseLocation) == true else { return }
+                guard let self, self.sessionIsActive, !self.placement.floats, self.hoverPanel?.isVisible == true, self.hoverPanel?.frame.contains(NSEvent.mouseLocation) == true else { return }
                 self.clickIsland()
             }
         }
@@ -859,7 +928,7 @@ final class NotchWidgetViewModel: ObservableObject {
         guard let hoverPanel else { return }
         guard let screen = notchScreen else { return }
 
-        let compact = NotchGeometry(screen: screen, compact: true)
+        let compact = restGeometry(screen)
         let size = isVisible ? geometry.activationSize : compact.size
         let centerX = notchCenterX(on: screen)
         hoverPanel.setFrame(
@@ -912,57 +981,326 @@ final class NotchWidgetViewModel: ObservableObject {
         refreshOverlayLevel()
         if let panel { configureOverlay(panel) }
         if let hoverPanel { configureOverlay(hoverPanel) }
-        if isVisible { panel?.orderFrontRegardless() }
-        hoverPanel?.orderFrontRegardless()
+        if isVisible { orderPanel() }
+        refreshResting()
     }
 
     private func screenDidChange() {
+        updateSnapshot(relayout: false)
+        let form = islandForm
         let height: CGFloat
         switch presentation {
         case .home:
             switch fileReceptionPhase {
-            case .idle: height = spatialAssistant.weatherObservation != nil ? 151 + CompanionWeatherScene.height : 318 + (spatialAssistant.resultCardHeight == 0 ? 0 : spatialAssistant.resultCardHeight + CompanionHomeLayout.rowSpacing)
-            case .hovering, .receiving, .processing: height = 316
-            case .ready, .failed: height = 380 // Additional space only for the attachment card.
+            case .idle: height = homeHeight
+            case .hovering, .receiving, .processing: height = 260
+            case .ready, .failed: height = 324 // Additional space only for the attachment card.
             }
-        case .focusSetup: height = 330
-        case .timer: height = 330
-        case .completion: height = 212
-        case .island: height = 42
-        case .celebration: height = 270
-        case .tools: height = 350
-        case .clipboard: height = !clipboard.isEnabled && clipboard.entries.isEmpty ? 228 : 480
-        case .calendar: height = 480
-        case .files, .capture: height = 480
-        case .system: height = 440
-        case .keepAwake: height = 400
-        case .displayPower: height = 420
-        case .audio: height = audio.visibleApps.isEmpty ? 380 : 460
-        case .avatars: height = 340
+        case .focusSetup, .timer: height = 292
+        case .completion, .celebration: height = 112
+        case .island: height = form == .peek ? IslandMetrics.peek(snapshot) : IslandMetrics.notice(snapshot, form: form)
+        case .tools: height = 268
+        case .clipboard: height = !clipboard.isEnabled && clipboard.entries.isEmpty ? 190 : 440
+        case .calendar, .files, .capture: height = 440
+        case .system: height = 410
+        case .keepAwake: height = 292
+        case .displayPower: height = 300
+        case .audio: height = audio.visibleApps.isEmpty ? 290 : 430
+        case .avatars: height = 330
         case .agentRoom: height = agentRoom.page == .chat ? 404 : min(agentRoom.localChat.conversations.count > 2 ? 450 : 300, (notchScreen?.visibleFrame.height ?? 800) - 80)
         case .aiLimits: height = min(470, (notchScreen?.visibleFrame.height ?? 700) - 80)
         }
         let width: CGFloat
         switch presentation {
-        case .island: width = 240
-        // Gelo (01/12): a smaller widget, about 15% narrower on every page.
-        case .aiLimits: width = 680
-        case .agentRoom: width = agentRoom.page == .chat ? 540 : 650
-        case .tools, .audio, .clipboard, .calendar, .system, .displayPower, .files, .capture: width = 650
-        case .keepAwake: width = 600
-        case .focusSetup, .timer: width = 620
-        default: width = 540
+        case .island:
+            switch form {
+            case .rest: width = 200
+            case .working: width = IslandMetrics.workingWidth
+            case .peek: width = IslandMetrics.peekWidth
+            case .approval, .finished: width = IslandMetrics.noticeWidth
+            }
+        case .home:
+            switch homeForm {
+            case .files, .welcome, .weather: width = 540
+            case .listening: width = IslandMetrics.listeningWidth
+            case .answer, .panel: width = IslandMetrics.panelWidth
+            }
+        // Sem as margens dos botões flutuantes, cada página fica na largura do conteúdo.
+        case .aiLimits: width = 620
+        case .agentRoom: width = agentRoom.page == .chat ? 500 : 580
+        case .audio, .clipboard, .calendar, .system, .displayPower, .files, .capture: width = 580
+        case .keepAwake, .focusSetup, .timer: width = 540
+        case .tools: width = 480
+        case .completion, .celebration: width = 420
+        case .avatars: width = 520
         }
         if managesWindows, let screen = notchScreen {
-            let measured = NotchGeometry(screen: screen, bodyHeight: height, compact: presentation == .island)
-            geometry = presentation == .island ? measured : NotchGeometry(width: min(width, screen.frame.width - 176), cutoutWidth: measured.cutoutWidth, cutoutHeight: measured.cutoutHeight, bodyHeight: height)
-        } else { geometry = NotchGeometry(width: width, cutoutWidth: 0, cutoutHeight: 0, bodyHeight: height, compact: presentation == .island) }
-        if presentation != .island {
+            let compact = presentation == .island && (form == .rest || form == .working)
+            let measured = NotchGeometry(screen: screen, bodyHeight: height, compact: compact)
+            if placement.floats { geometry = floatingGeometry(width: width, height: height, compact: compact, screen: screen) }
+            else if compact { geometry = form == .rest ? restGeometry(screen) : measured.cutoutWidth > 0 ? measured : NotchGeometry(width: width, cutoutWidth: 0, cutoutHeight: 0, compact: true) }
+            else { geometry = NotchGeometry(width: min(width, screen.frame.width - 176), cutoutWidth: measured.cutoutWidth, cutoutHeight: measured.cutoutHeight, bodyHeight: height) }
+        } else { geometry = NotchGeometry(width: width, cutoutWidth: 0, cutoutHeight: 0, bodyHeight: height, compact: presentation == .island && (form == .rest || form == .working), floating: placement.floats && presentation != .island) }
+        if presentation != .island, !geometry.floating {
             let factor = preferences.widgetSize.scale
             geometry = NotchGeometry(width: min(geometry.width * factor, (notchScreen?.frame.width ?? 1400) - 176), cutoutWidth: geometry.cutoutWidth, cutoutHeight: geometry.cutoutHeight, bodyHeight: min(geometry.bodyHeight * factor, (notchScreen?.visibleFrame.height ?? 900) - 40))
         }
         positionHoverPanel()
         positionPanel()
+        if isVisible { orderPanel() }
+    }
+
+    // MARK: Formas (IslandForms.swift)
+
+    var placement: CompanionPlacement {
+        if let saved = preferences.savedPlacement { return saved }
+        guard managesWindows else { return .notch }
+        return NSScreen.screens.contains { $0.auxiliaryTopLeftArea != nil && $0.auxiliaryTopRightArea != nil } ? .notch : .bubble
+    }
+    private var lastPlacement: CompanionPlacement?
+    /// Com texto no campo, ou numa conversa, o mouse sair não fecha o painel nem perde o rascunho.
+    /// Clicar em outro lugar tira o foco do painel, e aí ele se recolhe como sempre.
+    private var isTyping: Bool {
+        guard let panel, panel.isKeyWindow, let editor = panel.firstResponder as? NSTextView else { return false }
+        return !editor.string.isEmpty || (presentation == .home && homeForm == .panel && activeTab == .chat)
+    }
+    private var heldForTyping = false
+    var isQuiet: Bool { quietUntil.map { $0 > Date() } ?? false }
+    var hasIslandActivity: Bool { assistant.hasTimerActivity || !(aiUsage?.analytics.work.isEmpty ?? true) || activation?.voicePresented == true || snapshot.isBusy || snapshot.nudge }
+
+    var islandForm: IslandForm {
+        if activation?.voicePresented == true { return .working }
+        if let first = snapshot.approvals.first, !snoozedApprovals.contains(first.id) { return .approval }
+        if snapshot.finish != nil { return .finished }
+        if peeking && snapshot.previews { return .peek }
+        return hasIslandActivity ? .working : .rest
+    }
+    var homeForm: IslandHomeForm {
+        if fileReceptionPhase != .idle { return .files }
+        if welcomeStartedAt != nil { return .welcome }
+        if spatialAssistant.weatherObservation != nil { return .weather }
+        if activation?.isVoiceBusy == true { return .listening }
+        if spatialAssistant.response != nil { return .answer }
+        return activation?.voicePresented == true || activation?.isConversing == true ? .listening : .panel
+    }
+    /// As abas de cada lugar: na gaveta e na bolha a conversa vem primeiro.
+    /// "Aprovações" só aparece quando alguém espera uma resposta.
+    var homeTabs: [IslandHomeTab] { [placement == .side || placement == .bubble ? .chat : .now] + (snapshot.approvals.isEmpty ? [] : [.approvals]) }
+    var activeTab: IslandHomeTab { homeTabs.contains(homeTab) ? homeTab : homeTabs[0] }
+    private var homeHeight: CGFloat {
+        switch homeForm {
+        case .files: 260
+        case .welcome: 290
+        case .weather: 60 + CompanionWeatherScene.height
+        case .listening: activation?.voicePermissionIssue == nil ? 120 : 140
+        case .answer: spatialAssistant.resultCardHeight + 2 + 40 + 16
+        case .panel: activeTab == .chat ? 420 : IslandMetrics.panel(snapshot, tab: activeTab, open: openApproval, quick: !preferences.visibleRail.isEmpty)
+        }
+    }
+
+    private func restGeometry(_ screen: NSScreen) -> NotchGeometry {
+        let measured = NotchGeometry(screen: screen, compact: true)
+        return NotchGeometry(width: measured.cutoutWidth > 0 ? measured.cutoutWidth + IslandMetrics.restWing * 2 : 200,
+                             cutoutWidth: measured.cutoutWidth, cutoutHeight: measured.cutoutHeight, compact: true)
+    }
+    private func floatingGeometry(width: CGFloat, height: CGFloat, compact: Bool, screen: NSScreen) -> NotchGeometry {
+        let area = screen.visibleFrame, factor = presentation == .island ? 1 : preferences.widgetSize.scale
+        // A gaveta ocupa a altura da tela; os outros lugares usam a altura do conteúdo.
+        let drawer = placement == .side && presentation == .home && homeForm == .panel
+        return NotchGeometry(width: min((drawer ? IslandMetrics.sideWidth : width) * factor, area.width - 24), cutoutWidth: 0, cutoutHeight: 0,
+                             bodyHeight: drawer ? area.height - 16 : min(height * factor, area.height - 24), compact: false, floating: true)
+    }
+    private func floatingFrame(on screen: NSScreen) -> CGRect {
+        FloatingPlacement.frame(size: geometry.size, placement: placement, area: screen.visibleFrame, anchor: accessory.frame ?? floatingAnchor)
+    }
+    private var hidesNow: Bool { coversNotch && preferences.hidesInFullScreen }
+
+    /// A janela principal só aparece quando tem o que dizer: fora do notch, repouso e trabalho ficam na âncora.
+    private func orderPanel() {
+        let form = islandForm
+        let anchored = placement.floats && presentation == .island && (form == .rest || form == .working)
+        if anchored || (presentation == .island && hidesNow) { panel?.orderOut(nil) } else { panel?.orderFrontRegardless() }
+    }
+    private func refreshResting(delayed: Bool = false) {
+        guard managesWindows else { return }
+        guard sessionIsActive, !captureHidesOverlay else { hoverPanel?.orderOut(nil); accessory.hide(); return }
+        if placement.floats {
+            hoverPanel?.orderOut(nil)
+            guard let screen = notchScreen, !isQuiet, !hidesNow || (isVisible && presentation != .island) else { accessory.hide(); return }
+            accessory.show(placement, in: screen.visibleFrame, level: overlayLevel, notch: self)
+        } else {
+            accessory.hide()
+            // Enquanto a ilha encolhe, a animação é dela; os olhos entram quando ela termina.
+            restHost?.isHidden = isVisible || (delayed && panel?.isVisible == true && !preferences.usesReducedMotion)
+            if hidesNow && !(isVisible && presentation != .island) { hoverPanel?.orderOut(nil) } else { hoverPanel?.orderFrontRegardless() }
+        }
+    }
+    private func placementMayHaveChanged() {
+        let now = placement
+        defer { lastPlacement = now }
+        if let lastPlacement, lastPlacement != now { pinned = false; homeTab = .now; panel?.orderOut(nil); isVisible = false; presentation = .home }
+        refreshResting()
+    }
+    private func configureAccessory() {
+        lastPlacement = placement
+        accessory.onHover = { [weak self] inside in
+            guard let self else { return }
+            // Encostar na alça abre a gaveta; a bolha só espia.
+            if inside, self.placement == .side, self.preferences.hoverEnabled, !self.isVisible || self.presentation == .island { self.show() }
+            self.setPointerInsideHoverZone(inside)
+        }
+        accessory.onClick = { [weak self] in self?.clickIsland() }
+        accessory.onTalk = { [weak self] pressed in
+            guard let activation = self?.activation else { return }
+            if pressed { if !activation.isVoiceBusy { activation.toggleListening() } } else if activation.isListening { activation.finishListening() }
+        }
+        accessory.menu = { [weak self] in self?.companionMenu() ?? NSMenu() }
+        accessory.fileTarget = { [weak self] view in
+            view.onFileEnter = { id, point in self?.enterFileDrag(sequence: id, point: point) == true }
+            view.onFileMove = { id, point in self?.moveFileDrag(sequence: id, point: point) }
+            view.onFileExit = { id in self?.fileReception.exit(sequence: id) }
+            view.onFileDrop = { id, board, count in self?.fileReception.receive(sequence: id, pasteboard: board, changeCount: count) == true }
+        }
+    }
+
+    func updateSnapshot(relayout: Bool = true) {
+        let chat = agentRoom.localChat, tasks = spatialAssistant.taskJournal.tasks
+        noticeFinishes(chat: chat, tasks: tasks)
+        var next = IslandSnapshot()
+        next.works = IslandSnapshot.works(chat: chat, tasks: tasks, cli: aiUsage?.analytics.work ?? [])
+        next.approvals = permissions.pending.map(IslandApproval.engine) + (spatialAssistant.systemExecutor.pendingConfirmation.map { [.system($0)] } ?? [])
+        next.finish = finish
+        next.timer = assistant.hasTimerActivity
+        next.nudge = ritaNudges.nudge != nil
+        next.awake = keepAwake.enabled
+        next.nextEvent = calendar.nextEvent.map { "\($0.startDate.formatted(date: .omitted, time: .shortened)) · \($0.title)" }
+        next.response = spatialAssistant.response != nil
+        next.listening = activation?.voicePresented == true
+        let previous = snapshot, previousForm = lastForm
+        lastForm = (islandForm, homeForm)
+        guard next != previous || previousForm.map({ $0 != lastForm! }) ?? true else { return }
+        snapshot = next
+        snoozedApprovals.formIntersection(next.approvals.map(\.id))
+        lastForm = (islandForm, homeForm)
+        surface(next, after: previous)
+        if relayout, isVisible, presentation == .home || presentation == .island { screenDidChange() }
+    }
+    private var lastForm: (IslandForm, IslandHomeForm)?
+
+    /// Aparece sozinha só para um pedido novo, para alguém que terminou ou para trabalho que começou.
+    private func surface(_ next: IslandSnapshot, after previous: IslandSnapshot) {
+        guard surfacesActivity, sessionIsActive, !isQuiet else { return }
+        let asks = next.approvals.contains { approval in !previous.approvals.contains { $0.id == approval.id } }
+        if preferences.surfacesEvents, asks || (next.finish != nil && next.finish != previous.finish), !isVisible || presentation == .island {
+            presentation = .island; reveal(approachGrace: false)
+            if asks { snoozeApprovals(after: .seconds(25)) }
+        } else if !next.works.isEmpty, previous.works.isEmpty, !isVisible { showIsland() }
+        else if isVisible, presentation == .island, !hasIslandActivity, !pointerInsideInteractiveArea { dismissPanel() }
+    }
+    /// Sem resposta, o aviso encolhe para o contador; o pedido continua esperando na aba Aprovações.
+    private func snoozeApprovals(after delay: Duration) {
+        snoozeTask?.cancel()
+        snoozeTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self else { return }
+            self.snoozedApprovals.formUnion(self.snapshot.approvals.map(\.id))
+            if self.presentation == .island { self.screenDidChange() }
+        }
+    }
+    private func noticeFinishes(chat: LocalChatViewModel, tasks: [CompanionTaskRecord]) {
+        if chat.generatingID != lastGenerating {
+            if let id = lastGenerating, chat.generatingID != id, let conversation = chat.conversations.first(where: { $0.id == id }),
+               let reply = conversation.messages.last, reply.role == .assistant, !reply.text.isEmpty,
+               !(isVisible && presentation == .agentRoom && chat.selectedID == id), !(managesWindows && NSApp.isActive) {
+                announce(IslandFinish(id: reply.id, persona: conversation.persona, text: IslandSnapshot.line(reply.text), conversationID: id, failed: chat.states[id] == .failed))
+            }
+            lastGenerating = chat.generatingID
+        }
+        let states = Dictionary(tasks.map { ($0.id, $0.state) }, uniquingKeysWith: { a, _ in a })
+        if let before = lastTaskStates, let done = tasks.first(where: { before[$0.id] == .running && ($0.state == .completed || $0.state == .failed) }) {
+            announce(IslandFinish(id: done.id.uuidString, persona: done.workflow?.last?.persona ?? .sig, text: IslandSnapshot.line(done.request), conversationID: nil, failed: done.state == .failed))
+        }
+        lastTaskStates = states
+    }
+    private func announce(_ value: IslandFinish) {
+        guard surfacesActivity, preferences.surfacesEvents else { return }
+        finish = value
+        finishTask?.cancel()
+        finishTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled, let self else { return }
+            self.finish = nil; self.updateSnapshot()
+        }
+    }
+    func clearFinish() { finishTask?.cancel(); finishTask = nil; finish = nil }
+
+    func answer(_ approval: IslandApproval, allow: Bool) {
+        switch approval {
+        case .engine(let request): permissions.answer(request.idempotencyKey, allow: allow, always: false)
+        case .system:
+            if allow { _ = spatialAssistant.systemExecutor.confirmPendingAction() } else { _ = spatialAssistant.systemExecutor.cancelPendingAction() }
+        }
+        updateSnapshot()
+    }
+    func reviewApprovals() { homeTab = .approvals; presentation = .home; reveal(approachGrace: false) }
+
+    /// Um pedido digitado abre a conversa de quem vai responder, sem áudio.
+    func ask(_ text: String, to persona: LocalChatPersona = .sig) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            guard let self, let id = await self.agentRoom.localChat.openPersona(persona) else { return }
+            self.agentRoom.localChat.drafts[id] = text
+            self.agentRoom.localChat.send(to: id)
+            self.openChat(id)
+        }
+    }
+    func openChat(_ id: String) {
+        agentRoom.localChat.select(id); finishWelcome()
+        if homeTabs.contains(.chat) { homeTab = .chat; presentation = .home }
+        else { agentRoom.page = .chat; presentation = .agentRoom }
+        reveal(approachGrace: false); panel?.makeKey()
+    }
+    func openPersona(_ persona: LocalChatPersona) {
+        Task { @MainActor [weak self] in
+            guard let self, let id = await self.agentRoom.localChat.openPersona(persona) else { return }
+            self.openChat(id)
+        }
+    }
+
+    func quietForAnHour() {
+        quietUntil = Date().addingTimeInterval(3600)
+        if presentation == .island || placement.floats { dismissPanel() }
+        refreshResting()
+        Task { @MainActor [weak self] in try? await Task.sleep(for: .seconds(3601)); self?.endQuietIfDue() }
+    }
+    func endQuiet() { quietUntil = nil; refreshResting(); updateSnapshot(); if hasIslandActivity, !isVisible { showIsland() } }
+    private func endQuietIfDue() { if !isQuiet { endQuiet() } }
+
+    func openSettings() {
+        focusMainWindow(); NotificationCenter.default.post(name: .openWorkspaceSettings, object: nil)
+    }
+    /// O menu "···" e o botão direito da bolha são o mesmo menu.
+    func companionMenu() -> NSMenu {
+        let en = activation?.voiceLanguage.hasPrefix("en") == true, menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(ActionMenuItem(en ? "Speak" : "Falar") { [weak self] in self?.activation?.toggleListening() })
+        menu.addItem(ActionMenuItem(en ? "Write" : "Escrever") { [weak self] in self?.show(); self?.panel?.makeKey() })
+        menu.addItem(ActionMenuItem(en ? "All tools" : "Todas as ferramentas") { [weak self] in self?.showTools() })
+        menu.addItem(.separator())
+        if isQuiet { menu.addItem(ActionMenuItem(en ? "Turn notices back on" : "Voltar a avisar") { [weak self] in self?.endQuiet() }) }
+        else { menu.addItem(ActionMenuItem(placement == .bubble ? (en ? "Hide for 1 hour" : "Esconder por 1 hora") : (en ? "Mute for 1 hour" : "Silenciar por 1 hora")) { [weak self] in self?.quietForAnHour() }) }
+        let styles = NSMenuItem(title: en ? "Change place" : "Mudar de lugar", action: nil, keyEquivalent: ""), sub = NSMenu()
+        for value in CompanionPlacement.allCases {
+            let item = ActionMenuItem(value.title(en)) { [weak self] in self?.preferences.savedPlacement = value }
+            item.state = value == placement ? .on : .off
+            sub.addItem(item)
+        }
+        styles.submenu = sub; menu.addItem(styles)
+        menu.addItem(.separator())
+        menu.addItem(ActionMenuItem(en ? "Open HeyChomp" : "Abrir o HeyChomp") { [weak self] in self?.focusMainWindow() })
+        menu.addItem(ActionMenuItem(en ? "Settings" : "Ajustes") { [weak self] in self?.openSettings() })
+        return menu
     }
 
     private func notchCenterX(on screen: NSScreen) -> CGFloat {
@@ -986,6 +1324,7 @@ final class NotchWidgetViewModel: ObservableObject {
                 // Read a single pointer point; no global movement hook or input
                 // stream. This also covers a camera click without tracking events.
                 if self.pointerInsideInteractiveArea != self.lastPointerInside { self.updatePointerPresence() }
+                else if self.heldForTyping, !self.isTyping { self.heldForTyping = false; self.updatePointerPresence() }
             }
         }
     }

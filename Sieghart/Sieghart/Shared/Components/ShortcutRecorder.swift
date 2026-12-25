@@ -15,7 +15,7 @@ struct ShortcutRecorder: View {
             .focusEffectDisabled()
             .background(ShortcutCaptureView(recording: recording, onCapture: { activation.setShortcut($0, for: action) }, onCancel: { activation.recordingShortcut = nil }).frame(width: 0, height: 0))
             if activation.shortcut(for: action) != nil {
-                Button("Off") { activation.setShortcut(nil, for: action) }.buttonStyle(.plain).focusEffectDisabled()
+                Button("Remove") { activation.setShortcut(nil, for: action) }.buttonStyle(.plain).focusEffectDisabled()
             }
         }
         .accessibilityLabel("\(action.title) shortcut")

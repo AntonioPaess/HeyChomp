@@ -53,7 +53,7 @@
 "Choose the language for your commands and Chomp’s replies." = "Escolha o idioma dos pedidos e das respostas do Chomp.";
 "Clear" = "Limpar";
 "Clear history" = "Limpar histórico";
-"Click + to add a button. Drag buttons between the positions around the island. Click a button to change or remove it." = "Clique em + para adicionar. Arraste os botões entre as posições e clique em um deles para alterar ou remover.";
+"Click + to add a button. Drag buttons to change their order. Click a button to change or remove it." = "Clique em + para adicionar. Arraste para trocar a ordem e clique em um deles para alterar ou remover.";
 "Clipboard" = "Área de transferência";
 "Clipboard shortcut" = "Atalho da área de transferência";
 "Close" = "Fechar";
@@ -1009,8 +1009,8 @@
 "Open %@" = "Abrir %@";
 "Preferred devices" = "Dispositivos preferidos";
 "Nothing recorded in this period. When you use Codex, Claude Code or Antigravity on this Mac, the hours, models and projects show up here." = "Nada registrado neste período. Quando você usar Codex, Claude Code ou Antigravity neste Mac, as horas, os modelos e os projetos aparecem aqui.";
-"Sparkle beside the pointer" = "Faísca ao lado do cursor";
-"Chomp's mint sparkle follows your pointer in every app and glows while he works." = "A faísca menta do Chomp acompanha o cursor em qualquer app e brilha enquanto ele trabalha.";
+"Sparkle beside the pointer" = "Chomp ao lado do cursor";
+"Chomp's mint sparkle follows your pointer in every app and glows while he works." = "O rosto do Chomp acompanha o cursor em qualquer app e acende o anel quando ele trabalha.";
 "Search conversations" = "Buscar conversas";
 "No spending yet" = "Sem gastos";
 "You can always open HeyChomp from the menu bar. Close this window to keep it running; choose Quit to stop it." = "Você sempre pode abrir o HeyChomp pela barra de menus. Feche esta janela para mantê-lo ativo; escolha Encerrar para pará-lo.";
@@ -1180,3 +1180,15 @@
 "Impact gestures are unavailable on this Mac" = "Gestos de impacto indisponíveis neste Mac";
 "Library section" = "Seção da Biblioteca";
 "Ada · no subagents yet" = "Ada · nenhum subagente ainda";
+"Button %d" = "Botão %d";
+"Your shortcuts sit right below." = "Seus atalhos ficam logo abaixo.";
+"Toni · files" = "Toni · arquivos";
+"Built in" = "Integrada";
+"External" = "Externa";
+"HeyChomp, working" = "HeyChomp, trabalhando";
+"HeyChomp, %lld waiting for you" = "HeyChomp, %lld esperando você";
+"HeyChomp, listening" = "HeyChomp, ouvindo";
+"Muted" = "Silenciado";
+"Starting global shortcut…" = "Ligando o atalho…";
+"Task notifications are optional" = "Os avisos de tarefas são opcionais.";
+"Enable HeyChomp notifications in System Settings" = "Libere os avisos do HeyChomp nos Ajustes do Sistema.";

@@ -45,8 +45,33 @@ struct EnginePermissionCard: View {
     case "codex.commandExecution": english ? "commands in Terminal" : "comandos no Terminal"
     case "codex.fileChange": english ? "file changes" : "mudanças em arquivos"
     case "codex.permissions": english ? "extra Codex access" : "acesso extra do Codex"
+    case "shell": english ? "commands in Terminal" : "comandos no Terminal"
+    case "calendar": english ? "the calendar" : "agenda"
+    case "mail": "e-mail"
+    case "specialist_context": english ? "app data" : "dados do app"
+    case "ask_agent": english ? "questions to a teammate" : "perguntas a outro agente"
+    case "read_screen", "screen_controls": english ? "screen reading" : "leitura da tela"
+    case "screen_action": english ? "screen control" : "controle da tela"
+    case "read_file": english ? "files you chose" : "arquivos que você escolheu"
+    case "keep_awake", "stop_keep_awake": "Keep Awake"
+    case "start_break": english ? "breaks" : "pausas"
+    case "add_reminder": english ? "reminders" : "lembretes"
     default: tool
     }
+  }
+
+  /// Onde o pedido acontece e em quê: "no Terminal · ~/Projetos". Nunca o nome interno da ferramenta.
+  static func place(_ request: ActionRequest, english: Bool) -> String {
+    let place = switch request.tool {
+    case "codex.commandExecution", "codex.permissions", "shell": english ? "in Terminal" : "no Terminal"
+    case "codex.fileChange": english ? "in files" : "nos arquivos"
+    case "calendar": english ? "on the calendar" : "na agenda"
+    case "mail": english ? "by e-mail" : "por e-mail"
+    case "read_screen", "screen_controls", "screen_action": english ? "on your screen" : "na sua tela"
+    default: toolTitle(request.tool, english: english)
+    }
+    let target = (request.target as NSString).abbreviatingWithTildeInPath
+    return target.isEmpty || request.target == request.tool || place.localizedCaseInsensitiveContains(target) ? place : "\(place) · \(target)"
   }
 
   /// Um pedido longo só pode ser permitido depois de lido até o fim. Negar vale sempre.
@@ -68,7 +93,7 @@ struct EnginePermissionCard: View {
         VStack(alignment: .leading, spacing: 2) {
           Text(verbatim: Self.headline(agentName, request.kind, english: english))
             .font(.system(size: 14, weight: .medium)).foregroundStyle(CompanionStyle.ink)
-          Text(verbatim: request.target.isEmpty ? toolName : "\(toolName): \(request.target)")
+          Text(verbatim: Self.place(request, english: english))
             .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
             .lineLimit(2).truncationMode(.middle).help(request.target).textSelection(.enabled)
         }
@@ -83,7 +108,10 @@ struct EnginePermissionCard: View {
       }
       ViewThatFits(in: .horizontal) {
         HStack(spacing: 8) { buttons }
-        VStack(alignment: .leading, spacing: 6) { buttons }
+        VStack(alignment: .leading, spacing: 8) {
+          button(.once)
+          HStack(spacing: 8) { ForEach(Self.choices(for: request.kind).filter { $0 != .once }, id: \.self) { button($0) } }
+        }
       }
       if let hint {
         Text(verbatim: hint).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
@@ -132,10 +160,11 @@ struct EnginePermissionCard: View {
   }
 
   private var buttons: some View {
-    ForEach(Self.choices(for: request.kind), id: \.self) { choice in
-      Button(choice.title(english: english)) { onAnswer(choice) }
-        .buttonStyle(CompanionButtonStyle(primary: choice == .once))
-        .disabled(!Self.canAnswer(choice, hasDetail: request.detail != nil, reachedEnd: reachedEnd))
-    }
+    ForEach(Self.choices(for: request.kind), id: \.self) { button($0) }
+  }
+  private func button(_ choice: Choice) -> some View {
+    Button(choice.title(english: english)) { onAnswer(choice) }
+      .buttonStyle(CompanionButtonStyle(primary: choice == .once))
+      .disabled(!Self.canAnswer(choice, hasDetail: request.detail != nil, reachedEnd: reachedEnd))
   }
 }

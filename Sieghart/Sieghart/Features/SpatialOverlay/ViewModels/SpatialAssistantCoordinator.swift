@@ -33,6 +33,8 @@ final class SpatialAssistantCoordinator: ObservableObject {
     private struct WeatherMemory: Codable { let city: String; let date: Date }
     @Published private(set) var weatherObservation: VoiceWeatherObservation?
     @Published private(set) var response: CompanionResponse?
+    /// Só para as prévias desenhadas fora da tela: mostra uma resposta sem consultar modelo nem voz.
+    func previewResponse(_ value: CompanionResponse?) { response = value }
     var resultCardHeight: CGFloat { weatherObservation != nil ? CompanionWeatherCard.height : response != nil ? CompanionResponseCard.preferredHeight(needsScreenPermission: screenAccessIssue == .permission, reviewingAction: screenControls.pendingReview != nil) : 0 }
     @Published private(set) var lastStatus: String = ""
     let overlay: SpatialOverlayViewModel

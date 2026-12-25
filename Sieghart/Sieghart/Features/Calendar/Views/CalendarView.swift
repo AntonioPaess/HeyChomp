@@ -329,11 +329,6 @@ struct CalendarView: View {
         let denied = model.accessState == .denied || model.accessState == .restricted
         return VStack(spacing: 17) {
             gantt(size: compact ? 112 : 136)
-                .background {
-                    Ellipse().fill(RadialGradient(colors: [CompanionAvatar.gantt.tint.opacity(0.16), .clear],
-                                                  center: .center, startRadius: 0, endRadius: 90))
-                        .frame(width: 200, height: 150)
-                }
             VStack(spacing: 8) {
                 Text("Gantt · Calendar & routine").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(CompanionStyle.muted)

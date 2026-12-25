@@ -59,6 +59,15 @@ enum CompanionAnimation: Int, CaseIterable, Identifiable, Sendable {
     var id: Int { rawValue }
     var title: String { Self.titles[rawValue - 1] }
     var duration: Double { self == .fileOpen ? 0.5 : self == .fileReceive ? 1.3 : Self.durations[rawValue - 1] }
+    /// O instante que melhor conta o gesto parado, para quem usa menos movimento.
+    var stillTime: Double {
+        switch self {
+        case .idle: 0
+        case .sleeping: 1
+        case .approval, .completed, .failure, .working, .searching, .listening, .speaking, .proud: duration * 0.4
+        default: 0
+        }
+    }
     var holdsFinalPose: Bool { self == .fileOpen }
     var continuous: Bool { [2,3,4,5,9,10,11,12,13,16,17,24,25,26,27,29,33,37,46,48].contains(rawValue) }
     var showsLoading: Bool { [.working,.thinking,.searching,.voiceThinking,.fileProcessing].contains(self) }
