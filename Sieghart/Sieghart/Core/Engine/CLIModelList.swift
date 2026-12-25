@@ -122,4 +122,25 @@ enum ModelName {
     }
     return words.joined(separator: " ")
   }
+
+  /// Família em destaque e o resto como versão: ("Sol", "GPT-6.2"), ("Opus", "Claude 5.5").
+  static func parts(_ model: ModelRef) -> (name: String, version: String?) {
+    let full = title(model)
+    guard [.codex, .claudeCode, .antigravity].contains(model.provider) else { return (full, nil) }
+    var words = full.split(separator: " ").map(String.init)
+    guard let index = words.lastIndex(where: { $0.first?.isNumber != true }) else { return (full, nil) }
+    let name = words.remove(at: index)
+    return (name, words.isEmpty ? nil : words.joined(separator: " "))
+  }
+
+  /// As listas vêm da mais nova para a mais antiga: a primeira de cada família fica à vista.
+  static func newest(_ models: [ModelRef]) -> (newest: [ModelRef], older: [ModelRef]) {
+    var seen = Set<String>()
+    var result: (newest: [ModelRef], older: [ModelRef]) = ([], [])
+    for model in models {
+      if seen.insert("\(model.provider.rawValue) \(parts(model).name)").inserted { result.newest.append(model) }
+      else { result.older.append(model) }
+    }
+    return result
+  }
 }

@@ -25,8 +25,8 @@ Três "não": vai para "Congelado". Entrou algo, sai algo do mesmo tamanho. Quem
 | Parte do centro | Estado em 24/12/2026 |
 |---|---|
 | Codex | Funciona de verdade: resposta, memória da conversa, ferramenta do Mac, permissão |
-| Claude Code | **Funciona no motor (25/12):** resposta em cerca de 3 s, memória, ferramenta, permissão aceita e negada. Falta uso na janela |
-| Antigravity | **Funciona no motor (25/12):** o mesmo, mas em 10 a 15 s. Falta uso na janela |
+| Claude Code | **Funciona no motor (25/12):** resposta em cerca de 3 s, memória, ferramenta, permissão aceita e negada. Já respondeu ao Antônio na janela; falta ferramenta e permissão nela |
+| Antigravity | **Funciona no motor (25/12):** o mesmo, mas em 10 a 15 s. Já respondeu ao Antônio na janela; falta ferramenta e permissão nela |
 | Apple (Private Cloud e aparelho) | Liberado, mas **não responde**: falta o modelo do Apple Intelligence neste Mac |
 | Agentes por área | Papéis, contexto e ferramentas prontos; pouco uso real |
 | Um agente passar trabalho a outro | Existe em código; não provado no uso real |
@@ -73,6 +73,7 @@ Conversas (com ditado), equipe, Hoje, Ajustes e seis ferramentas: Uso de IA, Age
 
 ## Congelado
 Não trabalhar nisto sem o Antônio tirar da lista:
+- **Hoje editável** (pedido em 25/12/2026): escolher quais cartões aparecem e em que ordem. Primeiro da fila quando o Hoje novo estiver aprovado
 - Loja de conexões MCP (Gmail, Obsidian e outras) e loja de agentes prontos
 - **Faxina do Mac com o Chomp** (pedido em 24/12/2026, "não é agora"): achar arquivos esquecidos e apps sem uso, mostrar quanto espaço cada um ocupa e sugerir o que apagar. Só sugere; apagar sempre pergunta e vai para o Lixo
 - **Controlar o iPhone pelo Mac e o Mac pelo iPhone** (pedido em 24/12/2026, "bem para o futuro"): inclusive para testar aplicativos

@@ -35,6 +35,11 @@ Mesma branch, **sem commit, sem push, sem `main`.**
 - **Apple, Private Cloud, Ollama e LM Studio** aparecem sempre; fora do ar, apagados com o motivo. O modelo da Apple ainda responde `modelNotReady` neste Mac. Ollama e LM Studio não estão instalados: o menu leva ao site oficial. A escolha fica guardada por conversa. **Não visto na janela real:** o controle de tela não encontra o app.
 - **Commit e push autorizados pelo usuário em 25/12** ("pode commitar o que foi feito e dar push"). `main` intocada.
 
+- **Seletor de modelo redesenhado (25/12, build 136):** painel próprio, IA à esquerda e modelos à direita, versões antigas recolhidas. Visto em imagem gerada pelo código. O print do Antônio (11:47) mostra Claude Code e Antigravity respondendo na janela.
+- **Próximo no motor:** provar um agente passando trabalho a outro e a troca de IA no limite.
+
+- **Autorização permanente do usuário (25/12, "Pode, sempre"):** commit e push a cada versão testada, sem tocar na `main`.
+
 **Próximo passo:** decidir o padrão dos personagens; pedir autorização de commit; juntar o trabalho do chat de design; seguir a fase 1.
 
 ## Lote: ditado, conversas em lote, Uso de IA leve e menos ferramentas, 24/12/2026 (tarde)

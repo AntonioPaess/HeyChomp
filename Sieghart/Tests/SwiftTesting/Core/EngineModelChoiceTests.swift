@@ -78,6 +78,17 @@ extension LogicTests {
       #expect(title(.ollama, "qwen3:8b") == "qwen3:8b")
     }
 
+    @Test("G33.92 a versão mais nova de cada família fica à vista, as outras em versões anteriores")
+    func families() {
+      let models = ["default", "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol"]
+        .map { ModelRef(provider: .codex, model: $0, account: nil) }
+      let split = ModelName.newest(models)
+      #expect(split.newest.map(\.model) == ["default", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra"])
+      #expect(split.older.map(\.model) == ["gpt-6.2-astra", "gpt-6.1-sol"])
+      let opus = ModelName.parts(ModelRef(provider: .antigravity, model: "claude-opus-5-5-medium", account: nil))
+      #expect(opus.name == "Opus" && opus.version == "Claude 5.5")
+    }
+
     @Test("G33.90 modelo padrão escolhido em Ajustes vale para ferramenta com assinatura")
     func defaultForSubscription() async throws {
       var settings = EngineSettings()

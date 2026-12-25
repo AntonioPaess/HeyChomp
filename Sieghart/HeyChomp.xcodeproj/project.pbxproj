@@ -650,6 +650,7 @@
 		CE36189BA500F560ABB73533 /* CLIModelList.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9421BA19EE5F00DB6486108 /* CLIModelList.swift */; };
 		CAA1C17FDE4700C9FB65A76B /* EngineModelChoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB20901C3961CADB67D59063 /* EngineModelChoiceTests.swift */; };
 		C387DB09F479DAF1EC076A61 /* TmpLiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06A2008FB2E21E57728181E /* TmpLiveTests.swift */; };
+		CAF85C2FD8C50A9CE939FFC7 /* TmpRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBE4FF14FE60446C9CAD2962 /* TmpRenderTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1048,6 +1049,7 @@
 		C9421BA19EE5F00DB6486108 /* CLIModelList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIModelList.swift; sourceTree = "<group>"; };
 		CB20901C3961CADB67D59063 /* EngineModelChoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineModelChoiceTests.swift; sourceTree = "<group>"; };
 		C06A2008FB2E21E57728181E /* TmpLiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLiveTests.swift; sourceTree = "<group>"; };
+		CBE4FF14FE60446C9CAD2962 /* TmpRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpRenderTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
