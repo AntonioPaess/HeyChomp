@@ -90,6 +90,12 @@ extension LogicTests {
       #expect(UsageText.causes(ProjectUsage([], month: .now), of: "qa", in: whole, false) == ["Nada fora do comum."])
     }
 
+    @Test("G33.136 a hora na Atividade tem sempre dois dígitos nos minutos")
+    @MainActor func clock() throws {
+      let date = try #require(Calendar.current.date(bySettingHour: 0, minute: 2, second: 0, of: .now))
+      #expect(ProjectsPage.when(date, false).hasSuffix(":02"))
+    }
+
     @Test("G33.132 projeto salvo antes do histórico continua abrindo")
     func oldFile() throws {
       var data = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Project(name: "Antigo"))) as! [String: Any]

@@ -234,7 +234,7 @@ struct ProjectsPage: View {
     }
     static func when(_ date: Date, _ en: Bool) -> String {
         let locale = Locale(identifier: en ? "en_US" : "pt_BR")
-        return Calendar.current.isDateInToday(date) ? date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(locale)) : Calendar.current.isDateInYesterday(date) ? (en ? "yest." : "ontem") : date.formatted(.dateTime.day(.twoDigits).month(.twoDigits).locale(locale))
+        return Calendar.current.isDateInToday(date) ? date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(locale)) : Calendar.current.isDateInYesterday(date) ? (en ? "yest." : "ontem") : date.formatted(.dateTime.day(.twoDigits).month(.twoDigits).locale(locale))
     }
 
     // MARK: Vazio

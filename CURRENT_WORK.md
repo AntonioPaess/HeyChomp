@@ -14,6 +14,7 @@ Pedidos do Antônio de 25/12 (voz e dois vídeos).
 - **Fundo branco:** a cena 3D aparecia antes do primeiro quadro pronto. O retrato fica por baixo até ela desenhar. Medido em janela real, 1.964 leituras: antes, 462 células vazias; agora, 0. O branco em si não se repetiu no teste, nem no jeito antigo.
 - **Avisos:** com a bolha, quem terminou aparece nela, pula com gesto próprio e espera até 60 s; o clique abre a conversa. Pedido de aprovação e falha viram cartão no alto à direita. No notch nada mudou.
 - **Verificado:** 855 testes, app do iPhone compila, 28 testes do iPhone. **Não conferido:** o aviso com o app instalado em uso, um grupo real de bots na 143. Reversão: `HeyChomp-142.zip` e `dados-antes-143.zip`.
+- **Depois da 143, ainda não instalado:** a hora na Atividade saía "12:2"; agora "12:02" (856 testes). Entra na 144.
 - **Próximo:** o Antônio testar Projetos com um pedido real; decidir a etapa de voz do onboarding.
 
 ## Lote: widget, voz, idioma e bots, build 142, 25/12/2026
