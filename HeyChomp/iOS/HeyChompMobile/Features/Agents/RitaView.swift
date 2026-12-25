@@ -42,7 +42,7 @@ struct RitaView: View {
                     .buttonStyle(.hapticPlain).accessibilityHint("Mostra como é calculada")
                 ring("Passos", value: day?.steps.map { $0.formatted(.number.locale(Locale(identifier: "pt_BR"))) }, progress: Double(day?.steps ?? 0) / Double(max(1, app.profile.stepGoal)), tint: Palette.accent)
             }
-            if let phrase = data.readinessPhrase { Text("Hoje: \(phrase).").font(.subheadline).foregroundStyle(Palette.muted) }
+            if let phrase = data.readinessPhrase() { Text("Hoje: \(phrase).").font(.subheadline).foregroundStyle(Palette.muted) }
             if let day, let start = day.sleepStart, let end = day.sleepEnd, let minutes = day.sleepMinutes {
                 activity(symbol: "moon.fill", tint: blue, title: "Sono", detail: "\(Clock.time(start)) até \(Clock.time(end))" + (day.deepMinutes.map { " · profundo \(Clock.span(minutes: $0))" } ?? ""), value: Clock.span(minutes: minutes)).card(padding: 8)
             }
@@ -92,7 +92,7 @@ struct RitaView: View {
 
     private func workoutRow(_ item: HealthWorkout) -> some View {
         let distance = item.kilometers.flatMap { $0 >= 0.1 ? "\($0.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "pt_BR")))) km" : nil }
-        return activity(symbol: item.symbol, tint: Color(hex: 0xF2A63B), title: item.name, detail: [Clock.day(item.start), distance, item.source].compactMap { $0 }.joined(separator: " · "), value: Clock.span(minutes: item.minutes))
+        return activity(symbol: item.activity.symbol, tint: Color(hex: 0xF2A63B), title: item.activity.title(), detail: [Clock.day(item.start), distance, item.source].compactMap { $0 }.joined(separator: " · "), value: Clock.span(minutes: item.minutes))
     }
 
     // MARK: Treinos
@@ -188,7 +188,7 @@ private struct ReadinessSheet: View {
                 if insights.readiness == nil {
                     Text("Ainda falta dado. Preciso de pelo menos duas destas medidas hoje, e de \(HealthInsights.baselineDays) dias de coração para comparar você com você.").foregroundStyle(Palette.muted)
                 }
-                ForEach(insights.readinessParts, id: \.self) { part in ValueRow(title: part.title, detail: part.detail, value: "\(Int(part.score.rounded()))") }
+                ForEach(insights.readinessParts, id: \.self) { part in ValueRow(title: part.title(), detail: part.detail(), value: "\(Int(part.score.rounded()))") }
                 Text("A nota é a média simples destas partes. Sono é quanto você dormiu da sua meta. No coração, ficar igual à sua média de 28 dias vale 80; melhor que ela soma, pior tira. É uma regra do HeyChomp, não um exame.")
                     .font(.subheadline).foregroundStyle(Palette.muted)
             }

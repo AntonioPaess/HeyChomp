@@ -76,7 +76,8 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 ### Fase 4. No bolso
 **Lançamento conjunto** (decisão do Antônio, 25/12/2026): Mac, iPhone e Watch saem juntos, porque os dados de saúde vêm do iPhone e do Watch. O motor com Claude Code, Codex e Antigravity só roda no Mac; iPhone e Watch usam os modelos da Apple até existir a ligação entre os aparelhos.
 - [ ] iPhone com a equipe, finanças e saúde no aparelho físico
-- [ ] Mesmos dados nos aparelhos, por iCloud (hoje saúde, finanças, diário e foco não passam de um para o outro)
+- [ ] Mesmos dados nos aparelhos: finanças, diário e foco por iCloud (hoje não passam de um para o outro)
+- [ ] Saúde do iPhone para o Mac por ligação direta entre os aparelhos, **nunca por iCloud**: a regra 5.1.3 (ii) da App Store proíbe. Depende do pareamento por QR da fase 5. O lado do Mac está pronto: a ligação só precisa chamar `HealthViewModel.receive`. Antes de a Rita usar saúde na conversa, pedir permissão própria: no Mac a resposta pode vir de uma IA de fora
 - [ ] Watch testado no aparelho físico, junto com o iPhone
 - [ ] TestFlight
 - [ ] Download do Mac pelo Homebrew (pedido em 25/12): depois da alfa, com o mesmo DMG

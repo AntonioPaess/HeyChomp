@@ -2,6 +2,17 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: Hoje padrão e saúde preparada no Mac, chat de design, 25/12/2026
+
+Pedido do Antônio de 25/12: arrumar o Hoje padrão e deixar a saúde organizada para quando os dados chegarem. Hoje editável continua no Congelado. Base `f9e4bc8` (148); ainda não instalado.
+
+- **Hoje:** a cena grande só aparece com pedido esperando resposta; trabalho, foco e repouso viram uma faixa. O próximo compromisso vem primeiro, com o resto do dia ao lado quando há espaço. Foco e Entregas sem nada em 7 dias viram uma linha clicável. Em cartão estreito some o gráfico (`DayFigure`), que vazava pela borda.
+- **Saúde comum aos dois apps** (`HeyChomp/Shared/Health`): modelo e contas da Rita saíram da pasta do iPhone. O treino guarda o tipo, não o nome em português. A média de 7 dias segue o calendário, então leitura velha não conta como desta semana.
+- **Saúde no Mac** (`HealthViewModel`): um arquivo em `Health/health.json`, só para o usuário, coberto por "Baixar meus dados" e "Apagar conta"; quadro atrasado é ignorado e quadro vazio limpa. O bloco do Hoje e os três cartões da Rita só aparecem com dado recebido, com hora da leitura e "Apagar deste Mac".
+- **Não existe ainda:** a ligação entre iPhone e Mac (nada chama `receive`), nem saúde na conversa da Rita. iCloud é proibido para saúde (App Store 5.1.3 ii) e o Mac não lê o app Saúde (`isHealthDataAvailable` deu falso no macOS 27.0.1). ROADMAP corrigido.
+- **Verificado:** 905 testes no Mac e 28 no iPhone; os dois apps compilam; telas desenhadas fora do app com dados de teste, em 1050x800 e 1440x900, pt e en. **Não conferido:** app instalado, dado real de saúde, iPhone físico.
+- **Próximo:** chat do motor junta e instala; o Antônio aprova o Hoje; depois o Hoje editável.
+
 ## Lote: pasta HeyChomp, ensaio do limite, próximo compromisso, build 148, 25/12/2026
 
 - **A pasta do projeto agora é `HeyChomp/`** (código em `HeyChomp/HeyChomp/`, pesquisa em `HeyChomp/Research/`, entitlements `HeyChomp*.entitlements`). O nome antigo fica em `LegacyName.swift`, nos scripts de instalação que reconhecem versões velhas, nas sementes de identificador de `update-project-sources.py` e nos registros históricos. As outras branches ainda têm a pasta antiga: o Git reconhece a mudança ao juntar, mas conferir.

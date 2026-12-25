@@ -806,6 +806,7 @@ struct AgentBoard: View {
     let persona: LocalChatPersona
     @ObservedObject var finance = FinanceViewModel.shared
     @ObservedObject var journal = JournalViewModel.shared
+    var health = HealthViewModel.shared
     let go: (AppSection) -> Void
     let chat: (LocalChatPersona) -> Void
     let speak: () -> Void
@@ -820,7 +821,7 @@ struct AgentBoard: View {
             if persona != .elinor, persona != .rita { askBar }
             switch persona {
             case .sig: ChompBoard(go: go, en: en)
-            case .rita: RitaBoard(nudges: notch.ritaNudges, en: en); askBar
+            case .rita: RitaBoard(nudges: notch.ritaNudges, health: health, en: en); askBar
             case .gantt: GanttBoard(calendar: notch.calendar, files: notch.files, clipboard: notch.clipboard, journal: journal, en: en, locale: locale, go: go)
             case .ada: AdaBoard(chat: notch.agentRoom.localChat, en: en, locale: locale, go: go, open: { id in
                 notch.agentRoom.localChat.select(id); notch.agentRoom.page = .chat; go(.agentRoom) })
@@ -1291,9 +1292,10 @@ private struct ElinorAICosts: View {
 }
 
 // Rita: focus and standing up are measured on this Mac. Sleep, workouts and heart live in
-// Apple Health, which macOS does not give to apps, so they stay on the iPhone.
+// Apple Health, which macOS does not give to apps: they show up here once an iPhone sends them.
 private struct RitaBoard: View {
     @ObservedObject var nudges: RitaStandNudges
+    @ObservedObject var health = HealthViewModel.shared
     let en: Bool
     @EnvironmentObject private var assistant: AssistantViewModel
     @Environment(\.pageHeight) private var pageHeight
@@ -1303,10 +1305,11 @@ private struct RitaBoard: View {
     var body: some View {
         let room = PageGrid.body(pageHeight, below: 98) - PageGrid.gap
         VStack(spacing: PageGrid.gap) {
-            hero.frame(height: max(230, room * 0.54)).cascade(1)
-            PageRow(height: max(176, room * 0.46)) { month; breaks }.cascade(2)
-            Text(en ? "Sleep, workouts and heart are on your iPhone, from Apple Health. Coming to the Mac." : "Sono, treinos e coração estão no iPhone, lidos do Apple Saúde. No Mac, em breve.")
-                .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
+            hero.frame(height: health.snapshot == nil ? max(230, room * 0.54) : 230).cascade(1)
+            if let snapshot = health.snapshot { HealthBoard(model: health, snapshot: snapshot, en: en).cascade(2) }
+            PageRow(height: health.snapshot == nil ? max(176, room * 0.46) : 200) { month; breaks }.cascade(3)
+            if health.snapshot == nil { Text(en ? "Sleep, workouts and heart are on your iPhone, from Apple Health. Coming to the Mac." : "Sono, treinos e coração estão no iPhone, lidos do Apple Saúde. No Mac, em breve.")
+                .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading) }
         }
     }
 
