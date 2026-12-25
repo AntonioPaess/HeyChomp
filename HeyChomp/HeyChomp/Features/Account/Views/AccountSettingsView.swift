@@ -23,7 +23,7 @@ struct AccountSettingsView: View {
         PageRow(height: height) {
             PageCard(title: en ? "You" : "Você") {
                 HStack(spacing: 14) {
-                    PersonPhoto(name: displayName, size: 48)
+                    PersonBadge(name: displayName, size: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(displayName.isEmpty ? (en ? "No name yet" : "Ainda sem nome") : displayName).font(.system(size: 16, weight: .medium)).lineLimit(1)
                         Text(status).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)

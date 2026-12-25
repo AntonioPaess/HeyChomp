@@ -779,6 +779,8 @@
 		CAC9542B96CB46A7764AC270 /* CompanionGlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C57334BD5A479B79877127 /* CompanionGlow.swift */; };
 		C4ADB64EC34DCC850EBF0AC4 /* PersonPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3638F372877E94778DA7922 /* PersonPhoto.swift */; };
 		C7F299E6E88F608E6974996A /* CompanionGlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C57334BD5A479B79877127 /* CompanionGlow.swift */; };
+		C71AEA4FB0EA05430BCF5BAA /* PersonBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */; };
+		C4CCBAF27DA38030EF3CD6DC /* PersonBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1251,6 +1253,7 @@
 		C3E1D8945274976C3553B2F6 /* GitHubToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubToolsTests.swift; sourceTree = "<group>"; };
 		C3638F372877E94778DA7922 /* PersonPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonPhoto.swift; sourceTree = "<group>"; };
 		C0C57334BD5A479B79877127 /* CompanionGlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionGlow.swift; sourceTree = "<group>"; };
+		CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonBadge.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -2563,7 +2566,7 @@
 			children = (
 				C054270B6CE666CA4005DA7B /* AccountSettingsView.swift */,
 				C83EBBDAE2F036CA5A2C74DD /* DeleteAccountSheet.swift */,
-				C3638F372877E94778DA7922 /* PersonPhoto.swift */,
+				CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */,
 			);
 		};
 		C77011966E3280C678B4EFEF /* Account */ = {
@@ -2880,7 +2883,7 @@
 				BDC7275C10AA24B5FA24089A /* CodexUsageView.swift in Sources */,
 				CF14C420771EA262DA5D8002 /* AccountSettingsView.swift in Sources */,
 				C45A468C6D144F0F75547E34 /* DeleteAccountSheet.swift in Sources */,
-				C1F16DCE19645A80C8F4610F /* PersonPhoto.swift in Sources */,
+				C71AEA4FB0EA05430BCF5BAA /* PersonBadge.swift in Sources */,
 				C3FA45B881781A3D120D1611 /* AdaRoomDesignSystem.swift in Sources */,
 				B59CFD0CD61A9E90FF80018C /* AdaGitHubViewModel.swift in Sources */,
 				BC45224A1BB192F51763ACBA /* AgentRoomViewModel.swift in Sources */,
@@ -3193,7 +3196,7 @@
 				C68F95F4407E27C504384276 /* CodexUsageView.swift in Sources */,
 				C7867EC191A9E67FCAC53CCC /* AccountSettingsView.swift in Sources */,
 				C77905CCA11FD73297C2F7AB /* DeleteAccountSheet.swift in Sources */,
-				C4ADB64EC34DCC850EBF0AC4 /* PersonPhoto.swift in Sources */,
+				C4CCBAF27DA38030EF3CD6DC /* PersonBadge.swift in Sources */,
 				C8DFFB169CC8FA096B5277AA /* AdaRoomDesignSystem.swift in Sources */,
 				C026809481631DC2264DB420 /* AdaGitHubViewModel.swift in Sources */,
 				C23ADE7EB3AD0C68B052999F /* AgentRoomViewModel.swift in Sources */,

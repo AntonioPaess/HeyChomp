@@ -995,7 +995,7 @@ struct DashTopBar: View {
             GlassIconButton(symbol: tasks.tasks.contains { $0.state == .running || $0.state == .failed } ? "bell.badge" : "bell", label: en ? "Activity" : "Atividade", size: 44) { activityOpen.toggle() }
                 .popover(isPresented: $activityOpen, arrowEdge: .bottom) { activity }
             Button(action: profile) { HStack(spacing: 10) {
-                PersonPhoto(name: userName, size: 32)
+                PersonBadge(name: userName, size: 32)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(userName.isEmpty ? (en ? "You" : "Você") : userName).font(.system(size: 13, weight: .medium)).foregroundStyle(CompanionStyle.ink)
                     if !userRole.isEmpty { Text(userRole).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted) }
