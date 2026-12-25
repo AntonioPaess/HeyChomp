@@ -198,9 +198,13 @@ struct ProjectsPage: View {
                 AccessPicker(level: Binding(get: { project.access }, set: { level in var copy = project; copy.access = level; model.save(copy) }), en: en)
                 Text(verbatim: project.access.explained(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             }
+            if project.monthlyLimit != nil {
+                Text(en ? "With a limit, bots skip models billed by API key: the app can't measure that spending yet." : "Com limite, os bots não usam modelos cobrados por chave de API: o app ainda não mede esse gasto.")
+                    .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 0)
             if !model.ready {
-                Label(en ? "Bots are saved here, but they don't work on their own yet." : "Os bots ficam guardados aqui, mas ainda não trabalham sozinhos.", systemImage: "info.circle").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+                Label(en ? "Turn on the agent engine in Settings, AI models, for the bots to answer." : "Para os bots responderem, ligue o motor de agentes em Ajustes, Modelos de IA.", systemImage: "info.circle").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

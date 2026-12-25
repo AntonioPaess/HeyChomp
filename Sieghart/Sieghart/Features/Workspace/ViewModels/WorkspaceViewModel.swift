@@ -53,7 +53,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     static let tools: [Self] = [.aiLimits, .calendar, .focus, .system, .audio] + (ParkedFeatures.visible ? parked : [])
     /// Guardadas: as páginas continuam no código, fora do menu e da busca.
     static let parked: [Self] = [.desktop, .displayPower, .files, .capture, .clipboard]
-    static var reachable: [Self] { allCases.filter { (ParkedFeatures.visible || !parked.contains($0)) && (ParkedFeatures.projects || $0 != .projects) } }
+    static var reachable: [Self] { allCases.filter { ParkedFeatures.visible || !parked.contains($0) } }
     func subtitle(english: Bool) -> String {
         if let person = boardPersona { return CompanionTeamCopy.long(person, en: english) }
         return switch self {

@@ -77,10 +77,10 @@ enum IslandApproval: Identifiable, Equatable {
         if case .engine(let request) = self { return LocalChatPersona(rawValue: request.agent.id) ?? .sig }
         return .sig
     }
-    func headline(_ en: Bool) -> String {
+    @MainActor func headline(_ en: Bool) -> String {
         switch self {
         case .engine(let request):
-            EnginePermissionCard.headline(LocalChatPersona(rawValue: request.agent.id)?.title ?? request.agent.id, request.kind, english: en)
+            EnginePermissionCard.headline(EnginePermissionCard.name(of: request.agent), request.kind, english: en)
         case .system(let pending): pending.title
         }
     }

@@ -2,13 +2,27 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: grupos, Projetos e bots funcionando, build 139, 25/12/2026
+
+Pedido: a aba Conversas do design era melhor (cada agente separado e em grupo) e Projetos tem que existir; a animação dos olhos dos bots era exagerada.
+
+- **Grupos com motor (`GroupWorker`):** Diretoria: sem @ responde o Chomp, que passa trabalho aos especialistas à vista de todos e resume; com @ respondem só os chamados, em ordem, e um lê o outro. Turnos com drivers próprios: não travam a conversa individual. Dá para parar.
+- **Bots de projeto:** usam a pasta, a função, o modelo e o acesso escolhidos. Passam trabalho com uma linha `@Nome: pedido`, no máximo quatro vezes por pedido. Em "Só perguntar", pedem até para ler a pasta. Sem "Sempre para este bot": o acesso se muda no projeto.
+- **Limite de gasto:** o app não mede chave de API; projeto com limite não usa modelo cobrado assim.
+- **Limitação:** pelo Claude Code, os bots leem a pasta, mas não alteram arquivos. Alterar, só pelo Codex, com permissão; não ensaiado.
+- **Olhos:** não seguem mais o mouse nem andam de um lado para o outro. O corpo inclina um pouco, como o do Chomp, e a piscada é mais rara.
+- **Conversas:** continuam selecionar, arquivar e apagar várias.
+- **Ensaio com IA real (Claude Code):** agenda passada ao Gantt, 18 s; Rita e Elinor chamadas com @, 12 s; dois bots lendo uma pasta e passando trabalho, 16 s.
+- **Não conferido:** janela real e movimento dos olhos.
+- Reversão: `HeyChomp-138.zip` e `dados-antes-139.zip`.
+
 ## Lote: design junto com o motor e correções, build 138, 25/12/2026
 
 Pedido: "Junta e corrige". Branch `integracao/design-e-motor`, merge de `ac15d4a` (chat de design). `main` intocada.
 
 - **Junção:** ficaram a Agenda, o Uso de IA e o clima do motor; Hoje, Sistema, Áudio, Timers, Conta e o widget novo do design.
 - **Widget:** todo formato abre em "Agora". Na bolha, no cursor e na barra de menus, a conversa fica na aba ao lado; na gaveta, embaixo. O relógio não corta mais na gaveta. O rosto do cursor ganhou disco mais claro e contorno.
-- **Projetos e grupos:** escondidos por `ParkedFeatures.projects`, porque ninguém implementa `ProjectEngine`. Ligar quando os bots trabalharem.
+- **Projetos e grupos:** escondidos na 138; voltaram na 139, com motor.
 - **Janela:** saiu o vão extra no topo. **Idioma:** instalação nova segue o idioma do Mac; o estado do foco segue o do app.
 - **Keep Awake:** agora dentro de "Timers e Keep Awake"; G38.03 atualizado.
 - **Conferido:** 822 testes; Hoje, Conversas, Uso de IA, Timers, Sistema, Áudio, Agenda e os cinco formatos vistos em imagem de teste, com dados de exemplo. O pacote de testes não leva a arte nem as traduções: personagem verde e textos em inglês ali não são defeito do app.

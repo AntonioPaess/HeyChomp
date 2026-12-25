@@ -145,6 +145,12 @@ actor ActionGate {
     state.levels = levels
   }
 
+  /// Nível de um bot de projeto, que vem do projeto e não dos ajustes.
+  func setLevel(_ level: AccessLevel, for agent: String) {
+    if level == .askAlways, (state.levels[agent] ?? .askAlways) != .askAlways { revokeGrants(agent) }
+    state.levels[agent] = level
+  }
+
   /// Ferramentas com "Sempre para este bot", por agente.
   func standingGrants() -> [String: [String]] {
     var result: [String: [String]] = [:]

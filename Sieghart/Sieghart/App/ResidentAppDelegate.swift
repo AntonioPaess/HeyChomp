@@ -26,6 +26,7 @@ final class ResidentAppDelegate: NSObject, NSApplicationDelegate, UNUserNotifica
         finishedLaunching = true
         activation?.startGlobalShortcuts()
         onLaunch?()
+        GroupWorker.connect()
         Task { await EngineHost.keepGuideFresh() }
     }
 

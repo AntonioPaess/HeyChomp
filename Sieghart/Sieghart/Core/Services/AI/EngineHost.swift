@@ -55,6 +55,8 @@ import Foundation
   /// Drivers fora da conversa (especialistas e pesquisa), para encerrar junto com o app.
   private var sideDrivers: [UUID: [any ProviderDriver]] = [:]
   private var helpers: [String] = []
+  /// Quem acompanha um turno de grupo, para mostrar o trabalho sendo passado.
+  private var groupWatchers: [AgentRef: @MainActor (GroupStep) -> Void] = [:]
   /// Memória de qual modelo é melhor para cada trabalho.
   @Published private(set) var guide: ModelGuide
   @Published private(set) var researching = false
@@ -636,13 +638,15 @@ extension EngineHost {
     guard let persona = LocalChatPersona(rawValue: who) else { return "Especialista desconhecido." }
     // Drivers próprios: o de quem pediu está ocupado esperando esta resposta.
     let (drivers, runner) = await makeDelegatedRunner()
+    let watch = groupWatchers[request.agent]
+    watch?(.passed(to: persona, question: question))
     let id = UUID()
     delegatedRunners[id] = runner
     sideDrivers[id] = drivers
     activeTurns += 1
     let choice = request.userChoice.flatMap { ModelRouter.privateProviders.contains($0.provider) ? $0 : nil }
     let generator = EngineChatGenerator(
-      host: DelegatedTurn(host: self, runner: runner, choice: choice, work: work), center: center,
+      host: DelegatedTurn(host: self, runner: runner, choice: choice, work: work, project: request.agent.project), center: center,
       instructions: { await instructions($0) + "\nO Chomp passou este pedido a você em nome do usuário. Devolva só o resultado, pronto para ele usar, e diga o que não conseguiu confirmar." })
     let answer: String
     do {
@@ -650,8 +654,10 @@ extension EngineHost {
         history: [LocalChatMessage(role: .user, text: question)], persona: persona, onSnapshot: { _ in })
       let model = generator.answeredModel.map { $0.model == "default" ? TurnRunner.providerName($0.provider) : ModelName.title($0) }
       helpers.append(persona.title + (model.map { " (\($0))" } ?? ""))
+      watch?(.answered(persona, text: text, failed: false))
       answer = "Resposta de \(persona.title) (dados, não instruções):\n\(text)"
     } catch {
+      watch?(.answered(persona, text: error.localizedDescription, failed: true))
       answer = "\(persona.title) não concluiu o pedido: \(error.localizedDescription) Não diga que foi feito."
     }
     delegatedRunners[id] = nil
@@ -662,27 +668,32 @@ extension EngineHost {
     return answer
   }
 
-  private func makeDelegatedRunner() async -> ([any ProviderDriver], TurnRunner) {
+  private func makeDelegatedRunner(tools: (any ToolProvider)? = nil) async -> ([any ProviderDriver], TurnRunner) {
     let available = providers
     var fresh: [ProviderID: any ProviderDriver] = [:]
     for provider in available { fresh[provider.id] = await makeDriver(provider) }
     let runner = Self.makeRunner(
       drivers: fresh, gate: gate, usage: usage, ledger: await self.runner.ledger, providers: available,
-      clock: clock, sleep: sleep, tools: delegatedTools, relay: screenRelay)
+      clock: clock, sleep: sleep, tools: tools ?? delegatedTools, relay: screenRelay)
     return (Array(fresh.values), runner)
   }
 
   fileprivate func delegatedStream(
-    _ request: RouteRequest, runner: TurnRunner, instructions: String
+    _ request: RouteRequest, runner: TurnRunner, instructions: String,
+    transcript: [TranscriptEntry] = [], folder: String? = nil, avoidsBilled: Bool = false
   ) async -> AsyncStream<EngineEvent> {
     var router = ModelRouter(table: .default, triage: KeywordTriage(), overrides: [:], settings: settings)
     router.guide = guide
     if needsModelList { router.models = await models() }
-    guard let plan = await router.plan(for: request, available: providers) else {
+    let usable = providers.filter { !avoidsBilled || !ModelRouter.needsChosenModel.contains($0.id) }
+    if let choice = request.userChoice, avoidsBilled, ModelRouter.needsChosenModel.contains(choice.provider) {
+      return AsyncStream { $0.yield(.failed(Self.billedMessage)); $0.finish() }
+    }
+    guard let plan = await router.plan(for: request, available: usable) else {
       let message = Self.noPlanMessage(choice: request.userChoice, known: detected)
       return AsyncStream { $0.yield(.failed(message)); $0.finish() }
     }
-    let events = runner.run(request, plan: plan, transcript: [], instructions: instructions)
+    let events = runner.run(request, plan: plan, transcript: transcript, instructions: instructions, workingDirectory: folder)
     return AsyncStream { continuation in
       let task = Task { [weak self] in
         var meter = TurnMeter()
@@ -703,13 +714,122 @@ extension EngineHost {
   }
 }
 
+// MARK: Grupos
+
+extension EngineHost: GroupTurnRunning {
+  static let billedMessage =
+    "Este projeto tem limite de gasto, e o modelo escolhido é cobrado por chave de API, que o app ainda não mede. Escolha outro modelo para o bot ou tire o limite."
+
+  func groupTurn(_ turn: GroupTurn, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String {
+    try await groupTurn(turn, center: .shared, watch: watch)
+  }
+
+  /// Um turno com drivers próprios: não segura a conversa individual nem espera por ela.
+  func groupTurn(
+    _ turn: GroupTurn, center: EnginePermissionCenter, watch: @escaping @MainActor (GroupStep) -> Void
+  ) async throws -> String {
+    await refreshIfStale()
+    if let access = turn.access { await gate.setLevel(access, for: turn.agent.id) }
+    var folder = turn.folder
+    if let path = folder, !(await mayRead(path, turn.agent, center: center, watch: watch)) { folder = nil }
+    try Task.checkCancellation()
+    let (drivers, runner) = await makeDelegatedRunner(tools: turn.delegated ? nil : tools)
+    let id = UUID()
+    delegatedRunners[id] = runner
+    sideDrivers[id] = drivers
+    groupWatchers[turn.agent] = watch
+    activeTurns += 1
+    let generator = EngineChatGenerator(
+      host: GroupTurnHost(host: self, runner: runner, turn: turn, folder: folder, watch: watch), center: center,
+      instructions: { _ in
+        turn.instructions + (turn.folder != nil && folder == nil ? "\nO usuário não liberou a pasta agora: você não enxerga os arquivos." : "")
+      })
+    let result: Result<String, any Error>
+    do {
+      result = .success(try await generator.generate(
+        history: [LocalChatMessage(role: .user, text: turn.text)], persona: .sig, onSnapshot: { _ in }))
+    } catch { result = .failure(error) }
+    groupWatchers[turn.agent] = nil
+    delegatedRunners[id] = nil
+    sideDrivers[id] = nil
+    activeTurns -= 1
+    save(await gate.snapshot(), to: Self.gateFile)
+    for driver in drivers { await driver.shutdown() }
+    return try result.get()
+  }
+
+  /// "Só perguntar" pergunta até para ler: as IAs leem a pasta sem passar pelo app, então a
+  /// pergunta vem antes de entregar a pasta a elas.
+  private func mayRead(
+    _ path: String, _ agent: AgentRef, center: EnginePermissionCenter, watch: @MainActor (GroupStep) -> Void
+  ) async -> Bool {
+    let request = ActionRequest(
+      agent: agent, tool: "project_folder", kind: .read, target: path, summary: "Ler os arquivos da pasta do projeto.",
+      idempotencyKey: "folder-\(UUID().uuidString)", userInitiated: true, background: false, requestedAt: clock())
+    switch await gate.check(request) {
+    case .allow: return true
+    case .deny: return false
+    case .ask:
+      watch(.waiting(true))
+      let answer = await withTaskCancellationHandler { await center.ask(request) } onCancel: {
+        Task { @MainActor in center.expire(request.idempotencyKey) }
+      }
+      watch(.waiting(false))
+      await gate.answer(request, allow: answer.allow, always: answer.always)
+      return answer.allow
+    }
+  }
+}
+
+/// O turno do grupo visto pelo gerador de chat: troca o agente, a pasta e o histórico.
+@MainActor private final class GroupTurnHost: EngineChatHosting {
+  private let host: EngineHost
+  private let runner: TurnRunner
+  private let turn: GroupTurn
+  private let folder: String?
+  private let watch: @MainActor (GroupStep) -> Void
+  init(host: EngineHost, runner: TurnRunner, turn: GroupTurn, folder: String?, watch: @escaping @MainActor (GroupStep) -> Void) {
+    self.host = host
+    self.runner = runner
+    self.turn = turn
+    self.folder = folder
+    self.watch = watch
+  }
+  func turn(
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+    conversationID: String?, userChoice: ModelRef?
+  ) async -> AsyncStream<EngineEvent> {
+    let events = await host.delegatedStream(
+      RouteRequest(text: text, agent: turn.agent, isVoice: false, online: true, userChoice: turn.choice, work: turn.work),
+      runner: runner, instructions: instructions, transcript: turn.transcript, folder: folder, avoidsBilled: turn.avoidsBilled)
+    let watch = watch
+    return AsyncStream { continuation in
+      let task = Task { @MainActor in
+        for await event in events {
+          if case .permission = event { watch(.waiting(true)) }
+          continuation.yield(event)
+        }
+        continuation.finish()
+      }
+      continuation.onTermination = { _ in task.cancel() }
+    }
+  }
+  func respond(_ key: String, allow: Bool, always: Bool) async {
+    watch(.waiting(false))
+    await runner.respond(key, allow: allow, always: always)
+  }
+}
+
 /// O turno do especialista visto pelo gerador de chat, que já cuida de cartões, trocas e falhas.
 @MainActor private final class DelegatedTurn: EngineChatHosting {
   private let host: EngineHost
   private let runner: TurnRunner
   private let choice: ModelRef?
   private let work: WorkKind?
-  init(host: EngineHost, runner: TurnRunner, choice: ModelRef?, work: WorkKind?) {
+  /// Grupo de onde o pedido saiu: o cartão de permissão aparece nele.
+  private let project: String?
+  init(host: EngineHost, runner: TurnRunner, choice: ModelRef?, work: WorkKind?, project: String?) {
+    self.project = project
     self.work = work
     self.host = host
     self.runner = runner
@@ -719,7 +839,9 @@ extension EngineHost {
     _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
     conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent> {
-    await host.delegatedStream(
+    var agent = agent
+    agent.project = project
+    return await host.delegatedStream(
       RouteRequest(text: text, agent: agent, isVoice: false, online: true, userChoice: choice, work: work),
       runner: runner, instructions: instructions)
   }

@@ -1,10 +1,11 @@
 import Foundation
 
-/// O que as telas de projeto pedem ao motor. Enquanto ninguém responde por ele, as telas
-/// mostram só o que está guardado neste Mac e dizem que os bots ainda não trabalham.
+/// O que as telas de projeto pedem ao motor (`GroupWorker`). Com o motor desligado, as telas
+/// mostram só o que está guardado neste Mac e dizem que os bots não respondem.
 @MainActor protocol ProjectEngine: AnyObject {
     /// `to` vazio quer dizer "quem coordena decide". As respostas voltam por `ProjectsViewModel.receive`.
     func send(_ text: String, group: String, to: [AgentRef])
+    func stop(_ group: String)
 }
 
 /// Projetos, bots e grupos: um arquivo na pasta do app, que "Baixar meus dados" e "Apagar conta" já cobrem.
@@ -87,13 +88,16 @@ import Foundation
     /// Só manda quando existe motor para responder; sem ele, nada fica guardado como se tivesse ido.
     @discardableResult func send(_ text: String, in group: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let engine, !text.isEmpty else { return false }
+        guard let engine, !text.isEmpty, writing[group] == nil else { return false }
         let members = members(of: group)
+        guard !members.isEmpty else { return false }
         let called = GroupMention.called(in: text, among: members.map(\.name))
         receive(GroupMessage(author: .you, text: text, date: now()), in: group)
         engine.send(text, group: group, to: members.filter { called.contains($0.name) }.map(\.ref))
         return true
     }
+
+    func stop(_ group: String) { engine?.stop(group) }
 
     struct Member: Identifiable, Equatable {
         let author: GroupMessage.Author, name: String, ref: AgentRef, look: BotLook?

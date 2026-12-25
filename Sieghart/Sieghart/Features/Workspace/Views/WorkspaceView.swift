@@ -291,6 +291,7 @@ struct ContentView: View {
                 WorkspaceConversations(room: notch.agentRoom, chat: notch.agentRoom.localChat, openProject: { ProjectsViewModel.shared.selected = $0; viewModel.section = .projects })
             case .projects:
                 ProjectsPage(models: notch.agentRoom.localChat.engineModels, en: en, animates: animates) { ProjectsViewModel.shared.openGroup = $0; viewModel.section = .agentRoom }
+                    .task { await notch.agentRoom.localChat.loadEngineModels() }
             case .aiLimits:
 
                 AIUsageOverview(en: en, onOpenRoom: { viewModel.section = .agentRoom })
@@ -845,7 +846,7 @@ struct DashSidebar: View {
             .padding(.horizontal, 8).padding(.bottom, 14)
             row("today", title: en ? "Today" : "Hoje", symbol: "square.grid.2x2", shortcut: "⌘1") { section = .overview }
             row("chats", title: en ? "Conversations" : "Conversas", symbol: "bubble.left", shortcut: "⌘2") { section = .agentRoom }
-            if ParkedFeatures.projects { row("projects", title: en ? "Projects" : "Projetos", symbol: "briefcase") { section = .projects } }
+            row("projects", title: en ? "Projects" : "Projetos", symbol: "briefcase") { section = .projects }
             row("tools", title: en ? "Tools" : "Ferramentas", symbol: "wrench.and.screwdriver", chevron: true) {
                 withAnimation(motion) { if !expanded { expanded = true; toolsOpen = true } else { toolsOpen.toggle() } }
             }

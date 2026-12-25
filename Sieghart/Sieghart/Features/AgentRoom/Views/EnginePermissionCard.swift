@@ -19,8 +19,16 @@ struct EnginePermissionCard: View {
   @Environment(\.locale) private var locale
 
   /// Gasto sempre pergunta: não oferece "Sempre para este bot".
-  static func choices(for kind: ActionKind) -> [Choice] {
-    kind == .spend ? [.once, .deny] : [.once, .always, .deny]
+  /// Bot de projeto também não: o acesso dele se escolhe no projeto.
+  static func choices(for kind: ActionKind, bot: Bool = false) -> [Choice] {
+    kind == .spend || bot ? [.once, .deny] : [.once, .always, .deny]
+  }
+
+  /// Nome de quem pede: alguém da equipe fixa ou um bot de projeto.
+  @MainActor static func name(of agent: AgentRef) -> String {
+    if let persona = LocalChatPersona(rawValue: agent.id) { return persona.title }
+    let bot = agent.project.flatMap { ProjectsViewModel.shared.project($0) }?.bots.first { $0.id == agent.id }
+    return bot?.name ?? "Bot"
   }
 
   /// "Gantt quer enviar algo": quem pede e o que vai fazer, em uma linha.
@@ -49,6 +57,7 @@ struct EnginePermissionCard: View {
     case "calendar": english ? "the calendar" : "agenda"
     case "mail": "e-mail"
     case "specialist_context": english ? "app data" : "dados do app"
+    case "project_folder": english ? "the project folder" : "pasta do projeto"
     case "ask_agent": english ? "questions to a teammate" : "perguntas a outro agente"
     case "read_screen", "screen_controls": english ? "screen reading" : "leitura da tela"
     case "screen_action": english ? "screen control" : "controle da tela"
@@ -84,7 +93,8 @@ struct EnginePermissionCard: View {
   private var english: Bool { locale.language.languageCode?.identifier == "en" }
   private var persona: LocalChatPersona? { LocalChatPersona(rawValue: request.agent.id) }
   private var toolName: String { Self.toolTitle(request.tool, english: english) }
-  private var agentName: String { persona?.title ?? request.agent.id }
+  private var agentName: String { Self.name(of: request.agent) }
+  private var offered: [Choice] { Self.choices(for: request.kind, bot: request.agent.role == .bot) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -110,7 +120,7 @@ struct EnginePermissionCard: View {
         HStack(spacing: 8) { buttons }
         VStack(alignment: .leading, spacing: 8) {
           button(.once)
-          HStack(spacing: 8) { ForEach(Self.choices(for: request.kind).filter { $0 != .once }, id: \.self) { button($0) } }
+          HStack(spacing: 8) { ForEach(offered.filter { $0 != .once }, id: \.self) { button($0) } }
         }
       }
       if let hint {
@@ -153,14 +163,14 @@ struct EnginePermissionCard: View {
     if request.detail != nil, !reachedEnd {
       return english ? "Scroll to the end to be able to allow it." : "Role até o fim para poder permitir."
     }
-    guard Self.choices(for: request.kind).contains(.always) else { return nil }
+    guard offered.contains(.always) else { return nil }
     return english
       ? "“Always” lets \(agentName) use \(toolName) without asking. You can revoke it in Settings."
       : "“Sempre” libera \(toolName) para \(agentName) sem perguntar. Dá para revogar em Ajustes."
   }
 
   private var buttons: some View {
-    ForEach(Self.choices(for: request.kind), id: \.self) { button($0) }
+    ForEach(offered, id: \.self) { button($0) }
   }
   private func button(_ choice: Choice) -> some View {
     Button(choice.title(english: english)) { onAnswer(choice) }

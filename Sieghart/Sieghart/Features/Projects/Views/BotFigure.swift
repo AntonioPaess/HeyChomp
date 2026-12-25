@@ -22,7 +22,8 @@ extension BotLook.Paint {
 }
 
 /// Um bot da família: o corpo e os olhos aprovados do Chomp, com o traço e a cor dele.
-/// Pisca, olha para o lado enquanto trabalha e olha para quem passa o mouse.
+/// O rosto fica quieto: pisca de vez em quando, e o corpo todo se inclina um pouco para o mouse,
+/// como o Chomp. Os olhos não andam soltos no rosto.
 struct BotFigure: View {
     enum Mood: Equatable { case calm, working, asking, happy }
     let look: BotLook
@@ -31,7 +32,6 @@ struct BotFigure: View {
     var animates = true
     var gaze = CGSize.zero
     @State private var closed = false
-    @State private var glance: CGFloat = 0
     /// O desenho usa a caixa de 96 pontos dos outros personagens, com o zero no centro.
     private var unit: CGFloat { size / 96 }
 
@@ -52,7 +52,8 @@ struct BotFigure: View {
             }
         }
         .frame(width: size, height: size)
-        .rotationEffect(.degrees(mood == .asking ? -4 : 0), anchor: .bottom)
+        .rotationEffect(.degrees((mood == .asking ? -4 : 0) + (animates ? Double(gaze.width) * 1.6 : 0)), anchor: .bottom)
+        .animation(.spring(duration: 0.35, bounce: 0.2), value: gaze)
         .animation(animates ? .spring(duration: 0.5, bounce: 0.3) : nil, value: mood)
         .task(id: "\(animates)\(mood)") { await live() }
         .accessibilityHidden(true)
@@ -69,14 +70,14 @@ struct BotFigure: View {
     private var paint: LinearGradient { LinearGradient(colors: [look.paint.light, look.paint.shade], startPoint: .top, endPoint: .bottom) }
 
     @ViewBuilder private var eyes: some View {
-        let x = gaze.width * 3 + glance * 3.2, y = gaze.height * 2.4 + (mood == .working ? 2 : 0)
+        let x = gaze.width * 0.5, y = gaze.height * 0.4 + (mood == .working ? 1.2 : 0)
         ForEach(0..<2, id: \.self) { side in
             if mood == .happy {
                 path { $0.move(to: CGPoint(x: -5, y: 2)); $0.addQuadCurve(to: CGPoint(x: 5, y: 2), control: CGPoint(x: 0, y: -8)) }
                     .stroke(Color(red: 0.95, green: 0.91, blue: 0.84), style: StrokeStyle(lineWidth: 4 * unit, lineCap: .round))
                     .offset(x: (side == 0 ? 4 : 19.5) * unit, y: 2 * unit)
             } else if let eye = side == 0 ? CompanionFamily.leftEye : CompanionFamily.rightEye {
-                image(eye).scaleEffect(y: closed ? 0.08 : 1).position(at((side == 0 ? 4 : 19.5) + x, (side == 0 ? 2.1 : 1) + y))
+                image(eye).scaleEffect(y: closed ? 0.12 : 1).position(at((side == 0 ? 4 : 19.5) + x, (side == 0 ? 2.1 : 1) + y))
             }
         }
     }
@@ -144,12 +145,11 @@ struct BotFigure: View {
     }
 
     private func live() async {
-        closed = false; glance = 0
+        closed = false
         guard animates, mood != .happy else { return }
         while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(mood == .working ? Int.random(in: 1100...1900) : Int.random(in: 2600...5200)))
+            try? await Task.sleep(for: .milliseconds(Int.random(in: 3800...7200)))
             guard !Task.isCancelled else { return }
-            if mood == .working { withAnimation(.easeInOut(duration: 0.28)) { glance = glance > 0 ? -0.6 : 1 } }
             withAnimation(.easeIn(duration: 0.07)) { closed = true }
             try? await Task.sleep(for: .milliseconds(100))
             withAnimation(.easeOut(duration: 0.12)) { closed = false }

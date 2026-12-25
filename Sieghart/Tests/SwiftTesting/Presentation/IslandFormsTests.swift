@@ -113,8 +113,8 @@ extension MacContractsTests {
             #expect(CompanionPreferences(defaults: f.defaults).savedPlacement == .side)
         }
 
-        @Test("G33.103 Projetos só aparecem com motor, e o painel cresce com a linha das abas") func hiddenProjects() {
-            #expect(AppSection.reachable.contains(.projects) == ParkedFeatures.projects)
+        @Test("G33.103 Projetos aparecem na busca, e o painel cresce com a linha das abas") func hiddenProjects() {
+            #expect(AppSection.reachable.contains(.projects))
             let quiet = IslandSnapshot()
             #expect(IslandMetrics.panel(quiet, tab: .now, quick: true, tabs: true) == IslandMetrics.panel(quiet, tab: .now, quick: true) + 40)
         }

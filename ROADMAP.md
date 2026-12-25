@@ -31,7 +31,8 @@ Três "não": vai para "Congelado". Entrou algo, sai algo do mesmo tamanho. Quem
 | Agentes por área | Papéis, contexto e ferramentas prontos; pouco uso real |
 | Um agente passar trabalho a outro | **Funciona no motor (25/12):** ensaio com Claude, Codex e Antigravity, Chomp passou a Gantt e Rita e juntou as respostas. O modelo de cada especialista vem de uma memória atualizada por pesquisa semanal. Falta ver na janela |
 | Widget | **Visual novo na 138 (25/12):** ilha, bolha, cursor, gaveta e barra de menus, todos com conteúdo. Falta o Antônio aprovar na tela |
-| Telas do Mac | **Visual novo na 138 (25/12).** Projetos e grupos escondidos até os bots terem motor. Falta aprovar na tela |
+| Telas do Mac | **Visual novo na 138 (25/12).** Falta aprovar na tela |
+| Grupos e bots de projeto | **Respondem no motor (139, 25/12):** Diretoria e projetos, com pasta, acesso e passagem de trabalho. Falta ver na janela e ensaiar alteração de arquivos |
 
 Três IAs de quatro respondem no motor. Falta provar no uso diário.
 
@@ -69,7 +70,7 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 Projeto próprio, pequeno e sem internet, feito a partir do HeyChomp. Não puxa função nova para o app. Conferir prazo e regras no site da Apple antes de planejar datas.
 
 ## Fica no app
-Conversas (com ditado), equipe, Hoje, Ajustes e seis ferramentas: Uso de IA, Agenda, Timers, Keep Awake, Sistema e Áudio.
+Conversas (com ditado e grupos), Projetos, equipe, Hoje, Ajustes e seis ferramentas: Uso de IA, Agenda, Timers, Keep Awake, Sistema e Áudio.
 
 ## Congelado
 Não trabalhar nisto sem o Antônio tirar da lista:

@@ -104,7 +104,6 @@ struct BotEditor: View {
     let save: (ProjectBot) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var pickedTrait = false
-    @State private var greeting = false
     private var isNew: Bool { !project.bots.contains { $0.id == bot.id } }
     private var name: String { bot.name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var taken: Bool { project.bots.contains { $0.id != bot.id && $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame } }
@@ -132,7 +131,7 @@ struct BotEditor: View {
     private var preview: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 8)
-            FollowingPointer(enabled: animates) { pointer in BotFigure(look: bot.look, size: 226, mood: greeting ? .happy : .calm, animates: animates, gaze: pointer) }
+            FollowingPointer(enabled: animates) { pointer in BotFigure(look: bot.look, size: 226, animates: animates, gaze: pointer) }
             Text(verbatim: name.isEmpty ? (en ? "No name yet" : "Ainda sem nome") : name).font(.system(size: 20, weight: .light)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 6)
             Text(verbatim: bot.job.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).padding(.top, 3)
             Spacer(minLength: 14)
@@ -141,7 +140,6 @@ struct BotEditor: View {
         }
         .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
-        .task(id: bot.look) { guard animates else { return }; greeting = true; try? await Task.sleep(for: .milliseconds(900)); greeting = false }
     }
 
     private var fields: some View {

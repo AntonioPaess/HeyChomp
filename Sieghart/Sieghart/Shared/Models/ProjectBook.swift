@@ -75,7 +75,7 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
 /// Uma fala dentro de um grupo.
 struct GroupMessage: Identifiable, Codable, Equatable, Sendable {
     enum Author: Codable, Equatable, Hashable, Sendable { case you, team(LocalChatPersona), bot(String) }
-    enum Kind: Codable, Equatable, Sendable { case said, passed(to: Author), summary }
+    enum Kind: Codable, Equatable, Sendable { case said, passed(to: Author), summary, failed }
     var id = UUID().uuidString
     var author: Author
     var text: String

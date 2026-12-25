@@ -700,6 +700,10 @@
 		C1CACBF38C1F2478950729DD /* TeamRolesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0E1843208AADAF1F246F2E /* TeamRolesTests.swift */; };
 		C8453B04C144A773360A9500 /* UsageSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6DCBE71D3F167BE06BFE27F /* UsageSummaryTests.swift */; };
 		C9A83ACA17755B2CE49B4E21 /* TmpRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C896AE072DDF13FD12121166 /* TmpRenderTests.swift */; };
+		C366A866EE5707B12A32B857 /* GroupWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE99F40864FB3E39AFC57C8 /* GroupWorker.swift */; };
+		C90BCE6D7AD001293613F30C /* GroupWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE99F40864FB3E39AFC57C8 /* GroupWorker.swift */; };
+		C85D406D553D265499C16498 /* GroupWorkerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2CFDB872B4C1FCF8058E1B /* GroupWorkerTests.swift */; };
+		C551F95F33F79F5A0BE95A11 /* TmpLiveGroupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95D26AF821FD295A0761D9D /* TmpLiveGroupTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1124,6 +1128,9 @@
 		CB0E1843208AADAF1F246F2E /* TeamRolesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamRolesTests.swift; sourceTree = "<group>"; };
 		C6DCBE71D3F167BE06BFE27F /* UsageSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageSummaryTests.swift; sourceTree = "<group>"; };
 		C896AE072DDF13FD12121166 /* TmpRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpRenderTests.swift; sourceTree = "<group>"; };
+		CEE99F40864FB3E39AFC57C8 /* GroupWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupWorker.swift; sourceTree = "<group>"; };
+		CD2CFDB872B4C1FCF8058E1B /* GroupWorkerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupWorkerTests.swift; sourceTree = "<group>"; };
+		C95D26AF821FD295A0761D9D /* TmpLiveGroupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLiveGroupTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1257,6 +1264,7 @@
 				C6BD3DDCD91699000F9844A7 /* EngineChatGenerator.swift */,
 				CB87DC69599A869F92599A5C /* EngineHost.swift */,
 				C955DC2D8FCF622D916A2E09 /* EnginePermissionCenter.swift */,
+				CEE99F40864FB3E39AFC57C8 /* GroupWorker.swift */,
 				C006EA4DB04476ED86E5B4D9 /* KeychainEngineSecrets.swift */,
 				BECB6D4A8B3E7B57E6C41308 /* LocalChatStore.swift */,
 				C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */,
@@ -2144,6 +2152,7 @@
 				C0AFF1937B327B57C51A0E00 /* ExchangeQuoteTests.swift */,
 				C5900A79D34BC416D118C6FF /* ExpandedHistoryTests.swift */,
 				C6860C5AE136C9BD6E3E923C /* FinanceTests.swift */,
+				CD2CFDB872B4C1FCF8058E1B /* GroupWorkerTests.swift */,
 				C92BFCD6ABB32D2C76943FE6 /* InputGuardsTests.swift */,
 				C7A9BAB1160F7CF84EA4985F /* IslandHapticsTests.swift */,
 				C6143E0FB048B8B97C75C390 /* IslandToolPreferenceTests.swift */,
@@ -2641,6 +2650,7 @@
 				C762B06E3623BA0AB5A9117C /* EngineChatGenerator.swift in Sources */,
 				C1C39C36F3C2577150378F6D /* EngineHost.swift in Sources */,
 				C0CBB35F9C73A162B79680C9 /* EnginePermissionCenter.swift in Sources */,
+				C366A866EE5707B12A32B857 /* GroupWorker.swift in Sources */,
 				CD448AE9FAE963EEAA2F2288 /* KeychainEngineSecrets.swift in Sources */,
 				B1148C0945F231503DAD00C3 /* LocalChatStore.swift in Sources */,
 				C1353C66EE4070F2F16A51F7 /* LocalMCPServer.swift in Sources */,
@@ -2925,6 +2935,7 @@
 				C3CC983033A9E47DD868011B /* EngineChatGenerator.swift in Sources */,
 				C28C7C32EC4D3A8983582035 /* EngineHost.swift in Sources */,
 				CFC55FFA32A018F60D61320D /* EnginePermissionCenter.swift in Sources */,
+				C90BCE6D7AD001293613F30C /* GroupWorker.swift in Sources */,
 				CFA5DA57AAAED1221DE8572D /* KeychainEngineSecrets.swift in Sources */,
 				CB800B50AEB43A80B887EF7A /* LocalChatStore.swift in Sources */,
 				CB888229FE4D65D36A923E5E /* LocalMCPServer.swift in Sources */,
@@ -3217,6 +3228,7 @@
 				C35C6B4F0EDD93FC3350E679 /* ExchangeQuoteTests.swift in Sources */,
 				CDA1F3AB8921F5B7394ED52F /* ExpandedHistoryTests.swift in Sources */,
 				CFB9A881D81A4004384E88D0 /* FinanceTests.swift in Sources */,
+				C85D406D553D265499C16498 /* GroupWorkerTests.swift in Sources */,
 				C40310182DE403BB832EBDF9 /* InputGuardsTests.swift in Sources */,
 				CF79E5922485A8E612509913 /* IslandHapticsTests.swift in Sources */,
 				C7688BBC764F807187F5964C /* IslandToolPreferenceTests.swift in Sources */,

@@ -105,7 +105,7 @@ struct ProviderRow: Identifiable, Equatable {
   private var signInTask: Task<Bool, Never>?
   static let signInFailed = "Não deu para confirmar a entrada. Tente de novo."
   @Published var engineOn: Bool {
-    didSet { defaults.set(engineOn, forKey: CompanionPreferences.useAgentEngineKey) }
+    didSet { defaults.set(engineOn, forKey: CompanionPreferences.useAgentEngineKey); if defaults === UserDefaults.standard { GroupWorker.connect() } }
   }
 
   private let host: any EngineHostControlling

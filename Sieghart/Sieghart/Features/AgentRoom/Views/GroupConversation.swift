@@ -4,6 +4,7 @@ import SwiftUI
 /// sem ele, a tela explica quem está no grupo e deixa o envio desligado.
 struct GroupConversation: View {
     @ObservedObject var model = ProjectsViewModel.shared
+    @ObservedObject var permissions = EnginePermissionCenter.shared
     let group: String
     let en: Bool
     let animates: Bool
@@ -30,6 +31,11 @@ struct GroupConversation: View {
                     }.scrollIndicators(.hidden)
                         .onChange(of: messages.count, initial: true) { if let last = messages.last { withAnimation(animates ? .easeOut(duration: 0.25) : nil) { reader.scrollTo(last.id, anchor: .bottom) } } }
                 }
+            }
+            if let request = permissions.pending.first(where: { $0.agent.project == group }) {
+                EnginePermissionCard(request: request) { choice in
+                    permissions.answer(request.idempotencyKey, allow: choice != .deny, always: choice == .always)
+                }.id(request.idempotencyKey).frame(maxWidth: 760).padding(.top, 12)
             }
             composer.padding(.top, 12).frame(maxWidth: 760)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -63,7 +69,7 @@ struct GroupConversation: View {
                 }
             }
             Text(isBoard ? (en ? "Without a name, Chomp decides who answers. With @, only the one you called." : "Sem nome, o Chomp decide quem responde. Com @, responde só quem você chamou.")
-                         : (en ? "Only the bot you call with @ answers. The files stay in the project's folder." : "Só responde o bot que você chama com @. Os arquivos ficam na pasta do projeto."))
+                         : (en ? "With @, the bot you called answers. Without it, whoever spoke last. The files stay in the project's folder." : "Com @, responde o bot que você chamou. Sem @, quem falou por último. Os arquivos ficam na pasta do projeto."))
                 .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
         }.padding(18).frame(width: 300)
     }
@@ -121,8 +127,13 @@ struct GroupConversation: View {
         case .summary:
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) { face(message.author, size: 22); Text(verbatim: "\(who(message.author)) · " + (en ? "summary" : "resumo")).font(.system(size: 13, weight: .medium)) }
-                Text(LocalizedStringKey(message.text)).font(.system(size: 14)).lineSpacing(3).textSelection(.enabled)
+                AgentMarkdownView(markdown: message.text)
             }.padding(16).frame(maxWidth: .infinity, alignment: .leading).dashCard()
+        case .failed:
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.circle").font(.system(size: 12))
+                Text(verbatim: "\(who(message.author)): \(message.text)").font(.system(size: 13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }.foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
         case .said:
             if message.author == .you {
                 Text(verbatim: message.text).font(.system(size: 14)).lineSpacing(3).textSelection(.enabled).padding(.horizontal, 14).padding(.vertical, 10)
@@ -132,7 +143,7 @@ struct GroupConversation: View {
                     face(message.author, size: 34)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) { Text(verbatim: who(message.author)).font(.system(size: 13, weight: .medium)); Text(verbatim: ProjectsPage.when(message.date, en)).font(.system(size: 11)).monospacedDigit().foregroundStyle(CompanionStyle.muted) }
-                        Text(LocalizedStringKey(message.text)).font(.system(size: 14)).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        AgentMarkdownView(markdown: message.text)
                     }
                     Spacer(minLength: 0)
                 }.accessibilityElement(children: .combine)
@@ -143,6 +154,7 @@ struct GroupConversation: View {
         HStack(spacing: 12) { face(author, size: 34); Text(verbatim: "\(who(author)) \(en ? "is writing…" : "está escrevendo…")").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted) }
     }
     private func who(_ author: GroupMessage.Author) -> String { author == .you ? (en ? "You" : "Você") : members.first { $0.author == author }?.name ?? (en ? "Removed bot" : "Bot removido") }
+    private var busy: Bool { model.writing[group] != nil }
     @ViewBuilder private func face(_ author: GroupMessage.Author, size: CGFloat) -> some View {
         switch author {
         case .team(let person): AgentRingAvatar(persona: person, size: size)
@@ -168,14 +180,19 @@ struct GroupConversation: View {
             VStack(alignment: .leading, spacing: 10) {
                 TextField(en ? "Message \(name), @ to call someone" : "Mensagem para \(name), @ para chamar alguém", text: $draft, axis: .vertical).textFieldStyle(.plain).font(.system(size: 14)).lineLimit(1...6).onSubmit(send)
                 HStack(spacing: 10) {
-                    Text(verbatim: model.ready ? (isBoard ? (en ? "Chomp hands it out" : "O Chomp distribui") : (en ? "Answers: who you call" : "Responde: quem for chamado")) : (en ? "Groups don't answer yet. Talk to one of them alone for now." : "Os grupos ainda não respondem. Por enquanto, fale com um de cada vez.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: model.ready ? (isBoard ? (en ? "Chomp hands it out" : "O Chomp distribui") : (en ? "With @, answers who you call" : "Com @, responde quem você chamar")) : (en ? "Turn on the agent engine in Settings, AI models, for groups to answer." : "Para os grupos responderem, ligue o motor de agentes em Ajustes, Modelos de IA.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
+                    if busy {
+                        Button { model.stop(group) } label: { Image(systemName: "stop.fill").font(.system(size: 12)).foregroundStyle(CompanionStyle.ink).frame(width: 32, height: 32).background(Color.white.opacity(0.14), in: SoftRect()).contentShape(SoftRect()) }
+                            .buttonStyle(PressScale()).accessibilityLabel(en ? "Stop" : "Parar").help(en ? "Stop" : "Parar")
+                    } else {
                     Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .medium)).foregroundStyle(canSend ? CompanionStyle.accentOnFill : CompanionStyle.muted).frame(width: 32, height: 32).background(canSend ? CompanionStyle.accent : Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
                         .buttonStyle(PressScale()).disabled(!canSend).accessibilityLabel(en ? "Send" : "Enviar")
+                    }
                 }
             }.padding(14).dashCard()
         }
     }
-    private var canSend: Bool { model.ready && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canSend: Bool { model.ready && !busy && !members.isEmpty && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private func send() { if model.send(draft, in: group) { draft = "" } }
 }

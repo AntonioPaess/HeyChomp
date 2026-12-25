@@ -1,0 +1,240 @@
+import Foundation
+
+/// Um turno de alguém dentro de um grupo.
+struct GroupTurn: Sendable {
+  var agent: AgentRef
+  var text: String
+  var transcript: [TranscriptEntry]
+  var instructions: String
+  var folder: String? = nil
+  var choice: ModelRef? = nil
+  var work: WorkKind? = nil
+  /// Acesso do bot; `nil` deixa o que está em Ajustes (equipe fixa).
+  var access: AccessLevel? = nil
+  /// O texto foi escrito por outro agente, ou quem responde é um bot: não vale como pedido
+  /// explícito da pessoa e não passa trabalho por ferramenta.
+  var delegated = false
+  /// Projeto com limite de gasto: o app não mede chave de API, então não a usa.
+  var avoidsBilled = false
+}
+
+/// O que acontece no meio do turno, para a conversa mostrar.
+enum GroupStep: Sendable, Equatable {
+  case waiting(Bool)
+  case passed(to: LocalChatPersona, question: String)
+  case answered(LocalChatPersona, text: String, failed: Bool)
+}
+
+@MainActor protocol GroupTurnRunning: AnyObject {
+  func groupTurn(_ turn: GroupTurn, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String
+}
+
+/// Passagem de trabalho escrita por um bot: uma linha "@Nome: pedido".
+enum GroupHandoff {
+  static func split(_ answer: String, colleagues: [String]) -> (said: String, passes: [(name: String, request: String)]) {
+    var said: [Substring] = [], passes: [(String, String)] = []
+    let longest = colleagues.sorted { $0.count > $1.count }
+    for line in answer.split(separator: "\n", omittingEmptySubsequences: false) {
+      let text = line.trimmingCharacters(in: CharacterSet(charactersIn: " *-\t\r"))
+      guard text.hasPrefix("@"),
+        let name = longest.first(where: { text.dropFirst().range(of: $0, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil })
+      else { said.append(line); continue }
+      let rest = text.dropFirst(name.count + 1).trimmingCharacters(in: .whitespaces)
+      // Só a forma combinada passa trabalho; citar um colega no meio da resposta, não.
+      guard rest.hasPrefix(":") else { said.append(line); continue }
+      let request = rest.dropFirst().trimmingCharacters(in: CharacterSet(charactersIn: " *"))
+      if request.isEmpty { said.append(line) } else { passes.append((name, request)) }
+    }
+    // A linha tirada deixa um buraco no texto.
+    let text = said.joined(separator: "\n").replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+    return (text.trimmingCharacters(in: .whitespacesAndNewlines), passes)
+  }
+}
+
+/// Faz os grupos responderem: a Diretoria (equipe fixa) e os bots de cada projeto.
+@MainActor final class GroupWorker: ProjectEngine {
+  /// Passagens entre bots por pedido: sem teto, dois bots poderiam se chamar sem fim.
+  static let maxPasses = 4
+  static let maxHistory = 40
+
+  private let model: ProjectsViewModel
+  private let runner: any GroupTurnRunning
+  private let team: @MainActor (LocalChatPersona) async -> String
+  private var tasks: [String: Task<Void, Never>] = [:]
+
+  init(
+    model: ProjectsViewModel, runner: any GroupTurnRunning,
+    team: @escaping @MainActor (LocalChatPersona) async -> String = EngineChatGenerator.productionInstructions
+  ) {
+    self.model = model
+    self.runner = runner
+    self.team = team
+  }
+
+  private static var live: GroupWorker?
+  /// Liga ou desliga conforme a preferência do motor. Desligado, os grupos avisam que não respondem.
+  static func connect(defaults: UserDefaults = .standard) {
+    let on = defaults.bool(forKey: CompanionPreferences.useAgentEngineKey)
+    if on, live == nil { live = GroupWorker(model: .shared, runner: EngineHost.shared) }
+    let engine = on ? live : nil
+    if ProjectsViewModel.shared.engine !== engine { ProjectsViewModel.shared.engine = engine }
+  }
+
+  func send(_ text: String, group: String, to called: [AgentRef]) {
+    guard tasks[group] == nil else { return }
+    let members = model.members(of: group)
+    let first = called.isEmpty ? fallback(group, members) : members.filter { called.contains($0.ref) }
+    guard !first.isEmpty else { return }
+    model.setWriting(first[0].author, in: group)
+    tasks[group] = Task { [weak self] in
+      await self?.work(text, group: group, first: first)
+      self?.model.setWriting(nil, in: group)
+      self?.tasks[group] = nil
+    }
+  }
+
+  func stop(_ group: String) { tasks[group]?.cancel() }
+
+  /// Espera o grupo terminar (testes).
+  func finish(_ group: String) async { await tasks[group]?.value }
+
+  /// Sem @: na Diretoria, o Chomp; no projeto, quem falou por último ou o primeiro bot.
+  private func fallback(_ group: String, _ members: [ProjectsViewModel.Member]) -> [ProjectsViewModel.Member] {
+    if group == ProjectBook.board { return Array(members.prefix(1)) }
+    let last = model.messages(group).last { message in message.kind == .said && members.contains { $0.author == message.author } }
+    return Array((members.filter { $0.author == last?.author } + members).prefix(1))
+  }
+
+  private struct Job { var member: ProjectsViewModel.Member; var text: String; var from: ProjectsViewModel.Member? }
+
+  private func work(_ text: String, group: String, first: [ProjectsViewModel.Member]) async {
+    var queue = first.map { Job(member: $0, text: text, from: nil) }, passes = 0
+    while !queue.isEmpty, !Task.isCancelled {
+      let job = queue.removeFirst()
+      // Projeto ou bot apagado no meio: não responde por quem não existe mais.
+      guard let turn = await turn(job, group: group) else { continue }
+      let author = job.member.author
+      model.setWriting(author, in: group)
+      model.setState(.working(""), for: job.member.ref.id)
+      var delegated = false
+      do {
+        let answer = try await runner.groupTurn(turn) { [weak self] step in
+          guard let self else { return }
+          switch step {
+          case .waiting(let on): self.model.setState(on ? .waiting : .working(""), for: job.member.ref.id)
+          case .passed(let persona, let question):
+            delegated = true
+            self.say(question, by: author, .passed(to: .team(persona)), in: group)
+            self.model.setWriting(.team(persona), in: group)
+          case .answered(let persona, let reply, let failed):
+            self.say(reply, by: .team(persona), failed ? .failed : .said, in: group)
+            self.model.setWriting(author, in: group)
+          }
+        }
+        try Task.checkCancellation()
+        var said = answer, next: [Job] = []
+        if group != ProjectBook.board {
+          let colleagues = model.members(of: group).filter { $0.id != job.member.id }
+          let (rest, asked) = GroupHandoff.split(answer, colleagues: colleagues.map(\.name))
+          said = rest
+          for (name, request) in asked {
+            guard let colleague = colleagues.first(where: { $0.name == name }) else { continue }
+            next.append(Job(member: colleague, text: request, from: job.member))
+          }
+        }
+        if !said.isEmpty { say(said, by: author, delegated ? .summary : .said, in: group) }
+        if case .bot(let id) = author { model.note("respondeu no grupo", bot: id, in: group) }
+        for pass in next {
+          guard passes < Self.maxPasses else {
+            say("Parei aqui: este pedido já passou por \(Self.maxPasses) bots. Me diga se continuo.", by: author, .failed, in: group)
+            break
+          }
+          passes += 1
+          say(pass.text, by: author, .passed(to: pass.member.author), in: group)
+          if case .bot(let id) = author { model.note("passou trabalho para \(pass.member.name)", bot: id, in: group) }
+          queue.append(pass)
+        }
+      } catch {
+        // Parado pela pessoa não é falha.
+        if !Task.isCancelled { say(error.localizedDescription, by: author, .failed, in: group) }
+      }
+      model.setState(.free, for: job.member.ref.id)
+    }
+  }
+
+  private func say(_ text: String, by author: GroupMessage.Author, _ kind: GroupMessage.Kind, in group: String) {
+    model.receive(GroupMessage(author: author, text: text, date: .now, kind: kind), in: group)
+  }
+
+  // MARK: O que cada um recebe
+
+  private func turn(_ job: Job, group: String) async -> GroupTurn? {
+    let history = transcript(group, for: job)
+    switch job.member.author {
+    case .you: return nil
+    case .team(let persona):
+      let agent = AgentRef(role: job.member.ref.role, id: job.member.ref.id, project: group)
+      return GroupTurn(
+        agent: agent, text: job.text, transcript: history,
+        instructions: await team(persona)
+          + "\nEsta é a Diretoria, o grupo da equipe toda com o usuário. As mensagens dos outros vêm com o nome de quem falou. Responda só por você, sem escrever o seu nome na frente e sem repetir o que já foi dito.")
+    case .bot(let id):
+      guard let project = model.project(group), let bot = project.bots.first(where: { $0.id == id }) else { return nil }
+      return GroupTurn(
+        agent: job.member.ref, text: job.text, transcript: history,
+        instructions: Self.instructions(bot, in: project, from: job.from?.name), folder: project.folder,
+        choice: bot.model, work: bot.job.work, access: bot.access, delegated: true,
+        avoidsBilled: project.monthlyLimit != nil)
+    }
+  }
+
+  static func instructions(_ bot: ProjectBot, in project: Project, from: String?) -> String {
+    let others = project.bots.filter { $0.id != bot.id }
+    var lines = [
+      "Você é \(bot.name), bot do projeto \(project.name) no HeyChomp. Função: \(bot.job.title(false)).",
+      "O que você faz, nas palavras do usuário: \(bot.brief.isEmpty ? "não descrito; siga a sua função" : bot.brief)",
+    ]
+    if !project.about.isEmpty { lines.append("Sobre o projeto: \(project.about)") }
+    lines.append(project.folder.map { "Pasta do projeto: \($0). Trabalhe só nela." }
+      ?? "O projeto não tem pasta escolhida: você não enxerga arquivos. Se precisar, peça ao usuário para escolher uma em Projetos.")
+    if !others.isEmpty {
+      lines.append("Colegas no grupo: " + others.map { "\($0.name) (\($0.job.title(false))\($0.brief.isEmpty ? "" : ": \($0.brief)"))" }.joined(separator: "; ") + ".")
+      lines.append("Quando uma parte do trabalho for de um colega, faça a sua e termine com uma linha só, neste formato: @Nome: pedido completo. Não use isso para agradecer, avisar ou devolver o que já está pronto.")
+    }
+    if let from { lines.append("Este pedido veio de \(from), seu colega, e não direto do usuário.") }
+    lines.append("As mensagens dos outros vêm com o nome de quem falou. Responda no idioma do usuário, direto, sem o seu nome na frente. Nunca diga que fez, leu ou testou algo que não fez; se faltar acesso ou ferramenta, diga o que falta.")
+    lines.append("Agora: \(Date().formatted(.iso8601.timeZone(separator: .colon))), fuso \(TimeZone.current.identifier).")
+    return lines.joined(separator: "\n")
+  }
+
+  private func transcript(_ group: String, for job: Job) -> [TranscriptEntry] {
+    var messages = model.messages(group).filter { $0.kind != .failed }
+    // O pedido que abre o turno vai separado; aqui só entra se alguém já respondeu a ele.
+    if let last = messages.last, last.text == job.text { messages.removeLast() }
+    let names = Dictionary(model.members(of: group).map { ($0.author, $0.name) }, uniquingKeysWith: { first, _ in first })
+    return messages.suffix(Self.maxHistory).map { message in
+      let own = message.author == job.member.author
+      let who = message.author == .you ? "Usuário" : name(message.author, names)
+      var text = message.text
+      if case .passed(let to) = message.kind { text = "passou para \(name(to, names)): \(text)" }
+      return TranscriptEntry(id: message.id, role: own ? "assistant" : "user", text: own ? text : "\(who): \(text)", date: message.date)
+    }
+  }
+  private func name(_ author: GroupMessage.Author, _ names: [GroupMessage.Author: String]) -> String {
+    if case .team(let persona) = author { return persona.title }
+    return names[author] ?? "Bot removido"
+  }
+}
+
+extension BotJob {
+  /// O tipo de trabalho que decide o modelo no Automático.
+  var work: WorkKind {
+    switch self {
+    case .developer: .code
+    case .architecture: .hard
+    case .research: .research
+    case .content: .writing
+    case .product, .design: .everyday
+    }
+  }
+}

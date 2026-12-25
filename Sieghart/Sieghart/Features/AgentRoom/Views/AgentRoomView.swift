@@ -384,13 +384,12 @@ struct WorkspaceConversations: View {
             .padding(.horizontal, 12).frame(height: 32)
             .background(Color.white.opacity(0.06), in: SoftRect())
             if picked != nil { selectionBar }
-            else if ParkedFeatures.projects { PageChoices(values: [false, true], selection: $onlyGroups, columns: 2, height: 28) { $0 ? (en ? "Groups" : "Grupos") : (en ? "All" : "Todas") } }
+            else if !archived { PageChoices(values: [false, true], selection: $onlyGroups, columns: 2, height: 28) { $0 ? (en ? "Groups" : "Grupos") : (en ? "All" : "Todas") } }
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    // Grupo sem motor não responde: só aparece quando os bots trabalharem.
-                    if ParkedFeatures.projects, picked == nil, query.isEmpty { ForEach([ProjectBook.board] + projects.book.projects.map(\.id), id: \.self) { groupRow($0) } }
-                    if !onlyGroups || !ParkedFeatures.projects { ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(item).cascade(min(index, 8)) } }
-                    if items.isEmpty && (!onlyGroups || !ParkedFeatures.projects) {
+                    if picked == nil, !archived, query.isEmpty { ForEach([ProjectBook.board] + projects.book.projects.map(\.id), id: \.self) { groupRow($0) } }
+                    if !onlyGroups || archived || picked != nil { ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(item).cascade(min(index, 8)) } }
+                    if items.isEmpty && (!onlyGroups || archived) {
                         Text(archived && query.isEmpty ? (en ? "Nothing archived." : "Nada arquivado.") : query.isEmpty
                              ? (en ? "No conversations yet. Start one with the pencil above." : "Nenhuma conversa ainda. Comece uma no lápis acima.")
                              : (en ? "Nothing matches that search." : "Nada combina com essa busca."))
