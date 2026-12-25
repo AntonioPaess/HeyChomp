@@ -133,14 +133,11 @@ struct ProjectsPage: View {
             let grid = BotGrid(slots: project.bots.count + 1, width: area.size.width, height: area.size.height)
             ScrollView {
                 VStack(alignment: .leading, spacing: PageGrid.gap) {
-                    HStack(alignment: .bottom, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: project.name).font(.system(size: 40, weight: .thin)).lineLimit(1).minimumScaleFactor(0.6)
-                            HStack(spacing: 10) {
-                                if !project.about.isEmpty { Text(verbatim: project.about).lineLimit(1).truncationMode(.tail) }
-                                folder(project)
-                            }.font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
-                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    // O texto e a pasta têm a linha inteira; ao lado dos botões os dois saíam cortados na janela pequena.
+                    VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .center, spacing: 10) {
+                        Text(verbatim: project.name).font(.system(size: 40, weight: .thin)).lineLimit(1).minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Menu {
                             Button(en ? "Edit project…" : "Editar projeto…") { sheet = .project(project) }
                             if let folder = project.folder { Button(en ? "Show folder in Finder" : "Mostrar pasta no Finder") { open(folder) } }
@@ -150,6 +147,12 @@ struct ProjectsPage: View {
                             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel(en ? "More" : "Mais")
                         Button(en ? "Open group" : "Abrir o grupo") { openGroup(project.id) }.buttonStyle(IslandActionStyle(height: 34)).fixedSize()
                         Button(en ? "New bot" : "Novo bot") { sheet = .bot(fresh(project), project) }.buttonStyle(IslandActionStyle(primary: true, height: 34)).fixedSize()
+                    }
+                        HStack(spacing: 10) {
+                            if !project.about.isEmpty { Text(verbatim: project.about).lineLimit(1).truncationMode(.tail) }
+                            folder(project)
+                            Spacer(minLength: 0)
+                        }.font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                     }.frame(height: 78)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PageGrid.gap), count: grid.columns), spacing: PageGrid.gap) {
                         ForEach(project.bots) { bot($0, project, grid: grid).frame(height: grid.card) }

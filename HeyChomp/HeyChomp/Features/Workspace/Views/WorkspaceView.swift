@@ -229,12 +229,17 @@ struct ContentView: View {
 
     private var en: Bool { activation.voiceLanguage.hasPrefix("en") }
 
+    private func talk(to person: LocalChatPersona) {
+        Task { if await notch.agentRoom.localChat.openPersona(person) != nil { notch.agentRoom.page = .chat; viewModel.section = .agentRoom } }
+    }
+
     private var page: some View {
         VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) {
             if [.aiLimits, .agentRoom, .projects].contains(viewModel.section) {
             } else if let owner = viewModel.section.owner {
                 ToolPageHeading(title: viewModel.section.title(english: en), subtitle: viewModel.section.subtitle(english: en), owner: owner,
-                                en: en, animates: preferences.characterMotion && !preferences.usesReducedMotion)
+                                en: en, animates: preferences.characterMotion && !preferences.usesReducedMotion,
+                                talk: viewModel.section.boardPersona.map { person in { talk(to: person) } })
             } else if viewModel.section != .overview {
                 WorkspacePageHeading(title: viewModel.section.title(english: en), subtitle: viewModel.section.subtitle(english: en))
             }
@@ -300,9 +305,7 @@ struct ContentView: View {
                 AIUsageOverview(en: en, onOpenRoom: { viewModel.section = .agentRoom })
             case .chompBoard, .ritaBoard, .adaBoard, .ganttBoard, .elinorBoard, .toniBoard:
                 if let person = viewModel.section.boardPersona {
-                    AgentBoard(persona: person, go: { viewModel.section = $0 }, chat: { person in
-                        Task { if await notch.agentRoom.localChat.openPersona(person) != nil { notch.agentRoom.page = .chat; viewModel.section = .agentRoom } }
-                    }, speak: { activation.toggleListening() })
+                    AgentBoard(persona: person, go: { viewModel.section = $0 }, chat: talk, speak: { activation.toggleListening() })
                 }
             }
         }
@@ -751,22 +754,27 @@ struct ToolPageHeading: View {
     let owner: LocalChatPersona
     let en: Bool
     let animates: Bool
+    /// Na página de uma pessoa da equipe: o rosto fica ao lado do nome e o botão abre a conversa.
+    var talk: (() -> Void)?
     /// A page title in the dashboard's language: large and thin, a grey line under it and,
     /// on the right, a glass chip with the owner's face (their colour only in the ring).
     var body: some View {
-        HStack(alignment: .bottom, spacing: 12) {
+        HStack(alignment: talk == nil ? .bottom : .center, spacing: talk == nil ? 12 : 16) {
+            if talk != nil { AgentRingAvatar(persona: owner, size: 64).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 44, weight: .thin)).foregroundStyle(CompanionStyle.ink).lineLimit(1).minimumScaleFactor(0.7)
                 Text(subtitle).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
             }
             Spacer(minLength: 8)
-            HStack(spacing: 8) {
+            if let talk {
+                Button(en ? "Chat" : "Conversar", action: talk).buttonStyle(IslandActionStyle(primary: true, height: 36)).fixedSize()
+            } else { HStack(spacing: 8) {
                 AgentRingAvatar(persona: owner, size: 28)
                 Text(en ? "With \(owner.title)" : "Com \(owner.title == "Rita" || owner.title == "Ada" || owner.title == "Elinor" ? "a" : "o") \(owner.title)")
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.ink)
             }
             .padding(.leading, 5).padding(.trailing, 14).frame(height: 38)
-            .glassPanel(radius: 12)
+            .glassPanel(radius: 12) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 4)

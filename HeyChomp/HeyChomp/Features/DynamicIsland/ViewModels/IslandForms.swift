@@ -14,7 +14,7 @@ enum CompanionPlacement: String, CaseIterable, Identifiable, Sendable {
         case .bubble: en ? "Floating bubble" : "Bolha flutuante"
         case .cursor: en ? "Beside the pointer" : "Junto do cursor"
         case .side: en ? "Side panel" : "Painel lateral"
-        case .menuBar: en ? "Menu bar only" : "Só na barra de menus"
+        case .menuBar: en ? "Menu bar" : "Barra de menus"
         }
     }
     func detail(_ en: Bool) -> String {
@@ -80,7 +80,7 @@ enum IslandApproval: Identifiable, Equatable {
     @MainActor func headline(_ en: Bool) -> String {
         switch self {
         case .engine(let request):
-            EnginePermissionCard.headline(EnginePermissionCard.name(of: request.agent), request.kind, english: en)
+            EnginePermissionCard.headline(request, english: en)
         case .system(let pending): pending.title
         }
     }

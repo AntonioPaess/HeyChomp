@@ -57,13 +57,14 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
   - [ ] Primeiro uso num Mac que não é o do Antônio, sem Claude Code nem Codex instalados
 
 ### Fase 2. Bonito a ponto de marcar (junto com a 1, no chat de design)
+Em 25/12 o Antônio decidiu começar esta fase e deixar para depois as cinco tarefas reais e a alfa com amigos. As cinco tarefas são anotadas no uso normal. Ordem: aprovar telas e widgets, animação lisa, personagens vivos, iPhone e Watch em inglês.
 - [ ] Widgets aprovados em código: MacIlha, MacPosicoes, EstiloNotch, Bolha, Cursor, Lateral, Menu
 - [ ] Telas novas dos boards, com motor ligado e sem dado inventado
 - [ ] Personagens vivos: reagem ao que o agente está fazendo de verdade
 - [ ] Animação lisa e nenhuma tela travando
 - [x] Projetos (pedido de 25/12), build 143: cartões que encolhem, ficha de cada bot com histórico e gasto, uso por modelo e por bot com o limite, modelos prontos, lista que recolhe, pasta que abre no Finder. Falta o Antônio usar com pedidos reais
 - [ ] iPhone e Watch em inglês quando o aparelho não está em português (hoje só existem em português)
-- [ ] Captura de cada tela ao lado do board, aprovada pelo Antônio. **Aprovadas:** Hoje (25/12)
+- [ ] Captura de cada tela ao lado do board, aprovada pelo Antônio. **Aprovadas:** Hoje (25/12). Na 155, 18 pares prontos, esperando a resposta dele: https://claude.ai/artifact/FTfysZk7huvmz7hoTuXS1N
 
 ### Fase 3. O momento "caralho"
 **Um só.** Você pergunta "me explica buraco negro" e o Chomp explica desenhando na tela, com voz e traço juntos, sem precisar pedir o desenho. O desenho já existe, mas usa só o modelo local da Apple: precisa passar pelo motor. Referência de comportamento: Roamies (licença AGPL, recriar sem copiar código).

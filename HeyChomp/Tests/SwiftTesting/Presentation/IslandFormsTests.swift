@@ -34,6 +34,18 @@ extension MacContractsTests {
             #expect(!result.allow && !result.always && notch.snapshot.approvals.isEmpty)
         }
 
+        @Test("Pedido · o título diz a coisa exata quando a ferramenta é conhecida e quantas linhas faltam ler") func headline() {
+            func title(_ tool: String, _ kind: ActionKind) -> String {
+                EnginePermissionCard.headline(ActionRequest(agent: AgentRef(role: .gantt, id: "gantt", project: nil), tool: tool, kind: kind, target: "", summary: "",
+                                                            idempotencyKey: tool, userInitiated: true, background: false, requestedAt: .now), english: false)
+            }
+            #expect(title("mail", .send) == "Gantt quer enviar um e-mail")
+            #expect(title("delete_event", .delete) == "Gantt quer apagar um evento")
+            #expect(title("update_event", .send) == "Gantt quer mudar um evento e avisar os convidados")
+            #expect(title("ferramenta_nova", .send) == "Gantt quer enviar algo")
+            #expect(EnginePermissionCard.linesLeft(bottom: 0) == 0 && EnginePermissionCard.linesLeft(bottom: 400) > 0)
+        }
+
         @Test("Ilha · quem termina aparece uma vez, sem inventar etapas para trabalho sem etapas") func finish() throws {
             let (f, _) = try make(), notch = f.notch; defer { f.cleanup() }
             notch.surfacesActivity = true

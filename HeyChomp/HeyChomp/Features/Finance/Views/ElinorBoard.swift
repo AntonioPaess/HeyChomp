@@ -297,7 +297,7 @@ private struct SummaryTab<Tab: Hashable>: View {
             if summary.free != nil, !hides, summary.projection.count > 1 { path.frame(maxWidth: .infinity) } else { Spacer(minLength: 0) }
         }
         if summary.checking.count > 1, !hides { SplitBar(parts: summary.checking.map { ($0.name, $0.balance) }) }
-        if let charge = summary.repeatedCharges.first {
+        if let charge = summary.repeatedCharges.first(where: \.canBeForgotten) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: en ? "\(charge.title) keeps charging you" : "\(charge.title) se repete todo mês").font(.system(size: 13))

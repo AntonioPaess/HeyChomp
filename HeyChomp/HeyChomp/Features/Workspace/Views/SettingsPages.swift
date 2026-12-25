@@ -25,7 +25,7 @@ struct GeneralSettingsPage: View {
                     }.pageLine()
                     PageSetting(title: en ? "Introduction" : "Apresentação") {
                         HStack(spacing: 8) {
-                            Picker(en ? "Language" : "Idioma", selection: $preferences.introductionLanguage) { ForEach(CompanionIntroductionLanguage.allCases) { Text($0.name).tag($0) } }.labelsHidden().frame(width: 118)
+                            Picker(en ? "Language" : "Idioma", selection: $preferences.introductionLanguage) { ForEach(CompanionIntroductionLanguage.allCases) { Text($0.name).tag($0) } }.labelsHidden().frame(width: 148)
                             Button(en ? "Review" : "Rever") { preferences.onboardingComplete = false }.buttonStyle(IslandActionStyle(height: 28)).fixedSize()
                         }
                     }.pageLine()
@@ -59,7 +59,8 @@ struct VoiceSettingsPage: View {
             Button(activation.isConversing ? (en ? "Stop" : "Parar") : (en ? "Start" : "Iniciar")) { activation.toggleConversation() }.buttonStyle(IslandActionStyle(primary: activation.isConversing))
         }
         Spacer(minLength: 0)
-        ForEach([activation.isConversing || !activation.conversation.status.isEmpty ? activation.conversation.status : "", activation.voiceStatus].filter { !$0.isEmpty }, id: \.self) { note($0) }
+        // Sem conversa aberta, "Conversa encerrada" não informa nada.
+        ForEach([activation.isConversing ? activation.conversation.status : "", activation.voiceStatus].filter { !$0.isEmpty }, id: \.self) { note($0) }
         if !activation.transcript.isEmpty { Text(verbatim: "“\(activation.transcript)”").fixedSize(horizontal: false, vertical: true) }
         if let settings = activation.voicePermissionSettingsURL { Button(en ? "Open voice permission" : "Abrir permissão de voz") { NSWorkspace.shared.open(settings) }.buttonStyle(IslandActionStyle()) }
     }

@@ -168,7 +168,7 @@ struct DayFigure<Shape: View>: View {
     @State private var hovering = false
     @State private var width: CGFloat = 0
     /// Cartão estreito fica só com o número: a forma espremida não se lê e sai pela borda.
-    private var showsShape: Bool { width >= 210 }
+    private var showsShape: Bool { width >= (wide ? 430 : 210) }
     var body: some View {
         Button(action: action) {
             HStack(alignment: .bottom, spacing: 12) {

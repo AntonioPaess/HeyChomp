@@ -860,11 +860,10 @@ private struct BoardTile: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.75)
             Text(verbatim: value).font(.system(size: 36, weight: .thin).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.35)
-            Spacer(minLength: 0)
-            Text(verbatim: detail.isEmpty ? " " : detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.8)
+            if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.8) }
         }
         // Every tile in a row has the same size, whatever its number.
-        .padding(16).frame(maxWidth: .infinity, minHeight: 118, maxHeight: 118, alignment: .topLeading)
+        .padding(16).frame(maxWidth: .infinity, minHeight: detail.isEmpty ? 92 : 118, maxHeight: detail.isEmpty ? 92 : 118, alignment: .topLeading)
         .glassPanel(radius: 20)
     }
 }
@@ -1389,7 +1388,7 @@ private struct ToniBoard: View {
                     Button(en ? "Call" : "Ligar") { open(AssistantLinks.call(phone)) }.buttonStyle(FinanceButton()).disabled(AssistantLinks.call(phone) == nil)
                 }
             }
-        }
+        }.fixedSize(horizontal: false, vertical: true)
         ComingSoon(title: en ? "Ordering, booking and buying" : "Pedir comida, reservar e comprar", detail: en ? "When it arrives, Toni will ask before every payment, call or message." : "Quando chegar, o Toni pergunta antes de cada pagamento, ligação ou mensagem.", symbol: "bag", en: en)
     }
 
@@ -1403,7 +1402,7 @@ private struct ToniBoard: View {
             }
             content()
         }
-        .textFieldStyle(BoardFieldStyle()).padding(22).frame(maxWidth: .infinity, minHeight: 210, alignment: .topLeading).glassPanel(radius: 24)
+        .textFieldStyle(BoardFieldStyle()).padding(22).frame(maxWidth: .infinity, minHeight: 210, maxHeight: .infinity, alignment: .topLeading).glassPanel(radius: 24)
     }
 }
 

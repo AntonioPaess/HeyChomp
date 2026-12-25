@@ -2,6 +2,16 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: fase 2, telas e widgets ao lado dos boards, build 155, 25/12/2026
+
+O Antônio pulou as cinco tarefas e a alfa por agora e mandou começar a fase 2 pelas capturas. 24 telas (1050x800 e 1440x900) e os cinco lugares do widget foram capturados e comparados com os boards.
+
+- **Corrigido:** páginas da equipe com rosto e botão "Conversar" no cabeçalho; cartões de número sem vazio embaixo; pedido com a ação exata ("quer apagar um evento"); pedido longo com linhas inteiras e quantas faltam; descrição e pasta do projeto sem corte; cartões do Toni com a mesma altura; compromisso seguinte em Hoje some quando não cabe; bolha sem a bolinha em cima do anel; "Barra de menus" e idioma da apresentação sem corte; "Conversa encerrada" só com conversa aberta; a Elinor não pergunta se a pessoa ainda usa aluguel, luz ou internet.
+- **Verificado:** 934 testes no Mac (2 novos), 30 no iPhone; 155 instalada, sem relatório de falha. As capturas usam dados de exemplo e personagem parado: a cena 3D não entra na imagem. Movimento não foi avaliado.
+- **Diferente dos boards de propósito:** o que não tem dado de verdade ou é de outra fase (copiloto de reunião, caixa de entrada, idade do corpo, compras do Toni, "Não lidas", "Reunir a equipe toda").
+- **Falta:** o Antônio aprovar ou criticar os 18 pares, em https://claude.ai/artifact/FTfysZk7huvmz7hoTuXS1N
+- **Próximo:** corrigir o que ele apontar; depois, animação lisa.
+
 ## Lote: revisão externa do Astra, build 154, 25/12/2026
 
 Relatório de 29 achados sobre a 153. Todos conferidos no código antes de mexer: 27 confirmados e 2 suspeitas plausíveis (2.4 e 7.6), corrigidas por serem baratas.
