@@ -26,6 +26,7 @@ final class ResidentAppDelegate: NSObject, NSApplicationDelegate, UNUserNotifica
         finishedLaunching = true
         activation?.startGlobalShortcuts()
         onLaunch?()
+        Task { await EngineHost.keepGuideFresh() }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {

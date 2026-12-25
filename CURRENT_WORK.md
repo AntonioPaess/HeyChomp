@@ -40,7 +40,14 @@ Mesma branch, **sem commit, sem push, sem `main`.**
 
 - **Autorização permanente do usuário (25/12, "Pode, sempre"):** commit e push a cada versão testada, sem tocar na `main`.
 
-**Próximo passo:** decidir o padrão dos personagens; pedir autorização de commit; juntar o trabalho do chat de design; seguir a fase 1.
+- **Um agente passa trabalho a outro (25/12, build 137):** `ask_agent` roda o especialista pelo motor (`EngineHost.consult`), em turno próprio, com a pergunta formulada pelo Chomp, os dados e a permissão do especialista. Antes caía no modelo local da Apple e falhava sempre. Especialista não chama especialista. Escolha privada (Mac ou Apple) vale também para ele. Lembrete e pausa usam dados estruturados, não mais o texto original.
+- **Ensaio real, com agenda de mentira:** "vê minha agenda, monta dois blocos de foco e me lembra às 8h30" funcionou com Claude (35 s) e Codex (52 s): Gantt leu e criou o lembrete, Rita montou os blocos. Repetido com a memória de modelos: no automático (53 s), Chomp no Gemini Helium, Gantt no GPT-6 Luna, Rita no Gemini Helium; Antigravity escolhido à mão, 76 s, também até o fim.
+- **Memória de modelos (`ModelGuide`, `Engine/engine-models.json`):** pedido do usuário, "não deve ser fixo". Ordem por tipo de trabalho, vinda de pesquisa na web pelo Claude Code (Sonnet), semanal ou com modelo novo, mais as falhas e o tempo medidos neste Mac. Só nomes de modelos e medidas saem do app. API paga fica fora. Aparece em Ajustes, Modelos de IA. Duas pesquisas reais: a primeira não valeu (resposta recusada, causa não registrada na época), a segunda valeu em 48 s. Várias fontes são blogs e algumas avaliam a versão 5.5, não a 5.6.
+- **Pedido novo, no Congelado:** memória da equipe por projeto, visível e apagável, com Obsidian opcional.
+
+- **Build 137 instalada e aberta:** 806 testes. Reversão: `HeyChomp-136.zip` e `dados-antes-137.zip`.
+
+**Próximo passo:** ver a delegação na janela real; juntar o trabalho do chat de design; troca de IA no limite.
 
 ## Lote: ditado, conversas em lote, Uso de IA leve e menos ferramentas, 24/12/2026 (tarde)
 

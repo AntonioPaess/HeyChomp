@@ -8,18 +8,41 @@ struct MacToolCatalog: ToolProvider {
 
   static let specialists = ["ada", "rita", "gantt", "elinor", "toni"]
   static let maxQuery = 300
+  static let maxDelegated = 4_000
   static let maxMinutes = 1440
   static let appStarting = "O HeyChomp ainda está abrindo."
 
-  private let runner: Run
+  /// `(especialista, pedido, tipo de trabalho, turno de quem pediu) -> resposta do especialista`.
+  typealias Consult = @MainActor @Sendable (String, String, WorkKind?, RouteRequest) async -> String
+  /// Ação com os dados já estruturados; a permissão foi pedida antes, pelo motor.
+  typealias Act = @MainActor @Sendable (SpecialistAppAction) async -> String
 
-  init(run: @MainActor @Sendable @escaping (String, String, Int, String) async -> String) {
+  private let runner: Run
+  private let consult: Consult?
+  private let act: Act?
+  /// Turno pedido por outro agente: não passa adiante, e o texto dele não vale como pedido
+  /// explícito do usuário para ler a tela.
+  private let delegated: Bool
+
+  init(
+    delegated: Bool = false, consult: Consult? = nil, act: Act? = nil,
+    run: @MainActor @Sendable @escaping (String, String, Int, String) async -> String
+  ) {
+    self.delegated = delegated
+    self.consult = consult
+    self.act = act
     self.runner = run
   }
 
   /// Produção: o coordenador espacial. Chat digitado não tem áudio.
-  static func production() -> MacToolCatalog {
-    MacToolCatalog { operation, query, minutes, original in
+  static func production(delegated: Bool = false, consult: Consult? = nil) -> MacToolCatalog {
+    MacToolCatalog(
+      delegated: delegated, consult: consult,
+      act: { action in
+        guard let coordinator = SpatialAssistantCoordinator.activeInstance else { return appStarting }
+        return coordinator.executeApproved(action)
+      }
+    ) { operation, query, minutes, original in
       guard let coordinator = SpatialAssistantCoordinator.activeInstance else { return appStarting }
       return await coordinator.executeModelTool(
         operation, query: query, minutes: minutes, original: original, usesAudio: false,
@@ -28,12 +51,18 @@ struct MacToolCatalog: ToolProvider {
   }
 
   /// Um executor por turno: os recibos das ações não passam para o turno seguinte.
-  var executor: any ToolExecutor { MacToolExecutor(run: runner, receipts: MacToolReceipts()) }
+  var executor: any ToolExecutor { MacToolExecutor(run: runner, receipts: MacToolReceipts(), act: act) }
+
+  func executor(for request: RouteRequest) -> any ToolExecutor {
+    var result = MacToolExecutor(run: runner, receipts: MacToolReceipts(), act: act)
+    if let consult { result.consult = { await consult($0, $1, $2, request) } }
+    return result
+  }
 
   /// Só a leitura da tela precisa de pedido explícito; o detector é o mesmo da voz.
   var userInitiated: @Sendable (EngineToolSpec, String) -> Bool {
-    { spec, text in
-      guard spec.name == "read_screen" || spec.name == "screen_controls" else { return false }
+    { [delegated] spec, text in
+      guard !delegated, spec.name == "read_screen" || spec.name == "screen_controls" else { return false }
       return Self.asksToLookAtScreen(text)
     }
   }
@@ -42,7 +71,12 @@ struct MacToolCatalog: ToolProvider {
     ScreenSemanticInspector.isScreenInspectionIntent(text)
   }
 
-  func specs(for agent: AgentRef) async -> [EngineToolSpec] { Self.all }
+  /// Só o Chomp (e os bots) passam trabalho adiante: especialista chamando especialista
+  /// poderia girar sem fim.
+  func specs(for agent: AgentRef) async -> [EngineToolSpec] {
+    let isSpecialist = Self.specialists.contains(agent.role.rawValue)
+    return delegated || isSpecialist ? Self.all.filter { $0.name != "ask_agent" } : Self.all
+  }
 
   private static func tool(
     _ name: String, _ description: String, _ effect: ActionKind?,
@@ -67,8 +101,13 @@ struct MacToolCatalog: ToolProvider {
       [("query", "string", "Cidade.")], required: ["query"]),
     tool("specialist_context", "Dados reais do app para um agente (ada, rita, gantt, elinor, toni).", .read,
       [("query", "string", "Agente.")], required: ["query"]),
-    tool("ask_agent", "Delega a pergunta a um agente especialista (ada, rita, gantt, elinor, toni).", .read,
-      [("agent", "string", "ada, rita, gantt, elinor ou toni."), ("query", "string", "Pergunta.")],
+    // Sem permissão própria: o especialista pede a dele para cada dado que ler.
+    tool("ask_agent",
+      "Passa um trabalho a um especialista e devolve a resposta dele: gantt (agenda, lembretes, diário, arquivos), rita (foco, pausas, saúde), elinor (dinheiro), toni (mensagens, ligações, lugares), ada (código). Ele não vê esta conversa. Pode ser chamada mais de uma vez.",
+      nil,
+      [("agent", "string", "ada, rita, gantt, elinor ou toni."),
+       ("query", "string", "Pedido completo, com nomes, datas e o que devolver."),
+       ("work", "string", "Tipo de trabalho, que define o modelo usado: \(WorkKind.allCases.map(\.rawValue).joined(separator: ", ")). Use rapido para só consultar um dado e dificil só quando precisar.")],
       required: ["agent", "query"]),
     tool("read_screen", "Lê o texto e o conteúdo visível da tela do usuário.", .screenRead),
     tool("screen_controls", "Lista os controles da tela com seus ids.", .screenRead),
@@ -84,7 +123,9 @@ struct MacToolCatalog: ToolProvider {
     tool("start_break", "Começa uma pausa.", .write,
       [("minutes", "number", "Duração em minutos.")]),
     tool("add_reminder", "Cria um lembrete local.", .write,
-      [("query", "string", "Texto do lembrete.")], required: ["query"]),
+      [("query", "string", "Texto do lembrete."),
+       ("when", "string", "Data e hora locais, no formato 2026-12-31T09:00.")],
+      required: ["query", "when"]),
   ]
 }
 
@@ -113,6 +154,36 @@ struct MacToolCatalog: ToolProvider {
 private struct MacToolExecutor: ToolExecutor {
   let run: MacToolCatalog.Run
   let receipts: MacToolReceipts
+  var act: MacToolCatalog.Act?
+  var consult: (@Sendable (String, String, WorkKind?) async -> String)?
+
+  /// Hora local sem fuso, como o modelo a escreve; com fuso, vale o fuso.
+  static func date(_ text: String) -> Date? {
+    if let zoned = try? Date(text, strategy: .iso8601) { return zoned }
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    for format in ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm"] {
+      formatter.dateFormat = format
+      if let date = formatter.date(from: text) { return date }
+    }
+    return nil
+  }
+
+  private func structured(_ name: String, _ arguments: [String: JSONValue], minutes: Int) async -> String? {
+    guard let act else { return nil }
+    switch name {
+    case "add_reminder":
+      let title = String((arguments["query"]?.plainText ?? "").prefix(MacToolCatalog.maxQuery))
+      guard let due = Self.date(arguments["when"]?.plainText ?? ""), due > Date() else {
+        return "Nada foi criado: falta uma data futura em when. Agora é \(Date().formatted(.iso8601.timeZone(separator: .colon))), fuso \(TimeZone.current.identifier)."
+      }
+      return await act(.addReminder(title: title, due: due))
+    case "start_break":
+      guard (1...180).contains(minutes) else { return "Nada foi iniciado: informe de 1 a 180 minutos." }
+      return await act(.startBreak(minutes: minutes))
+    default: return nil
+    }
+  }
 
   func execute(
     _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
@@ -124,6 +195,11 @@ private struct MacToolExecutor: ToolExecutor {
       guard MacToolCatalog.specialists.contains(who) else {
         return ToolOutcome(text: "Agente desconhecido. Use ada, rita, gantt, elinor ou toni.", confirmed: false)
       }
+      if let consult {
+        let request = String((arguments["query"]?.plainText ?? "").prefix(MacToolCatalog.maxDelegated))
+        guard !request.isEmpty else { return ToolOutcome(text: "Falta o pedido em query.", confirmed: false) }
+        return ToolOutcome(text: await consult(who, request, WorkKind(rawValue: arguments["work"]?.plainText ?? "")), confirmed: nil)
+      }
       operation = "ask_\(who)"
     } else if !MacToolCatalog.all.contains(where: { $0.name == name }) {
       return ToolOutcome(text: "Ferramenta desconhecida: \(name).", confirmed: false)
@@ -131,6 +207,9 @@ private struct MacToolExecutor: ToolExecutor {
     var minutes = 0
     if case .number(let value)? = arguments["minutes"], value.isFinite {
       minutes = Int(min(max(value, 0), Double(MacToolCatalog.maxMinutes)))
+    }
+    if let text = await structured(name, arguments, minutes: minutes) {
+      return ToolOutcome(text: text, confirmed: text.hasPrefix("Verified result"))
     }
     let text = await receipts.run(operation, query, minutes, userText, with: run)
     // Confirmar o efeito fica para quando os recibos do coordenador forem estruturados.

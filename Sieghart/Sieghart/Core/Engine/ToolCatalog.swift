@@ -89,11 +89,14 @@ protocol ToolExecutor: Sendable {
 protocol ToolProvider: Sendable {
   func specs(for agent: AgentRef) async -> [EngineToolSpec]
   var executor: any ToolExecutor { get }
+  /// Executor de um turno, que pode depender do pedido (por exemplo, do modelo escolhido).
+  func executor(for request: RouteRequest) -> any ToolExecutor
   /// Diz se o pedido do usuário pede esta ferramenta de forma explícita (vale como permissão no turno).
   var userInitiated: @Sendable (EngineToolSpec, String) -> Bool { get }
 }
 
 extension ToolProvider {
+  func executor(for request: RouteRequest) -> any ToolExecutor { executor }
   var userInitiated: @Sendable (EngineToolSpec, String) -> Bool { { _, _ in false } }
 }
 

@@ -19,10 +19,11 @@ struct ProvidersView: View {
       }
       ViewThatFits(in: .horizontal) {
         HStack(alignment: .top, spacing: WorkspaceMetrics.sectionGap) {
-          providers.frame(minWidth: 460)
+          VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) { providers; guide }
+            .frame(minWidth: 460)
           access.frame(minWidth: 360, maxWidth: 420)
         }
-        VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) { providers; access }
+        VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) { providers; guide; access }
       }
     }
     .task { await model.load() }
@@ -50,6 +51,47 @@ struct ProvidersView: View {
           .buttonStyle(CompanionButtonStyle(compact: true)).disabled(model.loading)
       }
     }
+  }
+
+  private var guide: some View {
+    ToolGroup(title: "Melhor modelo para cada trabalho") {
+      Text(verbatim: "Quando você não escolhe o modelo, o Chomp segue esta lista. Ela muda sozinha: uma pesquisa por semana, ou quando você conecta um modelo novo, mais o que falha neste Mac.")
+        .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+      ForEach(model.guideRows) { row in
+        Divider()
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+          Text(verbatim: ModelGuideRow.title(row.work)).font(.system(size: 13, weight: .medium))
+            .frame(width: 124, alignment: .leading)
+          VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: row.model).font(.system(size: 13))
+            Text(verbatim: row.reason).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          Spacer(minLength: 8)
+          if let source = row.source {
+            Link(destination: source) { Text(verbatim: "Fonte").font(.system(size: 12)) }
+              .help(source.host() ?? "").accessibilityLabel(Text(verbatim: "Fonte: \(source.host() ?? "")"))
+          }
+        }
+      }
+      Divider()
+      HStack(spacing: 8) {
+        Text(verbatim: guideStatus).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 8)
+        if model.researching { ProgressView().controlSize(.small) }
+        Button("Pesquisar agora") { Task { await model.research() } }
+          .buttonStyle(CompanionButtonStyle(compact: true)).disabled(model.researching || !model.canResearch)
+      }
+    }
+  }
+
+  private var guideStatus: String {
+    if model.researching { return "Pesquisando na web, leva cerca de um minuto." }
+    if let problem = model.researchProblem { return problem }
+    if !model.canResearch { return "A pesquisa usa a busca do Claude Code, que não está conectado." }
+    guard let date = model.guideDate else { return "Ainda sem pesquisa. Por enquanto vale a lista inicial do app." }
+    return "Pesquisado em \(date.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "pt_BR"))))."
   }
 
   private static func title(_ cost: ProviderCost) -> String {

@@ -938,6 +938,13 @@ final class SpatialAssistantCoordinator: ObservableObject {
         }
     }
 
+    /// Ação do motor de agentes: dados estruturados, com a permissão já dada no cartão.
+    func executeApproved(_ action: SpecialistAppAction) -> String {
+        guard let specialistActionHandler else { return "Action failed: the app is not ready. Nothing was executed." }
+        let result = specialistActionHandler(action)
+        return "\(result.succeeded ? "Verified result" : "Action failed"): \(result.reply)"
+    }
+
     func remember(prompt: String, reply: String) {
         guard !prompt.isEmpty, !reply.isEmpty else { return }
         if voiceHistory.last?.text == reply { return }

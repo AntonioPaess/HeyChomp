@@ -27,7 +27,7 @@ extension LogicTests {
     func thirteenTools() async {
       let specs = await catalog(Calls()).specs(for: Self.agent)
       let expected: [(String, ActionKind?)] = [
-        ("app_info", nil), ("weather", nil), ("specialist_context", .read), ("ask_agent", .read),
+        ("app_info", nil), ("weather", nil), ("specialist_context", .read), ("ask_agent", nil),
         ("read_screen", .screenRead), ("screen_controls", .screenRead), ("read_file", .read),
         ("draw", .screenControl), ("screen_action", .screenControl), ("keep_awake", .write),
         ("stop_keep_awake", .write), ("start_break", .write), ("add_reminder", .write),

@@ -67,6 +67,8 @@ struct RouteRequest: Sendable {
   var isVoice: Bool
   var online: Bool
   var userChoice: ModelRef?
+  /// Tipo de trabalho dito por quem passou o pedido; `nil` deixa o texto decidir.
+  var work: WorkKind? = nil
 }
 
 struct ModelRouter: Sendable {
@@ -77,6 +79,8 @@ struct ModelRouter: Sendable {
   var settings: EngineSettings
   /// Modelos conhecidos de cada provedor (`ModelCatalog`), para resolver `"default"`.
   var models: [ProviderID: [String]]
+  /// Melhor modelo por trabalho, pela última pesquisa e pelo uso.
+  var guide = ModelGuide()
 
   /// Provedores cujo `"default"` precisa virar um modelo de verdade.
   static let needsConcreteModel: Set<ProviderID> = [.openAI, .xai, .openRouter, .ollama, .lmStudio]
@@ -106,6 +110,7 @@ struct ModelRouter: Sendable {
     if let choice = request.userChoice ?? settings.agentModel[request.agent.id] {
       candidates.append(choice)
     }
+    candidates += guide.order(for: request.work ?? WorkKind(kind))
     candidates += overrides[request.agent.role] ?? table.routes[kind] ?? []
     // A rota geral fecha a lista: um tipo especial nunca fica sem resposta com algum provedor pronto.
     candidates += table.routes[.chat] ?? []

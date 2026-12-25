@@ -11,6 +11,8 @@ import Foundation
   func modelOptions() async -> [ModelRef]
   /// Os que não podem ser escolhidos agora, com o motivo.
   func unavailableModels() -> [UnavailableModel]
+  /// Especialistas que ajudaram desde a última chamada; esvazia a lista.
+  func takeHelpers() -> [String]
   /// Algum provedor pode responder agora.
   var hasReadyProvider: Bool { get }
   func refreshProviders() async
@@ -21,6 +23,7 @@ extension EngineChatHosting {
   func refreshProviders() async {}
   func modelOptions() async -> [ModelRef] { [] }
   func unavailableModels() -> [UnavailableModel] { [] }
+  func takeHelpers() -> [String] { [] }
 }
 
 struct UnavailableModel: Equatable, Sendable {
@@ -42,6 +45,7 @@ struct UnavailableModel: Equatable, Sendable {
   private let instructions: @MainActor (LocalChatPersona) async -> String
   /// Quem escreveu a última resposta entregue.
   private(set) var answeredBy: String?
+  private(set) var answeredModel: ModelRef?
 
   init(
     host: any EngineChatHosting, center: EnginePermissionCenter = .shared,
@@ -62,6 +66,9 @@ struct UnavailableModel: Equatable, Sendable {
     let coordinator = SpatialAssistantCoordinator.activeInstance
     return AdaAgentInstructions.make(persona: persona, githubConnected: false)
       + "\n" + CompanionSpecialistInstructions.make(persona, language: coordinator?.responseLanguage)
+      + "\nAgora: \(Date().formatted(.iso8601.timeZone(separator: .colon))), fuso \(TimeZone.current.identifier)."
+      + (persona == .sig
+        ? "\nQuando o pedido for da área de um especialista, passe a ele com ask_agent em vez de responder de cabeça, e junte as respostas numa só. Se o pedido tiver duas áreas, chame os dois; se um depender do outro, leve o resultado do primeiro no pedido do segundo." : "")
       + "\nDados do app (agenda, tarefas, gastos, saúde) não vêm nesta mensagem. Quando precisar deles,"
       + " chame specialist_context com query \"\(persona.rawValue)\". Sem o resultado, diga que não consultou."
   }
@@ -92,6 +99,8 @@ struct UnavailableModel: Equatable, Sendable {
 
     var text = ""
     answeredBy = nil
+    answeredModel = nil
+    _ = host.takeHelpers()
     var current: ModelRef?
     var notes: [String] = []
     var final: String?
@@ -137,7 +146,9 @@ struct UnavailableModel: Equatable, Sendable {
     guard let final else {
       throw LocalChatError.generationFailed("O motor encerrou sem resposta.")
     }
-    answeredBy = current.map(TurnRunner.name)
+    answeredModel = current
+    let helpers = host.takeHelpers()
+    answeredBy = current.map { TurnRunner.name($0) + (helpers.isEmpty ? "" : ", com \(helpers.formatted(.list(type: .and).locale(Locale(identifier: "pt_BR"))))") }
     if final.utf8.count > Self.maxAnswerBytes { notes.append(Self.cutNotice) }
     let answer = Self.clip(final)
     return notes.isEmpty ? answer : answer + "\n\n" + notes.joined(separator: "\n")

@@ -353,7 +353,7 @@ actor TurnRunner {
     let screenShared = self.screenShared
     return ToolSession(
       turnID: UUID().uuidString, specs: specs, agent: request.agent, userText: request.text,
-      history: transcript, executor: TrackedExecutor(base: tools.executor, activity: activity),
+      history: transcript, executor: TrackedExecutor(base: tools.executor(for: request), activity: activity),
       authorize: { [weak self] action in
         guard let self else { return false }
         let started = activity.begin()

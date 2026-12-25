@@ -16,6 +16,12 @@ import Foundation
   /// Ferramentas liberadas para sempre, por agente.
   func standingGrants() async -> [String: [String]]
   func revokeGrants(_ agentID: String) async
+  /// Memória de qual modelo é melhor para cada trabalho.
+  var guide: ModelGuide { get }
+  var canResearch: Bool { get }
+  var researching: Bool { get }
+  var researchProblem: String? { get }
+  func research() async -> Bool
 }
 
 /// Escrita das chaves de API. Não há leitura: a chave nunca volta para a tela.
@@ -31,6 +37,26 @@ extension EngineHostControlling {
 
 extension KeychainEngineSecrets: EngineSecretsWriting {}
 extension EngineHost: EngineHostControlling {}
+
+/// O modelo que o Chomp usa hoje em um tipo de trabalho, e por quê.
+struct ModelGuideRow: Identifiable, Equatable {
+  let work: WorkKind
+  let model: String
+  let reason: String
+  let source: URL?
+  var id: WorkKind { work }
+
+  static func title(_ work: WorkKind) -> String {
+    switch work {
+    case .quick: "Pedido rápido"
+    case .everyday: "Dia a dia"
+    case .hard: "Raciocínio difícil"
+    case .code: "Código"
+    case .research: "Pesquisa"
+    case .writing: "Escrita"
+    }
+  }
+}
 
 /// Quem paga pelo uso; agrupa a lista de provedores e o menu de modelos.
 enum ProviderCost: CaseIterable {
@@ -68,6 +94,11 @@ struct ProviderRow: Identifiable, Equatable {
   @Published private(set) var accessLevels: [String: AccessLevel] = [:]
   @Published private(set) var grants: [String: [String]] = [:]
   @Published private(set) var loading = false
+  @Published private(set) var guideRows: [ModelGuideRow] = []
+  @Published private(set) var guideDate: Date?
+  @Published private(set) var researching = false
+  @Published private(set) var researchProblem: String?
+  @Published private(set) var canResearch = false
   /// Provedor com a página de login aberta no navegador.
   @Published private(set) var signingIn: ProviderID?
   @Published private(set) var signInMessage: [ProviderID: String] = [:]
@@ -172,7 +203,35 @@ struct ProviderRow: Identifiable, Equatable {
     await rebuild()
   }
 
+  /// Refaz a pesquisa agora, sem esperar a semana.
+  func research() async {
+    guard !researching else { return }
+    researching = true
+    _ = await host.research()
+    showGuide()
+  }
+
+  /// Mostra só quem pode responder agora: provedor desligado ou fora do ar não aparece como escolhido.
+  private func showGuide() {
+    let guide = host.guide
+    let usable = Set(host.detected.filter { $0.availability == .ready }.map(\.id))
+      .subtracting(host.settings.disabledProviders)
+    guideRows = WorkKind.allCases.compactMap { work in
+      guard let model = guide.order(for: work).first(where: { usable.contains($0.provider) }),
+        let pick = guide.picks[work]?.first(where: { $0.model == model })
+      else { return nil }
+      return ModelGuideRow(
+        work: work, model: "\(TurnRunner.providerName(model.provider)), \(ModelName.title(model))",
+        reason: pick.reason, source: pick.source.flatMap(URL.init(string:)))
+    }
+    guideDate = guide.updatedAt
+    researching = host.researching
+    researchProblem = host.researchProblem
+    canResearch = host.canResearch
+  }
+
   private func rebuild() async {
+    showGuide()
     let models = await host.models()
     let settings = host.settings
     accessLevels = settings.accessLevels

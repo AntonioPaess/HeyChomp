@@ -16,6 +16,17 @@ import Testing
     if signInWorks, let index = detected.firstIndex(where: { $0.id == provider }) { detected[index].availability = .ready }
     return signInWorks
   }
+  var guide = ModelGuide()
+  var canResearch = true
+  var researching = false
+  var researchProblem: String?
+  func research() async -> Bool {
+    guide.picks = [.code: [
+      .init(model: ModelRef(provider: .codex, model: "gpt-6.2-sol", account: nil), reason: "fora", source: nil),
+      .init(model: ModelRef(provider: .claudeCode, model: "opus", account: nil), reason: "bom", source: "https://a.b/c"),
+    ]]
+    return true
+  }
   var grants = ["rita": ["codex.commandExecution"]]
   func standingGrants() async -> [String: [String]] { grants }
   func revokeGrants(_ agentID: String) async { grants[agentID] = nil }
@@ -65,6 +76,20 @@ extension LogicTests {
       await model.setEnabled(.ollama, false)
       #expect(host.settings.disabledProviders == [.ollama])
       #expect(model.rows.first?.enabled == false)
+    }
+
+    @Test("G33.102 a tela mostra o melhor modelo que pode responder agora")
+    func guideRows() async {
+      let host = FakeControl([provider(.claudeCode, .ready), provider(.codex, .needsLogin)])
+      let model = ProvidersViewModel(host: host, secrets: keys, defaults: defaults)
+      await model.load()
+      #expect(model.guideRows.isEmpty)
+      await model.research()
+      #expect(!model.researching)
+      #expect(model.guideRows.map(\.model) == ["Claude Code, Opus"])
+      #expect(model.guideRows.first?.source?.host() == "a.b")
+      await model.setEnabled(.claudeCode, false)
+      #expect(model.guideRows.isEmpty)
     }
 
     @Test("G33.81 entrar na conta pela tela", arguments: [true, false])
