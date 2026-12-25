@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import Testing
 
@@ -84,6 +85,16 @@ extension LogicTests {
             #expect(!AppleSignInSetup.isReady)
             let off = AccountFixture(signedIn: true).model(available: false)
             #expect(off.account == nil && !off.signIn(.init(userID: "u1")))
+        }
+
+        @Test("G35.12 sign in: closing Apple's sheet is not an error, a failure is, and a login clears both")
+        @MainActor func signInOutcome() {
+            let model = AccountFixture(signedIn: false).model(), asks = model.signInNote(english: false)
+            #expect(!model.finishSignIn(.failure(ASAuthorizationError(.failed))) && model.issue == .signIn && !model.signInCancelled)
+            #expect(!model.finishSignIn(.failure(ASAuthorizationError(.canceled))) && model.issue == nil && model.signInCancelled)
+            #expect(Set([asks, model.signInNote(english: false), AccountViewModel.Issue.signIn.message(english: false)]).count == 3)
+            #expect(model.signIn(.init(userID: "u1", name: "Alex Lima")) && !model.signInCancelled && model.signInNote(english: false) == asks)
+            #expect(model.account?.givenName == "Alex" && AppleAccount(userID: "u", name: " ").givenName.isEmpty)
         }
 
         @Test("G35.05 typed confirmation: only the exact word unlocks deletion")

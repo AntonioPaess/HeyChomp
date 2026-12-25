@@ -86,7 +86,7 @@ struct AppleButton: View {
             request.requestedScopes = [.fullName, .email]
         } onCompletion: { result in
             guard account.finishSignIn(result) else { return }
-            if let name = account.account?.name, !name.isEmpty { app.userName = name }
+            if app.userName.isEmpty, let name = account.account?.givenName { app.userName = name }
             Haptics.success()
             onSignIn()
         }

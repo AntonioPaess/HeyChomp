@@ -22,6 +22,17 @@ final class OnboardingViewModel: ObservableObject {
     @Published var toggled: Set<BotJob> = []
     func takes(_ bot: BotSuggestion) -> Bool { bot.starts != toggled.contains(bot.job) }
     @Published private(set) var createdProject: String?
+    enum NameOrigin: Equatable { case apple, mac }
+    private var suggested: (name: String, origin: NameOrigin)?
+    /// De onde veio o nome que está no campo; `nil` quando a pessoa escreveu.
+    var nameOrigin: NameOrigin? { suggested.flatMap { $0.name == about.name ? $0.origin : nil } }
+    /// Preenche o nome sem passar por cima do que a pessoa escreveu. O da Apple vale mais que o do Mac.
+    func suggestName(apple: String, mac: String) {
+        guard AboutPerson.clean(about.name).isEmpty || nameOrigin == .mac else { return }
+        let apple = AboutPerson.clean(apple), mac = AboutPerson.clean(mac)
+        if !apple.isEmpty { suggested = (apple, .apple) } else if !mac.isEmpty { suggested = (mac, .mac) } else { return }
+        about.name = suggested?.name ?? ""
+    }
     private let defaults: UserDefaults
     private var levelSet = false
 

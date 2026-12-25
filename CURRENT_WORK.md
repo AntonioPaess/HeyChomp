@@ -2,6 +2,18 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: onboarding com o login da Apple, chat de design, 25/12/2026
+
+Pedido do Antônio de 25/12, pelo chat do motor. Base `d3d6f72` (151).
+
+- **Login na abertura**, como no iPhone: "Continuar com a Apple" e "Usar sem conta". Entrar leva direto ao nome. Quem já entrou, ou usa a versão sem login (DMG), vê só "Começar". Cancelar não é erro: a linha embaixo do botão muda (`signInNote`).
+- **Nome:** uma pergunta só, "Como você quer ser chamado?", com o nome grande no lugar da caixa e do balão. O nome sugerido vem da Apple ou do usuário do Mac, diz de onde veio e nunca troca o que a pessoa escreveu (`suggestName`).
+- **Botão:** `AppleSignInButton` usa o botão oficial do AppKit, porque o `SignInWithAppleButton` do SwiftUI não passa de 30 pontos de altura no Mac.
+- **iPhone:** mesmos textos e mesma tela do nome. Mostra cancelamento e erro, que antes não apareciam, e usa só o primeiro nome, sem trocar o que já estava escrito.
+- **Verificado:** 906 testes no Mac e 28 no iPhone; app do Mac compila; cada estado desenhado em pt e en com contas falsas; iPhone visto no simulador. **Não conferido:** login real com a Apple pelo botão novo, no Mac e no iPhone.
+- **Aprovado pelo Antônio em 25/12**, pelas imagens de cada estado.
+- **Instalado na 152**, com os mesmos 906 e 28 testes rodados depois da junção. **Próximo:** um login de verdade no Mac e no iPhone. **Reversão:** `HeyChomp-151.zip` e `dados-antes-152.zip`.
+
 ## Lote: Hoje novo junto, perfil com iniciais, build 151, 25/12/2026
 
 - **Hoje novo e saúde preparada** do chat de design (`23337d0`) entraram aqui, com autorização do Antônio.

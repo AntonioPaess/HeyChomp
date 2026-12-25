@@ -1,4 +1,3 @@
-import AuthenticationServices
 import SwiftUI
 
 /// A apresentação: treze passos, uma ideia por tela (boards MacOnboarding 1 a 3 e MacPermissoes).
@@ -87,15 +86,43 @@ struct CompanionOnboardingView: View {
         }.frame(height: 30).padding(.horizontal, 28).padding(.top, 22)
     }
 
+    /// A abertura oferece o login; sem ele (já entrou, ou versão sem login) fica o botão de sempre.
+    private var login: AccountViewModel? { model.step == .welcome && account?.isAvailable == true && account?.account == nil ? account : nil }
+
     private var bottom: some View {
-        ZStack {
-            Button(action: advance) { Text(verbatim: action) }.buttonStyle(OnboardingActionStyle()).disabled(blocked)
-                // Em "Fale comigo", Return envia a mensagem.
-                .keyboardShortcut(model.step == .talk ? nil : .defaultAction)
+        ZStack(alignment: .bottom) {
+            if let login { signIn(login) } else {
+                VStack(spacing: 14) {
+                    if model.step == .welcome, let signed = account?.account {
+                        Label(signed.summary(english: en), systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+                    }
+                    Button(action: advance) { Text(verbatim: action) }.buttonStyle(OnboardingActionStyle()).disabled(blocked)
+                        // Em "Fale comigo", Return envia a mensagem.
+                        .keyboardShortcut(model.step == .talk ? nil : .defaultAction)
+                }
+            }
             if canSkip {
-                HStack { Spacer(); Button(model.step == .voice ? (en ? "Set up later" : "Configurar depois") : (en ? "Skip" : "Pular"), action: skip).buttonStyle(.plain).font(.system(size: 14)).foregroundStyle(CompanionStyle.muted) }.frame(maxWidth: 720)
+                HStack { Spacer(); Button(skipTitle, action: skip).buttonStyle(.plain).font(.system(size: 14)).foregroundStyle(CompanionStyle.muted) }.frame(maxWidth: 720).frame(height: login == nil ? 46 : 30)
             }
         }.frame(maxWidth: .infinity).padding(.horizontal, 40).padding(.top, 14).padding(.bottom, 44)
+    }
+
+    /// Opcional: sem conta o app funciona inteiro.
+    private func signIn(_ account: AccountViewModel) -> some View {
+        VStack(spacing: 0) {
+            AppleSignInButton { if account.finishSignIn($0) { model.next() } }.frame(width: 300, height: 46)
+            Text(verbatim: account.signInNote(english: en)).font(.system(size: 12.5)).foregroundStyle(account.issue == nil ? AnyShapeStyle(CompanionStyle.muted) : AnyShapeStyle(.red))
+                .multilineTextAlignment(.center).frame(maxWidth: 480, minHeight: 34).padding(.top, 8)
+            Button(en ? "Use without an account" : "Usar sem conta", action: advance).buttonStyle(.plain).font(.system(size: 14)).frame(height: 30).contentShape(Rectangle())
+        }
+    }
+
+    private var skipTitle: String {
+        switch model.step {
+        case .welcome: en ? "Skip introduction" : "Pular apresentação"
+        case .voice: en ? "Set up later" : "Configurar depois"
+        default: en ? "Skip" : "Pular"
+        }
     }
 
     private var action: String {
@@ -183,31 +210,23 @@ struct CompanionOnboardingView: View {
         return AgentPortrait(persona: persona, size: size).rotationEffect(.degrees(tilt)).scaleEffect(here ? 1 : 0.4).opacity(here ? 1 : 0).offset(x: here ? x : x * 0.4, y: here ? y : y * 0.4).accessibilityHidden(true)
     }
 
+    /// Uma pergunta só. O nome aparece grande, como a equipe vai usar.
     private var naming: some View {
-        VStack(spacing: 20) {
-            FollowingPointer(enabled: moves) { pointer in CompanionCharacter(size: 140, avatar: .sig, animates: moves, gaze: pointer, animation: .wink) }.frame(width: 180, height: 164)
-            OnboardingSpeech(text: en ? "Hi! I'm Chomp and I'll coordinate your team. What should I call you?" : "Oi! Eu sou o Chomp e vou coordenar sua equipe. Como prefere que eu te chame?").frame(maxWidth: 460)
-            TextField(en ? "Your name" : "Seu nome", text: $model.about.name).textFieldStyle(.plain).font(.system(size: 17)).focused($typing)
-                .padding(.horizontal, 20).frame(width: 420, height: 54)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.13), lineWidth: 1) }
-            if let account { appleLogin(account) }
-        }.onAppear { if name.isEmpty { model.about.name = MacAccount.firstName() }; typing = true }
+        VStack(spacing: 0) {
+            FollowingPointer(enabled: moves) { pointer in CompanionCharacter(size: 132, avatar: .sig, animates: moves, gaze: pointer, animation: .wink) }.frame(width: 170, height: 152)
+            OnboardingHeading(title: en ? "What should we call you?" : "Como você quer ser chamado?").padding(.top, 14)
+            TextField(en ? "Your name" : "Seu nome", text: $model.about.name, prompt: Text(en ? "Your name" : "Seu nome").foregroundStyle(Color.white.opacity(0.28)))
+                .textFieldStyle(.plain).font(.system(size: name.count > 14 ? 28 : 44, weight: .light)).multilineTextAlignment(.center).focused($typing)
+                .frame(width: 460, height: 64).padding(.top, 34)
+            Capsule().fill(typing ? CompanionStyle.accent : Color.white.opacity(0.2)).frame(width: name.count > 14 ? 440 : 300, height: 2)
+            Text(verbatim: nameNote).font(.system(size: 14)).foregroundStyle(CompanionStyle.muted).padding(.top, 16)
+        }.onAppear { model.suggestName(apple: account?.account?.givenName ?? "", mac: MacAccount.firstName()); typing = true }
     }
-
-    /// Opcional: sem conta o app funciona inteiro.
-    @ViewBuilder private func appleLogin(_ account: AccountViewModel) -> some View {
-        VStack(spacing: 8) {
-            if let signed = account.account {
-                Label(signed.summary(english: en), systemImage: "checkmark.circle.fill").font(.system(size: 14)).foregroundStyle(CompanionStyle.muted)
-            } else if account.isAvailable {
-                SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName, .email] } onCompletion: { result in
-                    guard account.finishSignIn(result), let given = account.account?.name, !given.isEmpty else { return }
-                    model.about.name = MacAccount.firstName(given)
-                }.signInWithAppleButtonStyle(.white).frame(width: 260, height: 40)
-                Text(en ? "Optional. You can do it later in Settings." : "Opcional. Dá para fazer depois, em Ajustes.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
-            }
-            if let issue = account.issue { Text(issue.message(english: en)).font(.system(size: 12)).foregroundStyle(.red).multilineTextAlignment(.center).frame(maxWidth: 420) }
+    private var nameNote: String {
+        switch model.nameOrigin {
+        case .apple: en ? "This is the name Apple gave us. Change it if you like." : "É o nome que a Apple informou. Mude se quiser."
+        case .mac: en ? "Taken from this Mac's user. Change it if you like." : "É o nome do usuário deste Mac. Mude se quiser."
+        case nil: en ? "It's how the team will talk to you. You can change it in Settings." : "É assim que a equipe vai falar com você. Dá para mudar em Ajustes."
         }
     }
 
