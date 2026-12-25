@@ -35,7 +35,11 @@ struct ProjectsPage: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 14) {
+            if model.saveFailed {
+                Text(en ? "I couldn't read or save your projects. Nothing was replaced. Check the free space and reopen HeyChomp." : "Não consegui ler ou salvar seus projetos. Nada foi trocado. Confira o espaço livre e reabra o HeyChomp.")
+                    .font(.system(size: 13)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
             if model.book.projects.isEmpty { empty }
             else {
                 HStack(alignment: .top, spacing: PageGrid.gap) {

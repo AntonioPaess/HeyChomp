@@ -10,6 +10,10 @@ enum QuickRequest {
             guard (30...480).contains(minutes) else { return nil }
             return ProposedAction(agent: .rita, kind: .repeating, title: String(match.1).capitalizedFirst, minutes: minutes)
         }
+        // Só um pedido claro inicia sozinho: "não quero foco de 25 minutos" ou uma pergunta, não.
+        let plain = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        guard !plain.contains("?"), plain.firstMatch(of: /\b(?:nao|nem|nunca|cancel\w*|depois|ontem)\b/) == nil,
+              plain.firstMatch(of: /^\W*(?:(?:rita|chomp|por favor|oi|ei|agora)\W+)*(?:(?:quero|preciso de|vamos|bora|(?:pode\s+)?(?:comec|inici|lig|ativ|coloc|bot|faz|fac|abr)\w*)\s+)?(?:(?:fazer|comecar|iniciar)\s+)?(?:um\s+|o\s+|a\s+|uma\s+)?(?:sessao\s+de\s+)?foco\b/) != nil else { return nil }
         if let match = text.firstMatch(of: /(?i)\bfoco\s+(?:de|por)\s+(\d{1,3})\s*(?:min|minutos?)\b/), let minutes = Int(match.1), (5...180).contains(minutes) {
             return ProposedAction(agent: .rita, kind: .focus, title: "Foco de \(minutes) min", minutes: minutes)
         }

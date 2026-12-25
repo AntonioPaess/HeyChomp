@@ -268,13 +268,15 @@ import Foundation
   }
 
   /// Grava os ajustes, aplica os níveis de acesso e força uma nova detecção.
-  func update(_ settings: EngineSettings) async {
+  @discardableResult
+  func update(_ settings: EngineSettings) async -> Bool {
     self.settings = settings
-    settings.save(to: stateDirectory)
+    let saved = settings.save(to: stateDirectory)
     await gate.setLevels(settings.accessLevels)
     save(await gate.snapshot(), to: Self.gateFile)
     modelCache = nil
     await refresh()
+    return saved
   }
 
   /// Para qual modelo ir quando a conta de `provider` acabar; `nil` volta ao automático.
@@ -312,9 +314,11 @@ import Foundation
   /// Permissões "Sempre para este bot", por agente.
   func standingGrants() async -> [String: [String]] { await gate.standingGrants() }
 
-  func revokeGrants(_ agentID: String) async {
+  /// `false`: vale agora, mas não foi gravado e voltaria ao reabrir o app.
+  @discardableResult
+  func revokeGrants(_ agentID: String) async -> Bool {
     await gate.revokeGrants(agentID)
-    save(await gate.snapshot(), to: Self.gateFile)
+    return save(await gate.snapshot(), to: Self.gateFile)
   }
 
   /// Algum provedor pronto precisa da lista de modelos para resolver `"default"`.
@@ -434,7 +438,8 @@ import Foundation
   ) -> AsyncStream<EngineEvent> {
     let runner = runner
     let request = RouteRequest(
-      text: text, agent: agent, isVoice: false, online: true, userChoice: userChoice, attached: attached)
+      text: text, agent: agent, isVoice: false, online: true, userChoice: userChoice, attached: attached,
+      conversation: conversationID)
     let available = Self.able(providers, for: request), known = detected
     if Self.isBlind(request, available) { return Self.failing(TurnAttachments.blindMessage) }
     agentAttachments[agent] = attached
@@ -515,8 +520,9 @@ import Foundation
   }
 
   /// Escrita atômica: arquivo temporário 0600 na mesma pasta e `rename`.
-  private func save<T: Encodable>(_ value: T, to name: String) {
-    guard let data = try? JSONEncoder().encode(value) else { return }
+  @discardableResult
+  private func save<T: Encodable>(_ value: T, to name: String) -> Bool {
+    guard let data = try? JSONEncoder().encode(value) else { return false }
     let manager = FileManager.default
     try? manager.createDirectory(
       at: stateDirectory, withIntermediateDirectories: true,
@@ -526,8 +532,9 @@ import Foundation
     guard
       manager.createFile(
         atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600])
-    else { return }
-    if rename(temporary.path, destination.path) != 0 { try? manager.removeItem(at: temporary) }
+    else { return false }
+    guard rename(temporary.path, destination.path) == 0 else { try? manager.removeItem(at: temporary); return false }
+    return true
   }
 }
 
@@ -691,6 +698,7 @@ extension EngineHost {
         attached: agentAttachments[request.agent] ?? .none), center: center,
       instructions: { await instructions($0) + "\nO Chomp passou este pedido a você em nome do usuário. Devolva só o resultado, pronto para ele usar, e diga o que não conseguiu confirmar." })
     generator.reports = request.agent.id
+    generator.conversation = request.conversation
     let answer: String
     do {
       let text = try await generator.generate(

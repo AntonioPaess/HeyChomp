@@ -107,6 +107,7 @@ actor ToolSession {
   static let limitReached = "Limite de ferramentas deste turno atingido."
   static let denied = "Negado pelo usuário."
   static let alreadyDone = "Ação já executada."
+  static let alreadyAnswered = "O especialista já respondeu isto neste pedido; nada foi repetido.\n"
   static let inProgress = "Ação igual já em andamento."
   static let cancelled = "Cancelado: nada foi executado."
   private static let maxOutput = 5_000
@@ -129,6 +130,8 @@ actor ToolSession {
   private var runningKeys: Set<String> = []
   /// Leituras já feitas no turno: outro modelo da sessão recebe o mesmo resultado.
   private var readResults: [String: String] = [:]
+  /// Respostas dos especialistas neste turno, e o modelo que pediu cada uma.
+  private var delegated: [String: (by: ProviderID?, text: String)] = [:]
   private var closed = false
   /// Sobe a cada mudança feita: uma leitura repetida depois dela é feita de novo.
   private var changes = 0
@@ -193,6 +196,14 @@ actor ToolSession {
     guard let arguments = Self.parse(argumentsJSON) else {
       return "Argumentos inválidos para \(name)."
     }
+    // Um campo esquecido não vira texto vazio: numa edição, isso apagaria o trecho.
+    if let missing = Self.required(spec).first(where: { arguments[$0] == nil || arguments[$0] == .null }) {
+      return "Falta o campo \(missing) em \(name). Nada foi feito."
+    }
+    // Outro modelo assumiu e repete o mesmo pedido: o especialista já agiu.
+    let asked = name == "ask_agent" ? "\(arguments["agent"]?.plainText ?? "")|\(arguments["query"]?.plainText ?? "")" : nil
+    let asker = asked == nil ? nil : await currentProvider()
+    if let asked, let done = delegated[asked], done.by != asker { return Self.alreadyAnswered + done.text }
 
     var key: String?
     defer { if let key { runningKeys.remove(key) } }
@@ -233,8 +244,10 @@ actor ToolSession {
     await record(
       CompletedStep(
         tool: name, summary: summary,
-        idempotencyKey: key ?? "tool|\(turnID)|\(name)|\(calls)", hadEffect: hadEffect))
+        idempotencyKey: key ?? "tool|\(turnID)|\(name)|\(calls)", hadEffect: hadEffect,
+        result: asked == nil ? nil : String(SecretRedactor.redact(outcome.text).prefix(Self.maxOutput))))
     let output = String(SecretRedactor.redact(outcome.text).prefix(Self.maxOutput))
+    if let asked { delegated[asked] = (asker, output) }
     if hadEffect, spec.effect == .read, let key { readResults[key] = output }
     return output
   }
@@ -262,6 +275,11 @@ actor ToolSession {
 
   private static func fold(_ text: String) -> String {
     text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+  }
+
+  private static func required(_ spec: EngineToolSpec) -> [String] {
+    guard case .object(let schema) = spec.parameters, case .array(let names)? = schema["required"] else { return [] }
+    return names.compactMap { if case .string(let name) = $0 { name } else { nil } }
   }
 
   private static func parse(_ json: String) -> [String: JSONValue]? {

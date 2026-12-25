@@ -239,11 +239,14 @@ struct LocalChatMessageFocus: Equatable {
         return await create(persona)
     }
     func delete(_ id: String) async { await delete([id]) }
+    /// Quem guarda um resumo das conversas apaga o seu; ligado pelo app.
+    static var deleted: (@MainActor ([LocalChatConversation]) -> Void)?
     /// Apaga várias de uma vez, com uma só gravação.
     func delete(_ ids: Set<String>) async {
         guard !ids.isEmpty else { return }
         if let generatingID, ids.contains(generatingID) { stop() }
         files.remove(conversations.filter { ids.contains($0.id) }.flatMap { $0.messages.flatMap { $0.attachments ?? [] } })
+        Self.deleted?(conversations.filter { ids.contains($0.id) })
         conversations.removeAll { ids.contains($0.id) }
         for id in ids {
             drafts[id] = nil; attachments[id] = nil; submitted[id] = nil; failures[id] = nil; states[id] = nil
@@ -289,34 +292,37 @@ struct LocalChatMessageFocus: Equatable {
         send(to: id, screenRetry: question)
     }
     func send(to id: String) { send(to: id, screenRetry: nil) }
-    private func send(to id: String, screenRetry: String?) {
+    /// `forwarded`: pedido que veio de outra conversa. Não passa pelo rascunho nem pelos anexos daqui.
+    @discardableResult
+    private func send(to id: String, screenRetry: String?, forwarded: (text: String, documents: [CompanionDocument])? = nil) -> Bool {
         followEnginePreference()
-        guard screenRetry != nil || id == selectedID, let index = conversations.firstIndex(where: { $0.id == id }) else { return }
+        guard screenRetry != nil || id == selectedID, let index = conversations.firstIndex(where: { $0.id == id }) else { return false }
         readiness = generator.readiness
-        guard readiness.available || screenRetry != nil else { notice = readiness.reason; return }
-        guard generatingID == nil else { notice = LocalChatError.busy.localizedDescription; return }
-        guard attaching[id] == nil else { return }
-        var text = (screenRetry ?? drafts[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard readiness.available || screenRetry != nil else { notice = readiness.reason; return false }
+        guard generatingID == nil else { notice = LocalChatError.busy.localizedDescription; return false }
+        guard forwarded != nil || attaching[id] == nil else { return false }
+        var text = (screenRetry ?? forwarded?.text ?? drafts[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty, bareFiles(id) { text = CompanionDocument.bareRequest }
-        guard !text.isEmpty else { return }
-        guard text.utf8.count <= LocalChatContext.maximumPromptBytes else { notice = LocalChatError.inputTooLong.localizedDescription; return }
-        guard screenRetry != nil || conversations[index].messages.count <= 58 else { notice = "This chat has reached its local history limit. Start a new chat to continue."; return }
-        let destination = screenRetry == nil ? CompanionConversationRouting.destination(for: text, current: conversations[index].persona, history: conversations[index].messages) : conversations[index].persona
+        guard !text.isEmpty else { return false }
+        guard text.utf8.count <= LocalChatContext.maximumPromptBytes else { notice = LocalChatError.inputTooLong.localizedDescription; return false }
+        guard screenRetry != nil || conversations[index].messages.count <= 58 else { notice = "This chat has reached its local history limit. Start a new chat to continue."; return false }
+        let destination = screenRetry == nil && forwarded == nil ? CompanionConversationRouting.destination(for: text, current: conversations[index].persona, history: conversations[index].messages) : conversations[index].persona
         if destination != conversations[index].persona {
             route(text, from: id, to: destination)
-            return
+            return true
         }
-        let documents = screenRetry == nil ? attachments[id] ?? [] : []
+        let documents = screenRetry == nil ? forwarded?.documents ?? attachments[id] ?? [] : []
         let previousReply = screenRetry == nil ? nil : conversations[index].messages.last
         var user = LocalChatMessage(role: .user, text: text)
         if screenRetry != nil {
-            guard let originalUser = conversations[index].messages.last(where: { $0.role == .user }) else { return }
+            guard let originalUser = conversations[index].messages.last(where: { $0.role == .user }) else { return false }
             user = originalUser
         }
         let engine = usesEngine
         if screenRetry == nil, !documents.isEmpty {
             if engine {
-                do { user.attachments = try files.save(documents) } catch { showNotice("The attached files could not be saved. Try again.", detail: error.localizedDescription); return }
+                do { user.attachments = try files.save(documents) } catch { showNotice("The attached files could not be saved. Try again.", detail: error.localizedDescription); return false }
+                if keepsPrivate(id) { user.attachments = user.attachments?.map { var item = $0; item.onlyPrivate = true; return item } }
             } else { user.attachedFiles = documents.map(\.name) }
         }
         let reply = LocalChatMessage(role: .assistant, text: "")
@@ -328,7 +334,8 @@ struct LocalChatMessageFocus: Equatable {
         conversations[index].messages.append(reply); conversations[index].updatedAt = .now
         if screenRetry == nil {
             if history.count == 1 { conversations[index].title = String((text == CompanionDocument.bareRequest ? documents.first?.name ?? text : text).prefix(70)) }
-            drafts[id] = ""; submitted[id] = UUID()
+            if forwarded == nil { drafts[id] = "" }
+            submitted[id] = UUID()
         }
         notice = nil; states[id] = .working; generatingID = id
         let run = UUID(); runID = run
@@ -366,7 +373,7 @@ struct LocalChatMessageFocus: Equatable {
                 }
                 try Task.checkCancellation()
                 guard runID == run else { return }
-                if screenRetry == nil { attachments[id] = nil }
+                if screenRetry == nil, forwarded == nil { attachments[id] = nil }
                 guard !final.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, final.utf8.count <= 16_384 else { throw LocalChatError.emptyResponse }
                 flush(); replace(reply.id, in: id, text: final); states[id] = .completed
                 if documents.isEmpty || engine, screenRetry == nil, let author = (generator as? EngineChatGenerator)?.answeredBy,
@@ -390,6 +397,7 @@ struct LocalChatMessageFocus: Equatable {
                     } else {
                         conversations[index].messages.removeAll { $0.id == reply.id || $0.id == user.id }
                         if (drafts[id] ?? "").isEmpty { drafts[id] = text }
+                        if let forwarded, attachments[id]?.isEmpty ?? true { attachments[id] = forwarded.documents.isEmpty ? nil : forwarded.documents }
                     }
                     states[id] = Task.isCancelled || error is CancellationError ? .interrupted : .failed
                     if states[id] == .failed { failures[id] = UUID() }
@@ -398,7 +406,9 @@ struct LocalChatMessageFocus: Equatable {
             }
             await persist()
         }
+        return true
     }
+    private func keepsPrivate(_ id: String) -> Bool { engineChoice[id].map { ModelRouter.privateProviders.contains($0.provider) } ?? false }
     private func route(_ text: String, from sourceID: String, to persona: LocalChatPersona) {
         guard let source = conversations.firstIndex(where: { $0.id == sourceID }) else { return }
         var destination = conversations.first { $0.persona == persona && $0.sourceConversationID == sourceID && $0.archived != true }
@@ -415,9 +425,15 @@ struct LocalChatMessageFocus: Equatable {
         receipt.handoff = .init(conversationID: destination.id, persona: persona)
         conversations[source].messages += [.init(role: .user, text: text), receipt]
         conversations[source].updatedAt = .now
-        drafts[sourceID] = nil; attachments[destination.id] = attachments.removeValue(forKey: sourceID)
-        selectedID = destination.id; drafts[destination.id] = text
-        send(to: destination.id)
+        drafts[sourceID] = nil
+        let documents = attachments.removeValue(forKey: sourceID) ?? []
+        // Quem escolheu uma IA privada continua nela: o especialista não leva o pedido para fora.
+        if keepsPrivate(sourceID), !keepsPrivate(destination.id) { engineChoice[destination.id] = engineChoice[sourceID]; saveEngineChoice() }
+        selectedID = destination.id
+        guard !send(to: destination.id, screenRetry: nil, forwarded: (text, documents)) else { return }
+        // Não foi: o pedido espera no campo, depois do que já estava escrito lá.
+        drafts[destination.id] = [drafts[destination.id] ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        if !documents.isEmpty { attachments[destination.id, default: []] += documents }
     }
     private func abortGeneration(timedOut: Bool) {
         guard let turn = pendingTurn else { generation?.cancel(); return }

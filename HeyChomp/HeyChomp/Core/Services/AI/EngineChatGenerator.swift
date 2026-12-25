@@ -61,9 +61,11 @@ struct UnavailableModel: Equatable, Sendable {
   private(set) var answeredBy: String?
   private(set) var answeredModel: ModelRef?
   /// Para onde vai o registro do que a equipe fez e consumiu; ligado pelo app.
-  static var record: (@MainActor (_ use: GroupUse, _ persona: LocalChatPersona, _ request: String, _ answer: String, _ failed: Bool, _ from: String?) -> Void)?
+  static var record: (@MainActor (_ use: GroupUse, _ persona: LocalChatPersona, _ request: String, _ answer: String, _ failed: Bool, _ from: String?, _ conversation: String?) -> Void)?
   /// Vazio: não registra. `""`: pedido direto da pessoa. Um id: quem passou o trabalho.
   var reports: String?
+  /// A conversa que o registro acompanha; no trabalho passado adiante, a de quem pediu.
+  var conversation: String?
 
   init(
     host: any EngineChatHosting, center: EnginePermissionCenter = .shared, attachments: AttachmentStore = .shared,
@@ -119,10 +121,17 @@ struct UnavailableModel: Equatable, Sendable {
     }
     let agent = AgentRef(role: Self.role(persona), id: persona.rawValue, project: nil)
     let choice = LocalChatExecutionContext.owner.flatMap { userChoice?($0.chatID) }
+    // Um arquivo anexado com a IA privada escolhida só vai para outra se a pessoa anexar de novo.
+    var files = history.filter { $0.role == .user }.map { $0.attachments ?? [] }
+    var held: [String] = []
+    if !(choice.map { ModelRouter.privateProviders.contains($0.provider) } ?? false), files.last?.isEmpty == true {
+      held = (files.suffix(AttachmentStore.reach).last { !$0.isEmpty } ?? []).filter { $0.onlyPrivate == true }.map(\.name)
+      for index in files.indices { files[index].removeAll { $0.onlyPrivate == true } }
+    }
     let stream = await host.turn(
       history[last].text, agent: agent, transcript: Array(transcript),
       instructions: await instructions(persona), conversationID: history.first?.id, userChoice: choice,
-      attached: attachments.recent(history.filter { $0.role == .user }.map { $0.attachments ?? [] }))
+      attached: attachments.recent(files))
 
     var text = ""
     answeredBy = nil
@@ -135,9 +144,10 @@ struct UnavailableModel: Equatable, Sendable {
       guard let reports else { return }
       use.model = current
       use.seconds = Date().timeIntervalSince(since)
-      Self.record?(use, persona, history[last].text, answer, failed, reports.isEmpty ? nil : reports)
+      Self.record?(use, persona, history[last].text, answer, failed, reports.isEmpty ? nil : reports, conversation ?? history.first?.id)
     }
     var notes: [String] = []
+    if !held.isEmpty { notes.append(Self.heldNotice(held)) }
     var final: String?
     // Turno encerrado ou cancelado: cartões que ficaram abertos somem.
     var asked: [String: Task<Void, Never>] = [:]
@@ -194,6 +204,9 @@ struct UnavailableModel: Equatable, Sendable {
 
   /// A conversa guarda até 16 KB por mensagem; sobra espaço para os avisos.
   static let maxAnswerBytes = 15_000
+  static func heldNotice(_ names: [String]) -> String {
+    "Não mandei \(names.formatted(.list(type: .and).locale(Locale(identifier: "pt_BR")))) para esta IA: você anexou com uma IA privada. Anexe de novo se quiser mandar."
+  }
   static let cutNotice = "Resposta cortada: passou do tamanho que a conversa guarda."
 
   static func clip(_ text: String) -> String {

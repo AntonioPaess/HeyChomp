@@ -17,7 +17,7 @@ enum WatchBrain {
     static func answer(_ text: String, as agent: Agent, snapshot: TeamSnapshot, history: [WatchModel.Line], now: Date = .now) async -> WatchReply {
         #if canImport(FoundationModels)
         if #available(watchOS 27.0, *), CloudModel.isReady {
-            let recent = history.filter { !$0.isFailure }.suffix(8).map { "\($0.speaker?.name ?? "Pessoa"): \($0.text.prefix(400))" }.joined(separator: "\n")
+            let recent = history.filter { !$0.isFailure && $0.speaker != .rita }.suffix(8).map { "\($0.speaker?.name ?? "Pessoa"): \($0.text.prefix(400))" }.joined(separator: "\n")
             do {
                 let session = CloudModel.session(instructions: instructions(for: agent, snapshot: snapshot, now: now))
                 let reply = try await session.respond(to: recent.isEmpty ? text : "Conversa até aqui:\n\(recent)\n\nPedido agora: \(text)").content
@@ -35,8 +35,8 @@ enum WatchBrain {
             facts = snapshot.events.filter { $0.end > now }.prefix(8).map { "\($0.start.formatted(.dateTime.weekday().day().month().hour().minute().locale(Locale(identifier: "pt_BR")))): \($0.title.prefix(60))" }
         case .rita:
             facts.append("Foco hoje: \(Clock.span(minutes: snapshot.focus.minutes(on: now, now: now))).")
-            if let value = snapshot.sleepMinutes { facts.append("Dormiu \(Clock.span(minutes: value)).") }
-            if let value = snapshot.steps { facts.append("Passos: \(value).") }
+            // Aqui quem responde é a nuvem da Apple, e os dados do app Saúde não vão para ela.
+            facts.append("Você não recebeu sono nem passos: eles não saem do iPhone e do Watch. Se perguntarem, diga que com o iPhone por perto você responde.")
         case .elinor:
             if let value = snapshot.spentToday { facts.append("Gasto hoje: \(value).") }
             if let value = snapshot.freeUntilPayday { facts.append("Livre até o salário: \(value).") }

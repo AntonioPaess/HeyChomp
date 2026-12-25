@@ -264,7 +264,7 @@ struct ContentView: View {
                 case "widget":
                     IslandLayoutEditor(preferences: preferences, onPreview: { notch.show() })
                 case "input": inputSettings
-                case "models": ProvidersView(model: .production())
+                case "models": ProvidersView(model: .production(), en: en)
                 case "alerts":
                     AlertsSettingsPage(nudges: notch.ritaNudges, events: notch.files.events, calendar: notch.calendar, en: en, animates: animates)
                 default:

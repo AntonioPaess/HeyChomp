@@ -12,6 +12,8 @@ struct CompletedStep: Codable, Sendable, Equatable {
   var summary: String
   var idempotencyKey: String
   var hadEffect: Bool
+  /// O que o especialista devolveu: quem assume não pode pedir de novo o que já foi feito.
+  var result: String? = nil
 }
 
 struct HandoffInput: Sendable {
@@ -113,6 +115,7 @@ enum HandoffPack {
     var summary = SecretRedactor.redact(step.summary)
     if let summaryLimit { summary = cut(summary, limit: summaryLimit, marker: "[…]") }
     return "- \(SecretRedactor.redact(step.tool)) (\(effect)): \(summary) [chave: \(SecretRedactor.redact(step.idempotencyKey))]"
+      + (step.result.map { "\n  Já respondido, não peça de novo: " + cut(SecretRedactor.redact($0), limit: 600, marker: "[…]") } ?? "")
   }
 
   private static func stepsSection(_ input: HandoffInput, limit: Int) -> String {
@@ -124,9 +127,9 @@ enum HandoffPack {
         title + steps.map { stepLine($0, summaryLimit: nil) }.joined(separator: "\n"),
         limit: limit, marker: "[… passos cortados …]")
     }
-    var lines = steps.filter(\.hadEffect).map { stepLine($0, summaryLimit: 160) }
+    var lines = steps.filter { $0.hadEffect || $0.result != nil }.map { stepLine($0, summaryLimit: 160) }
     var size = title.count + lines.joined(separator: "\n").count
-    for step in steps where !step.hadEffect {
+    for step in steps where !step.hadEffect && step.result == nil {
       let line = stepLine(step, summaryLimit: 80)
       if size + 1 + line.count > limit { continue }
       lines.append(line)

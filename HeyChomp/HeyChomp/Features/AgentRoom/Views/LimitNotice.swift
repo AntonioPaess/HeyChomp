@@ -11,10 +11,10 @@ struct LimitNotice: View {
   @AppStorage("engine.limitNoticeHidden") private var hidden = ""
 
   private var warning: LimitWarning? {
-    let using = LimitWarning.provider(
-      choice: chat.engineChoice[conversation.id], answeredBy: conversation.messages.last { $0.answeredBy != nil }?.answeredBy)
+    let choice = chat.engineChoice[conversation.id], answered = conversation.messages.last { $0.answeredBy != nil }?.answeredBy
+    let using = LimitWarning.provider(choice: choice, answeredBy: answered)
     let now = Date.now
-    guard let found = LimitWarning.current(usage.limitReadings(codex: codex), using: using, now: now),
+    guard let found = LimitWarning.current(usage.limitReadings(codex: codex), using: using, model: LimitWarning.model(choice: choice, answeredBy: answered), now: now),
       !hidden.split(separator: ",").contains(Substring(found.key(now: now)))
     else { return nil }
     return found
@@ -101,10 +101,12 @@ extension AIUsageViewModel {
     }
     func add(_ report: ClaudeLimitsReport?, _ provider: ProviderID) {
       guard let report else { return }
-      result += [report.primary, report.secondary].compactMap { $0 }.map { window in
+      // O Antigravity tem uma cota para o Gemini e outra para Claude e GPT.
+      let grouped = report.source == LiveLimits.antigravitySource
+      result += (grouped ? report.scoped ?? [] : [report.primary, report.secondary].compactMap { $0 }).map { window in
         .init(
           provider: provider, used: window.usedPercent, minutes: window.durationKnown == false ? nil : window.windowDurationMins,
-          resets: window.window.resetDate, readAt: report.capturedAt)
+          resets: window.window.resetDate, readAt: report.capturedAt, group: grouped ? window.scope?.components(separatedBy: " · ").first : nil)
       }
     }
     add(effectiveClaudeReport, .claudeCode)

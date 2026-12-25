@@ -8,7 +8,8 @@ import Testing
   init(_ detected: [DetectedProvider]) { self.detected = detected }
   func refresh() async { refreshes += 1 }
   func models() async -> [ProviderID: [String]] { [.ollama: ["qwen3:8b"], .codex: ["default"]] }
-  func update(_ settings: EngineSettings) async { self.settings = settings }
+  var saves = true
+  func update(_ settings: EngineSettings) async -> Bool { self.settings = settings; return saves }
   private(set) var changedKeys: [ProviderID] = []
   func keyChanged(_ provider: ProviderID) async { changedKeys.append(provider) }
   var signInWorks = true
@@ -29,7 +30,7 @@ import Testing
   }
   var grants = ["rita": ["codex.commandExecution"]]
   func standingGrants() async -> [String: [String]] { grants }
-  func revokeGrants(_ agentID: String) async { grants[agentID] = nil }
+  func revokeGrants(_ agentID: String) async -> Bool { grants[agentID] = nil; return saves }
 }
 
 private final class FakeKeys: EngineSecretsWriting, @unchecked Sendable {
@@ -138,8 +139,9 @@ extension LogicTests {
       let model = model
       await model.load()
       #expect(model.grants["rita"] == ["codex.commandExecution"])
+      host.saves = false
       await model.revokeGrants(.rita)
-      #expect(model.grants.isEmpty)
+      #expect(model.grants.isEmpty && model.accessNotSaved, "Vale agora, mas a pessoa precisa saber que não gravou")
     }
 
     @Test("G33.42 nível de acesso vai para os ajustes")

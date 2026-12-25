@@ -533,7 +533,7 @@ private struct ImportSheet: View {
                     }
                     if target == nil { TextField("Nome da conta", text: $name) }
                     if asksBalance { TextField("Saldo de hoje (o arquivo não traz)", text: $balance).keyboardType(.numbersAndPunctuation) }
-                    Toggle("É fatura de cartão", isOn: Binding(get: { pending.statement.isCard }, set: { pending.statement.isCard = $0; target = nil }))
+                    Toggle("É fatura de cartão", isOn: Binding(get: { pending.statement.isCard }, set: { pending.statement.setCard($0); target = nil }))
                 }
                 Section("Primeiros") {
                     ForEach(Array(lines.prefix(4).enumerated()), id: \.offset) { _, line in LabeledContent(line.title, value: Money.text(line.amount, cents: true)) }
@@ -553,7 +553,7 @@ private struct ImportSheet: View {
         var book = app.finance
         let id: UUID
         if let target { id = target } else {
-            let account = MoneyAccount(name: name.trimmingCharacters(in: .whitespaces), kind: pending.statement.isCard ? .card : .checking, balance: asksBalance ? Money.parse(balance) ?? 0 : 0, updatedAt: .now)
+            let account = MoneyAccount(name: name.trimmingCharacters(in: .whitespaces), kind: pending.statement.isCard ? .card : .checking, balance: asksBalance ? Money.parse(balance) ?? 0 : 0, updatedAt: pending.statement.balance == nil ? .now : .distantPast)
             book.accounts.append(account); id = account.id
         }
         let added = book.add(pending.statement, to: id)

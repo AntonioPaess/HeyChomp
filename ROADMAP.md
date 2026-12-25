@@ -47,7 +47,7 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 - [x] O Chomp recebe um pedido, passa ao especialista certo e devolve o resultado pronto (25/12, 16:12: agenda com o Gantt e hora de treino com a Rita, numa resposta só)
 - [x] **Onboarding novo no Mac** (prioridade do Antônio, 25/12): testado pelo Antônio em 25/12 ("de resto tá tudo ótimo"). A etapa em que o app aprende a voz foi feita na 144: três frases em voz alta, e o app corrige os nomes que o reconhecedor troca, na voz e no ditado. Vem depois de conectar uma IA. Testada pelo Antônio com o microfone em 25/12. Abertura com o login da Apple e passo do nome redesenhados no chat de design e aprovados pelo Antônio em 25/12; falta instalar e testar um login de verdade
 - [ ] Dez tarefas reais do Antônio feitas do começo ao fim, com a lista anotada. **5 de 10:** agenda de amanhã com sugestão de treino; criar e abrir arquivo; apagar arquivo; apagar evento; três bots explicando o projeto
-- [ ] Achados da revisão do Astra corrigidos
+- [x] Achados da revisão do Astra corrigidos (154, 25/12)
 - [ ] **Alfa com amigos** (pedido em 25/12): o grupo que foi para a WWDC e desenvolve para Apple, e os amigos que têm Mac. Só abre depois das linhas acima
   - [ ] Site de uma página com o botão de baixar
   - [ ] DMG assinado com Developer ID e notarizado pela Apple; sem isso o macOS bloqueia a abertura. O Private Cloud não funciona nessa versão

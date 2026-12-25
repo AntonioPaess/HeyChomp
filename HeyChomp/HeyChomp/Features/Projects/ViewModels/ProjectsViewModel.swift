@@ -39,16 +39,15 @@ import Foundation
     @Published var notices: [String: String] = [:]
     weak var engine: (any ProjectEngine)? { didSet { ready = engine != nil } }
 
-    private let url: URL
+    private var file: GuardedFile
     private let now: () -> Date
     private let store: AttachmentStore
 
     init(url: URL = PersonalData.directory.appendingPathComponent("Projects/projects.json"), store: AttachmentStore = .shared, now: @escaping () -> Date = { .now }) {
-        self.url = url; self.now = now; self.store = store
-        guard let data = try? Data(contentsOf: url) else { return }
-        if let saved = try? JSONDecoder().decode(ProjectBook.self, from: data) { book = saved; selected = saved.projects.first?.id }
-        // Ilegível: guarda uma cópia antes que a próxima gravação passe por cima.
-        else { try? data.write(to: url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(now().timeIntervalSince1970)).json"), options: .atomic) }
+        self.now = now; self.store = store
+        file = GuardedFile(url: url, now: now)
+        if let saved = file.load(ProjectBook.self) { book = saved.cleaned(); selected = saved.projects.first?.id }
+        saveFailed = file.isLocked
     }
 
     var project: Project? { book.projects.first { $0.id == selected } }
@@ -57,12 +56,14 @@ import Foundation
 
     func save(_ project: Project) {
         change { book in
-            if let at = book.projects.firstIndex(where: { $0.id == project.id }) { book.projects[at] = project } else { book.projects.append(project) }
+            // O editor tem uma cópia de quando abriu: só o que ele edita vale sobre o projeto de agora.
+            if let at = book.projects.firstIndex(where: { $0.id == project.id }) { book.projects[at].edit(from: project) } else { book.projects.append(project) }
         }
         selected = project.id
     }
 
     func delete(_ project: Project) {
+        engine?.stop(project.id)
         store.remove(messages(project.id).flatMap { $0.attachments ?? [] })
         drafts[project.id] = nil; attachments[project.id] = nil; notices[project.id] = nil
         change { $0.projects.removeAll { $0.id == project.id }; $0.messages[project.id] = nil }
@@ -80,6 +81,7 @@ import Foundation
     }
 
     func delete(_ bot: ProjectBot, in id: String) {
+        if writing[id] == .bot(bot.id) { engine?.stop(id) }
         change { book in
             guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
             book.projects[at].bots.removeAll { $0.id == bot.id }; book.projects[at].entries.removeAll { $0.bot == bot.id }
@@ -100,7 +102,7 @@ import Foundation
     func setDoing(_ request: String?, for bot: String) { doing[bot] = request.map { Self.short($0, 240) } }
     static let maxRuns = 1_000
     /// O que um bot acabou de fazer, com o consumo que a IA informou. Sem informação fica sem valor.
-    func record(_ use: GroupUse, bot: String, request: String, answer: String, failed: Bool, in id: String, from: String? = nil) {
+    func record(_ use: GroupUse, bot: String, request: String, answer: String, failed: Bool, in id: String, from: String? = nil, conversation: String? = nil) {
         guard id == ProjectBook.board || project(id) != nil else { return }
         var uses = use.spent.map { part in
             let model = part.spend.model ?? part.model.model, value = price?(ModelRef(provider: part.model.provider, model: model, account: nil), part.spend)
@@ -116,7 +118,7 @@ import Foundation
             list[at].brl = list[at].brl.flatMap { old in use.brl.map { old + $0 } }
         }
         if uses.isEmpty, !failed, let model = use.model { uses = [.init(provider: model.provider, model: model.model)] }
-        let run = BotRun(date: now(), bot: bot, request: Self.short(request, 240), answer: Self.short(answer, 400), seconds: use.seconds, failed: failed, uses: uses, from: from)
+        let run = BotRun(date: now(), bot: bot, request: Self.short(request, 240), answer: Self.short(answer, 400), seconds: use.seconds, failed: failed, uses: uses, from: from, conversation: conversation)
         if id == ProjectBook.board { return change { $0.team = Array(([run] + ($0.team ?? [])).prefix(Self.maxRuns)) } }
         change { book in
             guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
@@ -125,6 +127,20 @@ import Foundation
         note((failed ? "não terminou: " : "respondeu: ") + "“\(Self.short(request, 80))”", bot: bot, in: id)
     }
     var team: [BotRun] { book.team ?? [] }
+    /// Conversas apagadas: some o que foi escrito nelas; o consumo fica, sem dizer do que era.
+    func forget(_ chats: [LocalChatConversation]) {
+        let ids = Set(chats.flatMap { $0.messages.map(\.id) })
+        // Registros de antes da 154 não guardavam a conversa: vale o texto do pedido.
+        let asked = Set(chats.flatMap(\.messages).filter { $0.role == .user }.map { Self.short($0.text, 240) })
+        change { book in
+            book.team = book.team?.map { run in
+                let imported = ids.contains { run.id.hasPrefix("chat-\($0)-") }
+                guard run.conversation.map(ids.contains) ?? (imported || asked.contains(run.request)) else { return run }
+                var run = run; run.request = "—"; run.answer = ""
+                return run
+            }
+        }
+    }
     /// As conversas de antes da 145 não guardavam consumo. Entram uma vez, sem valor, com quem ajudou.
     func seedTeam(_ conversations: [LocalChatConversation]) {
         guard book.team?.contains(where: { $0.id.hasPrefix("chat-") }) != true, !conversations.isEmpty else { return }
@@ -167,7 +183,8 @@ import Foundation
         change { book in book.team = book.team?.map { run in var run = run; if let uses = found[run.id] { run.uses = uses }; return run } }
     }
     private static func short(_ text: String, _ limit: Int) -> String {
-        let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        // Antes de cortar: metade de uma chave não seria mais reconhecida.
+        let line = SecretRedactor.redact(text).split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return line.count > limit ? line.prefix(limit).trimmingCharacters(in: .whitespaces) + "…" : line
     }
     /// O uso entra sozinho a cada resposta. Atualizar busca preços e câmbio e dá valor ao que
@@ -229,7 +246,12 @@ import Foundation
     func setWriting(_ author: GroupMessage.Author?, in group: String) { writing[group] = author }
 
     func messages(_ group: String) -> [GroupMessage] { book.messages[group] ?? [] }
-    func receive(_ message: GroupMessage, in group: String) { change { $0.messages[group] = Array((($0.messages[group] ?? []) + [message]).suffix(500)) } }
+    func receive(_ message: GroupMessage, in group: String) {
+        // Resposta atrasada de projeto ou bot apagado não recria a conversa.
+        guard group == ProjectBook.board || project(group) != nil else { return }
+        if case .bot(let id) = message.author, group != ProjectBook.board, project(group)?.bots.contains(where: { $0.id == id }) != true { return }
+        change { $0.messages[group] = Array((($0.messages[group] ?? []) + [message]).suffix(500)) }
+    }
 
     /// Só manda quando existe motor para responder; sem ele, nada fica guardado como se tivesse ido.
     @discardableResult func send(_ text: String, in group: String) -> Bool {
@@ -277,15 +299,11 @@ import Foundation
     }
 
     private func change(_ edit: (inout ProjectBook) -> Void) {
+        if file.isLocked, let saved = file.load(ProjectBook.self) { book = saved.cleaned() }
+        guard !file.isLocked else { saveFailed = true; return }
         var copy = book; edit(&copy)
         guard copy != book else { return }
         book = copy
-        do {
-            let folder = url.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            try JSONEncoder().encode(copy).write(to: url, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-            saveFailed = false
-        } catch { saveFailed = true }
+        saveFailed = !file.save(copy)
     }
 }

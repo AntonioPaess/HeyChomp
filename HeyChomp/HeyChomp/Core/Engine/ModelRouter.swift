@@ -70,6 +70,8 @@ struct RouteRequest: Sendable {
   /// Tipo de trabalho dito por quem passou o pedido; `nil` deixa o texto decidir.
   var work: WorkKind? = nil
   var attached = TurnAttachments.none
+  /// A conversa de onde o pedido veio, para o registro sumir junto com ela.
+  var conversation: String? = nil
 }
 
 struct ModelRouter: Sendable {

@@ -15,6 +15,7 @@ final class SpeechInput {
     private(set) var startedAt: Date?
 
     @ObservationIgnored private let engine = AVAudioEngine()
+    @ObservationIgnored private var preparing: UUID?
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
 
@@ -36,7 +37,13 @@ final class SpeechInput {
 
     func start() async {
         guard phase != .listening else { return }
-        guard await Self.requestAccess() else {
+        let run = UUID()
+        preparing = run
+        let allowed = await Self.requestAccess()
+        // A tela fechou, ou outro pedido começou, enquanto o sistema perguntava.
+        guard preparing == run, !Task.isCancelled else { return }
+        preparing = nil
+        guard allowed else {
             phase = .failed("Sem permissão para ouvir. Libere Microfone e Reconhecimento de Fala em Ajustes do iPhone, HeyChomp.")
             return
         }
@@ -78,6 +85,7 @@ final class SpeechInput {
     /// Para de ouvir e devolve o que foi dito.
     @discardableResult
     func stop() -> String {
+        preparing = nil
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         finish()
         phase = .idle

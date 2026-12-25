@@ -83,6 +83,8 @@ struct BotRun: Identifiable, Codable, Equatable, Sendable {
     var uses: [Use] = []
     /// Quem passou o trabalho; vazio quando a pessoa pediu direto.
     var from: String? = nil
+    /// A conversa do pedido; apagada a conversa, o texto some daqui.
+    var conversation: String? = nil
     var brl: Decimal { uses.compactMap(\.brl).reduce(0, +) }
     var tokens: Int { uses.compactMap(\.tokens).reduce(0, +) }
 }
@@ -148,6 +150,10 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
     /// Do mais novo para o mais antigo. Ausente nos projetos criados antes da 143.
     var runs: [BotRun]?
     var history: [BotRun] { runs ?? [] }
+    /// Só o que a tela de edição muda. Bots, atividade e consumo continuam os de agora.
+    mutating func edit(from form: Project) {
+        name = form.name; about = form.about; folder = form.folder; access = form.access; monthlyLimit = form.monthlyLimit
+    }
 }
 
 /// Uma fala dentro de um grupo.
@@ -163,6 +169,17 @@ struct GroupMessage: Identifiable, Codable, Equatable, Sendable {
 }
 
 struct ProjectBook: Codable, Equatable, Sendable {
+    /// Registros gravados antes da 154 podiam guardar uma chave escrita no pedido.
+    func cleaned() -> ProjectBook {
+        func clean(_ run: BotRun) -> BotRun { var run = run; run.request = SecretRedactor.redact(run.request); run.answer = SecretRedactor.redact(run.answer); return run }
+        var book = self
+        book.team = team?.map(clean)
+        for at in book.projects.indices {
+            book.projects[at].runs = book.projects[at].runs?.map(clean)
+            for entry in book.projects[at].entries.indices { book.projects[at].entries[entry].text = SecretRedactor.redact(book.projects[at].entries[entry].text) }
+        }
+        return book
+    }
     /// O grupo da equipe fixa.
     static let board = "diretoria"
     var projects: [Project] = []

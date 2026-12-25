@@ -2,6 +2,23 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: revisão externa do Astra, build 154, 25/12/2026
+
+Relatório de 29 achados sobre a 153. Todos conferidos no código antes de mexer: 27 confirmados e 2 suspeitas plausíveis (2.4 e 7.6), corrigidas por serem baratas.
+
+- **Permissões:** comando pedido pela própria CLI do Codex também pergunta no "Liberado"; campo obrigatório esquecido não executa; quem assume no meio do turno recebe a resposta do especialista em vez de pedir de novo; revogar acesso avisa se não gravou.
+- **Discordância (1.2):** o Terminal não ganhou confinamento à pasta do projeto, porque quebraria git, npm e compilação, e o Antônio decidiu paridade total dos bots. O texto que prometia o confinamento foi corrigido; o comando sempre pergunta.
+- **Destino dos dados:** anexo mandado com IA privada não segue sozinho para outra; o especialista herda a IA privada; o rascunho de lá não se perde; registros da equipe sem chaves, e apagados junto com a conversa.
+- **Arquivos:** `GuardedFile` (Mac) e `AppModel.reopen` (iPhone) nunca gravam por cima do que não foi lido. "Apagar tudo" que falhou insiste antes de abrir.
+- **Projetos:** o editor não desfaz mudanças feitas enquanto estava aberto; projeto apagado para o trabalho.
+- **Finanças:** saldo zerado não é trocado por extrato antigo; conta com cabeçalho `date` não vira fatura.
+- **iPhone e Watch:** dados do app Saúde não vão para a nuvem da Apple; apagar tudo limpa o Watch; aprovação dupla executa uma vez; foco só começa com pedido claro; microfone não liga depois de a tela fechar.
+- **Outros:** aviso de limite do Antigravity pela cota do modelo em uso; ditado e conversa não disputam o microfone; apresentação segue a conversa do especialista; textos de acesso em inglês.
+- **Verificado:** 932 testes no Mac (15 novos, `ExternalReviewTests`), 30 no iPhone, 6 na função de revogação; Watch compila; 154 instalada, sem relatório de falha. **Só por leitura e compilação, sem teste:** Watch (7.1, 7.3), microfone (5.2, 7.6), conversa da apresentação (6.1), encerramento do Codex (2.4) e as telas de aviso novas.
+- **Falta:** o resto da página de IAs ainda tem textos só em português. A função de revogação continua sem publicar.
+- **Próximo:** cinco tarefas reais do Antônio.
+- **Reversão:** `HeyChomp-153.zip` e `dados-antes-154.zip`.
+
 ## Lote: aviso de limite, limites ao vivo, Biblioteca, build 153, 25/12/2026
 
 - **Aviso de limite na conversa** (pedido do Antônio): em 80% da janela curta ou 90% da semanal, mostra a IA, a porcentagem e quando renova. O botão escolhe qual IA assume quando acabar (`EngineSettings.afterLimit`); ela entra na frente das outras reservas e a original volta quando renova. Fechar vale para aquela janela, com mais um aviso em 95%. Aparece na conversa da janela, não no widget nem no grupo.

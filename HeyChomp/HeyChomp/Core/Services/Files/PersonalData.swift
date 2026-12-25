@@ -46,15 +46,40 @@ struct PersonalDataEraser {
     }
 
     /// `finishing` is true at start, when nothing can write the data back.
-    func runIfPending(finishing: Bool) {
-        guard isPending else { return }
+    @discardableResult
+    func runIfPending(finishing: Bool) -> String? {
+        guard isPending else { return nil }
+        var problem: String?
         for key in PersonalData.preferenceKeys + PersonalData.resetKeys { defaults.removeObject(forKey: key) }
         if var old = defaults.persistentDomain(forName: legacyDomain) {
             for key in PersonalData.preferenceKeys + PersonalData.resetKeys { old[key] = nil }
             defaults.setPersistentDomain(old, forName: legacyDomain)
         }
         let files = FileManager.default
-        try? files.removeItem(at: directory)
+        do { if files.fileExists(atPath: directory.path) { try files.removeItem(at: directory) }; problem = nil } catch { problem = error.localizedDescription }
         if finishing, !files.fileExists(atPath: directory.path) { defaults.removeObject(forKey: Self.pendingKey) }
+        return problem
+    }
+
+    /// Com algo ainda por apagar, o app não abre: mostraria os dados que a pessoa mandou embora,
+    /// e uma tentativa futura apagaria o que ela criasse agora.
+    func finishBeforeOpening(ask: (String?) -> Bool = Self.askToRetry, quit: () -> Void = { exit(0) }) {
+        var problem = runIfPending(finishing: true)
+        while isPending {
+            guard ask(problem) else { quit(); return }
+            problem = runIfPending(finishing: true)
+        }
+    }
+
+    /// Aviso do sistema: aqui ainda não existe janela nem `NSApplication`.
+    private static func askToRetry(_ problem: String?) -> Bool {
+        let en = Locale.preferredLanguages.first?.hasPrefix("en") == true
+        var answer: CFOptionFlags = 0
+        let failed = CFUserNotificationDisplayAlert(
+            0, kCFUserNotificationStopAlertLevel, nil, nil, nil,
+            (en ? "HeyChomp could not delete everything" : "O HeyChomp não conseguiu apagar tudo") as CFString,
+            ((en ? "Your data is still on this Mac, so the app won't open yet." : "Seus dados ainda estão neste Mac, então o app não abre por enquanto.") + (problem.map { "\n\n" + $0 } ?? "")) as CFString,
+            (en ? "Try again" : "Tentar de novo") as CFString, (en ? "Quit" : "Fechar") as CFString, nil, &answer)
+        return failed == 0 && answer & 3 == kCFUserNotificationDefaultResponse
     }
 }

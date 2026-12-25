@@ -29,12 +29,32 @@ final class AppModel {
         archiveFile = JSONFile(folder + "equipe")
         financeFile = JSONFile(folder + "financas")
         focusFile = JSONFile(folder + "foco")
-        archive = archiveFile.load() ?? TeamArchive()
-        finance = financeFile.load() ?? FinanceBook()
-        focus = focusFile.load() ?? FocusTimer()
+        archive = TeamArchive(); finance = FinanceBook(); focus = FocusTimer()
+        reopen([archiveFile.url, financeFile.url, focusFile.url])
+        isOpening = false
     }
 
+    /// Arquivos que existem e não puderam ser lidos (antes do primeiro desbloqueio, por exemplo).
+    /// Enquanto estiverem aqui, nada escreve por cima deles.
+    @ObservationIgnored private var unread: Set<URL> = []
+
+    private func reopen(_ files: Set<URL>) {
+        guard !files.isEmpty else { return }
+        // Trancados até a leitura dar certo: atribuir o que foi lido não regrava um arquivo ruim.
+        unread.formUnion(files)
+        func read<Value: Codable>(_ file: JSONFile<Value>, _ use: (Value) -> Void) {
+            guard files.contains(file.url) else { return }
+            do { if let value = try file.read() { use(value) }; unread.remove(file.url) } catch {}
+        }
+        read(archiveFile) { archive = $0 }
+        read(financeFile) { finance = $0 }
+        read(focusFile) { focus = $0 }
+        if unread.isEmpty { if saveProblem == Self.unreadText { saveProblem = nil } } else { saveProblem = Self.unreadText }
+    }
+    private static let unreadText = "Não consegui abrir seus dados guardados. Eles continuam no iPhone e nada foi trocado. Feche e abra o app."
+
     private func save<Value: Codable>(_ value: Value, to file: JSONFile<Value>) {
+        guard !unread.contains(file.url) else { return }
         do { try file.save(value) } catch { saveProblem = "Não consegui salvar no iPhone. Confira o espaço livre." }
     }
 
@@ -54,6 +74,7 @@ final class AppModel {
 
     /// Ao abrir e ao voltar para o app.
     func refresh() async {
+        reopen(unread)
         focus.settle(at: .now)
         await FocusLive.sync(focus)
         await agenda.reload()
@@ -100,7 +121,7 @@ final class AppModel {
     }
 
     func decide(_ id: UUID, allow: Bool) async {
-        guard let action = waiting.first(where: { $0.id == id })?.action else { return }
+        guard !running.contains(id), let action = waiting.first(where: { $0.id == id })?.action else { return }
         guard allow else { update(id) { $0.state = .denied }; return }
         await run(action)
     }
@@ -117,8 +138,13 @@ final class AppModel {
         }
     }
 
+    @ObservationIgnored private var running: Set<UUID> = []
+
     /// Único lugar que executa uma ação.
     private func run(_ action: ProposedAction) async {
+        // iPhone e Watch podem aprovar o mesmo pedido enquanto o primeiro ainda espera o sistema.
+        guard running.insert(action.id).inserted else { return }
+        defer { running.remove(action.id) }
         do {
             var result: String?
             switch action.kind {
@@ -313,6 +339,10 @@ final class AppModel {
         case .rita:
             let data = insights
             var lines = ["Foco hoje: \(Clock.span(minutes: focus.minutes(on: now, now: now))) de \(Clock.span(minutes: focus.dailyGoal))."]
+            // Só o modelo do aparelho vê os dados do app Saúde; para a nuvem eles não vão.
+            guard TeamBrain.answersOnDevice else {
+                return lines.joined() + " Você não recebeu sono, passos nem prontidão: esses dados não saem do iPhone, e o modelo do aparelho não está disponível agora. Se perguntarem, diga isso. Você não é médica: em sintoma ou dor, sugira procurar um profissional."
+            }
             if let today = data.today {
                 if let value = today.sleepMinutes { lines.append("Dormiu \(Clock.span(minutes: value)).") }
                 if let value = today.steps { lines.append("Passos hoje: \(value).") }
@@ -345,6 +375,7 @@ final class AppModel {
         var value = TeamSnapshot(userName: userName, updatedAt: now, events: Array(agenda.events.filter { $0.end > now }.prefix(8)), focus: focus,
                                  requests: waiting.map { PendingRequest(id: $0.id, agent: $0.action.agent, title: $0.action.verb, detail: [$0.action.title, $0.action.detail].filter { !$0.isEmpty }.joined(separator: " · ")) },
                                  sleepMinutes: today?.sleepMinutes, steps: today?.steps, canChat: TeamBrain.problem == nil)
+        value.erasedAt = Self.erasedAt
         // Só o que a semana usa vai para o Watch e os widgets.
         value.focus.sessions = focus.sessions.filter { now.timeIntervalSince($0.start) < 7 * 86_400 }
         if !finance.transactions.isEmpty { value.spentToday = Money.text(summary.spentToday) }
@@ -354,7 +385,14 @@ final class AppModel {
         return value
     }
 
+    /// Depois de apagar tudo, agenda e saúde ainda estão na memória: nada sai até a pessoa refazer a apresentação.
+    private var publishes: Bool { !isOpening && !erased && profile.finishedOnboarding }
+    @ObservationIgnored private var erased = false
+    /// Lendo os arquivos: um resumo sem agenda nem saúde apagaria o dos widgets.
+    @ObservationIgnored private var isOpening = true
+
     private func publish() {
+        guard publishes else { return }
         let value = snapshot
         try? snapshotFile.save(value)
         WidgetCenter.shared.reloadAllTimelines()
@@ -382,7 +420,7 @@ final class AppModel {
                 if case .agent(let speaker) = answer.speaker { reply.text = answer.text; reply.speaker = speaker } else { reply.failure = answer.text }
             }
         }
-        reply.snapshot = snapshot
+        reply.snapshot = publishes ? snapshot : TeamSnapshot(erasedAt: Self.erasedAt)
         return reply
     }
 
@@ -391,6 +429,8 @@ final class AppModel {
     /// Apaga tudo o que o app guardou neste iPhone. O que está no Calendário, nos Lembretes e na Saúde continua lá.
     func eraseEverything() throws {
         cancelReply()
+        erased = true
+        unread = []
         // A tela de confirmação ainda está aberta: a apresentação só volta em `restartOnboarding`.
         var empty = TeamArchive()
         empty.profile.finishedOnboarding = true
@@ -401,10 +441,15 @@ final class AppModel {
         Alerts.removeAll()
         Task { await FocusLive.sync(FocusTimer()) }
         WidgetCenter.shared.reloadAllTimelines()
-        watch?.push(TeamSnapshot())
+        // O Watch pode estar desligado agora: a data segue nos próximos resumos até ele ver.
+        UserDefaults.standard.set(Date.now, forKey: Self.erasedKey)
+        watch?.push(TeamSnapshot(erasedAt: Self.erasedAt))
     }
 
-    func restartOnboarding() { profile.finishedOnboarding = false }
+    private static let erasedKey = "apagadoEm"
+    private static var erasedAt: Date? { UserDefaults.standard.object(forKey: erasedKey) as? Date }
+
+    func restartOnboarding() { profile.finishedOnboarding = false; erased = false }
 
     private static let exportURL = URL.temporaryDirectory.appending(path: "HeyChomp-meus-dados.json")
 

@@ -34,6 +34,8 @@ struct TeamSnapshot: Codable, Hashable, Sendable {
     var nextPayment: String?
     /// O modelo do iPhone está pronto para conversar.
     var canChat = false
+    /// Quando a pessoa apagou tudo no iPhone. O Watch esquece as conversas ao ver uma data nova.
+    var erasedAt: Date?
 
     func nextEvent(at now: Date) -> DayEvent? { events.first { !$0.isAllDay && $0.end > now } }
 }
@@ -67,11 +69,16 @@ struct JSONFile<Value: Codable>: Sendable {
         url = folder.appending(path: "\(name).json")
     }
 
-    func load() -> Value? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
+    func load() -> Value? { try? read() }
+
+    /// `nil` quando não há arquivo. Falha quando ele existe e não deu para ler, ou quando está
+    /// ilegível e a cópia não foi criada: nos dois casos, salvar por cima perderia o original.
+    func read() throws -> Value? {
+        let data: Data
+        do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile { return nil }
         if let value = try? JSONDecoder().decode(Value.self, from: data) { return value }
         // Não deu para ler: guarda uma cópia antes que o próximo salvamento escreva por cima.
-        try? data.write(to: url.deletingPathExtension().appendingPathExtension("ilegivel-\(Int(Date.now.timeIntervalSince1970)).json"))
+        try data.write(to: url.deletingPathExtension().appendingPathExtension("ilegivel-\(Int(Date.now.timeIntervalSince1970)).json"))
         return nil
     }
 

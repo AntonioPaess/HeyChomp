@@ -20,10 +20,16 @@ struct OnboardingTalk: View {
         let modifiers = chord.label.filter { "⌃⌥⇧⌘".contains($0) }.map(String.init)
         return modifiers + (chord.keyLabel.isEmpty ? [] : [chord.keyLabel])
     }
-    private var messages: [LocalChatMessage] { conversation.flatMap { id in chat.conversations.first { $0.id == id }?.messages } ?? [] }
+    private var messages: [LocalChatMessage] { talking?.messages ?? [] }
+    /// A conversa que responde: quando o Chomp passa o assunto, é a do especialista.
+    private var talking: LocalChatConversation? {
+        func find(_ id: String?) -> LocalChatConversation? { id.flatMap { id in chat.conversations.first { $0.id == id } } }
+        let own = find(conversation)
+        return find(own?.messages.last?.handoff?.conversationID) ?? own
+    }
     private var question: String? { messages.last { $0.role == .user }?.text }
     private var answer: String? { messages.last.flatMap { $0.role == .assistant && !$0.text.isEmpty ? $0.text : nil } }
-    private var thinking: Bool { conversation != nil && chat.generatingID == conversation }
+    private var thinking: Bool { talking.map { chat.generatingID == $0.id } ?? false }
 
     var body: some View {
         VStack(spacing: 24) {
@@ -89,7 +95,7 @@ struct OnboardingTalk: View {
         VStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
-                    AgentRingAvatar(persona: .sig, size: 28); Text(verbatim: "Chomp").font(.system(size: 14))
+                    AgentRingAvatar(persona: talking?.persona ?? .sig, size: 28); Text(verbatim: talking?.persona.title ?? "Chomp").font(.system(size: 14))
                     Spacer()
                     if thinking { ProgressView().controlSize(.small); Text(en ? "answering…" : "respondendo…").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
                     else if let by = messages.last?.answeredBy { Text(verbatim: by).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }

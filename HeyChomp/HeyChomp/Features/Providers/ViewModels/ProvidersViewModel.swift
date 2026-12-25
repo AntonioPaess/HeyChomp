@@ -8,14 +8,15 @@ import Foundation
   var settings: EngineSettings { get }
   func refresh() async
   func models() async -> [ProviderID: [String]]
-  func update(_ settings: EngineSettings) async
+  /// `false` quando a mudança vale agora mas não foi para o disco.
+  @discardableResult func update(_ settings: EngineSettings) async -> Bool
   func keyChanged(_ provider: ProviderID) async
   func signIn(_ provider: ProviderID) async -> Bool
   /// Detecta de novo sem usar respostas guardadas.
   func recheck() async
   /// Ferramentas liberadas para sempre, por agente.
   func standingGrants() async -> [String: [String]]
-  func revokeGrants(_ agentID: String) async
+  @discardableResult func revokeGrants(_ agentID: String) async -> Bool
   /// Memória de qual modelo é melhor para cada trabalho.
   var guide: ModelGuide { get }
   var canResearch: Bool { get }
@@ -98,6 +99,8 @@ struct ProviderRow: Identifiable, Equatable {
   @Published private(set) var rows: [ProviderRow] = []
   @Published private(set) var accessLevels: [String: AccessLevel] = [:]
   @Published private(set) var grants: [String: [String]] = [:]
+  /// A última mudança de acesso não foi para o disco: ao reabrir, voltaria a anterior.
+  @Published private(set) var accessNotSaved = false
   @Published private(set) var loading = false
   @Published private(set) var guideRows: [ModelGuideRow] = []
   @Published private(set) var guideDate: Date?
@@ -193,7 +196,7 @@ struct ProviderRow: Identifiable, Equatable {
 
   /// Retira o "Sempre para este bot" de todas as ferramentas do agente.
   func revokeGrants(_ agent: LocalChatPersona) async {
-    await host.revokeGrants(agent.rawValue)
+    accessNotSaved = !(await host.revokeGrants(agent.rawValue))
     grants = await host.standingGrants()
   }
 
@@ -213,7 +216,7 @@ struct ProviderRow: Identifiable, Equatable {
   }
 
   private func apply(_ settings: EngineSettings) async {
-    await host.update(settings)
+    accessNotSaved = !(await host.update(settings))
     await rebuild()
   }
 
@@ -281,19 +284,19 @@ struct ProviderRow: Identifiable, Equatable {
     }
   }
 
-  static func explanation(_ level: AccessLevel) -> String {
+  static func explanation(_ level: AccessLevel, _ en: Bool = false) -> String {
     switch level {
-    case .askAlways: "pede antes de tudo, até de ler"
-    case .readAllowed: "lê sozinho, pede para mudar"
-    case .allowed: "age sozinho, com a exceção abaixo"
+    case .askAlways: en ? "asks before everything, even reading" : "pede antes de tudo, até de ler"
+    case .readAllowed: en ? "reads alone, asks before changing" : "lê sozinho, pede para mudar"
+    case .allowed: en ? "works alone, except as noted below" : "age sozinho, com a exceção abaixo"
     }
   }
 
-  static func title(_ level: AccessLevel) -> String {
+  static func title(_ level: AccessLevel, _ en: Bool = false) -> String {
     switch level {
-    case .askAlways: "Só perguntar"
-    case .readAllowed: "Liberado para leitura"
-    case .allowed: "Liberado"
+    case .askAlways: en ? "Always ask" : "Só perguntar"
+    case .readAllowed: en ? "Can read" : "Liberado para leitura"
+    case .allowed: en ? "Allowed" : "Liberado"
     }
   }
 }

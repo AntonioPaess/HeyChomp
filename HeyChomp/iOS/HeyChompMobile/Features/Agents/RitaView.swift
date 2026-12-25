@@ -70,7 +70,7 @@ struct RitaView: View {
             } else if app.health.hasAsked {
                 EmptyCard(title: "Nada no app Saúde ainda", text: "Se você tem dados lá e eles não aparecem, abra Saúde, toque na sua foto, Apps, HeyChomp, e libere a leitura.", action: "Tentar de novo") { Task { await app.health.reload() } }
             } else {
-                EmptyCard(title: "Ligue o app Saúde", text: "A Rita lê sono, passos, coração, peso e treinos. Ela não grava nada lá e nada sai deste iPhone.", action: "Escolher o que liberar") { Task { await app.health.request() } }
+                EmptyCard(title: "Ligue o app Saúde", text: "A Rita lê sono, passos, coração, peso e treinos. Ela não grava nada lá. Esses dados ficam no iPhone e no seu Watch, e não vão para a nuvem.", action: "Escolher o que liberar") { Task { await app.health.request() } }
             }
         }
     }

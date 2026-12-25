@@ -31,7 +31,7 @@ struct CompanionOnboardingView: View {
         _providers = StateObject(wrappedValue: providers())
         _lesson = StateObject(wrappedValue: {
             let lesson = VoiceLesson(defaults: defaults)
-            lesson.busy = { [weak activation] in activation?.isVoiceBusy == true || DictationController.shared.phase != .idle }
+            lesson.busy = { [weak activation] in activation?.usesMicrophone == true || DictationController.shared.phase != .idle }
             return lesson
         }())
         self.projects = projects; self.clipboard = clipboard; self.calendar = calendar; self.chat = chat; self.activation = activation

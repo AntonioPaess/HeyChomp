@@ -188,7 +188,7 @@ private struct StatementForm: View {
                 }
                 if target == nil { TextField(en ? "Account name" : "Nome da conta", text: $name) }
                 if asksBalance { TextField(en ? "Balance today (not in the file)" : "Saldo de hoje (o arquivo não traz)", text: $balance) }
-                Toggle(en ? "It's a card bill" : "É fatura de cartão", isOn: Binding(get: { statement.isCard }, set: { statement.isCard = $0; target = nil }))
+                Toggle(en ? "It's a card bill" : "É fatura de cartão", isOn: Binding(get: { statement.isCard }, set: { statement.setCard($0); target = nil }))
             }
             Section(en ? "First ones" : "Primeiros") {
                 ForEach(Array(statement.lines.prefix(4).enumerated()), id: \.offset) { _, line in LabeledContent(line.title, value: Money.text(line.amount, cents: true)) }
@@ -204,7 +204,7 @@ private struct StatementForm: View {
         finance.change { book in
             let id: UUID
             if let target { id = target } else {
-                let account = MoneyAccount(name: name.trimmingCharacters(in: .whitespaces), kind: statement.isCard ? .card : .checking, balance: asksBalance ? Money.parse(balance) ?? 0 : 0, updatedAt: .now)
+                let account = MoneyAccount(name: name.trimmingCharacters(in: .whitespaces), kind: statement.isCard ? .card : .checking, balance: asksBalance ? Money.parse(balance) ?? 0 : 0, updatedAt: statement.balance == nil ? .now : .distantPast)
                 book.accounts.append(account); id = account.id
             }
             added = book.add(statement, to: id)

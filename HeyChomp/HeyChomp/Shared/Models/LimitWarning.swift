@@ -9,12 +9,15 @@ struct LimitWarning: Equatable, Sendable {
     var minutes: Int?
     var resets: Date?
     var readAt: Date
+    /// A cota dentro da conta, quando há mais de uma ("Gemini", "Claude and GPT").
+    var group: String? = nil
   }
 
   var provider: ProviderID
   var used: Int
   var minutes: Int?
   var resets: Date?
+  var group: String? = nil
 
   /// Leitura mais velha que isto não vale como aviso.
   static let freshness: TimeInterval = 1800
@@ -22,13 +25,29 @@ struct LimitWarning: Equatable, Sendable {
   static func threshold(_ minutes: Int?) -> Double { (minutes ?? 0) > 1440 ? 90 : 80 }
 
   /// O aviso da IA em uso; sem saber qual é, o da mais perto de acabar.
-  static func current(_ readings: [Reading], using provider: ProviderID?, now: Date) -> LimitWarning? {
+  static func current(_ readings: [Reading], using provider: ProviderID?, model: String? = nil, now: Date) -> LimitWarning? {
     readings.filter { item in
-      (provider == nil || item.provider == provider) && item.used.isFinite && item.used >= threshold(item.minutes)
+      (provider == nil || item.provider == provider) && covers(item.group, model) && item.used.isFinite && item.used >= threshold(item.minutes)
         && now.timeIntervalSince(item.readAt) < freshness && (item.resets.map { $0 > now } ?? true)
     }
     .max { $0.used < $1.used }
-    .map { LimitWarning(provider: $0.provider, used: Int(min(100, $0.used).rounded(.down)), minutes: $0.minutes, resets: $0.resets) }
+    .map { LimitWarning(provider: $0.provider, used: Int(min(100, $0.used).rounded(.down)), minutes: $0.minutes, resets: $0.resets, group: $0.group) }
+  }
+
+  /// A cota que vale para o modelo em uso. Sem saber o modelo, qualquer uma avisa, com o nome dela.
+  static func covers(_ group: String?, _ model: String?) -> Bool {
+    guard let group = group?.lowercased(), let model = model?.lowercased() else { return true }
+    guard let family = ["gemini", "claude", "gpt"].first(where: model.contains) else { return true }
+    return group.contains(family)
+  }
+
+  /// O modelo que responde nesta conversa, pelo nome que o app conhece.
+  static func model(choice: ModelRef?, answeredBy: String?) -> String? {
+    if let choice, choice.model != "default" { return choice.model }
+    // Só o nome entre parênteses de quem respondeu; "com …" são os especialistas.
+    let main = answeredBy?.components(separatedBy: ", com ").first
+    guard let main, choice == nil || main.hasPrefix(TurnRunner.providerName(choice!.provider)), main.contains("(") else { return nil }
+    return main
   }
 
   /// A IA que responde nesta conversa: a escolhida ou a da última resposta.
@@ -41,11 +60,12 @@ struct LimitWarning: Equatable, Sendable {
   /// Fechar vale para esta janela; perto do fim (95%) avisa mais uma vez.
   func key(now: Date) -> String {
     let window = Int(((resets ?? now).timeIntervalSince1970 / (resets == nil ? 86_400 : 3600)).rounded(resets == nil ? .down : .toNearestOrAwayFromZero))
-    return "\(provider.rawValue)|\(minutes ?? 0)|\(window)|\(used >= 95 ? 2 : 1)"
+    return "\(provider.rawValue)\(group.map { "/" + $0 } ?? "")|\(minutes ?? 0)|\(window)|\(used >= 95 ? 2 : 1)"
   }
 
+  private var name: String { TurnRunner.providerName(provider) + (group.map { " (\($0))" } ?? "") }
+
   func title(_ en: Bool) -> String {
-    let name = TurnRunner.providerName(provider)
     let limit: String = switch minutes {
     case 10080: en ? "weekly limit" : "limite da semana"
     case 1440: en ? "daily limit" : "limite do dia"
@@ -58,7 +78,6 @@ struct LimitWarning: Equatable, Sendable {
 
   /// Para janela estreita.
   func short(_ en: Bool) -> String {
-    let name = TurnRunner.providerName(provider)
     return used >= 100 ? (en ? "\(name): limit reached" : "\(name): limite esgotado") : "\(name): \(used)%"
   }
 

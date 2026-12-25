@@ -41,7 +41,7 @@ struct ElinorBoard<Extra: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             FinanceTabs(selection: $tab, en: en)
-            if finance.saveFailed { NoticeLine(text: en ? "I couldn't save. Check the free space on your Mac." : "Não consegui salvar. Confira o espaço livre no Mac.", failed: true) }
+            if finance.saveFailed { NoticeLine(text: en ? "I couldn't read or save your finances. Nothing was replaced. Check the free space and try again." : "Não consegui ler ou salvar suas finanças. Nada foi trocado. Confira o espaço livre e tente de novo.", failed: true) }
             if let notice { NoticeLine(text: notice.text, failed: notice.failed) }
             switch tab {
             case .summary: if finance.book.isEmpty { start } else { SummaryTab(finance: finance, summary: summary, en: en, sheet: $sheet, tab: $tab, cancel: cancel) }

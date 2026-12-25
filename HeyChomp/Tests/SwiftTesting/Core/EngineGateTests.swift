@@ -35,7 +35,7 @@ extension LogicTests {
       #expect(decide(.read, .readAllowed) == .allow)
       #expect(decide(.screenRead, .readAllowed) == .allow)
       #expect(decide(.send, .readAllowed) == .ask)
-      #expect(decide(.shell, .allowed) == .allow)
+      #expect(decide(.shell, .allowed) == .ask, "Um comando pode apagar ou publicar")
       for level in [nil, AccessLevel.askAlways, .readAllowed, .allowed] {
         #expect(decide(.spend, level) == .ask)
       }

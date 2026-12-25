@@ -25,6 +25,9 @@ struct TeamBrain {
         return deviceProblem
     }
 
+    /// O modelo do aparelho responde. É o único que pode receber dados do app Saúde.
+    static var answersOnDevice: Bool { deviceProblem == nil }
+
     private static var deviceProblem: String? {
         #if canImport(FoundationModels)
         guard #available(iOS 26.0, *) else { return "As conversas usam o modelo da Apple, que precisa do iOS 26 ou mais novo." }
@@ -62,8 +65,9 @@ struct TeamBrain {
     static func answer(_ request: String, as speaker: String, instructions: String, history: [ChatMessage], names: (ChatMessage) -> String, tools agent: Agent?) async throws -> Answer {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
-            func compose(last: Int, length: Int) -> String {
-                let recent = history.suffix(last).map { "\(names($0)): \($0.text.prefix(length))" }.joined(separator: "\n")
+            func compose(last: Int, length: Int, cloud: Bool = false) -> String {
+                // As respostas da Rita podem citar sono e passos: não vão para a nuvem.
+                let recent = history.filter { !cloud || $0.speaker != .agent(.rita) }.suffix(last).map { "\(names($0)): \($0.text.prefix(length))" }.joined(separator: "\n")
                 return recent.isEmpty ? request : "Conversa até aqui:\n\(recent)\n\nPedido agora: \(request)"
             }
             // Os dados de saúde da Rita ficam no aparelho sempre que ele consegue responder.
@@ -71,7 +75,7 @@ struct TeamBrain {
                 let tray = ActionTray()
                 do {
                     let session = CloudModel.session(tools: agent.map { AgentTools.all(for: $0, tray: tray) } ?? [], instructions: instructions)
-                    let text = try await session.respond(to: compose(last: 20, length: 1_500)).content.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let text = try await session.respond(to: compose(last: 20, length: 1_500, cloud: true)).content.trimmingCharacters(in: .whitespacesAndNewlines)
                     return Answer(text: text, actions: tray.actions)
                 } catch {
                     // Limite de uso, rede ou serviço fora: o modelo do aparelho assume, se puder.
