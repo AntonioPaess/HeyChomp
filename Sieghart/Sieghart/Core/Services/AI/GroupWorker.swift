@@ -218,7 +218,7 @@ enum GroupHandoff {
       "O que você faz, nas palavras do usuário: \(bot.brief.isEmpty ? "não descrito; siga a sua função" : bot.brief)",
     ]
     if !project.about.isEmpty { lines.append("Sobre o projeto: \(project.about)") }
-    lines.append(project.folder.map { "Pasta do projeto: \($0). Trabalhe só nela. Para criar, editar ou abrir arquivos use write_file, edit_file e open_file, com o caminho dentro da pasta: o app mostra o pedido e a pessoa permite. Faça em vez de mandar colar comandos no Terminal, mesmo que antes na conversa alguém tenha dito que não dava. Só diga que não conseguiu depois de tentar." }
+    lines.append(project.folder.map { "Pasta do projeto: \($0). Trabalhe só nela. Para criar, editar, abrir, mover ou apagar arquivos use write_file, edit_file, open_file, move_file, make_folder e delete_file, com o caminho dentro da pasta: o app mostra o pedido e a pessoa permite. Para testar, compilar, usar git ou instalar algo, use run_command. Faça em vez de mandar colar comandos no Terminal, mesmo que antes na conversa alguém tenha dito que não dava. Só diga que não conseguiu depois de tentar." }
       ?? "O projeto não tem pasta escolhida: você não enxerga arquivos. Se precisar, peça ao usuário para escolher uma em Projetos.")
     if !others.isEmpty {
       lines.append("Colegas no grupo: " + others.map { "\($0.name) (\($0.job.title(false))\($0.brief.isEmpty ? "" : ": \($0.brief)"))" }.joined(separator: "; ") + ".")

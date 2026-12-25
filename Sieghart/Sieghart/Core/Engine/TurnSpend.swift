@@ -38,6 +38,15 @@ struct TurnSpend: Codable, Sendable, Equatable {
     return TurnSpend(model: model, input: count("inputTokens"), cached: count("cachedInputTokens"), written: count("cacheWriteInputTokens"), output: count("outputTokens"))
   }
 
+  /// O fim do turno do Antigravity. O total diz se o cache já está dentro de `inputTokens`.
+  static func antigravity(_ usage: AgentJSON, model: String?) -> TurnSpend? {
+    func count(_ name: String) -> Int { max(0, Int(usage[name].number ?? 0)) }
+    let fresh = count("inputTokens"), cached = count("cachedReadTokens"), written = count("cachedWriteTokens"), output = count("outputTokens")
+    let apart = cached + written > fresh || count("totalTokens") >= fresh + output + cached + written
+    let spend = TurnSpend(model: model, input: apart ? fresh + cached + written : fresh, cached: cached, written: written, output: output)
+    return spend.tokens > 0 ? spend : nil
+  }
+
   func since(_ before: TurnSpend?) -> TurnSpend {
     guard let before else { return self }
     var turn = self

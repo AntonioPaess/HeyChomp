@@ -65,6 +65,8 @@ struct SimpleActionPolicy: ActionPolicy {
       // Sem volta: "Liberado" não basta para enviar, apagar ou publicar (decisão do usuário).
       switch request.kind {
       case .send, .delete, .publish, .spend: return .ask
+      // Um comando pode apagar, enviar ou publicar: vale a mesma regra, até o usuário decidir outra.
+      case .shell where request.tool == "run_command": return .ask
       case .read, .screenRead, .write, .shell, .screenControl: return .allow
       }
     case .readAllowed:

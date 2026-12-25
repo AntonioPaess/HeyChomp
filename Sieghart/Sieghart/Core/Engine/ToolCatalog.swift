@@ -130,6 +130,8 @@ actor ToolSession {
   /// Leituras já feitas no turno: outro modelo da sessão recebe o mesmo resultado.
   private var readResults: [String: String] = [:]
   private var closed = false
+  /// Sobe a cada mudança feita: uma leitura repetida depois dela é feita de novo.
+  private var changes = 0
 
   init(
     turnID: String, specs: [EngineToolSpec], agent: AgentRef, userText: String,
@@ -200,9 +202,10 @@ actor ToolSession {
         SecretRedactor.redact(FolderTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
       let request = ActionRequest(
         agent: agent, tool: name, kind: effect,
-        target: (arguments["target"] ?? arguments["path"] ?? arguments["query"] ?? (CalendarTools.names.contains(name) ? arguments["title"] : nil))?.plainText ?? name,
+        target: (arguments["target"] ?? arguments["path"] ?? arguments["command"] ?? arguments["query"] ?? (CalendarTools.names.contains(name) ? arguments["title"] : nil))?.plainText ?? name,
         summary: text.summary,
-        idempotencyKey: "tool|\(turnID)|\(name)|\(Self.stableHash(canonical))",
+        idempotencyKey: "tool|\(turnID)|\(name)|\(Self.stableHash(canonical))"
+          + (changes > 0 && (effect == .read || effect == .screenRead) ? "|\(changes)" : ""),
         userInitiated: userInitiated(spec, userText), background: false, requestedAt: Date(),
         detail: text.detail)
       // Já feita neste turno (inclusive por outro modelo da mesma sessão): não repete.
@@ -220,6 +223,7 @@ actor ToolSession {
     let outcome = await run(name, arguments: arguments)
     let hadEffect = spec.effect != nil && outcome.confirmed != false
     if hadEffect, let key { executedKeys.insert(key) }
+    if name == "ask_agent" || (hadEffect && spec.effect != .read && spec.effect != .screenRead) { changes += 1 }
     if spec.effect == .screenRead, outcome.confirmed != false, let provider = await currentProvider(),
       !Self.localProviders.contains(provider)
     {

@@ -75,6 +75,11 @@ final class CalendarViewModel: ObservableObject {
         defaults.set(Array(excludedIDs).sorted(), forKey: "calendar.excludedIDs")
         refresh()
     }
+    func setAllSelected(_ selected: Bool) {
+        excludedIDs = selected ? [] : Set(calendars.map(\.id))
+        defaults.set(Array(excludedIDs).sorted(), forKey: "calendar.excludedIDs")
+        refresh()
+    }
     func prepare() {
         accessState = reader.accessState
         if accessState == .fullAccess { refresh() }
@@ -182,14 +187,24 @@ final class CalendarViewModel: ObservableObject {
         guard !change.isEmpty else { throw CalendarProblem.nothing }
         let event = try resolve(target)
         var change = change
-        // Só o início mudou: a duração fica igual.
-        if let start = change.start, change.end == nil { change.end = start.addingTimeInterval(event.endDate.timeIntervalSince(event.startDate)) }
+        if event.isAllDay, change.isAllDay == nil, change.start != nil, !change.startIsDay { change.isAllDay = false }
+        let whole = change.isAllDay ?? event.isAllDay
+        // Tirar o dia inteiro sem dizer a hora viraria meia-noite.
+        if event.isAllDay, !whole, change.start == nil || change.startIsDay { throw CalendarProblem.hour }
+        if change.startIsDay, !whole, let date = change.start {
+            let clock = calendar.dateComponents([.hour, .minute], from: event.startDate)
+            change.start = calendar.date(bySettingHour: clock.hour ?? 0, minute: clock.minute ?? 0, second: 0, of: date)
+        }
+        // Só o início mudou: a duração fica igual. De dia inteiro para com hora, uma hora.
+        if let start = change.start, change.end == nil {
+            change.end = event.isAllDay && !whole ? start.addingTimeInterval(3_600) : whole && !event.isAllDay ? start : start.addingTimeInterval(event.endDate.timeIntervalSince(event.startDate))
+        }
         let start = change.start ?? event.startDate, end = change.end ?? event.endDate
-        guard event.isAllDay ? end >= start : end > start else { throw CalendarProblem.order }
+        guard whole ? end >= start : end > start else { throw CalendarProblem.order }
         try reader.update(event, change, following: target.following)
         refresh()
         // O id pode mudar quando um dia sai da série: confere pelo nome e pelo início.
-        guard let saved = visible(from: start, to: end.addingTimeInterval(86_400)).first(where: { $0.title == (change.title ?? event.title) && (event.isAllDay ? calendar.isDate($0.startDate, inSameDayAs: start) : $0.startDate == start) && (event.isAllDay || $0.endDate == end) }) else { throw CalendarProblem.unconfirmed }
+        guard let saved = visible(from: start, to: end.addingTimeInterval(86_400)).first(where: { $0.title == (change.title ?? event.title) && $0.isAllDay == whole && (whole ? calendar.isDate($0.startDate, inSameDayAs: start) : $0.startDate == start && $0.endDate == end) }) else { throw CalendarProblem.unconfirmed }
         return saved
     }
     func delete(_ target: CalendarTarget) throws -> CalendarEventSummary {

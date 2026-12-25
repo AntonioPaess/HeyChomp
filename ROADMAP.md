@@ -32,7 +32,7 @@ Três "não": vai para "Congelado". Entrou algo, sai algo do mesmo tamanho. Quem
 | Um agente passar trabalho a outro | **Funciona no motor (25/12):** ensaio com Claude, Codex e Antigravity, Chomp passou a Gantt e Rita e juntou as respostas. O modelo de cada especialista vem de uma memória atualizada por pesquisa semanal. Falta ver na janela |
 | Widget | **Visual novo na 138 (25/12):** ilha, bolha, cursor, gaveta e barra de menus, todos com conteúdo. Falta o Antônio aprovar na tela |
 | Telas do Mac | **Visual novo na 138 (25/12).** Falta aprovar na tela |
-| Grupos e bots de projeto | **Respondem no motor (139, 25/12):** Diretoria e projetos, com pasta, acesso e passagem de trabalho. Em 25/12 três bots de um projeto do Antônio responderam no app (Claude Opus, Claude Sonnet e GPT). Desde a 145 criam, editam e abrem arquivos da pasta do projeto, com permissão (ensaiado com Claude Sonnet e Gemini Neon). Ainda não rodam comandos do Terminal pelo Claude |
+| Grupos e bots de projeto | **Respondem no motor (139, 25/12):** Diretoria e projetos, com pasta, acesso e passagem de trabalho. Em 25/12 três bots de um projeto do Antônio responderam no app (Claude Opus, Claude Sonnet e GPT). Desde a 145 criam, editam e abrem arquivos da pasta do projeto, com permissão (ensaiado com Claude Sonnet e Gemini Neon). Desde a 146 também apagam (para o Lixo), movem, criam pastas e rodam comandos do Terminal na pasta do projeto, sempre perguntando (ensaiado com os mesmos dois) |
 
 Três IAs de quatro respondem no motor. Falta provar no uso diário.
 
@@ -103,7 +103,7 @@ Comparação de 25/12/2026: as telas da proposta de design (artifact de 23/12) c
 
 **Agentes**
 - [ ] Rita: relatório de domingo, idade do corpo, tempo de tela dos aparelhos, hábitos e efeito no sono. Depende dos dados do iPhone chegarem ao Mac (fase 4)
-- [x] Gantt: criar, mudar e apagar eventos do calendário, com permissão (pedido em 25/12, feito na 145; falta o Antônio conferir no calendário dele)
+- [x] Gantt: criar, mudar e apagar eventos do calendário, com permissão (pedido em 25/12, feito na 145; mudar evento de dia inteiro corrigido na 146; falta o Antônio conferir a mudança no calendário dele)
 - [ ] Gantt: e-mail de verdade (rascunho, enviar com permissão, arquivar newsletter com desfazer)
 - [ ] Elinor: conexão com o banco por Open Finance, só leitura (hoje é importar extrato); compras do Apple Pay; recibos do imposto de renda no Cofre
 - [ ] Toni: pedidos, reservas, compras com três opções, lista de compras e teto pré-aprovado. Ligações continuam congeladas

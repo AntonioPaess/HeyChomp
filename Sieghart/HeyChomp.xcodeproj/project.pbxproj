@@ -760,6 +760,10 @@
 		C5B0AA1FD401AED0DD298446 /* CalendarTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34BE1B8959C412150C647AF /* CalendarTools.swift */; };
 		CFC1EA9C0A45C34989EFBFE6 /* CalendarTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34BE1B8959C412150C647AF /* CalendarTools.swift */; };
 		CC117C72D07A4CD40EFA556A /* CalendarToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9D1D485C1AC50C3B320DEF /* CalendarToolsTests.swift */; };
+		CCC8733E855C038790892EE2 /* AgendaSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EDD86565B80C746A88651B /* AgendaSettings.swift */; };
+		C365B6069E94899DFCC929BA /* AgendaSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EDD86565B80C746A88651B /* AgendaSettings.swift */; };
+		CB9CEFF8783CD6585931B0A4 /* ProjectCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = C672A264F94C244BA211F6E6 /* ProjectCommand.swift */; };
+		C23BD8A0EBA2CDCD8FE2B137 /* ProjectCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = C672A264F94C244BA211F6E6 /* ProjectCommand.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1222,6 +1226,8 @@
 		CAD34EEE02BD7EF4752E017F /* TmpLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLive.swift; sourceTree = "<group>"; };
 		C34BE1B8959C412150C647AF /* CalendarTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarTools.swift; sourceTree = "<group>"; };
 		CB9D1D485C1AC50C3B320DEF /* CalendarToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarToolsTests.swift; sourceTree = "<group>"; };
+		C9EDD86565B80C746A88651B /* AgendaSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaSettings.swift; sourceTree = "<group>"; };
+		C672A264F94C244BA211F6E6 /* ProjectCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCommand.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1631,6 +1637,7 @@
 			isa = PBXGroup;
 			children = (
 				C7126950C36EDEC4023E9488 /* AgendaPage.swift */,
+				C9EDD86565B80C746A88651B /* AgendaSettings.swift */,
 				A50000000000000000000002 /* CalendarView.swift */,
 			);
 			sourceTree = "<group>";
@@ -2483,6 +2490,7 @@
 				C73F0AA418BC5A29E99F42AA /* ModelGuide.swift */,
 				C5DDF9C210798018DB21782B /* ModelRouter.swift */,
 				C6D44AD97C888ED78968DFFA /* OpenAICompatibleDriver.swift */,
+				C672A264F94C244BA211F6E6 /* ProjectCommand.swift */,
 				CB45AE3435510C60D4950551 /* ProviderCatalog.swift */,
 				CA3CD51F78AC6B075105F759 /* ProviderDriver.swift */,
 				C149AA9DB835696A56B1DD43 /* ProviderSignIn.swift */,
@@ -2730,6 +2738,7 @@
 				C05E5E9DAA6A98950F88119B /* ModelGuide.swift in Sources */,
 				CE5956D75BBD24F5D3F9A382 /* ModelRouter.swift in Sources */,
 				CD4DC64671BEECB9A5BF1FB5 /* OpenAICompatibleDriver.swift in Sources */,
+				CB9CEFF8783CD6585931B0A4 /* ProjectCommand.swift in Sources */,
 				CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */,
 				CE90329FFAB23E307B39A58F /* ProviderDriver.swift in Sources */,
 				C2B799D9C5EABD42212838F5 /* ProviderSignIn.swift in Sources */,
@@ -2859,6 +2868,7 @@
 				B34788CF9DC2F098FD22A23A /* CalendarViewModel.swift in Sources */,
 				C5D1DEB94D065D1479D49CEB /* JournalViewModel.swift in Sources */,
 				C6F621980C0757F0A3B88314 /* AgendaPage.swift in Sources */,
+				CCC8733E855C038790892EE2 /* AgendaSettings.swift in Sources */,
 				A50000000000000000000001 /* CalendarView.swift in Sources */,
 				B6B38C8DCECEA94924FE2861 /* CaptureViewModel.swift in Sources */,
 				BD5A33F65EBC95DC251E7968 /* CaptureToolsView.swift in Sources */,
@@ -3036,6 +3046,7 @@
 				CBA54ACEE61ED9CE73ADF1CD /* ModelGuide.swift in Sources */,
 				C34E44CCB07336C6CD1703F3 /* ModelRouter.swift in Sources */,
 				CB59F034B3E1049C8357D251 /* OpenAICompatibleDriver.swift in Sources */,
+				C23BD8A0EBA2CDCD8FE2B137 /* ProjectCommand.swift in Sources */,
 				CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */,
 				C863EC78B93120AD0639AEF3 /* ProviderDriver.swift in Sources */,
 				C5D916A7DCD1DE0BEBD33573 /* ProviderSignIn.swift in Sources */,
@@ -3165,6 +3176,7 @@
 				C77B4027A1D6D22C1E3B1AA5 /* CalendarViewModel.swift in Sources */,
 				C2338B9ECF1B69DE752E0D92 /* JournalViewModel.swift in Sources */,
 				C60B35654FF62A9661CF1B51 /* AgendaPage.swift in Sources */,
+				C365B6069E94899DFCC929BA /* AgendaSettings.swift in Sources */,
 				CFAF59470E023CBBA71D0E68 /* CalendarView.swift in Sources */,
 				C1B83F2A5993358B332E6BC8 /* CaptureViewModel.swift in Sources */,
 				C00C904E05DFBB8F60141D89 /* CaptureToolsView.swift in Sources */,

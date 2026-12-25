@@ -6,8 +6,6 @@ struct CalendarView: View {
     @Environment(\.islandPreview) private var preview
     var compact = false
     var island = false
-    /// Só os ajustes (calendários e avisos), para o botão da página Agenda.
-    var settingsOnly = false
     @State private var agendaDay: Date?
     @State private var reminderTitle = ""
     @State private var reminderDate = Date().addingTimeInterval(3600)
@@ -17,10 +15,7 @@ struct CalendarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 18 : 22) {
-            if settingsOnly {
-                calendarSelection
-                notificationPreferences
-            } else if model.accessState != .fullAccess {
+            if model.accessState != .fullAccess {
                 permissionCard
             } else {
                 // On the workspace page the agent header already introduces Gantt.

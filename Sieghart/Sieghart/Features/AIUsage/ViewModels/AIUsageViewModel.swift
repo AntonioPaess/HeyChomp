@@ -237,7 +237,7 @@ import Foundation
     var conversionDate: Date? { ledger.customExchangeRate == true ? ledger.exchangeRateDate : exchangeQuote.flatMap { AIActivityParser.parseDate($0.date + "T00:00:00Z") } }
     /// O valor de um turno do motor: o que a IA informou ou, na falta, os tokens pelo preço de tabela.
     func price(_ model: ModelRef, _ spend: TurnSpend) -> (usd: Decimal?, brl: Decimal?) {
-        let provider: AIProvider? = switch model.provider { case .codex: .codex; case .claudeCode: .claude; default: nil }
+        let provider: AIProvider? = switch model.provider { case .codex: .codex; case .claudeCode: .claude; case .antigravity: .antigravity; default: nil }
         let usage = LocalTokenUsage(input: Int64(spend.input), cachedInput: Int64(spend.cached), cacheCreation: Int64(spend.written), output: Int64(spend.output), sessions: 0)
         let usd = spend.usd.map { Decimal($0) } ?? provider.flatMap { priceCatalog.price(model: model.model, provider: $0)?.rates.estimate(usage) }
         return (usd, usd.flatMap { value in conversionRate.map { value * $0 } })

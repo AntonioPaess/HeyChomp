@@ -83,6 +83,59 @@ extension MacContractsTests {
       #expect(await run(f.model(), "delete_event", ["id": .string("a"), "title": .string("Meeting"), "start": stamp(start)]).confirmed == false)
     }
 
+    @Test("G15.37 dia inteiro vira evento com hora, e volta; sem a hora, não mexe")
+    func wholeDay() async throws {
+      let f = try CoreCalendarFixture(); defer { f.cleanup() }
+      let model = f.model(), day = f.calendar.startOfDay(for: f.now)
+      f.reader.events = [CalendarEventSummary(id: "t", title: "teste", startDate: day, endDate: day.addingTimeInterval(86_399), calendarID: "one", calendarTitle: "Work", isAllDay: true, url: nil)]
+      let event: [String: JSONValue] = ["id": .string("t"), "title": .string("teste"), "start": stamp(day)]
+      func edit(_ more: [String: JSONValue]) async -> ToolOutcome { await run(model, "update_event", event.merging(more) { $1 }) }
+      #expect(await edit(["all_day": .bool(false)]).confirmed == false)
+      #expect(f.reader.events[0].isAllDay)
+      let six = day.addingTimeInterval(18 * 3_600)
+      #expect(await edit(["new_start": stamp(six), "new_end": stamp(six.addingTimeInterval(3_600))]).confirmed == true)
+      #expect(!f.reader.events[0].isAllDay && f.reader.events[0].startDate == six && f.reader.events[0].endDate == six.addingTimeInterval(3_600))
+      #expect(await run(model, "update_event", ["id": .string("t"), "title": .string("teste"), "start": stamp(six), "all_day": .bool(true)]).confirmed == true)
+      #expect(f.reader.events[0].isAllDay)
+    }
+
+    @Test("G15.38 se o calendário deixou o evento em dia inteiro, não diz que mudou")
+    func staysWhole() async throws {
+      let f = try CoreCalendarFixture(); defer { f.cleanup() }
+      f.reader.ignoresChanges = true
+      let day = f.calendar.startOfDay(for: f.now)
+      f.reader.events = [CalendarEventSummary(id: "t", title: "teste", startDate: day, endDate: day.addingTimeInterval(86_399), calendarID: "one", calendarTitle: "Work", isAllDay: true, url: nil)]
+      #expect(await run(f.model(), "update_event", ["id": .string("t"), "title": .string("teste"), "start": stamp(day), "new_start": stamp(day.addingTimeInterval(64_800))]).confirmed == false)
+    }
+
+    @Test("G15.39 a mesma consulta depois de apagar lê de novo, em vez de repetir a resposta antiga")
+    func fresh() async throws {
+      let f = try CoreCalendarFixture(); defer { f.cleanup() }
+      let provider = tools(f.model())
+      let gate = ActionGate(policy: SimpleActionPolicy(), state: GateState(levels: ["gantt": .allowed], standingGrants: ["gantt|delete_event"], completedKeys: []), now: { Date() })
+      let session = ToolSession(
+        turnID: "t", specs: await provider.specs(for: gantt), agent: gantt, userText: "", history: [], executor: provider.executor,
+        authorize: { await gate.check($0) == .allow }, record: { if $0.hadEffect { await gate.markCompleted($0.idempotencyKey) } })
+      func iso(_ seconds: Double) -> String { f.now.addingTimeInterval(seconds).formatted(.iso8601) }
+      let list = "{\"from\":\"\(iso(0))\",\"to\":\"\(iso(7_200))\"}"
+      #expect(await session.call("list_events", argumentsJSON: list).contains("Meeting"))
+      _ = await session.call("delete_event", argumentsJSON: "{\"id\":\"a\",\"title\":\"Meeting\",\"start\":\"\(iso(1_800))\"}")
+      #expect(f.reader.events.map(\.id) == ["b"])
+      let after = await session.call("list_events", argumentsJSON: list)
+      #expect(after.contains("Home") && !after.contains("Meeting"))
+    }
+
+    @Test("G15.40 o filtro separa os calendários por conta e esconde ou mostra todos")
+    func accounts() throws {
+      let f = try CoreCalendarFixture(); defer { f.cleanup() }
+      let model = f.model(); model.prepare()
+      model.setAllSelected(false); #expect(model.events.isEmpty)
+      model.setAllSelected(true); #expect(model.events.count == 2)
+      let sources = [("Feriados", "Google"), ("Pessoal", "iCloud"), ("Aula", "Google")].map { CalendarSource(id: $0.0, title: $0.0, color: .red, account: $0.1) }
+      #expect(AgendaSettings.accounts(sources).map(\.name) == ["Google", "iCloud"])
+      #expect(AgendaSettings.accounts(sources)[0].calendars.map(\.title) == ["Aula", "Feriados"])
+    }
+
     @Test("G15.36 o cartão diz o evento, e mudar evento com convidados vale como envio")
     func card() async throws {
       let f = try CoreCalendarFixture(); defer { f.cleanup() }

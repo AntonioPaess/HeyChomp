@@ -50,7 +50,7 @@ struct EnginePermissionCard: View {
   /// Nome comum da ferramenta; uma que o app não conhece aparece como veio.
   static func toolTitle(_ tool: String, english: Bool) -> String {
     switch tool {
-    case "codex.commandExecution": english ? "commands in Terminal" : "comandos no Terminal"
+    case "codex.commandExecution", "run_command": english ? "commands in Terminal" : "comandos no Terminal"
     case "codex.fileChange": english ? "file changes" : "mudanças em arquivos"
     case "codex.permissions": english ? "extra Codex access" : "acesso extra do Codex"
     case "shell": english ? "commands in Terminal" : "comandos no Terminal"
@@ -62,7 +62,7 @@ struct EnginePermissionCard: View {
     case "read_screen", "screen_controls": english ? "screen reading" : "leitura da tela"
     case "screen_action": english ? "screen control" : "controle da tela"
     case "read_file": english ? "files you chose" : "arquivos que você escolheu"
-    case "write_file", "edit_file", "open_file": english ? "project files" : "arquivos do projeto"
+    case "write_file", "edit_file", "open_file", "move_file", "make_folder", "delete_file": english ? "project files" : "arquivos do projeto"
     case "keep_awake", "stop_keep_awake": "Keep Awake"
     case "start_break": english ? "breaks" : "pausas"
     case "add_reminder": english ? "reminders" : "lembretes"
@@ -73,7 +73,7 @@ struct EnginePermissionCard: View {
   /// Onde o pedido acontece e em quê: "no Terminal · ~/Projetos". Nunca o nome interno da ferramenta.
   static func place(_ request: ActionRequest, english: Bool) -> String {
     let place = switch request.tool {
-    case "codex.commandExecution", "codex.permissions", "shell": english ? "in Terminal" : "no Terminal"
+    case "codex.commandExecution", "codex.permissions", "shell", "run_command": english ? "in Terminal" : "no Terminal"
     case "codex.fileChange": english ? "in files" : "nos arquivos"
     case "calendar", "list_events", "create_event", "update_event", "delete_event": english ? "on the calendar" : "na agenda"
     case "mail": english ? "by e-mail" : "por e-mail"

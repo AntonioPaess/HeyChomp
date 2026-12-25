@@ -94,6 +94,10 @@ struct ProjectUsage: Equatable {
     var answers = 0
     /// Respostas sem preço informado: aparecem na conta, mas não no valor.
     var unpriced = 0
+    /// Respostas de antes da medição: ninguém sabe quanto usaram.
+    var unmeasured = 0
+    /// Nada a somar, mas houve uso: mostrar zero seria mentira.
+    var unknown: Bool { brl == 0 && unmeasured + unpriced > 0 }
     var lines: [Line] = []
     /// Por bot, do que mais usou para o que menos usou.
     struct Share: Equatable, Identifiable { var id: String; var brl = Decimal(0); var tokens = 0; var answers = 0; var failures = 0; var average: Decimal { answers > 0 ? brl / Decimal(answers) : 0 } }
@@ -111,6 +115,7 @@ struct ProjectUsage: Equatable {
             if run.failed { failures += 1 } else { answers += 1 }
             var share = byBot[run.bot] ?? Share(id: run.bot)
             if run.failed { share.failures += 1 } else { share.answers += 1 }
+            if run.uses.isEmpty, !run.failed { unmeasured += 1 }
             if run.uses.contains(where: { $0.brl == nil }) { unpriced += 1 }
             let day = calendar.component(.day, from: run.date) - 1
             for use in run.uses {

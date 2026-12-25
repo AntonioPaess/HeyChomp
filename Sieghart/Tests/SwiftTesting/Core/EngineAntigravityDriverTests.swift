@@ -123,6 +123,18 @@ extension LogicTests {
       #expect(cause(await task.value) == .startFailure)
     }
 
+    @Test("G33.159 o consumo do turno chega com o modelo, com o cache dentro ou fora da entrada")
+    func usage() async throws {
+      let process = FakeACP { method, id in
+        [result(id, method == "session/new" ? opened : method == "session/prompt" ? #"{"stopReason":"refusal","usage":{"inputTokens":100,"outputTokens":20,"cachedReadTokens":60,"totalTokens":120}}"# : "{}")]
+      }
+      #expect(await collect(process).contains(.spent(TurnSpend(model: "neon-low", input: 100, cached: 60, output: 20))))
+      func spend(_ json: String) throws -> TurnSpend? { TurnSpend.antigravity(try JSONDecoder().decode(AgentJSON.self, from: Data(json.utf8)), model: nil) }
+      #expect(try spend(#"{"inputTokens":40,"outputTokens":20,"cachedReadTokens":60,"totalTokens":120}"#)?.input == 100)
+      #expect(try spend(#"{"inputTokens":40,"outputTokens":20,"cachedReadTokens":60}"#)?.input == 100)
+      #expect(try spend("{}") == nil)
+    }
+
     @Test("G33.85 login do Antigravity pede a página e termina com a resposta")
     func signIn() async {
       let process = FakeACP { _, id in [result(id, "{}")] }

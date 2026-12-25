@@ -8,6 +8,7 @@ struct FolderTools: ToolProvider {
   let base: (any ToolProvider)?
   let root: URL
   var open: @MainActor @Sendable (URL) -> Bool = { NSWorkspace.shared.open($0) }
+  var trash: @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
 
   var executor: any ToolExecutor { Runner(base: base?.executor, tools: self) }
   func executor(for request: RouteRequest) -> any ToolExecutor {
@@ -50,6 +51,14 @@ struct FolderTools: ToolProvider {
       [path, ("old_text", "string", "O trecho exato que está no arquivo."),
        ("new_text", "string", "O trecho novo.")], required: ["path", "old_text", "new_text"]),
     tool("open_file", "Abre um arquivo do projeto na tela do usuário, no app padrão.", .write, [path], required: ["path"]),
+    tool("move_file", "Move ou muda o nome de um arquivo ou pasta do projeto. Não passa por cima do que já existe.", .write,
+      [path, ("new_path", "string", "O caminho novo, com o nome, dentro da pasta do projeto.")], required: ["path", "new_path"]),
+    tool("make_folder", "Cria uma pasta no projeto.", .write, [path], required: ["path"]),
+    tool("delete_file", "Manda um arquivo do projeto para o Lixo do Mac, de onde a pessoa pode recuperar.", .delete,
+      [path, ("folder", "boolean", "true quando é uma pasta: vai inteira, com tudo dentro.")], required: ["path"]),
+    tool("run_command", "Roda um comando do Terminal (zsh) na pasta do projeto e devolve a saída: testes, compilação, git, instalar dependências. Não responde a perguntas do comando, e nada continua rodando depois.", .shell,
+      [("command", "string", "O comando inteiro."), ("reason", "string", "Para que serve, em uma frase simples para quem não programa."),
+       ("seconds", "number", "Tempo máximo; sem isso, \(Int(ProjectCommand.standard)). No máximo \(Int(ProjectCommand.longest)).")], required: ["command", "reason"]),
   ]
   static let names = Set(all.map(\.name))
 
@@ -60,6 +69,10 @@ struct FolderTools: ToolProvider {
     case "write_file": return "\(arguments["replace"] == .bool(true) ? "Trocar o arquivo inteiro" : "Criar") \(text("path"))\n\n\(text("content"))"
     case "edit_file": return "Editar \(text("path"))\n\nSai:\n\(text("old_text"))\n\nEntra:\n\(text("new_text"))"
     case "open_file": return "Abrir \(text("path")) na tela"
+    case "move_file": return "Mover \(text("path"))\npara \(text("new_path"))"
+    case "make_folder": return "Criar a pasta \(text("path"))"
+    case "delete_file": return "Mandar para o Lixo \(arguments["folder"] == .bool(true) ? "a pasta inteira " : "")\(text("path"))"
+    case "run_command": return "\(text("command"))\n\nPara: \(text("reason"))"
     default: return nil
     }
   }
@@ -88,6 +101,20 @@ struct FolderTools: ToolProvider {
       guard !inside.contains(".git") else { throw Refusal(text: "A pasta .git não pode ser alterada por aqui.") }
     }
     return real
+  }
+
+  /// O próprio item, sem seguir um atalho: mover ou apagar o atalho não mexe no arquivo que ele aponta.
+  func item(_ path: String) throws -> URL {
+    let typed = path.trimmingCharacters(in: .whitespacesAndNewlines) as NSString
+    let name = typed.lastPathComponent
+    guard !name.isEmpty, name != "/", name != ".", name != ".." else { throw Refusal(text: "Falta o nome do arquivo.") }
+    let url = try resolve(typed.deletingLastPathComponent).appendingPathComponent(name)
+    let home = root.resolvingSymlinksInPath().standardizedFileURL.path
+    guard url.path.hasPrefix(home + "/") else { throw Refusal(text: "Fora da pasta do projeto. Nada foi feito.") }
+    guard !url.path.dropFirst(home.count).lowercased().split(separator: "/").contains(".git") else {
+      throw Refusal(text: "A pasta .git não pode ser alterada por aqui.")
+    }
+    return url
   }
 
   private func load(_ url: URL) throws -> String {
@@ -169,6 +196,34 @@ struct FolderTools: ToolProvider {
       }
       guard await open(url) else { throw Refusal(text: "O macOS não conseguiu abrir o arquivo.") }
       return done("Arquivo aberto na tela.")
+    case "move_file":
+      let from = try item(path), to = try item(arguments["new_path"]?.plainText ?? "")
+      guard (try? files.attributesOfItem(atPath: from.path)) != nil else { throw Refusal(text: "Arquivo não encontrado.") }
+      guard (try? files.attributesOfItem(atPath: to.path)) == nil else { throw Refusal(text: "Já existe algo com o nome novo. Nada mudou.") }
+      try files.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try files.moveItem(at: from, to: to)
+      return done("Agora está em \(to.path).")
+    case "make_folder":
+      let url = try item(path)
+      guard (try? files.attributesOfItem(atPath: url.path)) == nil else { throw Refusal(text: "Já existe algo com esse nome.") }
+      try files.createDirectory(at: url, withIntermediateDirectories: true)
+      return done("Pasta criada em \(url.path).")
+    case "delete_file":
+      let url = try item(path)
+      guard let kind = (try? files.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType else { throw Refusal(text: "Arquivo não encontrado.") }
+      // O cartão precisa ter dito que era uma pasta.
+      guard kind != .typeDirectory || arguments["folder"] == .bool(true) else {
+        throw Refusal(text: "É uma pasta. Nada foi apagado; se a pessoa quer mesmo, chame de novo com folder true.")
+      }
+      try trash(url)
+      guard (try? files.attributesOfItem(atPath: url.path)) == nil else { throw Refusal(text: "O arquivo continua lá: o macOS não o mandou para o Lixo.") }
+      return done("Foi para o Lixo do Mac. Dá para recuperar de lá.")
+    case "run_command":
+      let command = (arguments["command"]?.plainText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !command.isEmpty else { throw Refusal(text: "Falta o comando.") }
+      var seconds = ProjectCommand.standard
+      if case .number(let value)? = arguments["seconds"], value.isFinite { seconds = min(max(value, 1), ProjectCommand.longest) }
+      return await ProjectCommand().run(command, in: root, seconds: seconds)
     default: throw Refusal(text: "Ferramenta desconhecida: \(name).")
     }
   }

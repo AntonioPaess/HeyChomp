@@ -20,6 +20,8 @@ struct CalendarSource: Identifiable, Equatable {
     let id: String
     let title: String
     let color: NSColor
+    /// A conta de onde ele vem (iCloud, Google…): três "Feriados" só se distinguem por ela.
+    var account = ""
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id && lhs.title == rhs.title }
 }
 
@@ -68,6 +70,9 @@ struct CalendarChange: Equatable {
     var end: Date?
     var location: String?
     var notes: String?
+    var isAllDay: Bool?
+    /// `start` veio só com o dia: num evento com hora, a hora fica.
+    var startIsDay = false
     var isEmpty: Bool { self == CalendarChange() }
 }
 /// O evento que a pessoa viu no cartão.
@@ -79,11 +84,12 @@ struct CalendarTarget: Equatable {
     var notifiesGuests = false
 }
 enum CalendarProblem: LocalizedError, Equatable {
-    case access, date(String), title, order, missing, changed(String), readOnly(String), guests, nothing, exists, calendar([String]), unavailable, unconfirmed
+    case access, date(String), hour, title, order, missing, changed(String), readOnly(String), guests, nothing, exists, calendar([String]), unavailable, unconfirmed
     var errorDescription: String? {
         switch self {
         case .access: "o HeyChomp não tem acesso ao calendário. A pessoa libera em Agenda › Conectar calendário."
         case .date(let key): "falta uma data válida em \(key), como 2026-12-31T09:00."
+        case .hour: "falta a hora do novo início, como 2026-12-31T09:00."
         case .title: "falta o nome do evento."
         case .order: "o fim precisa vir depois do início."
         case .missing: "não achei esse evento com esse id e esse início. Chame list_events de novo."
@@ -147,7 +153,7 @@ final class EventKitCalendarReader: CalendarReading {
                     isAllDay: event.isAllDay, url: Self.webURL(event.url) ?? Self.firstURL(event.location) ?? Self.firstURL(event.notes),
                     hasGuests: event.hasAttendees, repeats: event.hasRecurrenceRules || event.isDetached, canChange: event.calendar.allowsContentModifications)
             }
-        return CalendarSnapshot(events: events, calendars: sources.map { CalendarSource(id: $0.calendarIdentifier, title: $0.title, color: $0.color) }, fetchedAt: Date())
+        return CalendarSnapshot(events: events, calendars: sources.map { CalendarSource(id: $0.calendarIdentifier, title: $0.title, color: $0.color, account: $0.source?.title ?? "") }, fetchedAt: Date())
     }
     var defaultCalendarID: String? { store.defaultCalendarForNewEvents?.calendarIdentifier }
     var writableIDs: Set<String> { Set(store.calendars(for: .event).filter(\.allowsContentModifications).map(\.calendarIdentifier)) }
@@ -163,6 +169,7 @@ final class EventKitCalendarReader: CalendarReading {
     func update(_ event: CalendarEventSummary, _ change: CalendarChange, following: Bool) throws {
         let found = try occurrence(event)
         if let title = change.title { found.title = title }
+        if let whole = change.isAllDay { found.isAllDay = whole }
         if let start = change.start { found.startDate = start }
         if let end = change.end { found.endDate = end }
         if let location = change.location { found.location = location }

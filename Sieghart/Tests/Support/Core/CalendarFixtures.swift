@@ -40,7 +40,7 @@ import Foundation
   func update(_ event: CalendarEventSummary, _ change: CalendarChange, following: Bool) throws {
     self.following.append(following)
     guard !ignoresChanges, let at = events.firstIndex(where: { $0.id == event.id }) else { return }
-    events[at] = make(event.id, change.title ?? event.title, change.start ?? event.startDate, change.end ?? event.endDate, event.isAllDay, event.calendarID)
+    events[at] = make(event.id, change.title ?? event.title, change.start ?? event.startDate, change.end ?? event.endDate, change.isAllDay ?? event.isAllDay, event.calendarID)
   }
   func delete(_ event: CalendarEventSummary, following: Bool) throws {
     self.following.append(following)

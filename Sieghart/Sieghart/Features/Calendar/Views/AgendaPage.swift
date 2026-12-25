@@ -62,7 +62,7 @@ struct AgendaPage: View {
             GlassIconButton(symbol: "chevron.right", label: en ? "Next" : "Próximo", size: 30) { move(1) }
             GlassIconButton(symbol: "slider.horizontal.3", label: en ? "Calendars and alerts" : "Calendários e avisos", size: 30) { settings = true }
                 .popover(isPresented: $settings, arrowEdge: .bottom) {
-                    ScrollView { CalendarView(model: model, settingsOnly: true).padding(18) }.frame(width: 340, height: 380)
+                    AgendaSettings(model: model, en: en)
                 }
         }
     }
@@ -184,12 +184,13 @@ struct AgendaPage: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(dayTitle).font(.system(size: 20, weight: .light)).lineLimit(1)
                 Spacer(minLength: 8)
-                if !month && !items.isEmpty { Text(count(items.count)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
+                if !items.isEmpty { Text(month ? "\(items.count)" : count(items.count)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
             }
             if items.isEmpty {
                 Text(en ? "Nothing scheduled." : "Nada marcado.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
             } else if items.count > 5 && !preview {
-                ScrollView { rows(items) }.scrollIndicators(.automatic).frame(height: 236)
+                // Encolhe com o cartão: altura fixa vazava por cima dos Lembretes no mês.
+                ScrollView { rows(items) }.frame(minHeight: 80, idealHeight: 236, maxHeight: .infinity).clipped()
             } else { rows(items) }
             Spacer(minLength: 0)
         }
@@ -239,8 +240,8 @@ struct AgendaPage: View {
             }
             if model.visibleReminders.isEmpty {
                 if !composing { Text(en ? "No reminders." : "Nenhum lembrete.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted) }
-            } else if model.visibleReminders.count > 4 && !preview {
-                ScrollView { reminderRows }.frame(height: 180)
+            } else if model.visibleReminders.count > (composing ? 1 : 4) && !preview {
+                ScrollView { reminderRows }.frame(minHeight: 60, idealHeight: composing ? 110 : 180, maxHeight: .infinity).clipped()
             } else { reminderRows }
             Spacer(minLength: 0)
         }

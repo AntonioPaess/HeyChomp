@@ -142,7 +142,8 @@ struct AntigravityDriver: ProviderDriver {
         _ = try await turn.call(
           "session/set_mode", .object(["sessionId": .string(sessionID), "modeId": .string("default")]))
       }
-      if let model = Self.model(for: input.model.model, session: session["models"]) {
+      let chosen = Self.model(for: input.model.model, session: session["models"])
+      if let model = chosen {
         _ = try await turn.call(
           "session/set_model", .object(["sessionId": .string(sessionID), "modelId": .string(model)]))
       }
@@ -156,6 +157,8 @@ struct AntigravityDriver: ProviderDriver {
       let prompt: AgentJSON = .object(["type": .string("text"), "text": .string(Self.prompt(input))])
       let result = try await turn.call(
         "session/prompt", .object(["sessionId": .string(sessionID), "prompt": .array(images + [prompt])]))
+      // Vale também para o turno recusado ou cortado: os tokens foram usados.
+      if let spend = TurnSpend.antigravity(result["usage"], model: chosen ?? session["models"]["currentModelId"].string) { emit(.spent(spend)) }
       switch result["stopReason"].string {
       case "refusal":
         return .failed(ProviderFailure(cause: .refusal, message: "O Antigravity recusou o pedido.", resetsAt: nil))

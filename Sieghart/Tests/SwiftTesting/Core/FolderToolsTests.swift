@@ -45,6 +45,62 @@ extension LogicTests {
       #expect(await run(tools, "open_file", ["path": .string("a.command")]).confirmed == false && opened.urls.isEmpty)
     }
 
+    @Test("G33.156 apaga para o Lixo, move e cria pasta; pasta só vai inteira se o cartão disse; atalho não leva o alvo")
+    func removes() async throws {
+      let root = try folder(), files = FileManager.default, bin = root.deletingLastPathComponent().appendingPathComponent("lixo")
+      defer { try? files.removeItem(at: root.deletingLastPathComponent()) }
+      try files.createDirectory(at: bin, withIntermediateDirectories: true)
+      let tools = FolderTools(base: nil, root: root, trash: { try FileManager.default.moveItem(at: $0, to: bin.appendingPathComponent($0.lastPathComponent)) })
+      func has(_ path: String) -> Bool { (try? files.attributesOfItem(atPath: root.appendingPathComponent(path).path)) != nil }
+      try "oi".write(to: root.appendingPathComponent("teste.txt"), atomically: true, encoding: .utf8)
+      #expect(await run(tools, "make_folder", ["path": .string("notas")]).confirmed == true)
+      #expect(await run(tools, "move_file", ["path": .string("teste.txt"), "new_path": .string("notas/a.txt")]).confirmed == true)
+      #expect(has("notas/a.txt") && !has("teste.txt"))
+      try files.createSymbolicLink(at: root.appendingPathComponent("atalho"), withDestinationURL: root.appendingPathComponent("notas/a.txt"))
+      #expect(await run(tools, "move_file", ["path": .string("notas/a.txt"), "new_path": .string("atalho")]).confirmed == false)
+      #expect(await run(tools, "delete_file", ["path": .string("atalho")]).confirmed == true)
+      #expect(!has("atalho") && has("notas/a.txt"))
+      #expect(await run(tools, "delete_file", ["path": .string("notas")]).confirmed == false && has("notas"))
+      #expect(await run(tools, "delete_file", ["path": .string("notas"), "folder": .bool(true)]).confirmed == true && !has("notas"))
+      #expect(files.fileExists(atPath: bin.appendingPathComponent("notas/a.txt").path))
+      try files.createDirectory(at: root.appendingPathComponent(".git"), withIntermediateDirectories: true)
+      for path in ["", ".", "..", "/", ".git", "../lixo", root.path, "sub/.."] {
+        #expect(await run(tools, "delete_file", ["path": .string(path), "folder": .bool(true)]).confirmed == false, "\(path)")
+      }
+      #expect(has(".git") && files.fileExists(atPath: bin.path) && FolderTools.all.first { $0.name == "delete_file" }?.effect == .delete)
+    }
+
+    @Test("G33.157 roda na pasta do projeto, devolve a saída e o código, e corta no tempo sem deixar nada rodando")
+    func commands() async throws {
+      let root = try folder(); defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+      let tools = FolderTools(base: nil, root: root)
+      func go(_ command: String, _ seconds: Double = 20) async -> String {
+        await run(tools, "run_command", ["command": .string(command), "reason": .string("teste"), "seconds": .number(seconds)]).text
+      }
+      let here = await go("pwd; echo 'a \"b\" $HOME' > x.txt; cat x.txt; echo erro >&2")
+      #expect(here.hasPrefix("Terminou bem (código 0).") && here.contains(root.lastPathComponent) && here.contains("a \"b\" $HOME") && here.contains("erro"))
+      #expect(await go("exit 3") == "Terminou com erro (código 3).\nSem saída.")
+      #expect(await go("read nome; echo fim").contains("fim"))
+      let long = await go("seq 1 20000")
+      #expect(long.contains("\n1\n2\n") && long.contains("linhas cortadas") && long.hasSuffix("20000") && long.count < 5_000)
+      let start = Date(), slow = await go("(sleep 4; touch depois.txt) & sleep 30", 1)
+      #expect(slow.hasPrefix("Parado: passou de 1 segundos") && Date().timeIntervalSince(start) < 5)
+      let back = await go("(sleep 3; touch depois.txt) & echo ok")
+      #expect(back.contains("ok"))
+      try await Task.sleep(for: .seconds(5))
+      #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("depois.txt").path))
+    }
+
+    @Test("G33.158 comando sempre pergunta, mesmo em Liberado, e o cartão mostra o comando inteiro")
+    func commandAsks() {
+      let request = ActionRequest(agent: agent, tool: "run_command", kind: .shell, target: "ls", summary: "ls", idempotencyKey: "k", userInitiated: false, background: false, requestedAt: .now)
+      for level in [AccessLevel.askAlways, .readAllowed, .allowed] {
+        #expect(SimpleActionPolicy().decide(request, state: GateState(levels: [agent.id: level], standingGrants: [], completedKeys: [])) == .ask)
+      }
+      #expect(FolderTools.summary("run_command", ["command": .string("npm test"), "reason": .string("Rodar os testes")]) == "npm test\n\nPara: Rodar os testes")
+      #expect(EnginePermissionCard.toolTitle("run_command", english: false) == "comandos no Terminal")
+    }
+
     @Test("G33.150 nada sai da pasta: nem por .., nem por caminho inteiro, nem por atalho, nem em .git", arguments: [
       "../fora.txt", "/tmp/fora-heychomp.txt", "atalho/fora.txt", "atalho/nova/fora.txt", ".git/config", "sub/../../fora.txt", "",
     ])
@@ -99,6 +155,48 @@ extension LogicTests {
       model.record(GroupUse(seconds: 3), bot: "ada", request: "revise", answer: "ok", failed: false, in: ProjectBook.board, from: "sig")
       #expect(ProjectsViewModel(url: url).team.first?.bot == "ada" && model.team.count == 4)
       #expect(ProjectUsage(model.team, month: .now).bots.count == 4)
+    }
+
+    @Test("G33.155 uso antigo do Codex volta do registro dele; o que não tem registro aparece como não medido, nunca zero")
+    func recovered() throws {
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent("volta-\(UUID().uuidString).json")
+      defer { try? FileManager.default.removeItem(at: url) }
+      let model = ProjectsViewModel(url: url)
+      model.price = { _, spend in (Decimal(spend.tokens) / 1_000, Decimal(spend.tokens) / 100) }
+      let old = Date().addingTimeInterval(-3_600)
+      func talk(_ who: String, _ at: Date) -> LocalChatConversation {
+        var reply = LocalChatMessage(role: .assistant, text: "pronto", date: at.addingTimeInterval(20)); reply.answeredBy = who
+        return LocalChatConversation(persona: .sig, title: "a", messages: [LocalChatMessage(role: .user, text: "oi", date: at), reply])
+      }
+      let chats = [talk("Claude Code (Sonnet)", old), talk("Codex (GPT-6.1 Terra), com Gantt (Sonnet)", old.addingTimeInterval(60))]
+      model.seedTeam(chats)
+      #expect(ProjectUsage(model.team, month: old).unknown && UsageText.total(ProjectUsage(model.team, month: old), false) == "Não medido")
+      func point(_ id: String, _ seconds: Double, _ project: String = "T") -> AIUsagePoint {
+        AIUsagePoint(id: id, provider: .codex, date: old.addingTimeInterval(seconds), model: "gpt-6.1-terra", project: project, input: 90, output: 10, cached: 50)
+      }
+      model.recoverTeam(chats, points: [point("a", 10), point("b", 65), point("c", 79), point("d", 70, "outro"), point("e", 200)], folder: "T")
+      let month = ProjectUsage(model.team, month: old)
+      #expect(month.brl == 2 && month.unmeasured == 2 && !month.unknown)
+      #expect(month.lines.map(\.tokens) == [200])
+    }
+
+    @Test("G33.160 resposta do Antigravity sem consumo recebe o da conversa daquele momento, com preço; com duas, fica sem")
+    func antigravity() throws {
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent("agy-\(UUID().uuidString).json")
+      defer { try? FileManager.default.removeItem(at: url) }
+      let catalog = PriceCatalog.bundled(file: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Sieghart/Shared/Resources/ModelTokenPrices.json"))
+      let neon = try #require(catalog.price(model: "gemini-4-neon-medium", provider: .antigravity))
+      #expect(neon.id == "gemini-4-neon" && neon.rates.inputUSD == 3 && neon.rates.outputUSD == 15)
+      for id in ["gemini-4-carbon-low", "gemini-helium-xhigh", "gemini-4-hydrogen-high", "claude-opus-5-5-medium"] { #expect(catalog.price(model: id, provider: .antigravity) != nil) }
+      let model = ProjectsViewModel(url: url), ref = ModelRef(provider: .antigravity, model: "gemini-4-neon-medium", account: nil)
+      model.price = { _, spend in (Decimal(spend.tokens), Decimal(spend.tokens) * 5) }
+      model.record(GroupUse(model: ref, seconds: 20), bot: "sig", request: "oi", answer: "ok", failed: false, in: ProjectBook.board)
+      let end = model.team[0].date
+      func point(_ id: String, _ seconds: Double) -> AIUsagePoint { AIUsagePoint(id: "antigravity:\(id)", provider: .antigravity, date: end.addingTimeInterval(seconds), model: ref.model, project: "x", input: 90, output: 10, cached: 50) }
+      model.recover([point("a:1", -15), point("b:1", -5)])
+      #expect(model.team[0].uses[0].tokens == nil)
+      model.recover([point("a:1", -15), point("a:6", -5), point("b:1", -60)])
+      #expect(model.team[0].uses[0].tokens == 200 && model.team[0].uses[0].cached == 100 && model.team[0].uses[0].brl == 1_000)
     }
 
     @Test("G33.154 um desenho parado há semanas não está em andamento")

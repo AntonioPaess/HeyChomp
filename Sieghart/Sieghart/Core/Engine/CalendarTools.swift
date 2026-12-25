@@ -60,6 +60,8 @@ struct CalendarTools: ToolProvider {
       let value = key == "new_start" || key == "new_end" ? moment(key) : text(key)
       if let value { lines.append("\(label): \(value)") }
     }
+    if name != "delete_event", arguments["all_day"] == .bool(true) { lines.append(english ? "All day" : "Dia inteiro") }
+    if name == "update_event", arguments["all_day"] == .bool(false) { lines.append(english ? "No longer all day" : "Deixa de ser dia inteiro") }
     if arguments["following"] == .bool(true) { lines.append(english ? "This and all the next ones in the series" : "Este e todos os próximos da série") }
     if arguments["notify_guests"] == .bool(true) { lines.append(english ? "The guests may be told" : "Os convidados podem ser avisados") }
     if name == "delete_event" { lines.append(english ? "This can't be undone" : "Não dá para desfazer") }
@@ -99,7 +101,7 @@ struct CalendarTools: ToolProvider {
       required: ["title", "start"]),
     tool("update_event", "Muda um evento do calendário. Chame list_events antes. Mande só o que muda.", .write,
       current + [("new_title", "string", "Novo nome."), ("new_start", "string", "Novo início; sem new_end, a duração fica igual."),
-       ("new_end", "string", "Novo fim."), ("location", "string", "Novo local."), ("notes", "string", "Novas notas.")],
+       ("new_end", "string", "Novo fim."), ("all_day", "boolean", "true vira dia inteiro; false passa a ter hora, dada em new_start e new_end."), ("location", "string", "Novo local."), ("notes", "string", "Novas notas.")],
       required: ["id", "title", "start"]),
     tool("delete_event", "Apaga um evento do calendário. Chame list_events antes.", .delete,
       current, required: ["id", "title", "start"]),
@@ -156,7 +158,9 @@ struct CalendarTools: ToolProvider {
     }
     let change = CalendarChange(
       title: text("new_title").flatMap { $0.isEmpty ? nil : String($0.prefix(300)) }, start: try date("new_start"),
-      end: try date("new_end"), location: text("location"), notes: text("notes"))
+      end: try date("new_end"), location: text("location"), notes: text("notes"),
+      isAllDay: { if case .bool(let value)? = arguments["all_day"] { return value } else { return nil } }(),
+      startIsDay: text("new_start")?.count == 10)
     return "Evento mudado e conferido na agenda: " + calendar.line(try calendar.edit(target, change))
   }
 }

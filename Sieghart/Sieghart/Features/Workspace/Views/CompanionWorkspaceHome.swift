@@ -1110,9 +1110,12 @@ struct ChompBoard: View {
         HStack(spacing: 10) {
             BoardTile(label: en ? "Requests this week" : "Pedidos na semana", value: "\(week.filter { $0.from == nil }.count)", tint: CompanionStyle.accent)
             BoardTile(label: en ? "Handed to specialists" : "Repassados na semana", value: "\(week.filter { $0.from != nil }.count)", tint: CompanionStyle.accent)
-            BoardTile(label: en ? "Usage this month" : "Uso do mês", value: UsageText.money(month.brl), tint: CompanionStyle.accent)
+            BoardTile(label: en ? "Usage this month" : "Uso do mês", value: UsageText.total(month, en), tint: CompanionStyle.accent)
             BoardTile(label: en ? "Running now" : "Rodando agora", value: "\(going.filter { $0.paused == nil }.count)", tint: CompanionStyle.accent)
-        }.task(id: chat.conversations.count) { projects.seedTeam(chat.conversations) }
+        }.task(id: "\(chat.conversations.count)|\(notch.aiUsage?.analytics.points.count ?? 0)") {
+            projects.seedTeam(chat.conversations)
+            projects.recoverTeam(chat.conversations, points: notch.aiUsage?.analytics.points ?? [])
+        }
         pair {
             PageCard(title: en ? "Who handled what" : "Quem cuidou do quê") {
                 Text(en ? "this month" : "neste mês")

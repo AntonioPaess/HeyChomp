@@ -2018,5 +2018,41 @@
     "output": "10.00",
     "source": "https://platform.claude.com/docs/en/about-claude/pricing",
     "checked": "2026-10-19"
+  },
+  {
+    "id": "gemini-4-carbon",
+    "provider": "antigravity",
+    "input": "4.00",
+    "cached": "0.20",
+    "output": "20.00",
+    "source": "https://ai.google.dev/gemini-api/docs/pricing",
+    "checked": "2026-12-25"
+  },
+  {
+    "id": "gemini-4-neon",
+    "provider": "antigravity",
+    "input": "3.00",
+    "cached": "0.15",
+    "output": "15.00",
+    "source": "https://ai.google.dev/gemini-api/docs/pricing",
+    "checked": "2026-12-25"
+  },
+  {
+    "id": "gemini-helium",
+    "provider": "antigravity",
+    "input": "1.50",
+    "cached": "0.075",
+    "output": "7.50",
+    "source": "https://ai.google.dev/gemini-api/docs/pricing",
+    "checked": "2026-12-25"
+  },
+  {
+    "id": "gemini-4-hydrogen",
+    "provider": "antigravity",
+    "input": "1.50",
+    "cached": "0.075",
+    "output": "7.50",
+    "source": "https://ai.google.dev/gemini-api/docs/pricing",
+    "checked": "2026-12-25"
   }
 ]

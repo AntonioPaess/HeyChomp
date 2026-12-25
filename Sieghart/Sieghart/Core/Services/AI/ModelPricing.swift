@@ -43,7 +43,10 @@ struct PriceCatalog: Codable, Sendable {
         // Only documented snapshot suffixes may inherit a base price. Internal
         // models (including auto-review) remain unpriced unless documented.
         let base = model.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "/").last.map(String.init)?.lowercased() ?? model.lowercased()
-        let normalized = provider == .codex ? base : base.replacingOccurrences(of: ".", with: "-")
+        var normalized = provider == .codex ? base : base.replacingOccurrences(of: ".", with: "-")
+        // O Antigravity põe o nível de raciocínio no nome ("gemini-4-neon-medium"). O modelo e o
+        // preço por token são os mesmos: o raciocínio é cobrado como saída.
+        if provider == .antigravity, let level = normalized.range(of: "-(?:minimal|low|medium|high|xhigh)$", options: .regularExpression) { normalized.removeSubrange(level) }
         let speed = tier?.lowercased()
         let requestedTier = speed == "priority" || speed == "fast" ? "fast" : ["flex", "batch", "ultrafast"].contains(speed ?? "") ? speed : nil
         let candidates = entries.filter {

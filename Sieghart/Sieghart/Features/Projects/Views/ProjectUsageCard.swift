@@ -35,7 +35,7 @@ struct ProjectUsageCard: View {
         } content: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(verbatim: UsageText.money(usage.brl)).font(.system(size: 30, weight: .thin)).monospacedDigit()
+                    Text(verbatim: UsageText.total(usage, en)).font(.system(size: 30, weight: .thin)).monospacedDigit()
                     Text(verbatim: limit.map { (en ? "of " : "de ") + DisplayUnits().round($0, from: .brl) } ?? (setLimit == nil ? (en ? "by the team" : "pela equipe") : en ? "no limit" : "sem limite")).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                     Spacer(minLength: 0)
                     if let part { Text(verbatim: "\(Int(min(part, 9.99) * 100))%").font(.system(size: 13)).monospacedDigit().foregroundStyle(CompanionStyle.muted) }
@@ -48,7 +48,7 @@ struct ProjectUsageCard: View {
             }
             if usage.brl > 0 { days }
             if usage.lines.isEmpty {
-                Text(en ? "When a bot answers, the model and the usage show up here." : "Quando um bot responder, o modelo e o uso aparecem aqui.").foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+                Text(usage.unmeasured > 0 ? (en ? "The next answers show the model and the usage here." : "As próximas respostas mostram aqui o modelo e o uso.") : en ? "When a bot answers, the model and the usage show up here." : "Quando um bot responder, o modelo e o uso aparecem aqui.").foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     if usage.brl > 0, usage.bots.count > 1 { PageChoices(values: [false, true], selection: $byBot, columns: 2, height: 28) { $0 ? (setLimit == nil ? (en ? "By person" : "Por pessoa") : en ? "By bot" : "Por bot") : (en ? "By model" : "Por modelo") } }
@@ -64,6 +64,7 @@ struct ProjectUsageCard: View {
     private var note: String {
         var lines = [UsageRefresh.text(model, en).map { $0 + (model.refreshing ? "" : ".") }, en ? "Reference value: each model's list price, at the day's rate. It is not a charge: Claude Code and Codex are in your subscription." : "Valor de referência: preço de tabela de cada modelo, no câmbio do dia. Não é cobrança: Claude Code e Codex já estão na sua assinatura."]
         if usage.unpriced > 0 { lines.append(en ? "\(UsageText.answers(usage.unpriced, en)) without a reported price stay out of the sum." : "\(UsageText.answers(usage.unpriced, en)) sem preço informado \(usage.unpriced == 1 ? "fica" : "ficam") fora da soma.") }
+        if usage.unmeasured > 0 { lines.append(en ? "\(UsageText.answers(usage.unmeasured, en)) from before measuring stay out of the sum: there is no record of what they used." : "\(UsageText.answers(usage.unmeasured, en)) de antes da medição \(usage.unmeasured == 1 ? "fica" : "ficam") fora da soma: não há registro do que usaram.") }
         if limit != nil { lines.append(en ? "With a limit, bots skip models billed by API key." : "Com limite, os bots não usam modelos cobrados por chave de API.") }
         return lines.compactMap { $0 }.joined(separator: " ")
     }

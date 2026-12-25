@@ -2,6 +2,21 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: agenda, filtro, uso do Antigravity e Terminal dos bots, build 146, 25/12/2026
+
+Pedidos do Antônio de 25/12, testando a 145.
+
+- **Gantt muda evento de dia inteiro** (`all_day`, `CalendarViewModel.edit`): não havia como tirar o dia inteiro, e a confirmação só olhava o dia, então dizia "mudado" sem ter mudado. Agora confere dia inteiro, início e fim.
+- **Consulta repetida depois de mudar algo lê de novo** (`ToolSession.changes`): a mesma leitura no mesmo pedido devolvia a resposta de antes de apagar.
+- **Filtro da Agenda** (`AgendaSettings`): calendários por conta, com mostrar/esconder todos, e avisos em outra aba.
+- **Visão do mês:** a lista de Hoje encolhe e rola dentro do cartão, sem invadir Lembretes.
+- **Uso do mês:** respostas de antes da medição aparecem como "Não medido", nunca R$ 0. O consumo antigo do Codex voltou do registro dele (`recoverTeam`); o do Claude Code não existe em lugar nenhum.
+- **Antigravity com valor:** o motor ignorava o consumo do fim do turno e a tabela não tinha os modelos atuais. Preços oficiais de Carbon, Neon, Helium e Hydrogen (25/12/2026) entraram no app; não se atualizam sozinhos. O nível de raciocínio no nome não muda o preço. As respostas antigas foram preenchidas pelo histórico local (`recover`).
+- **Bots apagam (Lixo), movem, criam pasta e rodam comandos** (`FolderTools`, `ProjectCommand`): comando roda na pasta do projeto, com o ambiente sem chaves, até 2 min (máximo 15), e nada fica rodando depois. Pergunta sempre, até em "Liberado", porque um comando pode apagar, enviar ou sair da pasta.
+- **Verificado:** 892 testes; iPhone compila; com IA real, Sonnet (14 s) e Neon (56 s) criaram, renomearam, rodaram comando e apagaram; Gantt mudou e apagou num calendário de teste; consumo do Neon igual ao registro do Antigravity. **Não conferido:** calendário real do Antônio, evento recorrente ou com convidados, comando longo pelo app.
+- **Reversão:** `HeyChomp-145.zip` e `dados-antes-146.zip`.
+- **Próximo:** Antônio retestar; revisão do Astra; dez tarefas reais.
+
 ## Lote: arquivos, agenda, voz que faz, página do Chomp, build 145, 25/12/2026
 
 Pedidos do Antônio de 25/12, testando a 144.

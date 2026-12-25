@@ -90,7 +90,7 @@ extension MacContractsTests {
       #expect(catalog.price(model: "gemini-4-argon", provider: .antigravity, now: now)?.rates.inputUSD == 2)
       #expect(catalog.price(model: "gemini-3.8-flash", provider: .antigravity, now: now)?.rates.outputUSD == Decimal(string: "3.75"))
       #expect(catalog.price(model: "claude-sonnet-5.5", provider: .antigravity, now: now)?.rates.cachedInputUSD == Decimal(string: "0.10"))
-      for model in ["gemini-antigravity", "gemini-4-argon-high", "gpt-oss-120b"] {
+      for model in ["gemini-antigravity", "gemini-4-argon-tiered", "gemini-high", "gpt-oss-120b"] {
         #expect(catalog.price(model: model, provider: .antigravity, now: now) == nil)
       }
       let expired = try #require(AIActivityParser.parseDate("2026-12-01T00:00:00Z"))

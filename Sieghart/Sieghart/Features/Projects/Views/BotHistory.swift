@@ -117,6 +117,8 @@ struct BotHistory: View {
 }
 
 enum UsageText {
+    /// O valor do mês, ou o aviso de que houve uso e ninguém mediu.
+    static func total(_ usage: ProjectUsage, _ en: Bool) -> String { usage.unknown ? (en ? "Not measured" : "Não medido") : money(usage.brl) }
     static func percent(_ part: Decimal, _ whole: Decimal) -> Int { whole > 0 ? Int((NSDecimalNumber(decimal: part / whole).doubleValue * 100).rounded()) : 0 }
     /// Só o que os números mostram: preço por resposta contra os colegas, leitura, falhas.
     static func causes(_ month: ProjectUsage, of bot: String, in whole: ProjectUsage, _ en: Bool) -> [String] {

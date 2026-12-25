@@ -38,6 +38,7 @@ struct HeyChompApp: App {
         EngineChatGenerator.record = { use, persona, request, answer, failed, from in
             ProjectsViewModel.shared.record(use, bot: persona.rawValue, request: request, answer: answer, failed: failed, in: ProjectBook.board, from: from)
         }
+        ProjectsViewModel.shared.recovery = aiUsage.$analytics.receive(on: RunLoop.main).sink { found in MainActor.assumeIsolated { ProjectsViewModel.shared.recover(found.points) } }
         ProjectsViewModel.shared.refreshPrices = { await aiUsage.refreshPricing(providers: [.codex, .claude], force: true) }
         notch.observeAIActivity()
         notch.restoreSessionPresence()

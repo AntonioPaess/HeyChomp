@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// O que as telas de projeto pedem ao motor (`GroupWorker`). Com o motor desligado, as telas
@@ -23,6 +24,7 @@ import Foundation
     /// Preço de tabela em dólar e em real de um consumo; ligado pelo app ao catálogo e ao câmbio.
     var price: (@MainActor (ModelRef, TurnSpend) -> (usd: Decimal?, brl: Decimal?))?
     /// Busca de novo a tabela de preços e o câmbio; ligado pelo app.
+    var recovery: AnyCancellable?
     var refreshPrices: (@MainActor () async -> Void)?
     @Published private(set) var refreshing = false
     @Published private(set) var refreshedAt: Date?
@@ -141,6 +143,29 @@ import Foundation
         guard !old.isEmpty else { return }
         change { $0.team = Array((($0.team ?? []) + old).sorted { $0.date > $1.date }.prefix(Self.maxRuns)) }
     }
+    /// O Codex guarda o consumo de cada sessão neste Mac. O que ele registrou entre o pedido e a
+    /// resposta, na pasta em que o app o abre, é o consumo daquela resposta. O Claude Code não guarda.
+    func recoverTeam(_ conversations: [LocalChatConversation], points: [AIUsagePoint], folder: String = FileManager.default.temporaryDirectory.lastPathComponent) {
+        let missing = Set(team.filter { $0.uses.isEmpty && $0.from == nil && $0.id.hasPrefix("chat-") }.map(\.id))
+        guard !missing.isEmpty else { return }
+        let mine = points.filter { $0.provider == .codex && $0.project == folder }
+        var found: [String: [BotRun.Use]] = [:]
+        for chat in conversations {
+            for (ask, reply) in zip(chat.messages, chat.messages.dropFirst()) where ask.role == .user && reply.role == .assistant && reply.answeredBy?.hasPrefix("Codex") == true {
+                let id = "chat-\(reply.id)-\(chat.persona.rawValue)"
+                guard missing.contains(id) else { continue }
+                let spent = mine.filter { $0.date > ask.date && $0.date <= reply.date.addingTimeInterval(2) }
+                let uses = Dictionary(grouping: spent, by: \.model).sorted { $0.key < $1.key }.map { model, part in
+                    let spend = TurnSpend(model: model, input: Int(part.map(\.input).reduce(0, +)), cached: Int(part.map(\.cached).reduce(0, +)), written: Int(part.map(\.cacheCreation).reduce(0, +)), output: Int(part.map(\.output).reduce(0, +)))
+                    let value = price?(ModelRef(provider: .codex, model: model, account: nil), spend)
+                    return BotRun.Use(provider: .codex, model: model, tokens: spend.tokens, read: spend.input, cached: spend.cached, usd: value?.usd, brl: value?.brl)
+                }
+                if !uses.isEmpty { found[id] = uses }
+            }
+        }
+        guard !found.isEmpty else { return }
+        change { book in book.team = book.team?.map { run in var run = run; if let uses = found[run.id] { run.uses = uses }; return run } }
+    }
     private static func short(_ text: String, _ limit: Int) -> String {
         let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return line.count > limit ? line.prefix(limit).trimmingCharacters(in: .whitespaces) + "…" : line
@@ -151,6 +176,36 @@ import Foundation
         guard !refreshing else { return }
         refreshing = true; defer { refreshing = false }
         await refreshPrices?()
+        reprice()
+        refreshedAt = now()
+    }
+    /// O Antigravity guarda os tokens de cada conversa neste Mac. Uma resposta gravada sem consumo
+    /// recebe o da conversa que rodou naquele intervalo; com mais de uma, não dá para saber qual é.
+    func recover(_ points: [AIUsagePoint]) {
+        let agy = points.filter { $0.provider == .antigravity }
+        guard !agy.isEmpty else { return }
+        var changed = false
+        func filled(_ runs: [BotRun]?) -> [BotRun]? {
+            runs.map { $0.map { run in
+                guard run.uses.count == 1, let use = run.uses.first, use.provider == .antigravity, use.tokens == nil else { return run }
+                let from = run.date.addingTimeInterval(-run.seconds - 3), until = run.date.addingTimeInterval(2)
+                let mine = agy.filter { $0.model == use.model && $0.date >= from && $0.date <= until }
+                guard !mine.isEmpty, Set(mine.map { $0.id.split(separator: ":").dropLast().joined(separator: ":") }).count == 1 else { return run }
+                var run = run
+                run.uses[0].read = Int(mine.map(\.input).reduce(0, +)); run.uses[0].cached = Int(mine.map(\.cached).reduce(0, +))
+                run.uses[0].tokens = Int(mine.map { $0.input + $0.output }.reduce(0, +))
+                changed = true
+                return run
+            } }
+        }
+        var next = book
+        for at in next.projects.indices { next.projects[at].runs = filled(next.projects[at].runs) }
+        next.team = filled(next.team)
+        guard changed else { return }
+        change { $0 = next }
+        reprice()
+    }
+    private func reprice() {
         var changed = false
         func priced(_ runs: [BotRun]?) -> [BotRun]? { runs.map { $0.map { run in var run = run; run.uses = run.uses.map(value); return run } } }
         func value(_ use: BotRun.Use) -> BotRun.Use {
@@ -164,7 +219,6 @@ import Foundation
         for at in next.projects.indices { next.projects[at].runs = priced(next.projects[at].runs) }
         next.team = priced(next.team)
         if changed { change { $0 = next } }
-        refreshedAt = now()
     }
     func usage(_ project: Project) -> ProjectUsage { ProjectUsage(project.history, month: now()) }
     /// O limite é um freio: chegou nele, os bots param até a pessoa aumentar ou o mês virar.
