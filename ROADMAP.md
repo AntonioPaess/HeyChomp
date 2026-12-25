@@ -77,7 +77,7 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 **Lançamento conjunto** (decisão do Antônio, 25/12/2026): Mac, iPhone e Watch saem juntos, porque os dados de saúde vêm do iPhone e do Watch. O motor com Claude Code, Codex e Antigravity só roda no Mac; iPhone e Watch usam os modelos da Apple até existir a ligação entre os aparelhos.
 - [ ] iPhone com a equipe, finanças e saúde no aparelho físico
 - [ ] Mesmos dados nos aparelhos, por iCloud: finanças, diário, foco e conversas. **Saúde fica fora do iCloud** (regra 5.1.3 da Apple): do iPhone para o Mac só por ligação direta
-- [ ] **Entrar com a Apple no onboarding** (pedido em 25/12), nos três aparelhos, junto com o iCloud, que é o que o login passa a servir. O código do login existe e está desligado: falta o Antônio ligar "Sign in with Apple" no portal e publicar a função que revoga o login ao apagar a conta. A Apple não entrega foto; no Mac, foto e nome vêm da conta do Mac desde a 149
+- [ ] **Entrar com a Apple no onboarding** (pedido em 25/12): ligado na 150, opcional, no passo do nome do Mac e do iPhone; capacidade registrada na Apple para os dois. Falta o Antônio entrar uma vez de verdade. **Antes de outra pessoa usar o app** (alfa, TestFlight), publicar a função que revoga o login: Vercel com o login renovado e a chave `.p8` criada por ele no portal. O login só passa a servir quando houver iCloud. A versão em DMG não pode ter esse login
 - [ ] Watch testado no aparelho físico, junto com o iPhone
 - [ ] TestFlight
 - [ ] Download do Mac pelo Homebrew (pedido em 25/12): depois da alfa, com o mesmo DMG

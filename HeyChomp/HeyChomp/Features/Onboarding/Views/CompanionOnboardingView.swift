@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 /// A apresentação: treze passos, uma ideia por tela (boards MacOnboarding 1 a 3 e MacPermissoes).
@@ -11,12 +12,12 @@ struct CompanionOnboardingView: View {
     @EnvironmentObject private var usage: AIUsageViewModel
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.islandPreview) private var preview
+    @Environment(AccountViewModel.self) private var account: AccountViewModel?
     private let clipboard: ClipboardViewModel?
     private let calendar: CalendarViewModel?
     private let chat: LocalChatViewModel?
     private let activation: ActivationController?
     private let access: MacAccessService
-    private let onFinish: () -> Void
     @StateObject private var lesson: VoiceLesson
     @State private var met: LocalChatPersona?
     @State private var answered = false
@@ -26,7 +27,7 @@ struct CompanionOnboardingView: View {
 
     init(defaults: UserDefaults = .standard, initialStep: OnboardingStep? = nil, clipboard: ClipboardViewModel? = nil, calendar: CalendarViewModel? = nil,
          chat: LocalChatViewModel? = nil, activation: ActivationController? = nil, access: MacAccessService = .none, projects: ProjectsViewModel = .shared,
-         providers: @autoclosure @escaping () -> ProvidersViewModel = .production(), onFinish: @escaping () -> Void = {}) {
+         providers: @autoclosure @escaping () -> ProvidersViewModel = .production()) {
         _model = StateObject(wrappedValue: OnboardingViewModel(defaults: defaults, initialStep: initialStep))
         _providers = StateObject(wrappedValue: providers())
         _lesson = StateObject(wrappedValue: {
@@ -35,7 +36,7 @@ struct CompanionOnboardingView: View {
             return lesson
         }())
         self.projects = projects; self.clipboard = clipboard; self.calendar = calendar; self.chat = chat; self.activation = activation
-        self.access = access; self.onFinish = onFinish
+        self.access = access
     }
 
     private var en: Bool { preferences.introductionLanguage == .english }
@@ -141,7 +142,6 @@ struct CompanionOnboardingView: View {
     }
     private func finish() {
         model.complete(preferences: preferences, usage: usage, codex: codex, clipboard: clipboard)
-        onFinish()
     }
 
     // MARK: telas
@@ -194,7 +194,24 @@ struct CompanionOnboardingView: View {
                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.13), lineWidth: 1) }
             }
+            if let account { appleLogin(account) }
         }.onAppear { if name.isEmpty { model.about.name = MacAccount.firstName() }; typing = true }
+    }
+
+    /// Opcional: sem conta o app funciona inteiro.
+    @ViewBuilder private func appleLogin(_ account: AccountViewModel) -> some View {
+        VStack(spacing: 8) {
+            if let signed = account.account {
+                Label(signed.summary(english: en), systemImage: "checkmark.circle.fill").font(.system(size: 14)).foregroundStyle(CompanionStyle.muted)
+            } else if account.isAvailable {
+                SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName, .email] } onCompletion: { result in
+                    guard account.finishSignIn(result), let given = account.account?.name, !given.isEmpty else { return }
+                    model.about.name = MacAccount.firstName(given)
+                }.signInWithAppleButtonStyle(.white).frame(width: 260, height: 40)
+                Text(en ? "Optional. You can do it later in Settings." : "Opcional. Dá para fazer depois, em Ajustes.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            }
+            if let issue = account.issue { Text(issue.message(english: en)).font(.system(size: 12)).foregroundStyle(.red).multilineTextAlignment(.center).frame(maxWidth: 420) }
+        }
     }
 
     private var team: some View {

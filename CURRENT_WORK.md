@@ -2,6 +2,15 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: entrar com a Apple ligado, build 150, 25/12/2026
+
+- **Fim do onboarding não abre mais o widget** (pedido do Antônio).
+- **Entrar com a Apple ligado**, com autorização dele: botão opcional no passo do nome e em Ajustes > Conta. `AppleSignInSetup.isReady` agora depende só da capacidade. A assinatura registrou a capacidade nos App IDs `com.heychomp.mac` e `com.heychomp.ios`.
+- **Função que revoga ainda não publicada:** o login da Vercel neste Mac venceu e a chave `.p8` só o Antônio cria. Até lá, apagar a conta apaga os dados e ensina a remover o login nos Ajustes. **Obrigatória antes de outra pessoa usar o app.**
+- **Verificado:** 896 testes, 5 da função, Mac e iPhone assinados com a capacidade, passo do nome visto em imagem; instalada, sem relatório de falha. **Não conferido:** login real com a Apple.
+- **Próximo:** juntar o Hoje novo (`23337d0`, branch `claude/distracted-payne-03e60e`), se o Antônio autorizar. Conflitos previstos: `CURRENT_WORK.md`, `ROADMAP.md` e `project.pbxproj`.
+- **Reversão:** `HeyChomp-149.zip` e `dados-antes-150.zip`.
+
 ## Lote: GitHub da Ada, Biblioteca, fim da apresentação, build 149, 25/12/2026
 
 Pedidos do Antônio de 25/12.

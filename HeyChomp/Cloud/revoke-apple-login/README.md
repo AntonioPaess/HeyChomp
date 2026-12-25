@@ -17,7 +17,7 @@ Em qualquer erro, o app apaga os dados do mesmo jeito e ensina a remover o login
 
 ## Para ligar
 
-A ordem importa: o endereço é o interruptor que faz o botão da Apple aparecer.
+O botão da Apple aparece desde a 150 (passos 1, 5 e a primeira metade do 2 feitos). Sem o endereço, apagar a conta apaga os dados e ensina a remover o login nos Ajustes. Faltam a chave, a publicação e o endereço, obrigatórios antes de outra pessoa usar o app.
 
 1. Decidir se Mac e iPhone usam o mesmo bundle ID.
 2. No portal da Apple, ligar Sign in with Apple nos App IDs e criar a chave `.p8`.

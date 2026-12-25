@@ -4,13 +4,13 @@ import Foundation
 /// What has to exist outside the app before it may offer an account.
 enum AppleSignInSetup {
     /// Address of the function in `HeyChomp/Cloud/revoke-apple-login`. Fill it in last: after the
-    /// function is published AND Sign in with Apple is enabled for this app in Apple's portal.
-    /// While it is empty the app offers no account, because it could not delete one.
+    /// function is published. While it is empty, deleting the account erases the data and then shows
+    /// the person how to remove the login in Settings. **Required before anyone else gets the app.**
     static let revocationAddress = ""
 
     static var revocationURL: URL? { LegalDocument.publicPage(revocationAddress) }
 
-    static var isReady: Bool { revocationURL != nil && hasCapability }
+    static var isReady: Bool { hasCapability }
 
     /// Only macOS lets an app read its own entitlements. A Developer ID build has none for
     /// Sign in with Apple, so there the account stays off even with an address.

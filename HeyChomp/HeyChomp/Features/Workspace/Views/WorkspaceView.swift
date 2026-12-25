@@ -31,7 +31,7 @@ struct ContentView: View {
             if preferences.onboardingComplete { workspace }
             else { 
                 CompanionOnboardingView(clipboard: notch.clipboard, calendar: notch.calendar, chat: notch.agentRoom.localChat, activation: activation,
-                                        access: .live { _ = await activation.prepareVoiceAccess() }, onFinish: { notch.show() })
+                                        access: .live { _ = await activation.prepareVoiceAccess() })
             }
         }
         // An iPad-like canvas: wide enough for the floating sidebar and two columns of panels.
