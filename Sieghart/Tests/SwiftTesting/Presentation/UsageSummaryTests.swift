@@ -94,7 +94,7 @@ extension LogicTests {
 
         @Test("G38.03 o menu de ferramentas fica com o que o dono escolheu; o resto some do menu e da busca")
         func tools() {
-            #expect(AppSection.tools == [.aiLimits, .calendar, .focus, .keepAwake, .system, .audio])
+            #expect(AppSection.tools == [.aiLimits, .calendar, .focus, .system, .audio])
             #expect(AppSection.reachable.allSatisfy { !AppSection.parked.contains($0) })
             #expect(Set(AppSection.tools).isSubset(of: Set(AppSection.reachable)))
         }

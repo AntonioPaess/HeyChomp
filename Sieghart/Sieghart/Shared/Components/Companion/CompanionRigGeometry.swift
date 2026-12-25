@@ -336,6 +336,15 @@ private final class CompanionIllustration {
     }
 }
 
+/// O corpo e os olhos do Chomp, para desenhar os bots da mesma família fora da cena 3D.
+enum CompanionFamily {
+    struct Part: @unchecked Sendable { let image: CGImage; let width: Double; let height: Double }
+    static let body = part("body"), leftEye = part("eye0"), rightEye = part("eye1")
+    private static func part(_ name: String) -> Part? {
+        CompanionIllustration.load(.sig)?[name].map { Part(image: $0.image, width: $0.width, height: $0.height) }
+    }
+}
+
 // Created before attachment; afterwards only the SceneKit render callback mutates this rig.
 final class CompanionRigModel {
     let hero:CompanionAvatar

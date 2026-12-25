@@ -27,6 +27,7 @@ struct ElinorBoard<Extra: View>: View {
     let remind: (String) -> Date?
     @ViewBuilder var aiCosts: Extra
     @State private var tab: Tab
+    @Environment(\.pageHeight) private var pageHeight
     @State private var sheet: FinanceSheet?
     @State private var picksFile = false
     @State private var notice: (text: String, failed: Bool)?
@@ -65,19 +66,23 @@ struct ElinorBoard<Extra: View>: View {
         }
     }
 
+    /// Sem extrato, a página inteira é o lugar de soltar o arquivo.
     private var start: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(en ? "Start with a statement" : "Comece pelo extrato").font(.system(size: 30, weight: .thin))
-            Text(en ? "In your bank's app or website, export the statement as OFX or CSV and drop it here. Elinor adds it up, sorts it by category and shows what is free to spend. The file stays on this Mac."
-                    : "No app ou site do banco, exporte o extrato em OFX ou CSV e solte aqui. A Elinor soma, separa por categoria e mostra quanto dá para gastar. O arquivo não sai deste Mac.")
-                .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: 520, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 14) {
+            IslandActor(persona: .elinor, animation: .idle, size: 150, animates: false)
+            Text(en ? "Drop your statement here" : "Solte o extrato aqui").font(.system(size: 32, weight: .thin))
+            Text(en ? "Export it from your bank's app or website as OFX or CSV. Elinor adds it up, sorts it by category and shows what is free to spend. The file stays on this Mac."
+                    : "Exporte em OFX ou CSV pelo app ou site do banco. A Elinor soma, separa por categoria e mostra quanto dá para gastar. O arquivo não sai deste Mac.")
+                .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).frame(maxWidth: 480).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                Button(en ? "Import statement" : "Importar extrato") { picksFile = true }.buttonStyle(FinanceButton(primary: true))
-                Button(en ? "Add by hand" : "Cadastrar à mão") { sheet = .account(MoneyAccount(name: "", updatedAt: .now)) }.buttonStyle(FinanceButton())
-                Button(en ? "Just my bills" : "Só as contas a pagar") { tab = .commitments }.buttonStyle(FinanceButton())
-            }.padding(.top, 4)
+                Button(en ? "Choose file" : "Escolher arquivo") { picksFile = true }.buttonStyle(IslandActionStyle(primary: true, height: 34))
+                Button(en ? "Add by hand" : "Cadastrar à mão") { sheet = .account(MoneyAccount(name: "", updatedAt: .now)) }.buttonStyle(IslandActionStyle(height: 34))
+                Button(en ? "Just my bills" : "Só as contas a pagar") { tab = .commitments }.buttonStyle(IslandActionStyle(height: 34))
+            }.fixedSize().padding(.top, 4)
         }
-        .financeCard(padding: 28)
+        .padding(24).frame(maxWidth: .infinity, minHeight: max(340, PageGrid.body(pageHeight) - 170))
+        .background(Color(red: 0.079, green: 0.079, blue: 0.086), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [6, 6])) }
     }
 
     private func open(_ file: URL) {
@@ -187,8 +192,11 @@ private struct FinanceRow<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             if !lead.isEmpty { Text(verbatim: lead).foregroundStyle(CompanionStyle.muted).frame(width: 82, alignment: .leading) }
-            Text(verbatim: title).lineLimit(1)
-            if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
+            // Sem espaço para os dois, fica o nome inteiro e o detalhe vai para a dica.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { Text(verbatim: title); if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) } }.fixedSize()
+                Text(verbatim: title).lineLimit(1)
+            }.help(detail)
             Spacer(minLength: 6)
             Text(verbatim: value).monospacedDigit().foregroundStyle(tint).fixedSize()
             trailing
@@ -280,36 +288,46 @@ private struct SummaryTab<Tab: Hashable>: View {
 
     private func money(_ value: Decimal) -> String { hides ? "R$ •••" : Money.text(value) }
 
+    @Environment(\.pageHeight) private var pageHeight
+
+    /// O valor livre manda; ao lado, o caminho dele até o salário. O resto fica em cinza.
     var body: some View {
         HStack(alignment: .bottom, spacing: 32) {
-            hero
-            Spacer(minLength: 0)
-            if summary.free != nil {
-                VStack(spacing: 0) {
-                    FinanceRow(title: en ? "In your accounts today" : "Em conta hoje", value: money(summary.inAccount))
-                    FinanceRow(title: en ? "Due before payday" : "Vence antes do salário", value: "-" + money(summary.committed))
-                    FinanceRow(title: en ? "Free" : "Livre", value: money(summary.free ?? 0))
-                }
-                .frame(maxWidth: 300)
-            }
+            hero.layoutPriority(1)
+            if summary.free != nil, !hides, summary.projection.count > 1 { path.frame(maxWidth: .infinity) } else { Spacer(minLength: 0) }
         }
         if summary.checking.count > 1, !hides { SplitBar(parts: summary.checking.map { ($0.name, $0.balance) }) }
         if let charge = summary.repeatedCharges.first {
             HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: en ? "\(charge.title) keeps charging you" : "\(charge.title) se repete todo mês").font(.system(size: 15, weight: .medium))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: en ? "\(charge.title) keeps charging you" : "\(charge.title) se repete todo mês").font(.system(size: 13))
                     Text(verbatim: en ? "\(money(charge.amount)) a month, \(charge.months) months in a row. Do you still use it?" : "\(money(charge.amount)) por mês, há \(charge.months) meses. Você ainda usa?")
-                        .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+                        .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 }
                 Spacer()
-                Button(en ? "Keep" : "Uso, manter") { finance.change { $0.keptCharges.insert(charge.key) } }.buttonStyle(FinanceButton())
-                Button(en ? "I want to cancel" : "Quero cancelar") { cancel(charge) }.buttonStyle(FinanceButton(primary: true))
+                Button(en ? "Keep" : "Uso, manter") { finance.change { $0.keptCharges.insert(charge.key) } }.buttonStyle(IslandActionStyle())
+                Button(en ? "I want to cancel" : "Quero cancelar") { cancel(charge) }.buttonStyle(IslandActionStyle(primary: true))
             }
-            .financeCard()
+            .padding(.horizontal, 20).padding(.vertical, 12).dashCard(radius: 18)
         }
-        HStack(alignment: .top, spacing: 14) {
-            spending
-            upcoming
+        PageRow(height: min(330, PageGrid.body(pageHeight) - 440)) { spending; upcoming }
+    }
+
+    /// O saldo desce a cada conta marcada; o ponto aceso é o que sobra no dia do salário.
+    private var path: some View {
+        let points = summary.projection
+        return VStack(alignment: .leading, spacing: 8) {
+            Chart {
+                ForEach(points) { AreaMark(x: .value("d", $0.date), y: .value("R$", Money.double($0.balance))).interpolationMethod(.stepEnd).foregroundStyle(Color.white.opacity(0.07)) }
+                ForEach(points) { LineMark(x: .value("d", $0.date), y: .value("R$", Money.double($0.balance))).interpolationMethod(.stepEnd).foregroundStyle(Color.white.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1.5)) }
+                if let last = points.last { PointMark(x: .value("d", last.date), y: .value("R$", Money.double(last.balance))).foregroundStyle(CompanionStyle.accent).symbolSize(70) }
+            }
+            .chartYScale(domain: .automatic(includesZero: true)).chartYAxis(.hidden).chartXAxis(.hidden).padding(.trailing, 6).frame(height: 84)
+            .accessibilityLabel(en ? "Expected balance until payday" : "Saldo previsto até o salário")
+            HStack {
+                Text(verbatim: (en ? "today " : "hoje ") + money(summary.inAccount)); Spacer(minLength: 8)
+                Text(verbatim: "-" + money(summary.committed) + (en ? " already booked" : " já marcados"))
+            }.font(.system(size: 12)).monospacedDigit().foregroundStyle(CompanionStyle.muted).lineLimit(1)
         }
     }
 
@@ -340,26 +358,22 @@ private struct SummaryTab<Tab: Hashable>: View {
     }
 
     private var spending: some View {
-        let items = summary.spending(inMonthOf: summary.now), total = summary.spentThisMonth
-        return VStack(alignment: .leading, spacing: 14) {
-            Headline(text: en ? "Spending" : "Gastos")
+        let items = summary.spending(inMonthOf: summary.now).filter { $0.spent > 0 }, total = summary.spentThisMonth, top = max(1, Money.double(items.first?.spent ?? 1))
+        return PageCard(title: en ? "Spent in \(FinanceDay.month(summary.now, en, wide: true))" : "Gastos de \(FinanceDay.month(summary.now, en, wide: true))", spacing: 12) { Text(verbatim: total == 0 ? "" : money(total)).monospacedDigit() } content: {
             if total == 0 {
-                Text(en ? "Nothing recorded this month." : "Nenhum gasto registrado neste mês.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+                Text(en ? "Nothing recorded this month." : "Nenhum gasto registrado neste mês.").foregroundStyle(CompanionStyle.muted)
             } else {
-                HStack(spacing: 22) {
-                    if hides { EmptyView() } else { SpendRing(items: items, caption: (en ? "in " : "em ") + FinanceDay.month(summary.now, en, wide: true), width: 150) }
-                    VStack(spacing: 9) {
-                        ForEach(items.filter { $0.spent > 0 }.prefix(6)) { item in
-                            HStack(spacing: 8) {
-                                RoundedRectangle(cornerRadius: 2.5).fill(item.category.tint).frame(width: 9, height: 9)
-                                Text(verbatim: item.category.title(en)).lineLimit(1)
-                                Spacer(minLength: 4)
-                                Text(verbatim: money(item.spent)).monospacedDigit()
-                            }
-                        }
+                VStack(spacing: 0) {
+                    ForEach(Array(items.prefix(6).enumerated()), id: \.element.id) { index, item in
+                        HStack(spacing: 12) {
+                            Text(verbatim: item.category.title(en)).foregroundStyle(index == 0 ? CompanionStyle.ink : CompanionStyle.muted).lineLimit(1).frame(width: 92, alignment: .leading)
+                            GeometryReader { area in
+                                RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(index == 0 ? 0.92 : 0.26)).frame(width: max(4, area.size.width * Money.double(item.spent) / top)).frame(maxHeight: .infinity)
+                            }.frame(height: 8).opacity(hides ? 0 : 1)
+                            Text(verbatim: money(item.spent)).monospacedDigit().frame(width: 72, alignment: .trailing)
+                        }.frame(minHeight: 24, maxHeight: .infinity)
                     }
-                    .font(.system(size: 13))
-                }
+                }.frame(maxHeight: .infinity)
                 if let budget = summary.monthlyBudget {
                     let left = budget - total
                     Text(verbatim: left < 0 ? (en ? "\(money(-left)) over your plan of \(money(budget))." : "Passou \(money(-left)) do plano de \(money(budget)).")
@@ -367,19 +381,16 @@ private struct SummaryTab<Tab: Hashable>: View {
                 }
             }
         }
-        .frame(minHeight: 210, alignment: .topLeading).financeCard()
     }
 
     private var upcoming: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Headline(text: en ? "Coming up" : "Próximos compromissos")
+        PageCard(title: en ? "Coming up" : "Próximos compromissos", spacing: 6) {
             if summary.upcoming.isEmpty {
-                Text(verbatim: en ? "Nothing due until \(FinanceDay.text(summary.horizon, en))." : "Nada a pagar até \(FinanceDay.text(summary.horizon, en)).").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
-                Button(en ? "Add a bill" : "Nova conta a pagar") { sheet = .commitment(Commitment(title: "", amount: 0, firstDue: .now)) }.buttonStyle(FinanceButton()).padding(.top, 6)
+                Text(verbatim: en ? "Nothing due until \(FinanceDay.text(summary.horizon, en))." : "Nada a pagar até \(FinanceDay.text(summary.horizon, en)).").foregroundStyle(CompanionStyle.muted)
+                Button(en ? "Add a bill" : "Nova conta a pagar") { sheet = .commitment(Commitment(title: "", amount: 0, firstDue: .now)) }.buttonStyle(IslandActionStyle()).padding(.top, 6)
             }
             ForEach(summary.upcoming.prefix(5)) { FinanceRow(lead: FinanceDay.text($0.date, en), title: $0.title, detail: $0.detail, value: money($0.amount)) }
         }
-        .frame(minHeight: 210, alignment: .topLeading).financeCard()
     }
 }
 

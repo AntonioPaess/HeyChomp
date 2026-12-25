@@ -45,9 +45,13 @@ final class ActivationController: ObservableObject {
         return voicePresented ? .failure : .inactive
     }
     @Published private(set) var commandAcknowledged = false
+    /// Volume real do microfone para a onda da ilha; separado para não redesenhar o app a cada amostra.
+    let meter = VoiceLevelMeter()
+    /// A fala vale enquanto a tecla está pressionada.
+    var isHeldToTalk: Bool { heldVoiceCapture }
     @Published private(set) var voicePresented = false
     /// Design previews and QA only: show the listening state without opening the microphone.
-    func previewListening(_ on: Bool) { voicePresented = on; isListening = on }
+    func previewListening(_ on: Bool, transcript text: String = "") { voicePresented = on; isListening = on; transcript = text }
     @Published var voiceLanguage: String {
         didSet { defaults.set(voiceLanguage, forKey: "activation.voiceLanguage"); cancelVoiceCommand(); notch.spatialAssistant.responseLanguage = voiceLanguage.replacingOccurrences(of: "_", with: "-") }
     }
@@ -122,7 +126,7 @@ final class ActivationController: ObservableObject {
         companionShortcut = saved(.companion, fallback: .companion)
         voiceShortcut = saved(.voice, fallback: .voice)
         clipboardShortcut = saved(.clipboard, fallback: .clipboard)
-        voiceLanguage = defaults.string(forKey: "activation.voiceLanguage") ?? "en_US"
+        voiceLanguage = defaults.string(forKey: "activation.voiceLanguage") ?? (Locale.preferredLanguages.first?.hasPrefix("pt") == true ? "pt_BR" : "en_US")
         notch.spatialAssistant.responseLanguage = voiceLanguage.replacingOccurrences(of: "_", with: "-")
         for action in [ShortcutAction.nextOutput, .muteMicrophone] {
             if let data = defaults.data(forKey: "activation.\(action.rawValue).chord"), !defaults.bool(forKey: "activation.\(action.rawValue).disabled"), let chord = try? JSONDecoder().decode(ShortcutChord.self, from: data) { audioShortcuts[action] = chord }
@@ -547,6 +551,7 @@ final class ActivationController: ObservableObject {
                       captureGeneration == self.voiceCaptureGeneration else { return }
                 switch event {
                 case .level(let level):
+                    self.meter.push(decibels: level.decibels, at: level.time)
                     self.voiceSession.observe(decibels: level.decibels, duration: level.duration, at: level.time)
                     self.checkVoiceEndpoint()
                 case .recognition(let text, let final):
@@ -676,7 +681,7 @@ final class ActivationController: ObservableObject {
         stopTask?.cancel(); stopTask = nil
         processingFeedbackTask?.cancel(); processingFeedbackTask = nil
         isPresentingVoiceProcessing = false
-        isListening = false; isFinalizing = false; isPreparing = false; isExecutingVoiceCommand = false
+        isListening = false; isFinalizing = false; isPreparing = false; isExecutingVoiceCommand = false; meter.reset()
         voiceSession.cancel()
         voiceCapture.cancel()
         notch.voiceActivityDidChange()

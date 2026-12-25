@@ -5,6 +5,8 @@ import SwiftUI
 struct IslandLayoutEditor: View {
     @StateObject private var viewModel = IslandLayoutEditorViewModel()
     @ObservedObject var preferences: CompanionPreferences
+    @EnvironmentObject private var notch: NotchWidgetViewModel
+    @EnvironmentObject private var activation: ActivationController
     var onPreview: () -> Void
     @Environment(\.islandPreview) private var staticPreview
     @Environment(\.workspaceGlass) private var workspace
@@ -20,6 +22,8 @@ struct IslandLayoutEditor: View {
                     .foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             }
             }
+            CompanionPlacementSettings(preferences: preferences, notch: notch, activation: activation)
+
             HStack(spacing: 10) {
                 if staticPreview { layoutLabel }
                 else {
@@ -45,7 +49,7 @@ struct IslandLayoutEditor: View {
 
             canvas
 
-            Text("Click + to add a button. Drag buttons between the positions around the island. Click a button to change or remove it.")
+            Text("Click + to add a button. Drag buttons to change their order. Click a button to change or remove it.")
                 .font(.callout).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
 
             toolEditor
@@ -106,7 +110,7 @@ struct IslandLayoutEditor: View {
         let tile = Button { editingTool = slot } label: {
             VStack(spacing: 7) {
                 Image(systemName: action.symbol).font(.system(size: 20)).frame(height: 24)
-                Text(action.rawValue).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(LocalizedStringKey(action.rawValue)).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(CompanionStyle.ink)
             .frame(maxWidth: .infinity).frame(height: 70)
@@ -125,7 +129,7 @@ struct IslandLayoutEditor: View {
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: option.symbol).frame(width: 20)
-                            Text(option.rawValue)
+                            Text(LocalizedStringKey(option.rawValue))
                             Spacer()
                             if option == action { Image(systemName: "checkmark") }
                         }.padding(8).contentShape(Rectangle())
@@ -149,59 +153,34 @@ struct IslandLayoutEditor: View {
         }
     }
 
+    /// O painel em miniatura com os quatro atalhos embaixo, exatamente onde eles aparecem.
     private var canvas: some View {
-        GeometryReader { geometry in
-            let factor = min(1, max(0.5, (geometry.size.width - 48) / 624))
-            let origin = (geometry.size.width - 624 * factor) / 2
-            let top: CGFloat = 30
-            ZStack(alignment: .topLeading) {
-                IslandLayoutMiniature(avatar: preferences.avatar, glass: preferences.islandGlass)
-                    .frame(width: 480, height: 240)
-                    .scaleEffect(factor, anchor: .topLeading)
-                    .frame(width: 480 * factor, height: 240 * factor)
-                    .position(x: geometry.size.width / 2, y: top + 120 * factor)
-                    .allowsHitTesting(false).accessibilityHidden(true)
-
-                ForEach(0..<6) { slot in
-                    slotControl(slot)
-                        .position(x: origin + (slot < 3 ? 28 : 596) * factor,
-                                  y: top + (52 + CGFloat(slot % 3) * 54) * factor)
-                }
-
-                Button { viewModel.choosingCompanion = true } label: {
-                    CompanionCharacter(size: 30, avatar: preferences.avatar, animates: false)
-                        .frame(width: 44, height: 44).background(.black, in: Circle())
-                        .environment(\.colorScheme, .dark)
-                }.buttonStyle(IslandButtonStyle()).focusEffectDisabled()
-                    .help("Meet your team").accessibilityLabel("Meet your team: \(preferences.avatar.name)")
-                    .popover(isPresented: $viewModel.choosingCompanion) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Your team").font(.headline)
-                            CompanionTeamGallery(animates: preferences.characterMotion && !preferences.usesReducedMotion, compact: true)
-                        }.padding(20).frame(width: 480)
-                            .environment(\.surfaceGlassEnabled, preferences.windowGlass)
-                    }
-                    .position(x: geometry.size.width / 2, y: top + 240 * factor + 32)
-            }
+        VStack(spacing: 14) {
+            IslandLayoutMiniature().frame(height: 120).allowsHitTesting(false).accessibilityHidden(true)
+            HStack(spacing: 8) { ForEach(preferences.railSlots, id: \.self) { slot in slotControl(slot) } }
         }
-        .frame(height: 352)
+        .padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 18).frame(maxWidth: 480)
+        .background(Color.black, in: NotchPanelShape())
+        .overlay { NotchPanelShape().stroke(Color.white.opacity(0.14), lineWidth: 1) }
+        .frame(maxWidth: .infinity).padding(.bottom, 24)
         .background(CompanionStyle.edge.opacity(0.055), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder private func slotControl(_ slot: Int) -> some View {
-        let action = preferences.railActions[slot]
+        let saved = preferences.railActions[slot], action = saved.isParked ? .none : saved
         // Native drag/drop hosting is absent in an ImageRenderer. Draw the
         // same control directly for offscreen previews; runtime keeps it live.
-        if staticPreview { IslandEditorSlot(action: action, avatar: preferences.avatar, active: false, edit: {}) }
+        if staticPreview { IslandEditorSlot(action: action, active: false, edit: {}) }
         else if action == .none { slotButton(slot, action: action) }
         else { slotButton(slot, action: action).draggable("sieghart.rail.\(slot)") }
     }
 
     private func slotButton(_ slot: Int, action: IslandRailAction) -> some View {
-        IslandEditorSlot(action: action, avatar: preferences.avatar, active: viewModel.editingSlot == slot || viewModel.dropSlot == slot) { viewModel.editingSlot = slot }
-            .accessibilityLabel("\(Self.positionLabel(slot)): \(action == .none ? "Add button" : action.rawValue)")
+        IslandEditorSlot(action: action, active: viewModel.editingSlot == slot || viewModel.dropSlot == slot) { viewModel.editingSlot = slot }
+            .accessibilityLabel("\(positionLabel(slot)): \(action == .none ? "Add button" : action.rawValue)")
             .accessibilityHint("Click to edit. Drag a button here to move it.")
-            .popover(isPresented: Binding(get: { viewModel.editingSlot == slot }, set: { if !$0 { viewModel.editingSlot = nil } }), arrowEdge: slot < 3 ? .trailing : .leading) {
+            .popover(isPresented: Binding(get: { viewModel.editingSlot == slot }, set: { if !$0 { viewModel.editingSlot = nil } }), arrowEdge: .bottom) {
                 actionPicker(slot)
             }
             .dropDestination(for: String.self) { items, _ in
@@ -218,23 +197,23 @@ struct IslandLayoutEditor: View {
 
     private func actionPicker(_ slot: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(Self.positionLabel(slot)).font(.headline).padding(.horizontal, 10).padding(.vertical, 8)
-            ForEach(IslandRailAction.allCases.filter { $0 != .none }) { action in
+            Text(positionLabel(slot)).font(.headline).padding(.horizontal, 10).padding(.vertical, 8)
+            ForEach(IslandRailAction.allCases.filter { $0 != .none && !$0.isParked }) { action in
                 Button {
-                    preferences.setRail(action, at: slot); viewModel.editingSlot = nil
+                    preferences.editRail(action, at: slot); viewModel.editingSlot = nil
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: action.symbol).frame(width: 20).foregroundStyle(CompanionStyle.accentInk)
-                        Text(action.rawValue)
+                        Text(LocalizedStringKey(action.rawValue))
                         Spacer()
                         if preferences.railActions[slot] == action { Image(systemName: "checkmark").foregroundStyle(CompanionStyle.accentInk) }
                     }.padding(.horizontal, 10).padding(.vertical, 8).contentShape(Rectangle())
                 }.buttonStyle(.plain).focusEffectDisabled()
             }
-            if preferences.railActions[slot] != .none {
+            if preferences.railActions[slot] != .none, !preferences.railActions[slot].isParked {
                 Divider().padding(.vertical, 4)
                 Button {
-                    preferences.setRail(.none, at: slot); viewModel.editingSlot = nil
+                    preferences.editRail(.none, at: slot); viewModel.editingSlot = nil
                 } label: { Label("Remove button", systemImage: "minus.circle").padding(10) }
                     .buttonStyle(.plain).focusEffectDisabled()
             }
@@ -247,7 +226,7 @@ struct IslandLayoutEditor: View {
             VStack(spacing: 14) {
                 Image(systemName: size == .small ? "arrow.down.and.line.horizontal.and.arrow.up" : size == .large ? "arrow.up.left.and.arrow.down.right" : "arrow.left.and.right")
                     .font(.system(size: 25, weight: .medium)).frame(height: 32)
-                Text(size.rawValue).font(.callout.weight(.semibold))
+                Text(LocalizedStringKey(size.rawValue)).font(.callout.weight(.semibold))
             }.foregroundStyle(selected ? CompanionStyle.accentInk : CompanionStyle.muted)
                 .frame(maxWidth: .infinity).frame(height: 106)
                 .background(CompanionStyle.edge.opacity(selected ? 0.09 : 0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -256,63 +235,48 @@ struct IslandLayoutEditor: View {
             .accessibilityValue(selected ? "Selected" : "")
     }
 
-    private static func positionLabel(_ slot: Int) -> String {
-        "\(slot < 3 ? "Left" : "Right") · \(["Top", "Middle", "Bottom"][slot % 3])"
+    private func positionLabel(_ slot: Int) -> String {
+        String(format: NSLocalizedString("Button %d", comment: "Quick button position"), (preferences.railSlots.firstIndex(of: slot) ?? slot) + 1)
     }
 }
 
 private struct IslandEditorSlot: View {
     var action: IslandRailAction
-    var avatar: CompanionAvatar
     var active: Bool
     var edit: () -> Void
     @State private var hovering = false
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         Button(action: edit) {
-            ZStack {
-                Circle().fill(action == .none ? Color.clear : .black)
-                if action == .none {
-                    Circle().strokeBorder(CompanionStyle.accentInk.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-                    Image(systemName: "plus").font(.system(size: 22, weight: .medium)).foregroundStyle(CompanionStyle.accentInk)
-                } else if action == .companion || action == .avatars {
-                    CompanionCharacter(size: 28, avatar: avatar, animates: false).environment(\.colorScheme, .dark)
-                } else {
-                    Image(systemName: action.symbol).font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
-                }
-                if active || hovering {
-                    Circle().strokeBorder(CompanionStyle.accentInk, lineWidth: 1.5)
-                }
-            }.frame(width: 44, height: 44).contentShape(Circle())
+            Image(systemName: action == .none ? "plus" : action.symbol).font(.system(size: 15, weight: .regular))
+                .foregroundStyle(action == .none ? CompanionStyle.muted : CompanionStyle.ink)
+                .frame(maxWidth: .infinity).frame(height: 40)
+                .background(Color.white.opacity(action == .none ? 0 : 0.08), in: shape)
+                .overlay {
+                    if active || hovering { shape.strokeBorder(CompanionStyle.accent, lineWidth: 1.5) }
+                    else if action == .none { shape.strokeBorder(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [4, 4])) }
+                }.contentShape(shape)
         }.buttonStyle(.plain).focusEffectDisabled().onHover { hovering = $0 }
             .help(action == .none ? "Add button" : "Edit \(action.rawValue)")
     }
 }
 
 private struct IslandLayoutMiniature: View {
-    var avatar: CompanionAvatar
-    var glass: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            HStack {
-                Text("Companion").font(.system(size: 20, weight: .semibold))
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                AgentPortrait(persona: .sig, size: 22)
+                RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.22)).frame(width: 130, height: 4)
                 Spacer()
-                Image(systemName: "ellipsis").font(.system(size: 16))
-                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-            }
-            HStack(spacing: 24) {
-                CompanionCharacter(size: 78, avatar: avatar, animates: false).frame(width: 94, height: 84)
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("Your companion").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
-                    Text("Ready when you are.").font(.system(size: 17, weight: .semibold))
-                    Text("A little company for your day.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+            }.padding(.horizontal, 10).frame(height: 36).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            HStack(spacing: 14) {
+                AgentPortrait(persona: .sig, size: 58)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Ready when you are.").font(.system(size: 16, weight: .light))
+                    Text("Your shortcuts sit right below.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 }
+                Spacer()
             }
-            Spacer(minLength: 0)
-        }.padding(.horizontal, 42).padding(.top, 26).padding(.bottom, 28)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .foregroundStyle(.white)
-            .background { IslandBackdrop(compact: false, stripHeight: 0, glassEnabled: glass).environment(\.islandPreview, true).environment(\.colorScheme, .dark) }
-            .clipShape(NotchPanelShape())
-            .environment(\.colorScheme, .dark)
+        }.foregroundStyle(.white)
     }
 }

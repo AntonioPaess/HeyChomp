@@ -13,42 +13,65 @@ struct MenuBarView: View {
     init(initialPage: String = "Companion") { _viewModel = StateObject(wrappedValue: MenuBarViewModel(initialPage: initialPage)) }
 
     @State private var showsAllTools = false
+    private var en: Bool { activation.voiceLanguage.hasPrefix("en") }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 2) {
             if viewModel.page == .companion {
-                HStack(spacing: 8) {
-                    AvatarView(persona: .sig, size: 26).padding(-6)
-                    Text("Chomp").font(.system(size: 15, weight: .semibold))
+                HStack(spacing: 9) {
+                    AgentPortrait(persona: .sig, size: 28)
+                    Text(verbatim: "HeyChomp").font(.system(size: 14, weight: .semibold))
                     Spacer()
-                }.padding(.horizontal, 6).padding(.bottom, 4)
-                RitaNudgeRow(nudges: notch.ritaNudges, compact: true)
-                RunningNowSection(hidesWhenEmpty: true).padding(.bottom, 4)
-                MenuRow(symbol: "timer", title: "Timers") { viewModel.page = .timers }
-                MenuRow(symbol: "square.grid.2x2", title: "All tools", trailing: showsAllTools ? "chevron.down" : "chevron.right") {
-                    withAnimation(.spring(duration: 0.25, bounce: 0)) { showsAllTools.toggle() }
+                    if !notch.snapshot.works.isEmpty { Text(en ? "\(notch.snapshot.works.count) working" : "\(notch.snapshot.works.count) trabalhando").font(.system(size: 11.5)).foregroundStyle(CompanionStyle.accent) }
+                }.padding(.horizontal, 6).padding(.bottom, 6)
+                IslandAskField(notch: notch, activation: activation, en: en).padding(.bottom, 6)
+                if !notch.snapshot.approvals.isEmpty {
+                    label(en ? "Needs you" : "Precisa de você")
+                    ForEach(notch.snapshot.approvals.prefix(3)) { approval in
+                        MenuAgentRow(face: approval.persona, title: approval.headline(en), detail: approval.detail(en), trailing: AnyView(HStack(spacing: 6) {
+                            if approval.fits(34) { Button(en ? "Allow" : "Permitir") { notch.answer(approval, allow: true) }.buttonStyle(IslandActionStyle(primary: true, height: 24)) }
+                            Button(en ? "see" : "ver") { notch.reviewApprovals() }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                        }), action: { notch.reviewApprovals() })
+                    }
                 }
+                if !notch.snapshot.works.isEmpty || assistant.hasTimerActivity || notch.keepAwake.enabled || notch.ritaNudges.nudge != nil {
+                    label(en ? "Team now" : "Equipe agora")
+                    ForEach(notch.snapshot.works.prefix(4)) { work in
+                        MenuAgentRow(face: work.persona, title: "\(work.persona.title) · \(work.detail)", trailing: AnyView(IslandProgressMark(work: work)), action: { if case .chat(let id) = work.source { notch.openChat(id) } else { notch.show() } })
+                    }
+                    if assistant.hasTimerActivity {
+                        MenuAgentRow(face: .rita, title: "Rita · " + NSLocalizedString(assistant.activityTitle, comment: ""), trailing: AnyView(Text(verbatim: assistant.compactTimeLabel).font(.system(size: 12.5)).monospacedDigit()), action: { notch.showTimer() })
+                    }
+                    if notch.keepAwake.enabled { MenuAwakeRow(controller: notch.keepAwake, en: en) { viewModel.page = .keepAwake } }
+                    IslandNudgeRow(nudges: notch.ritaNudges, en: en).padding(.horizontal, 8)
+                }
+                Divider().padding(.vertical, 5).padding(.horizontal, 8)
+                MenuRow(title: en ? "Talk to Chomp" : "Falar com o Chomp", shortcut: activation.voiceShortcut?.label) { activation.toggleListening() }
+                MenuRow(title: "Timers") { viewModel.page = .timers }
+                MenuRow(title: "All tools", trailing: showsAllTools ? "chevron.down" : "chevron.right") { showsAllTools.toggle() }
                 if showsAllTools {
-                    VStack(spacing: 0) {
-                        ForEach(MenuPage.allCases.filter { $0 != .companion && $0 != .timers }, id: \.self) { item in
-                            MenuRow(symbol: item.symbol, title: LocalizedStringKey(item.rawValue), indent: true) { viewModel.page = item }
-                        }
-                    }.transition(.opacity)
+                    ForEach(MenuPage.allCases.filter { $0 != .companion && $0 != .timers && $0 != .avatars }, id: \.self) { item in
+                        MenuRow(symbol: item.symbol, title: LocalizedStringKey(item.rawValue), indent: true) { viewModel.page = item }
+                    }
                 }
-                Divider().padding(.vertical, 4)
-                MenuRow(symbol: "bubble.left", title: "Talk to Chomp") { notch.show() }
-                MenuRow(symbol: "arrow.up.forward.square", title: "Open HeyChomp") { openWindow(id: "main"); notch.focusMainWindow() }
-                Divider().padding(.vertical, 4)
-                MenuRow(symbol: "power", title: "Quit") { NSApp.terminate(nil) }
+                MenuRow(title: notch.isQuiet ? (en ? "Turn notices back on" : "Voltar a avisar") : (en ? "Do not disturb for 1 hour" : "Não perturbe por 1 hora")) { if notch.isQuiet { notch.endQuiet() } else { notch.quietForAnHour() } }
+                Divider().padding(.vertical, 5).padding(.horizontal, 8)
+                MenuRow(title: "Open HeyChomp", shortcut: "⌘O") { openWindow(id: "main"); notch.focusMainWindow() }.keyboardShortcut("o")
+                MenuRow(title: "Settings…", shortcut: "⌘,") { openWindow(id: "main"); notch.openSettings() }.keyboardShortcut(",")
+                MenuRow(title: "Quit") { NSApp.terminate(nil) }
             } else {
                 Button { viewModel.page = .companion } label: { Label("Chomp", systemImage: "chevron.left") }
                     .buttonStyle(.borderless).font(WorkspaceTypography.section).padding(.bottom, 6)
                 toolPage.fixedSize(horizontal: false, vertical: true)
             }
         }.padding(10).frame(width: 320).foregroundStyle(CompanionStyle.ink)
-            .background { WorkspaceBackdrop() }.preferredColorScheme(preferences.appearance.colorScheme)
+            .background { Color(white: 0.085) }.preferredColorScheme(preferences.appearance.colorScheme)
             .environment(\.workspaceGlass, true).environment(\.surfaceGlassEnabled, preferences.windowGlass).environment(\.islandReduceMotion, preferences.usesReducedMotion).focusEffectDisabled()
             .environment(\.companionMotionEnabled, preferences.characterMotion)
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(verbatim: text).font(.system(size: 11, weight: .medium)).foregroundStyle(CompanionStyle.muted).padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
     }
 
     @ViewBuilder private var toolPage: some View {
@@ -223,28 +246,80 @@ struct RitaNudgeRow: View {
     }
 }
 
-/// A native-feeling menu row: icon, title, full-width hover highlight.
-private struct MenuRow: View {
-    let symbol: String
-    let title: LocalizedStringKey
-    var trailing: String? = nil
-    var indent = false
+/// Uma pessoa da equipe no menu: rosto, o que faz e a resposta à direita.
+private struct MenuAgentRow: View {
+    let face: LocalChatPersona
+    let title: String
+    var detail: String? = nil
+    let trailing: AnyView
     let action: () -> Void
     @State private var hovered = false
     var body: some View {
+        HStack(spacing: 10) {
+            Button(action: action) {
+                HStack(spacing: 10) {
+                    AgentRingAvatar(persona: face, size: 22)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: title).font(.system(size: 13)).lineLimit(1)
+                        if let detail, !detail.isEmpty { Text(verbatim: detail).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
+                    }
+                    Spacer(minLength: 0)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            trailing
+        }
+        .padding(.horizontal, 8).frame(height: detail == nil ? 32 : 42)
+        .background(hovered ? Color.white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onHover { hovered = $0 }
+    }
+}
+
+private struct MenuAwakeRow: View {
+    @ObservedObject var controller: KeepAwakeViewModel
+    let en: Bool
+    let open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 10) {
+                Circle().fill(CompanionStyle.accent).frame(width: 7, height: 7).frame(width: 22)
+                Text(verbatim: "Keep Awake").font(.system(size: 13))
+                Spacer(minLength: 0)
+                Group {
+                    if let left = controller.remaining { Text(Duration.seconds(left).formatted(.time(pattern: .hourMinuteSecond))).monospacedDigit() } else { Text(en ? "on" : "ligado") }
+                }.font(.system(size: 12.5)).foregroundStyle(CompanionStyle.muted)
+            }.padding(.horizontal, 8).frame(height: 32).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+}
+
+/// Uma linha de menu: título, atalho à direita e realce na largura toda.
+private struct MenuRow: View {
+    var symbol: String? = nil
+    let title: LocalizedStringKey
+    var trailing: String? = nil
+    var shortcut: String? = nil
+    var indent = false
+    let action: () -> Void
+    @State private var hovered = false
+    init(symbol: String? = nil, title: LocalizedStringKey, trailing: String? = nil, shortcut: String? = nil, indent: Bool = false, action: @escaping () -> Void) {
+        self.symbol = symbol; self.title = title; self.trailing = trailing; self.shortcut = shortcut; self.indent = indent; self.action = action
+    }
+    init(title: String, trailing: String? = nil, shortcut: String? = nil, action: @escaping () -> Void) {
+        self.init(title: LocalizedStringKey(title), trailing: trailing, shortcut: shortcut, action: action)
+    }
+    var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 14)).frame(width: 20)
+                if let symbol { Image(systemName: symbol).font(.system(size: 13)).frame(width: 20).foregroundStyle(CompanionStyle.muted) }
                 Text(title).font(.system(size: 13))
                 Spacer(minLength: 0)
-                if let trailing { Image(systemName: trailing).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary) }
+                if let shortcut { Text(verbatim: shortcut).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
+                if let trailing { Image(systemName: trailing).font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted) }
             }
-            .padding(.leading, indent ? 30 : 8).padding(.trailing, 8).padding(.vertical, 6)
+            .padding(.leading, indent ? 18 : 8).padding(.trailing, 8).frame(height: 28)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(hovered ? CompanionStyle.edge.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(hovered ? Color.white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
+        }.buttonStyle(.plain).onHover { hovered = $0 }
     }
 }

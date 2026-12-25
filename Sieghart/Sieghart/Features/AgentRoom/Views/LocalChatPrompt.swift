@@ -262,7 +262,7 @@ struct LocalChatPrompt: View {
                     }.buttonStyle(.plain).disabled(working)
                         .accessibilityLabel(en ? "Remove \(document.name)" : "Remover \(document.name)")
                 }.font(.caption).padding(.horizontal, 9).padding(.vertical, 6)
-                    .background(CompanionStyle.edge.opacity(0.06), in: Capsule()).help(document.name)
+                    .background(CompanionStyle.edge.opacity(0.06), in: SoftRect()).help(document.name)
             }
         }.fixedSize(horizontal: true, vertical: false)
     }

@@ -55,7 +55,7 @@ enum CompanionStyle {
 enum WorkspaceMetrics {
     static let pageInset: CGFloat = 20
     static let sectionGap: CGFloat = 16
-    static let contentWidth: CGFloat = 1080
+    static let contentWidth: CGFloat = 1180
     /// One focused column for tool pages (settings-pane width).
     static let toolWidth: CGFloat = 760
     /// Readable column for Hoje, Equipe and Biblioteca.
@@ -70,7 +70,7 @@ enum WorkspaceTypography {
     /// Numbers are the picture: large, thin, tabular.
     static let metric = Font.system(size: 34, weight: .thin).monospacedDigit()
     static let metricSmall = Font.system(size: 24, weight: .light).monospacedDigit()
-    static let section = Font.system(size: 13, weight: .semibold)
+    static let section = Font.system(size: 13, weight: .medium)
     static let body = Font.system(size: 13)
     static let caption = Font.system(size: 11)
     static let footnote = Font.system(size: 10)
@@ -263,9 +263,8 @@ private struct CompanionCardModifier: ViewModifier {
         if workspace {
             // Workspace pages use the iPhone app's cards: contained, rounded, quiet.
             content.frame(maxWidth: .infinity, alignment: .topLeading)
-                .frame(height: height.map { max(0, $0 - (inset ?? 16) * 2) }, alignment: .topLeading)
-                .padding(inset ?? 16)
-                .background(HeyCardSurface(radius: 18))
+                .frame(height: height.map { max(0, $0 - (inset ?? 20) * 2) }, alignment: .topLeading)
+                .padding(inset ?? 20).dashCard()
         }
         else if glass { sized.modifier(IslandControlSurface()) }
         else { sized.background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: WorkspaceMetrics.cardRadius)) }
@@ -408,18 +407,15 @@ struct ToolGroup<Content: View>: View {
     var detail: LocalizedStringKey? = nil
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // Section label in small capitals above a grouped card, like a settings pane.
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 10.5, weight: .semibold)).textCase(.uppercase).tracking(0.4).foregroundStyle(CompanionStyle.muted)
+                Text(title).font(.system(size: 20, weight: .light)).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                if let detail { Text(detail).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
-            }.padding(.horizontal, 4)
-            VStack(alignment: .leading, spacing: 10) { content }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(HeyCardSurface(radius: 20))
+                if let detail { Text(detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
+            }
+            content
         }
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading).dashCard()
     }
 }
 
@@ -431,8 +427,8 @@ struct ToolToggleRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .medium))
-                if let status { Text(status).font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true) }
+                Text(title).font(.system(size: 13))
+                if let status { Text(status).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 8)
             Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
@@ -501,7 +497,8 @@ struct AgentPortrait: View {
     let persona: LocalChatPersona
     let size: CGFloat
     private var name: String { persona == .sig ? "chomp" : persona.rawValue }
-    var body: some View {
+    var body: some View { artwork.frame(width: size, height: size) }
+    @ViewBuilder private var artwork: some View {
         if let image = NSImage(named: (size >= 40 ? "Agente-" : "Rosto-") + name) {
             Image(nsImage: image).resizable().scaledToFit().padding(size * 0.11)
         } else {
@@ -983,5 +980,18 @@ struct SegmentedProgress: View {
         .onAppear { filled = true }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(done) / \(total)")
+    }
+}
+
+/// A speech bubble whose tail points left, back at whoever is talking.
+struct ChompSpeechBubble: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = RoundedRectangle(cornerRadius: 14, style: .continuous).path(in: rect)
+        let y = min(rect.midY, rect.minY + 24)
+        path.move(to: CGPoint(x: rect.minX + 0.5, y: y - 6))
+        path.addQuadCurve(to: CGPoint(x: rect.minX - 7, y: y + 3), control: CGPoint(x: rect.minX - 1, y: y))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + 0.5, y: y + 5), control: CGPoint(x: rect.minX - 2, y: y + 5))
+        path.closeSubpath()
+        return path
     }
 }

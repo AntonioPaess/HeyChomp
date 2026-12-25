@@ -2,6 +2,20 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: design junto com o motor e correções, build 138, 25/12/2026
+
+Pedido: "Junta e corrige". Branch `integracao/design-e-motor`, merge de `ac15d4a` (chat de design). `main` intocada.
+
+- **Junção:** ficaram a Agenda, o Uso de IA e o clima do motor; Hoje, Sistema, Áudio, Timers, Conta e o widget novo do design.
+- **Widget:** todo formato abre em "Agora". Na bolha, no cursor e na barra de menus, a conversa fica na aba ao lado; na gaveta, embaixo. O relógio não corta mais na gaveta. O rosto do cursor ganhou disco mais claro e contorno.
+- **Projetos e grupos:** escondidos por `ParkedFeatures.projects`, porque ninguém implementa `ProjectEngine`. Ligar quando os bots trabalharem.
+- **Janela:** saiu o vão extra no topo. **Idioma:** instalação nova segue o idioma do Mac; o estado do foco segue o do app.
+- **Keep Awake:** agora dentro de "Timers e Keep Awake"; G38.03 atualizado.
+- **Conferido:** 822 testes; Hoje, Conversas, Uso de IA, Timers, Sistema, Áudio, Agenda e os cinco formatos vistos em imagem de teste, com dados de exemplo. O pacote de testes não leva a arte nem as traduções: personagem verde e textos em inglês ali não são defeito do app.
+- **Não conferido:** janela e widget reais, animações, bolha e cursor em uso.
+- Reversão: `HeyChomp-137.zip` e `dados-antes-138.zip`.
+- **Próximo passo:** o Antônio olha a 138 e aprova ou aponta; depois, passagem de trabalho e permissões na janela real.
+
 ## Lote: crítica do build 131 e referências, 24/12/2026 (noite)
 
 Mesma branch, **sem commit, sem push, sem `main`.**
@@ -83,6 +97,65 @@ Autorizado pelo usuário ("Pode começar" e, sobre o PCC, "eu posso logar no app
 - **Não verificado:** conversa na janela real, PCC respondendo, iPhone e Watch físicos, voz.
 - **Falta:** cartão de permissão na ilha com "Ler tudo"; "Modelos de IA" em inglês; trocar a voz online antes de publicar; estúdio de animação e barra lateral antiga continuam no código.
 - **Próximo passo:** deixar o Apple Intelligence pronto, testar o PCC, pitacos do usuário, commit e `main`.
+
+## 25/12/2026: oito correções e painéis (chat de design, commit `ac15d4a`, junto na 138)
+
+O usuário respondeu "Está, pode seguir" ao rumo do widget. Isso não autoriza commit nem aprova as outras telas.
+
+- **Widget:** no máximo quatro atalhos, sem recurso congelado, com o nome ao passar o mouse; Aprovações mostra um pedido inteiro e "mais N"; "na agenda" e "no Terminal" no lugar dos nomes internos; uma linha por pessoa; Silêncio diz até que hora e tem "Voltar a avisar".
+- **Timer:** tempos prontos entre os modos e a régua. **Ajustes:** Geral, Avisos e Teclado usam a altura da janela; ficou só "Reduzir movimento", que também para os personagens.
+- **Hoje:** uma cena manda; embaixo, foco, entregas e próximo compromisso. **Sistema:** processador em pontos, memória em medidor, disco em blocos. **Rita:** foco do dia, semana e cinco semanas. **Elinor:** valor livre com o caminho até o salário; sem extrato, a página inteira recebe o arquivo.
+- **Projetos e Conversas:** cartões ocupam a altura disponível.
+- **Verificado:** 771 testes em 165 suítes passaram às 11:59 e o app compilou em seguida; nenhum arquivo Swift mudou depois disso. Telas desenhadas em 1050x800 e 1440x900, com dados, vazias e em inglês, e olhadas uma a uma.
+- **Não verificado:** nada foi usado no app aberto; tudo desenhado fora da tela com dados de exemplo. Soltar arquivo na Elinor, passar o mouse e "Voltar a avisar" não foram testados à mão.
+- **Achado no motor (não mexi):** `ToolCatalog.call` monta o pedido com `summary` = "nome_da_ferramenta {json}"; pedidos reais de ferramentas do Mac ainda mostram esse texto ao usuário.
+- **Falta:** Cofre; relatório semanal da Rita; "Não lidas"; "Reunir a equipe toda"; grade de ferramentas do widget ainda oferece itens congelados na edição.
+- **Próximo passo:** o outro chat junta a partir daqui; depois do ok do usuário, instalar e usar no app aberto.
+
+## 25/12/2026: espaço vazio e widget (chat de design, commit `ac15d4a`, junto na 138)
+
+**Pedido do usuário:** telas com espaço vazio demais (Timers e Conta citadas); no widget, tirar a equipe e diminuir os personagens, que quase eram cortados.
+
+**Feito:**
+- **Widget:** sem a aba Equipe. "Aprovações" só existe quando há pedido; sem ela, some a linha de abas. `IslandActor` agora é um quadro que contém o personagem inteiro com o acessório (medido em oito poses de cada um). Quem usar `IslandActor` não precisa mais de `width/height` próprios.
+- **Timers e Keep Awake** na mesma página (`FocusPage`, `KeepAwakeCard`); `.keepAwake` abre a mesma tela que `.focus`. Condições do Keep Awake ficam em um popover. Embaixo, foco de hoje e da semana e o ritmo do Pomodoro.
+- **Ajustes:** Conta entrou em Geral, com privacidade, "No seu Mac" e aparência em quatro cartões. A aba `account` deixou de existir. Avisos ganhou o horário de silêncio (o mesmo da Agenda). Teclado em duas colunas.
+- **Hoje:** "Precisa de você" manda, com Permitir, Ver e Negar na mesma linha; com pouca coisa feita, os cartões encolhem.
+- **Conversas vazia:** os seis e a caixa de texto, que manda para o Chomp. **Áudio** em duas colunas e em português. **Equipe** sem o anel que encolhia o personagem.
+
+**Não verificado:** nada disso foi usado no app aberto (só desenhado fora da tela). Popover de Condições, envio pela caixa de Conversas vazia e o botão Ver em Hoje não foram clicados.
+
+**Falta:** Teclado, Avisos e Geral ainda deixam mais preto que um terço a 1440x900 em alguns casos (conferir com o usuário); Cofre; relatório semanal da Rita; "Não lidas"; "Reunir a equipe toda"; filtrar ferramentas guardadas nos atalhos do widget.
+
+**Próximo passo:** resposta do usuário às imagens; com o ok, juntar, instalar e usar no app aberto.
+
+## 24/12/2026, 18:55: telas novas do Mac (chat de design, commit `ac15d4a`, junto na 138)
+
+**Feito:** widget com o personagem no centro; grade única em Hoje, Equipe, Conversas, Timers, Keep Awake, Sistema, Áudio e Ajustes; telas novas Projetos, Novo projeto, Novo bot (`Features/Projects`) e conversa em grupo (`GroupConversation.swift`), com Diretoria e um grupo por projeto na lista de Conversas. Projetos e bots ficam em `Projects/projects.json`. Sem motor, o envio no grupo fica desligado e a tela diz isso.
+
+**Ligação do motor:** implementar `ProjectEngine.send` e atribuir a `ProjectsViewModel.shared.engine` (referência fraca: alguém precisa segurar o objeto). Devolver por `receive`, `setWriting`, `setState`, `setSpent` e `note`.
+
+**Verificado:** app compilou às 18:36 com as telas novas. **Não verificado:** a última correção (cartões de bot sobrepostos em 1050 pt, em `ProjectsPage.swift`) não foi compilada nem vista; `ProjectBookTests.swift` nunca rodou; a suíte completa não roda desde antes do widget novo (última: 764 passaram).
+
+**Falta:** Cofre; relatório semanal da Rita; "Não lidas" em Conversas; "Reunir a equipe toda" em Equipe; "Só perguntar" cortado em Limites a 1050; ajustes pequenos (Ada flutuando em Hoje, "Preferred outputs" em Áudio, Conta com metade vazia, trio passando da borda em Geral); esconder ferramentas guardadas nos atalhos do widget; folhas board ao lado da tela; crítica de design e acessibilidade.
+
+**Próximo passo:** `bm.sh tests`, `bm.sh app`, desenhar Projetos em 1050 e seguir a lista acima.
+
+## Lote: widget do Mac refeito, Hoje e Equipe, 24/12/2026
+
+O usuário abriu o build 130 e recusou o widget: continuava o verde antigo. Ele tinha razão, o lote de 23/12 quase não mexeu na ilha. Feito em `claude/distracted-payne-03e60e`, sobre `da1114e`. **Sem commit, sem push, não instalado: falta a autorização do usuário.**
+
+- **Ilha:** preta, sem lavado verde e sem trilhos de botões. Formas: repouso, trabalhando, espiar com o mouse, pedido de aprovação, alguém terminou, ouvindo, resposta e aberta (Agora, Equipe, Aprovações). Páginas de ferramenta no mesmo visual.
+- **Lugares (Ajustes > Widget):** notch, bolha, junto do cursor, painel lateral, só na barra de menus. Código em `IslandForms.swift` e `CompanionAccessory.swift`.
+- **Menu e ícone da barra**, telas **Hoje** e **Equipe** refeitos com dados do app.
+- **Aprovar com segurança:** o aviso mostra o que será feito e o destino; texto longo ou cortado só se permite no cartão completo.
+- **Digitando no painel**, tirar o mouse não o fecha.
+- **Mudou de propósito:** clicar na ilha com IA trabalhando abre "Agora", não mais a página de Uso de IA (teste G04.10 atualizado).
+- **Verificado:** 764 testes no Mac, todos passando (8 novos em `IslandFormsTests`); o app compila. Todas as formas desenhadas fora da tela.
+- **Não verificado:** nada disso rodou no app aberto. Arrastar a bolha, gruda nas bordas, mouse, tela cheia e gaveta lateral precisam ser usados de verdade. Microfone e voz não testados.
+- **Não existe ainda:** copiloto ao vivo, barra ao selecionar texto, "passo 2 de 3" no cursor, gaveta que encolhe outras janelas, widgets do macOS, "Reunir a equipe toda". Projetos, Novo bot, Grupo/Empresa e Cofre dependem de tipos que o motor não tem. Uso de IA e as abas de Ajustes ainda diferem da proposta.
+- **Ao juntar com o checkout principal, conferir:** `WorkspaceView` (só `.overview` e `.team`), `CompanionWorkspaceHome` (a struct de mesmo nome ficou sem uso), `AgentRoomView`, `LocalChatPrompt`, `DisplayPowerView`, `NotchWidgetViewModel`, `Localizable.strings`, `project.pbxproj`.
+- **Próximo passo:** usuário olhar as imagens; com o ok dele, juntar, instalar e usar no app aberto.
 
 ## Lote: design e motor juntos, 23/12/2026
 

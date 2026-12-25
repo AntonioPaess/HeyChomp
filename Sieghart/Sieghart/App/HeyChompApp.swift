@@ -103,11 +103,7 @@ struct HeyChompApp: App {
                 .environmentObject(aiUsage)
                 .environmentObject(notch.audio)
         } label: {
-            if let image = CompanionArtwork.menuBarImage(for: preferences.avatar) {
-                Image(nsImage: image).accessibilityLabel("HeyChomp — \(preferences.avatar.name)")
-            } else {
-                Image(systemName: "face.smiling").accessibilityLabel("HeyChomp")
-            }
+            MenuBarIcon(notch: notch, avatar: preferences.avatar)
         }
         .menuBarExtraStyle(.window)
     }

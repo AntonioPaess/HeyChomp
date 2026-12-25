@@ -33,6 +33,11 @@ struct NotchPanelShape: Shape {
     }
 }
 
+/// O cartão solto dos outros lugares: cantos contínuos, sem ombros.
+struct FloatingPanelShape: Shape {
+    func path(in rect: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: min(22, rect.height / 2), style: .continuous) }
+}
+
 struct IslandControlSurface: ViewModifier {
     var selected = false
     @Environment(\.accessibilityReduceTransparency) private var opaque
@@ -72,8 +77,7 @@ struct IslandBackdrop: View {
             ZStack {
                 if compact { Color.black }
                 else if !glassEnabled || opaque {
-                    (scheme == .dark ? Color(red: 0.035, green: 0.05, blue: 0.045) : CompanionStyle.background) // Chomp ink: black with a breath of mint
-                    VStack(spacing: 0) { Color.black.frame(height: stripHeight); Spacer(minLength: 0) }
+                    Color.black
                 }
                 else {
                     if preview { Color(white: scheme == .dark ? 0.34 : 0.85) }
@@ -117,6 +121,7 @@ struct IslandCanvasGeometry: Equatable {
     let cutoutWidth: CGFloat
     let cutoutHeight: CGFloat
     let compact: Bool
+    var floating = false
     var width: CGFloat { size.width }
     var height: CGFloat { size.height }
 }
@@ -170,7 +175,7 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
         backdrop.layer?.mask = maskLayer
         addSubview(backdrop); addSubview(host)
         host.focusRingType = .none; host.sizingOptions = []
-        outline.fillColor = nil; outline.strokeColor = nil; outline.lineWidth = 0
+        outline.fillColor = nil; outline.strokeColor = NSColor.white.withAlphaComponent(0.13).cgColor; outline.lineWidth = 1
         layer?.addSublayer(outline)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -205,13 +210,11 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
         let visiblePath = maskLayer.presentation()?.path?.copy(using: &translation)
         isDeparting = closing; targetGeometry = target; surface = target.size
         let timing = IslandTransitionTiming(from: previous, to: target.size, closing: closing, welcome: welcome)
-        let gutter: CGFloat = target.compact ? 0 : 72
-        let extra: CGFloat = target.compact ? 0 : 64
-        let endPath = Self.path(size: target.size, canvasWidth: reserved.width)
+        let endPath = Self.path(size: target.size, canvasWidth: reserved.width, floating: target.floating)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         setFrameSize(reserved)
         backdrop.frame = bounds
-        host.frame = CGRect(x: (reserved.width - target.width - gutter * 2) / 2, y: 0, width: target.width + gutter * 2, height: target.height + extra)
+        host.frame = CGRect(x: (reserved.width - target.width) / 2, y: 0, width: target.width, height: target.height)
         maskLayer.frame = bounds; outline.frame = bounds
         maskLayer.path = endPath; outline.path = endPath
         outline.isHidden = target.compact || closing
@@ -226,7 +229,7 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
             if index == 0, let visiblePath { return visiblePath }
             let eased = timing.progress(at: Double(index) / 60)
             let size = CGSize(width: previous.width + (target.width - previous.width) * eased, height: previous.height + (target.height - previous.height) * eased)
-            return Self.path(size: size, canvasWidth: reserved.width)
+            return Self.path(size: size, canvasWidth: reserved.width, floating: target.floating)
         }
         animation.duration = timing.duration; animation.calculationMode = .linear
         maskLayer.add(animation, forKey: "island.contour"); outline.add(animation, forKey: "island.contour")
@@ -251,7 +254,8 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
         }
     }
 
-    static func path(size: CGSize, canvasWidth: CGFloat) -> CGPath {
-        NotchPanelShape().path(in: CGRect(x: (canvasWidth - size.width) / 2, y: 0, width: size.width, height: size.height)).cgPath
+    static func path(size: CGSize, canvasWidth: CGFloat, floating: Bool = false) -> CGPath {
+        let rect = CGRect(x: (canvasWidth - size.width) / 2, y: 0, width: size.width, height: size.height)
+        return floating ? FloatingPanelShape().path(in: rect).cgPath : NotchPanelShape().path(in: rect).cgPath
     }
 }

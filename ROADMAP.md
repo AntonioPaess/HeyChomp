@@ -30,8 +30,8 @@ Três "não": vai para "Congelado". Entrou algo, sai algo do mesmo tamanho. Quem
 | Apple (Private Cloud e aparelho) | Liberado, mas **não responde**: falta o modelo do Apple Intelligence neste Mac |
 | Agentes por área | Papéis, contexto e ferramentas prontos; pouco uso real |
 | Um agente passar trabalho a outro | **Funciona no motor (25/12):** ensaio com Claude, Codex e Antigravity, Chomp passou a Gantt e Rita e juntou as respostas. O modelo de cada especialista vem de uma memória atualizada por pesquisa semanal. Falta ver na janela |
-| Widget | **Visual antigo.** Boards aprovados ainda não implementados |
-| Telas do Mac | Visual novo nas telas que já existiam; faltam as novas |
+| Widget | **Visual novo na 138 (25/12):** ilha, bolha, cursor, gaveta e barra de menus, todos com conteúdo. Falta o Antônio aprovar na tela |
+| Telas do Mac | **Visual novo na 138 (25/12).** Projetos e grupos escondidos até os bots terem motor. Falta aprovar na tela |
 
 Três IAs de quatro respondem no motor. Falta provar no uso diário.
 

@@ -19,6 +19,8 @@ enum IslandRailAction: String, CaseIterable, Identifiable {
     case tools = "All tools", timer = "Timers", calendar = "Calendar", clipboard = "Clipboard", preferences = "Preferences", audio = "Audio", ai = "AI agents", avatars = "Team", voice = "Speak", companion = "Companion", system = "System", keepAwake = "Keep awake", displayPower = "Display & power", files = "Files", downloads = "Downloads", capture = "Capture", none = "Hidden"
     static let allCases: [Self] = [.tools, .timer, .calendar, .clipboard, .preferences, .audio, .ai, .voice, .companion, .system, .keepAwake, .displayPower, .files, .downloads, .capture, .none]
     var id: String { rawValue }
+    /// Recurso congelado: o atalho salvo continua guardado, mas não aparece.
+    var isParked: Bool { !ParkedFeatures.visible && [.clipboard, .capture, .displayPower].contains(self) }
     var symbol: String {
         switch self {
         case .tools: "square.grid.2x2"
