@@ -781,6 +781,16 @@
 		C7F299E6E88F608E6974996A /* CompanionGlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C57334BD5A479B79877127 /* CompanionGlow.swift */; };
 		C71AEA4FB0EA05430BCF5BAA /* PersonBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */; };
 		C4CCBAF27DA38030EF3CD6DC /* PersonBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */; };
+		C25298B7AFE13C69686F4ED3 /* HealthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D8BC56999578198920AE60 /* HealthViewModel.swift */; };
+		C782392D33415D9938A336C4 /* HealthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF527DFB9C8F2F0B832E744 /* HealthViews.swift */; };
+		C0B1909E0289AB25D5888F7D /* HealthInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DF9A26766624FEAC913145 /* HealthInsights.swift */; };
+		CE8583DFE21E7D5A1F86413F /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5252299502F22F506D4D121 /* HealthModels.swift */; };
+		C4A78F9421366D87E97360C5 /* HealthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D8BC56999578198920AE60 /* HealthViewModel.swift */; };
+		CEC3C65BBAD260E1FB5C0403 /* HealthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF527DFB9C8F2F0B832E744 /* HealthViews.swift */; };
+		C82045F45C4C8170F1F21390 /* HealthInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DF9A26766624FEAC913145 /* HealthInsights.swift */; };
+		C7A5324C8FE9B8F5707AFDB4 /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5252299502F22F506D4D121 /* HealthModels.swift */; };
+		C617F53FC514B1C76E5859A5 /* HealthFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97E6E3D2C878D76935CA84D /* HealthFixture.swift */; };
+		CF56CEA7A74001D6E65B99DE /* HealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1254,6 +1264,12 @@
 		C3638F372877E94778DA7922 /* PersonPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonPhoto.swift; sourceTree = "<group>"; };
 		C0C57334BD5A479B79877127 /* CompanionGlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionGlow.swift; sourceTree = "<group>"; };
 		CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonBadge.swift; sourceTree = "<group>"; };
+		C1D8BC56999578198920AE60 /* HealthViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthViewModel.swift; sourceTree = "<group>"; };
+		CDF527DFB9C8F2F0B832E744 /* HealthViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthViews.swift; sourceTree = "<group>"; };
+		C0DF9A26766624FEAC913145 /* HealthInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthInsights.swift; sourceTree = "<group>"; };
+		C5252299502F22F506D4D121 /* HealthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModels.swift; sourceTree = "<group>"; };
+		CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTests.swift; sourceTree = "<group>"; };
+		C97E6E3D2C878D76935CA84D /* HealthFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthFixture.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1537,6 +1553,7 @@
 				B2DE6AC8456194F11075F19B /* DynamicIsland */,
 				B9E1BE867E504DB042D91F0A /* Files */,
 				C1D415945F11B1E50E040D0A /* Finance */,
+				C0632E6D44FE24901F819F29 /* Health */,
 				BC539DBAA45449956CB45EB5 /* ImpactGestures */,
 				BC6EA7D93AF5E788D899B206 /* IslandLayout */,
 				B8378A6B7F0BE329F9515FC9 /* KeepAwake */,
@@ -2050,6 +2067,7 @@
 			children = (
 				B04AD65D8D50D0B583A0E6AA /* Components */,
 				C9E2686AE917887D20061B16 /* Finance */,
+				C126D4A10620EB6E9C2E64D3 /* Health */,
 				B8D2B5F8DBA7BD59AD4ECAD9 /* Models */,
 				B419A93392BEF6A764D0D6B0 /* Services */,
 				B74B7A222DD3152068485502 /* Resources */,
@@ -2298,6 +2316,7 @@
 				CD064F321C303D51CB31871D /* FolderToolsTests.swift */,
 				C3E1D8945274976C3553B2F6 /* GitHubToolsTests.swift */,
 				CD2CFDB872B4C1FCF8058E1B /* GroupWorkerTests.swift */,
+				CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */,
 				C92BFCD6ABB32D2C76943FE6 /* InputGuardsTests.swift */,
 				C7A9BAB1160F7CF84EA4985F /* IslandHapticsTests.swift */,
 				C6143E0FB048B8B97C75C390 /* IslandToolPreferenceTests.swift */,
@@ -2377,6 +2396,7 @@
 				C7BF2FAA1DA5F5E4881CDA38 /* Core */,
 				C4C6E29AEABFDB55D2EDB5B0 /* Integration */,
 				CF7C22BC8D6A16F9B1AE4233 /* Presentation */,
+				C97E6E3D2C878D76935CA84D /* HealthFixture.swift */,
 				C6CBE517D967C86D19EE9BF0 /* TestSupport.swift */,
 			);
 		};
@@ -2650,6 +2670,40 @@
 			children = (
 				C59D008DFF67159B41DEF2F8 /* ViewModels */,
 				CC3ECF4EF1F747A2458E76A8 /* Views */,
+			);
+		};
+		C31B7C55B3443B4036C7C771 /* ViewModels */ = {
+			isa = PBXGroup;
+			path = ViewModels;
+			sourceTree = "<group>";
+			children = (
+				C1D8BC56999578198920AE60 /* HealthViewModel.swift */,
+			);
+		};
+		CF3079E5797968135FC5372D /* Views */ = {
+			isa = PBXGroup;
+			path = Views;
+			sourceTree = "<group>";
+			children = (
+				CDF527DFB9C8F2F0B832E744 /* HealthViews.swift */,
+			);
+		};
+		C0632E6D44FE24901F819F29 /* Health */ = {
+			isa = PBXGroup;
+			path = Health;
+			sourceTree = "<group>";
+			children = (
+				C31B7C55B3443B4036C7C771 /* ViewModels */,
+				CF3079E5797968135FC5372D /* Views */,
+			);
+		};
+		C126D4A10620EB6E9C2E64D3 /* Health */ = {
+			isa = PBXGroup;
+			path = Health;
+			sourceTree = "<group>";
+			children = (
+				C0DF9A26766624FEAC913145 /* HealthInsights.swift */,
+				C5252299502F22F506D4D121 /* HealthModels.swift */,
 			);
 		};
 /* End PBXGroup section */
@@ -2932,6 +2986,8 @@
 				C8D2602A8B5BC954E2E12708 /* FinanceViewModel.swift in Sources */,
 				C352B67C153064B18456A4AE /* ElinorBoard.swift in Sources */,
 				CCCD78A9457BC9A68270D447 /* FinanceSheets.swift in Sources */,
+				C25298B7AFE13C69686F4ED3 /* HealthViewModel.swift in Sources */,
+				C782392D33415D9938A336C4 /* HealthViews.swift in Sources */,
 				BB50ECCB06E49DC5C982CEBC /* SensorViewModel.swift in Sources */,
 				BC4B9CF3BB9A2BFA690F8B1C /* IslandLayoutEditorViewModel.swift in Sources */,
 				C0A8253EEF9FE662810D0AB9 /* CompanionPlacementSettings.swift in Sources */,
@@ -3017,6 +3073,8 @@
 				C23D744BA0DB9341BAAB37B4 /* FinanceModels.swift in Sources */,
 				C3CB401660CE36898F4A0A06 /* FinanceSummary.swift in Sources */,
 				CC26865C11588A843697AD23 /* StatementImport.swift in Sources */,
+				C0B1909E0289AB25D5888F7D /* HealthInsights.swift in Sources */,
+				CE8583DFE21E7D5A1F86413F /* HealthModels.swift in Sources */,
 				C4F0B29D855B2F4503B14FD9 /* AboutPerson.swift in Sources */,
 				BC513A03E00225F8AC7407F1 /* AppearanceOptions.swift in Sources */,
 				BE22F51A30F83A09BBBCDE61 /* AppleChatConfiguration.swift in Sources */,
@@ -3245,6 +3303,8 @@
 				CA4E1052DE90719ED6C72FF8 /* FinanceViewModel.swift in Sources */,
 				CC16CE6B2CDFEEB5493BA4A8 /* ElinorBoard.swift in Sources */,
 				C2F3B22BB705946926F9B040 /* FinanceSheets.swift in Sources */,
+				C4A78F9421366D87E97360C5 /* HealthViewModel.swift in Sources */,
+				CEC3C65BBAD260E1FB5C0403 /* HealthViews.swift in Sources */,
 				C811E2E186DFA3F69572DF3D /* SensorViewModel.swift in Sources */,
 				C1F8E640AFD68EEF3A765BDC /* IslandLayoutEditorViewModel.swift in Sources */,
 				C189D9343D8AF87E2458C5C8 /* CompanionPlacementSettings.swift in Sources */,
@@ -3330,6 +3390,8 @@
 				C6A4A842CAFF76FC2956415B /* FinanceModels.swift in Sources */,
 				C7688B2C3D432F672A6E8B06 /* FinanceSummary.swift in Sources */,
 				CFDEFC211AC97B83263F01EF /* StatementImport.swift in Sources */,
+				C82045F45C4C8170F1F21390 /* HealthInsights.swift in Sources */,
+				C7A5324C8FE9B8F5707AFDB4 /* HealthModels.swift in Sources */,
 				C55635DC1B26AD8220F502CF /* AboutPerson.swift in Sources */,
 				CC44EAF54C8BEA28A44CEEDA /* AppearanceOptions.swift in Sources */,
 				CBAD5AABF63B0813491F812B /* AppleChatConfiguration.swift in Sources */,
@@ -3374,6 +3436,7 @@
 				C993489AC42A958F17679965 /* ClipboardFixtures.swift in Sources */,
 				C9D2C9F8E8404D3CE907E590 /* MiddleClickFixtures.swift in Sources */,
 				CBCE204F25F0F7DF56C90D2A /* UtilityFixtures.swift in Sources */,
+				C617F53FC514B1C76E5859A5 /* HealthFixture.swift in Sources */,
 				C4E2F4047606A0DFF6CF9705 /* AgentFixtures.swift in Sources */,
 				CB2E3BD4562EBB4A820DBD7B /* DesktopDatabase.swift in Sources */,
 				C3FE3066BFB6249497744914 /* FileFixtures.swift in Sources */,
@@ -3449,6 +3512,7 @@
 				C7E9DF22B82A835135316C3A /* FolderToolsTests.swift in Sources */,
 				CA9C0D662F1348441000384E /* GitHubToolsTests.swift in Sources */,
 				C85D406D553D265499C16498 /* GroupWorkerTests.swift in Sources */,
+				CF56CEA7A74001D6E65B99DE /* HealthTests.swift in Sources */,
 				C40310182DE403BB832EBDF9 /* InputGuardsTests.swift in Sources */,
 				CF79E5922485A8E612509913 /* IslandHapticsTests.swift in Sources */,
 				C7688BBC764F807187F5964C /* IslandToolPreferenceTests.swift in Sources */,

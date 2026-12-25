@@ -76,7 +76,7 @@ final class HealthService {
                              steps: 7200 + Int(wave * 2500), energy: 450, restingHeart: 57 + wave * 2, variability: 52 - wave * 6)
         }
         workouts = [1, 3, 4, 8, 12].enumerated().map { index, back in
-            HealthWorkout(id: UUID(), name: index == 1 ? "Força" : "Corrida", symbol: index == 1 ? "dumbbell.fill" : "figure.run", start: .now.addingTimeInterval(Double(-back + 1) * 86_400 - 7200), minutes: 35 + index * 6, kilometers: index == 1 ? nil : 5.2, calories: 320, source: "Teste")
+            HealthWorkout(id: UUID(), activity: index == 1 ? .strength : .running, start: .now.addingTimeInterval(Double(-back + 1) * 86_400 - 7200), minutes: 35 + index * 6, kilometers: index == 1 ? nil : 5.2, calories: 320, source: "Teste")
         }
         aerobic = HealthReading(value: 43.8, date: today); weight = HealthReading(value: 74.2, date: today)
     }
@@ -128,33 +128,32 @@ final class HealthService {
         let query = HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForSamples(withStart: since, end: nil))], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)])
         return ((try? await query.result(for: store)) ?? []).map { item in
             let distance = item.statistics(for: HKQuantityType(.distanceWalkingRunning)) ?? item.statistics(for: HKQuantityType(.distanceCycling)) ?? item.statistics(for: HKQuantityType(.distanceSwimming))
-            let (name, symbol) = Self.label(item.workoutActivityType)
-            return HealthWorkout(id: item.uuid, name: name, symbol: symbol, start: item.startDate, minutes: Int(item.duration / 60),
+            return HealthWorkout(id: item.uuid, activity: Self.activity(item.workoutActivityType), start: item.startDate, minutes: Int(item.duration / 60),
                                  kilometers: distance?.sumQuantity()?.doubleValue(for: .meterUnit(with: .kilo)),
                                  calories: item.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity().map { Int($0.doubleValue(for: .kilocalorie())) },
                                  source: item.sourceRevision.source.name)
         }
     }
 
-    private static func label(_ type: HKWorkoutActivityType) -> (String, String) {
+    private static func activity(_ type: HKWorkoutActivityType) -> HealthActivity {
         switch type {
-        case .running: ("Corrida", "figure.run")
-        case .walking: ("Caminhada", "figure.walk")
-        case .hiking: ("Trilha", "figure.hiking")
-        case .cycling: ("Bicicleta", "figure.outdoor.cycle")
-        case .swimming: ("Natação", "figure.pool.swim")
-        case .traditionalStrengthTraining, .functionalStrengthTraining: ("Força", "dumbbell.fill")
-        case .coreTraining: ("Abdômen", "figure.core.training")
-        case .highIntensityIntervalTraining: ("Intervalado", "figure.highintensity.intervaltraining")
-        case .yoga: ("Ioga", "figure.yoga")
-        case .pilates: ("Pilates", "figure.pilates")
-        case .soccer: ("Futebol", "figure.soccer")
-        case .tennis: ("Tênis", "figure.tennis")
-        case .rowing: ("Remo", "figure.rower")
-        case .elliptical: ("Elíptico", "figure.elliptical")
-        case .cardioDance, .socialDance: ("Dança", "figure.dance")
-        case .martialArts, .boxing, .kickboxing: ("Luta", "figure.martial.arts")
-        default: ("Treino", "figure.mixed.cardio")
+        case .running: .running
+        case .walking: .walking
+        case .hiking: .hiking
+        case .cycling: .cycling
+        case .swimming: .swimming
+        case .traditionalStrengthTraining, .functionalStrengthTraining: .strength
+        case .coreTraining: .core
+        case .highIntensityIntervalTraining: .intervals
+        case .yoga: .yoga
+        case .pilates: .pilates
+        case .soccer: .soccer
+        case .tennis: .tennis
+        case .rowing: .rowing
+        case .elliptical: .elliptical
+        case .cardioDance, .socialDance: .dance
+        case .martialArts, .boxing, .kickboxing: .fighting
+        default: .other
         }
     }
 }

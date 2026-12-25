@@ -50,6 +50,7 @@
 		AC0000000000000000000132 /* HeyChompWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HeyChompWidgets; sourceTree = "<group>"; };
 		AC0000000000000000000133 /* HeyChompMobileTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HeyChompMobileTests; sourceTree = "<group>"; };
 		AC0000000000000000000134 /* Finance */ = {isa = PBXFileSystemSynchronizedRootGroup; name = Finance; path = ../HeyChomp/Shared/Finance; sourceTree = SOURCE_ROOT; };
+		AC0000000000000000000135 /* Health */ = {isa = PBXFileSystemSynchronizedRootGroup; name = Health; path = ../HeyChomp/Shared/Health; sourceTree = SOURCE_ROOT; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -75,6 +76,7 @@
 				AC0000000000000000000132 /* HeyChompWidgets */,
 				AC0000000000000000000133 /* HeyChompMobileTests */,
 				AC0000000000000000000134 /* Finance */,
+				AC0000000000000000000135 /* Health */,
 				AC000000000000000000000C /* Compartilhado com o Mac */,
 				AC0000000000000000000005 /* Products */,
 			);
@@ -126,6 +128,7 @@
 				AC0000000000000000000002 /* HeyChompMobile */,
 				AC0000000000000000000130 /* Shared */,
 				AC0000000000000000000134 /* Finance */,
+				AC0000000000000000000135 /* Health */,
 			);
 			name = HeyChompMobile;
 			productName = HeyChompMobile;

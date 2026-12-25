@@ -2,6 +2,16 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: Hoje novo junto, perfil com iniciais, build 151, 25/12/2026
+
+- **Hoje novo e saúde preparada** do chat de design (`23337d0`) entraram aqui, com autorização do Antônio.
+- **Perfil volta às iniciais:** ele não quis a foto da conta do Mac (um Memoji). A Apple não dá aos apps a foto do iCloud.
+- **Passo do nome do onboarding:** o Antônio achou feio. O redesenho, com o login da Apple, foi para o chat de design.
+- **Fase 1:** o Antônio viu a troca de IA no limite e testou a etapa de voz com o microfone; as duas passaram.
+- **Verificado:** 904 testes no Mac e 28 no iPhone; Hoje visto em imagem depois da junção; instalada, sem relatório de falha. **Não conferido:** a janela instalada, na tela.
+- **Próximo:** cinco tarefas reais; revisão do Astra.
+- **Reversão:** `HeyChomp-150.zip` e `dados-antes-151.zip`.
+
 ## Lote: entrar com a Apple ligado, build 150, 25/12/2026
 
 - **Fim do onboarding não abre mais o widget** (pedido do Antônio).
@@ -24,6 +34,18 @@ Pedidos do Antônio de 25/12.
 - **Biblioteca:** apagar um, os filtrados ou tudo, com confirmação. Vai para o Lixo com nome legível. Tarefa apagada não volta: antes, o histórico regravava tudo ao abrir (`deleted.json`).
 - **Verificado:** 896 testes; iPhone compila; Ada leu o GitHub real com o Claude Code (21 s) e o Chomp repassou a ela (27 s), sem token no registro; instalada, aberta, sem relatório de falha, 13 resultados da Biblioteca intactos. **Não conferido:** Codex e Antigravity com o GitHub; a janela instalada, na tela.
 - **Reversão:** `HeyChomp-148.zip` e `dados-antes-149.zip`.
+
+## Lote: Hoje padrão e saúde preparada no Mac, chat de design, 25/12/2026
+
+Pedido do Antônio de 25/12: arrumar o Hoje padrão e deixar a saúde organizada para quando os dados chegarem. Hoje editável continua no Congelado. Base `f9e4bc8` (148); ainda não instalado.
+
+- **Hoje:** a cena grande só aparece com pedido esperando resposta; trabalho, foco e repouso viram uma faixa. O próximo compromisso vem primeiro, com o resto do dia ao lado quando há espaço. Foco e Entregas sem nada em 7 dias viram uma linha clicável. Em cartão estreito some o gráfico (`DayFigure`), que vazava pela borda.
+- **Saúde comum aos dois apps** (`HeyChomp/Shared/Health`): modelo e contas da Rita saíram da pasta do iPhone. O treino guarda o tipo, não o nome em português. A média de 7 dias segue o calendário, então leitura velha não conta como desta semana.
+- **Saúde no Mac** (`HealthViewModel`): um arquivo em `Health/health.json`, só para o usuário, coberto por "Baixar meus dados" e "Apagar conta"; quadro atrasado é ignorado e quadro vazio limpa. O bloco do Hoje e os três cartões da Rita só aparecem com dado recebido, com hora da leitura e "Apagar deste Mac".
+- **Não existe ainda:** a ligação entre iPhone e Mac (nada chama `receive`), nem saúde na conversa da Rita. iCloud é proibido para saúde (App Store 5.1.3 ii) e o Mac não lê o app Saúde (`isHealthDataAvailable` deu falso no macOS 27.0.1). ROADMAP corrigido.
+- **Verificado:** 905 testes no Mac e 28 no iPhone; os dois apps compilam; telas desenhadas fora do app com dados de teste, em 1050x800 e 1440x900, pt e en. **Não conferido:** app instalado, dado real de saúde, iPhone físico.
+- **Aprovado pelo Antônio em 25/12**, vendo a prévia aberta no Mac com dados de exemplo.
+- **Próximo:** chat do motor junta e instala. O Hoje editável é o primeiro da fila e só começa quando o Antônio tirar do Congelado.
 
 ## Lote: pasta HeyChomp, ensaio do limite, próximo compromisso, build 148, 25/12/2026
 

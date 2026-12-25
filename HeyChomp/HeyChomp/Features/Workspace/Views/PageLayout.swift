@@ -161,22 +161,28 @@ struct DayFigure<Shape: View>: View {
     let value: String
     let detail: String
     var quiet = false
+    /// A forma ocupa o que sobra do cartão, para uma lista ao lado do número.
+    var wide = false
     let action: () -> Void
     @ViewBuilder var shape: Shape
     @State private var hovering = false
+    @State private var width: CGFloat = 0
+    /// Cartão estreito fica só com o número: a forma espremida não se lê e sai pela borda.
+    private var showsShape: Bool { width >= 210 }
     var body: some View {
         Button(action: action) {
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: title).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                     Text(verbatim: value).font(.system(size: quiet ? 20 : 38, weight: quiet ? .light : .thin)).monospacedDigit().foregroundStyle(quiet ? CompanionStyle.muted : CompanionStyle.ink).lineLimit(1).minimumScaleFactor(0.6)
-                    Spacer(minLength: 0)
-                    Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                }.layoutPriority(1)
-                Spacer(minLength: 0)
-                shape.frame(maxWidth: 150, maxHeight: .infinity).padding(.top, 4)
+                    if !wide { Spacer(minLength: 0) }
+                    Text(verbatim: detail).font(.system(size: wide ? 14 : 12)).foregroundStyle(wide ? CompanionStyle.ink : CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }.frame(width: wide ? 230 : nil, alignment: .leading).frame(maxHeight: .infinity, alignment: .topLeading).layoutPriority(1)
+                if !wide { Spacer(minLength: 0) }
+                if showsShape { shape.frame(maxWidth: wide ? .infinity : 150, maxHeight: .infinity).padding(.top, 4) }
             }
-            .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).dashCard()
+            .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background { GeometryReader { area in Color.clear.onChange(of: area.size.width, initial: true) { width = area.size.width } } }.dashCard()
             .overlay { if hovering { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.2), lineWidth: 1) } }.contentShape(Rectangle())
         }.buttonStyle(PressScale()).focusEffectDisabled().onHover { hovering = $0 }.accessibilityLabel("\(title), \(value), \(detail)")
     }

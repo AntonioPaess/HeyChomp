@@ -43,9 +43,9 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 - [x] Claude Code: responde, lembra e usa ferramenta com permissão (25/12, 16:04: criou e abriu um arquivo do projeto)
 - [x] Antigravity: o mesmo (25/12, 16:29: mandou o arquivo para o Lixo, com permissão)
 - [x] Apple respondendo: o Private Cloud respondeu no app em 25/12, depois que a Siri passou para português. Falta ver o modelo do aparelho responder
-- [ ] Troca de IA no limite de uso, vista acontecendo uma vez. Ensaiada com IA real em 25/12 (Claude Code parou, Codex respondeu). Falta o Antônio ver na janela: Ajustes > Modelos de IA > Simular limite
+- [x] Troca de IA no limite de uso, vista acontecendo uma vez. Ensaiada com IA real em 25/12 (Claude Code parou, Codex respondeu). Vista pelo Antônio na janela em 25/12: Ajustes > Modelos de IA > Simular limite
 - [x] O Chomp recebe um pedido, passa ao especialista certo e devolve o resultado pronto (25/12, 16:12: agenda com o Gantt e hora de treino com a Rita, numa resposta só)
-- [ ] **Onboarding novo no Mac** (prioridade do Antônio, 25/12): testado pelo Antônio em 25/12 ("de resto tá tudo ótimo"). A etapa em que o app aprende a voz foi feita na 144: três frases em voz alta, e o app corrige os nomes que o reconhecedor troca, na voz e no ditado. Vem depois de conectar uma IA. **Falta o Antônio testar com o microfone**
+- [x] **Onboarding novo no Mac** (prioridade do Antônio, 25/12): testado pelo Antônio em 25/12 ("de resto tá tudo ótimo"). A etapa em que o app aprende a voz foi feita na 144: três frases em voz alta, e o app corrige os nomes que o reconhecedor troca, na voz e no ditado. Vem depois de conectar uma IA. Testada pelo Antônio com o microfone em 25/12. O passo do nome está sendo redesenhado no chat de design
 - [ ] Dez tarefas reais do Antônio feitas do começo ao fim, com a lista anotada. **5 de 10:** agenda de amanhã com sugestão de treino; criar e abrir arquivo; apagar arquivo; apagar evento; três bots explicando o projeto
 - [ ] Achados da revisão do Astra corrigidos
 - [ ] **Alfa com amigos** (pedido em 25/12): o grupo que foi para a WWDC e desenvolve para Apple, e os amigos que têm Mac. Só abre depois das linhas acima
@@ -63,7 +63,7 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 - [ ] Animação lisa e nenhuma tela travando
 - [x] Projetos (pedido de 25/12), build 143: cartões que encolhem, ficha de cada bot com histórico e gasto, uso por modelo e por bot com o limite, modelos prontos, lista que recolhe, pasta que abre no Finder. Falta o Antônio usar com pedidos reais
 - [ ] iPhone e Watch em inglês quando o aparelho não está em português (hoje só existem em português)
-- [ ] Captura de cada tela ao lado do board, aprovada pelo Antônio
+- [ ] Captura de cada tela ao lado do board, aprovada pelo Antônio. **Aprovadas:** Hoje (25/12)
 
 ### Fase 3. O momento "caralho"
 **Um só.** Você pergunta "me explica buraco negro" e o Chomp explica desenhando na tela, com voz e traço juntos, sem precisar pedir o desenho. O desenho já existe, mas usa só o modelo local da Apple: precisa passar pelo motor. Referência de comportamento: Roamies (licença AGPL, recriar sem copiar código).
@@ -76,7 +76,8 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 ### Fase 4. No bolso
 **Lançamento conjunto** (decisão do Antônio, 25/12/2026): Mac, iPhone e Watch saem juntos, porque os dados de saúde vêm do iPhone e do Watch. O motor com Claude Code, Codex e Antigravity só roda no Mac; iPhone e Watch usam os modelos da Apple até existir a ligação entre os aparelhos.
 - [ ] iPhone com a equipe, finanças e saúde no aparelho físico
-- [ ] Mesmos dados nos aparelhos, por iCloud: finanças, diário, foco e conversas. **Saúde fica fora do iCloud** (regra 5.1.3 da Apple): do iPhone para o Mac só por ligação direta
+- [ ] Mesmos dados nos aparelhos: finanças, diário, foco e conversas por iCloud (hoje não passam de um para o outro)
+- [ ] Saúde do iPhone para o Mac por ligação direta entre os aparelhos, **nunca por iCloud**: a regra 5.1.3 (ii) da App Store proíbe. Depende do pareamento por QR da fase 5. O lado do Mac está pronto: a ligação só precisa chamar `HealthViewModel.receive`. Antes de a Rita usar saúde na conversa, pedir permissão própria: no Mac a resposta pode vir de uma IA de fora
 - [ ] **Entrar com a Apple no onboarding** (pedido em 25/12): ligado na 150, opcional, no passo do nome do Mac e do iPhone; capacidade registrada na Apple para os dois. Falta o Antônio entrar uma vez de verdade. **Antes de outra pessoa usar o app** (alfa, TestFlight), publicar a função que revoga o login: Vercel com o login renovado e a chave `.p8` criada por ele no portal. O login só passa a servir quando houver iCloud. A versão em DMG não pode ter esse login
 - [ ] Watch testado no aparelho físico, junto com o iPhone
 - [ ] TestFlight
@@ -127,7 +128,7 @@ Conversas (com ditado e grupos), Projetos, equipe, Hoje, Ajustes e seis ferramen
 Não trabalhar nisto sem o Antônio tirar da lista:
 - **Busca na web para os modelos da Apple** (observação de 25/12/2026, "over demais"): eles não acessam a internet; para pesquisar, usar Claude Code ou Codex
 - **Cor do corpo dos bots** (pedido em 25/12/2026, "talvez não para agora"): hoje só a cor do acessório muda
-- **Hoje editável** (pedido em 25/12/2026): escolher quais cartões aparecem e em que ordem. Primeiro da fila quando o Hoje novo estiver aprovado
+- **Hoje editável** (pedido em 25/12/2026): escolher quais cartões aparecem e em que ordem. O Hoje novo foi aprovado em 25/12: é o primeiro da fila, falta o Antônio descongelar
 - **Memória da equipe, visível e apagável** (pedido em 25/12/2026): o que os agentes sabem do Antônio, por projeto, com opção de apagar. Proposta: notas Markdown do próprio app, com ligações entre si, que o Obsidian abre se a pessoa quiser; sem obrigar a baixar nada. Lista por projeto primeiro, grafo depois. Melhora a equipe, então é a primeira candidata quando a fase 1 fechar
 - Loja de conexões MCP (Gmail, Obsidian e outras) e loja de agentes prontos
 - **Faxina do Mac com o Chomp** (pedido em 24/12/2026, "não é agora"): achar arquivos esquecidos e apps sem uso, mostrar quanto espaço cada um ocupa e sugerir o que apagar. Só sugere; apagar sempre pergunta e vai para o Lixo
