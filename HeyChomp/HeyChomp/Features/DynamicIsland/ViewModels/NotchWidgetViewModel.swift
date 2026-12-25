@@ -10,7 +10,6 @@ final class NotchWidgetViewModel: ObservableObject {
 
     @Published private(set) var presentation: NotchPresentation = .home
 
-    @Published private(set) var welcomeStartedAt: Date?
     /// Tudo o que as formas da ilha mostram, numa leitura só (ver IslandForms.swift).
     @Published private(set) var snapshot = IslandSnapshot()
     @Published private(set) var peeking = false
@@ -34,7 +33,6 @@ final class NotchWidgetViewModel: ObservableObject {
     private var restHost: NSView?
     private var floatingAnchor = CGRect.zero
     private var coversNotch = false
-    private var welcomeTask: Task<Void, Never>?
     @Published private(set) var latestCompletion: SessionCompletion?
     private var shownCompletionID: UUID?
     private let managesWindows: Bool
@@ -391,26 +389,9 @@ final class NotchWidgetViewModel: ObservableObject {
     // Every normal reveal returns to the companion. Timer tools are explicit.
     func show() {
         voiceCollapsed = false
-        finishWelcome()
         presentation = .home
         reveal()
     }
-
-    func showWelcome() {
-        // A static 31-second stage is not an accessible alternative to motion.
-        guard preferences.characterMotion && !preferences.usesReducedMotion else { show(); return }
-        finishWelcome()
-        let start = Date().addingTimeInterval(0.35)
-        welcomeStartedAt = start; presentation = .home; reveal()
-        revealGraceDeadline = ContinuousClock.now + .seconds(CompanionTeamFormation.duration + 1)
-        scheduleHide(delay: .seconds(CompanionTeamFormation.duration + 1))
-        welcomeTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(CompanionTeamFormation.duration + 0.35))
-            guard !Task.isCancelled, self?.welcomeStartedAt == start else { return }
-            self?.welcomeStartedAt = nil
-        }
-    }
-    func finishWelcome() { welcomeTask?.cancel(); welcomeTask = nil; welcomeStartedAt = nil }
 
     func showCurrentTask() {
         if activation?.isVoiceBusy == true || (voiceCollapsed && activation?.voicePresented == true) { showVoice(resetCollapse: true); return }
@@ -472,7 +453,7 @@ final class NotchWidgetViewModel: ObservableObject {
         guard sessionIsActive, !captureHidesOverlay, activation?.isVoiceBusy != true else { return false }
         if fileReceptionPhase != .hovering {
             fileDragOrigin = (isVisible, presentation)
-            finishWelcome(); presentation = .home
+            presentation = .home
         }
         fileReception.enter(sequence: sequence, position: normalizedDropPoint(point))
         reveal(approachGrace: false); hideTask?.cancel()
@@ -607,7 +588,6 @@ final class NotchWidgetViewModel: ObservableObject {
         spatialAssistant.stopBackgroundWork()
     }
     private func beginCaptureSelection() {
-        finishWelcome()
         captureWasVisible = isVisible; capturePreviousPage = presentation; captureHidesOverlay = true; capturePendingReveal = false
         hideTask?.cancel(); pointerPresenceTask?.cancel(); isVisible = false
         panel?.orderOut(nil); refreshResting()
@@ -618,7 +598,7 @@ final class NotchWidgetViewModel: ObservableObject {
         else if sessionIsActive { refreshResting() }
         capturePreviousPage = nil; captureWasVisible = false; capturePendingReveal = false
     }
-    func showAgentRoom() { finishWelcome(); agentRoom.page = .room; presentation = .agentRoom; reveal(approachGrace: false); panel?.makeKey() }
+    func showAgentRoom() { agentRoom.page = .room; presentation = .agentRoom; reveal(approachGrace: false); panel?.makeKey() }
     func showSystem() { presentation = .system; reveal() }
     func showKeepAwake() { presentation = .keepAwake; reveal() }
     func showDisplayPower() { presentation = .displayPower; reveal() }
@@ -626,7 +606,6 @@ final class NotchWidgetViewModel: ObservableObject {
     func showAvatars() { presentation = .avatars; reveal() }
 
     func showVoice(resetCollapse: Bool = false) {
-        finishWelcome()
         if resetCollapse || activation?.isVoiceBusy == true { voiceCollapsed = false }
         presentation = voiceCollapsed ? .island : .home
         reveal(approachGrace: !voiceCollapsed)
@@ -871,7 +850,7 @@ final class NotchWidgetViewModel: ObservableObject {
         let centerX = notchCenterX(on: screen)
         let frame = NSRect(x: centerX - size.width / 2, y: screen.frame.maxY - size.height + 1 / screen.backingScaleFactor, width: size.width, height: size.height)
         panel.setFrame(frame, display: true)
-        canvas.prepare(target: geometry.canvasGeometry, reserved: size, animated: !preferences.usesReducedMotion, closing: false, appearance: preferences.appearance, glassEnabled: preferences.islandGlass, welcome: welcomeStartedAt.map { Date().timeIntervalSince($0) < 1 } == true) { [weak self] in self?.settlePanel() }
+        canvas.prepare(target: geometry.canvasGeometry, reserved: size, animated: !preferences.usesReducedMotion, closing: false, appearance: preferences.appearance, glassEnabled: preferences.islandGlass) { [weak self] in self?.settlePanel() }
     }
 
     private func settlePanel() {
@@ -1027,7 +1006,7 @@ final class NotchWidgetViewModel: ObservableObject {
             }
         case .home:
             switch homeForm {
-            case .files, .welcome, .weather: width = 540
+            case .files, .weather: width = 540
             case .listening: width = IslandMetrics.listeningWidth
             case .answer, .panel: width = IslandMetrics.panelWidth
             }
@@ -1086,7 +1065,6 @@ final class NotchWidgetViewModel: ObservableObject {
     var movesCharacters: Bool { preferences.characterMotion && !preferences.usesReducedMotion }
     var homeForm: IslandHomeForm {
         if fileReceptionPhase != .idle { return .files }
-        if welcomeStartedAt != nil { return .welcome }
         if spatialAssistant.weatherObservation != nil { return .weather }
         if activation?.isVoiceBusy == true { return .listening }
         if spatialAssistant.response != nil { return .answer }
@@ -1100,7 +1078,6 @@ final class NotchWidgetViewModel: ObservableObject {
     private var homeHeight: CGFloat {
         switch homeForm {
         case .files: 260
-        case .welcome: 290
         case .weather: 60 + CompanionWeatherScene.height
         case .listening: activation?.voicePermissionIssue == nil ? 120 : 140
         case .answer: spatialAssistant.resultCardHeight + 2 + 40 + 16
@@ -1280,7 +1257,7 @@ final class NotchWidgetViewModel: ObservableObject {
         }
     }
     func openChat(_ id: String) {
-        agentRoom.localChat.select(id); finishWelcome()
+        agentRoom.localChat.select(id)
         if homeTabs.contains(.chat) || placement == .side { homeTab = placement == .side ? .now : .chat; presentation = .home }
         else { agentRoom.page = .chat; presentation = .agentRoom }
         reveal(approachGrace: false); panel?.makeKey()

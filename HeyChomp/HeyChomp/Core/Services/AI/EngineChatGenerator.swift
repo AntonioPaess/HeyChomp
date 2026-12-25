@@ -85,9 +85,12 @@ struct UnavailableModel: Equatable, Sendable {
   /// pode ser de fora, e dados pessoais só saem pela ferramenta que pede permissão (spec §9.5).
   static func productionInstructions(_ persona: LocalChatPersona) async -> String {
     let coordinator = SpatialAssistantCoordinator.activeInstance
-    return AdaAgentInstructions.make(persona: persona, githubConnected: false)
+    let github = persona == .ada ? await GitHubTools.live?.ready() == true : false
+    return AdaAgentInstructions.make(persona: persona, githubConnected: github)
       + "\n" + CompanionSpecialistInstructions.make(persona, language: coordinator?.responseLanguage)
       + "\nAgora: \(Date().formatted(.iso8601.timeZone(separator: .colon))), fuso \(TimeZone.current.identifier)."
+      + (persona == .ada
+        ? "\nPara ler commits, issues, mudanças de um PR ou arquivos de um repositório, use github_read. Conectar é na página da Ada, botão Conectar GitHub." : "")
       + (persona == .sig
         ? "\nQuando o pedido for da área de um especialista, passe a ele com ask_agent em vez de responder de cabeça, e junte as respostas numa só. Se o pedido tiver duas áreas, chame os dois; se um depender do outro, leve o resultado do primeiro no pedido do segundo." : "")
       // Nome e gostos vêm da apresentação, que avisa que vão para a IA conectada.

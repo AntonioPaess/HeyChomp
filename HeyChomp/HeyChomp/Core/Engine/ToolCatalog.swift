@@ -199,10 +199,10 @@ actor ToolSession {
     if let effect = CalendarTools.effect(name, arguments) ?? spec.effect {
       let canonical = JSONValue.object(arguments).canonical
       let text = ActionRequest.describe(
-        SecretRedactor.redact(FolderTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
+        SecretRedactor.redact(FolderTools.summary(name, arguments) ?? GitHubTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
       let request = ActionRequest(
         agent: agent, tool: name, kind: effect,
-        target: (arguments["target"] ?? arguments["path"] ?? arguments["command"] ?? arguments["query"] ?? (CalendarTools.names.contains(name) ? arguments["title"] : nil))?.plainText ?? name,
+        target: (arguments["target"] ?? arguments["repository"] ?? arguments["path"] ?? arguments["command"] ?? arguments["query"] ?? (CalendarTools.names.contains(name) ? arguments["title"] : nil))?.plainText ?? name,
         summary: text.summary,
         idempotencyKey: "tool|\(turnID)|\(name)|\(Self.stableHash(canonical))"
           + (changes > 0 && (effect == .read || effect == .screenRead) ? "|\(changes)" : ""),

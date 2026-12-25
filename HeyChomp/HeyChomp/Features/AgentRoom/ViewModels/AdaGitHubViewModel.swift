@@ -14,8 +14,27 @@ final class AdaGitHubViewModel: ObservableObject {
 
     private let service: AdaGitHubContext?
     private var restored = false
+    private let account: GitHubAccount
+    /// A pessoa já entrou no GitHub neste Mac: dá para conectar com um clique.
+    let hasAccount: Bool
+    static let accountProblem = "Entre no GitHub neste Mac ou use um token."
 
-    init(service: AdaGitHubContext? = nil) { self.service = service }
+    init(service: AdaGitHubContext? = nil, account: GitHubAccount = GitHubAccount()) {
+        self.service = service; self.account = account
+        hasAccount = service != nil && account.locate() != nil
+    }
+
+    /// Usa a conta em que a pessoa já entrou pela ferramenta do GitHub. Só com um clique.
+    func connectAccount() async {
+        guard !busy, service != nil else { return }
+        busy = true; error = nil
+        let found = await account.token()
+        busy = false
+        guard let found else { error = Self.accountProblem; return }
+        token = found
+        await connect()
+        token = ""
+    }
 
     static func production() -> AdaGitHubViewModel {
         AdaGitHubViewModel(service: AdaGitHubContext())

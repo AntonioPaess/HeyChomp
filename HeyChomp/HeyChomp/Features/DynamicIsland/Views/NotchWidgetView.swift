@@ -36,10 +36,10 @@ struct NotchWidgetView: View {
         .onHover { notch.setPointerInsidePanel($0) }
         .overlay { if !staticPreview { IslandFileDropOverlay(notch: notch) } }
         .focusEffectDisabled()
-        .onExitCommand { if notch.welcomeStartedAt != nil { notch.finishWelcome() } else { notch.hide() } }
+        .onExitCommand { notch.hide() }
         .onChange(of: notch.utilityReaction) { _, _ in reactions.utility(notch.utilitySucceeded) }
         .onChange(of: preferences.avatar) { _, _ in reactions.reset() }
-        .onChange(of: notch.presentation) { _, presentation in if presentation != .home { reactions.reset(); notch.finishWelcome(); notch.fileReceiverPageDidChange() } }
+        .onChange(of: notch.presentation) { _, presentation in if presentation != .home { reactions.reset(); notch.fileReceiverPageDidChange() } }
     }
 
     private var surface: some View {
@@ -179,13 +179,6 @@ struct NotchWidgetView: View {
                     })
                 }
             }.padding(.horizontal, 26).padding(.vertical, 14)
-        } else if let start = notch.welcomeStartedAt {
-            VStack(spacing: 8) {
-            HStack { Spacer(); Button(en ? "Skip introduction" : "Pular apresentação") { notch.finishWelcome() }.buttonStyle(IslandActionStyle(height: 26)) }
-            CompanionTeamArrival(animates: animates, started: start, language: preferences.introductionLanguage)
-                .frame(height: CompanionHomeLayout.height)
-                .contentShape(Rectangle()).onTapGesture { notch.finishWelcome() }
-            }.padding(.horizontal, 26).padding(.vertical, 12)
         } else { companionHome }
     }
 

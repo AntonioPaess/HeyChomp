@@ -119,6 +119,7 @@ struct LocalChatMessageFocus: Equatable {
     }
     static func production(defaults: UserDefaults = .standard) -> LocalChatViewModel {
         let service = AdaGitHubContext()
+        GitHubTools.live = service
         let make: @MainActor () -> any LocalChatGenerating = { makeGenerator(github: service, defaults: defaults) }
         let generator = make()
         return LocalChatViewModel(generator: generator, store: JSONLocalChatStore(),

@@ -496,7 +496,7 @@ private final class WeatherCharacterRig {
         }
         for _ in 0..<3 {
             let material=SCNMaterial();material.lightingModel = .constant
-            material.diffuse.contents=CompanionGreetingRig.glowTexture();material.multiply.contents=rigRgb(0.78,0.86,0.9)
+            material.diffuse.contents=CompanionGlow.texture();material.multiply.contents=rigRgb(0.78,0.86,0.9)
             material.isDoubleSided=true;material.writesToDepthBuffer=false
             let node=SCNNode(geometry:SCNPlane(width:12,height:8));node.geometry?.materials=[material]
             model.head.addChildNode(node);breath.append(node)

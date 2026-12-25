@@ -936,7 +936,7 @@ private struct DayArc: View {
 }
 
 // Gantt — calendar: a week strip (Fantastical), a timeline (Structured), a checklist (Things).
-private struct GanttBoard: View {
+struct GanttBoard: View {
     @ObservedObject var calendar: CalendarViewModel
     @ObservedObject var files: FilesViewModel
     @ObservedObject var clipboard: ClipboardViewModel
@@ -968,7 +968,7 @@ private struct GanttBoard: View {
             }
         }.heyCard(padding: 10, radius: 16)
         HStack(alignment: .top, spacing: 12) {
-            ToolGroup(title: LocalizedStringKey(en ? "Today" : "Hoje"), detail: LocalizedStringKey("\(today.count)")) {
+            ToolGroup(title: LocalizedStringKey(en ? "Today" : "Hoje"), detail: LocalizedStringKey("\(today.count)"), fills: true) {
                 if today.isEmpty {
                     OwnerSays(persona: .gantt, text: LocalizedStringKey(calendar.accessState == .fullAccess
                         ? (en ? "Nothing on your calendar today." : "Nada na sua agenda hoje.")
@@ -992,9 +992,10 @@ private struct GanttBoard: View {
                             }
                         }
                     }
+                    if today.count > 6 { Text(en ? "\(today.count - 6) more on the calendar" : "Mais \(today.count - 6) na agenda").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted) }
                 }
             }
-            ToolGroup(title: LocalizedStringKey(en ? "Reminders" : "Lembretes"), detail: LocalizedStringKey("\(reminders.count)")) {
+            ToolGroup(title: LocalizedStringKey(en ? "Reminders" : "Lembretes"), detail: LocalizedStringKey("\(reminders.count)"), fills: true) {
                 if reminders.isEmpty {
                     Text(en ? "No reminders waiting." : "Nenhum lembrete pendente.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 } else {
@@ -1008,7 +1009,7 @@ private struct GanttBoard: View {
                     }
                 }
             }
-        }
+        }.fixedSize(horizontal: false, vertical: true)
         JournalCard(journal: journal, en: en)
         ToolGroup(title: LocalizedStringKey(en ? "Files" : "Arquivos"),
                   detail: LocalizedStringKey(en ? "\(files.shelf.count) on the shelf, \(clipboard.entries.count) copies" : "\(files.shelf.count) na prateleira, \(clipboard.entries.count) cópias")) {
@@ -1065,6 +1066,7 @@ private struct AdaBoard: View {
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(red: 0.08, green: 0.09, blue: 0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5) }
+        AdaGitHubCard(model: chat.github, en: en)
         ToolGroup(title: LocalizedStringKey(en ? "Code conversations" : "Conversas de código")) {
             let items = Array(chat.conversations.filter { $0.persona == .ada }.sorted { $0.updatedAt > $1.updatedAt }.prefix(4))
             if items.isEmpty {

@@ -66,7 +66,6 @@ struct HeyChompApp: App {
         appDelegate.notch = notch
         appDelegate.onLaunch = {
             notch.startUtilities()
-            if preferences.onboardingComplete && preferences.launchGreeting { notch.showWelcome() }
         }
         appDelegate.onTerminate = { notch.stopUtilities() }
     }

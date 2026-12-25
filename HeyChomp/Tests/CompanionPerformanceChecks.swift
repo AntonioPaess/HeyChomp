@@ -11,9 +11,8 @@ private final class RenderProbe: @unchecked Sendable {
     let queue: any MTLCommandQueue
     let texture: any MTLTexture
     let size: CGSize
-    let actor: CompanionScene.Coordinator?
-    let team: CompanionTeamScene.Coordinator?
-    @MainActor init(size: CGSize, animation: CompanionAnimation? = nil, arrival: Bool = false, member: CompanionAvatar = .sig) {
+    let actor: CompanionScene.Coordinator
+    @MainActor init(size: CGSize, animation: CompanionAnimation? = nil, member: CompanionAvatar = .sig) {
         self.size = size
         let device = MTLCreateSystemDefaultDevice()!
         queue = device.makeCommandQueue()!
@@ -23,17 +22,10 @@ private final class RenderProbe: @unchecked Sendable {
             width: Int(size.width), height: Int(size.height), mipmapped: false)
         descriptor.usage = [.renderTarget, .shaderRead]; descriptor.storageMode = .private
         texture = device.makeTexture(descriptor: descriptor)!
-        if arrival {
-            let c = CompanionTeamScene.Coordinator(); team = c; actor = nil
-            c.configure(CompanionTeamScene.Input(start: Date.timeIntervalSinceReferenceDate,
-                                                animates: true, size: CompanionOpeningLayout.viewport(for: CompanionHomeLayout().size)))
-            renderer.scene = c.greeting.scene; renderer.pointOfView = c.camera; renderer.delegate = c
-        } else {
-            let c = CompanionScene.Coordinator(member); actor = c; team = nil
-            c.configure(CompanionScene(avatar: member, animation: animation ?? .idle,
-                time: Date.timeIntervalSinceReferenceDate, animates: true, gaze: nil, replay: 0))
-            renderer.scene = c.scene; renderer.pointOfView = c.camera; renderer.delegate = c
-        }
+        let c = CompanionScene.Coordinator(member); actor = c
+        c.configure(CompanionScene(avatar: member, animation: animation ?? .idle,
+            time: Date.timeIntervalSinceReferenceDate, animates: true, gaze: nil, replay: 0))
+        renderer.scene = c.scene; renderer.pointOfView = c.camera; renderer.delegate = c
     }
     private func render() -> Double {
         let begin = CACurrentMediaTime()
@@ -69,8 +61,8 @@ private final class RenderProbe: @unchecked Sendable {
         let duration = CACurrentMediaTime() - start, cpuPercent = (cpu() - initialCPU) / duration * 100
         samples.sort()
         for probe in probes {
-            precondition((probe.actor?.renderedFrameCount ?? probe.team!.renderedFrameCount) >= frames)
-            precondition(probe.actor?.renderedOffMain ?? probe.team!.renderedOffMain, "All pose updates must run off the main thread")
+            precondition(probe.actor.renderedFrameCount >= frames)
+            precondition(probe.actor.renderedOffMain, "All pose updates must run off the main thread")
         }
         let p95 = samples[Int(Double(samples.count - 1) * 0.95)]
         precondition(cpuPercent < 40, "Renderer CPU regression: \(cpuPercent)%")
@@ -94,9 +86,6 @@ private final class RenderProbe: @unchecked Sendable {
                             RenderProbe(size: CGSize(width: 448, height: 448), animation: .working, member: .elinor),
                             RenderProbe(size: CGSize(width: 448, height: 448), animation: .thinking, member: .toni)]
         print(await Task.detached { RenderProbe.run(simultaneous, name: "Three simultaneous scenes") }.value)
-        let team = RenderProbe(size: CGSize(width: 1064, height: 600), arrival: true)
-        let arrivalFrames = Int(CompanionTeamFormation.duration * 60)
-        print(await Task.detached { team.run(name: "Six-member arrival 1064×600", frames: arrivalFrames) }.value)
         print("PASS: native Metal rendering, bounded CPU, 60Hz frame budget and no per-frame main-thread work")
     }
 }

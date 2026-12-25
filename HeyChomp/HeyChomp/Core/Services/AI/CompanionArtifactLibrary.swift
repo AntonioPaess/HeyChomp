@@ -78,9 +78,13 @@ struct CompanionDocument: Sendable {
     @Published private(set) var issue: String?
     let directory: URL?
     private var validStorage = true
-    init(directory: URL? = nil) {
-        self.directory = directory
+    /// Tarefas apagadas aqui: o histórico delas não as traz de volta.
+    private var deletedTasks: [String] = []
+    private let trash: (URL) throws -> Void
+    init(directory: URL? = nil, trash: @escaping (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
+        self.directory = directory; self.trash = trash
         guard let directory else { return }
+        if let data = try? Data(contentsOf: directory.appendingPathComponent("deleted.json")) { deletedTasks = (try? JSONDecoder().decode([String].self, from: data)) ?? [] }
         let url = directory.appendingPathComponent("index.json")
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         do {
@@ -136,7 +140,7 @@ struct CompanionDocument: Sendable {
         upsert(sourceID: "canvas.\(canvas.id)", title: canvas.title, kind: kind, content: content, ext: ext, diagram: canvas.diagram, elements: canvas.elements)
     }
     func saveTask(_ task: CompanionTaskRecord) {
-        guard task.state == .completed, task.kind != .canvas, !task.fullResult.isEmpty else { return }
+        guard task.state == .completed, task.kind != .canvas, !task.fullResult.isEmpty, !deletedTasks.contains("task.\(task.id)") else { return }
         upsert(sourceID: "task.\(task.id)", title: String(task.request.prefix(100)), kind: task.kind == .research ? .research : .text, content: task.fullResult, ext: "md")
     }
     @discardableResult func importDocument(_ url: URL) async throws -> CompanionDocument {
@@ -170,6 +174,35 @@ struct CompanionDocument: Sendable {
             items = next; issue = nil
             return record
         } catch { issue = "Não foi possível salvar o resultado: \(error.localizedDescription)"; return nil }
+    }
+    /// Os arquivos vão para o Lixo com o nome do resultado. Se algo falhar, a lista fica como estava.
+    @discardableResult func delete(_ ids: Set<UUID>) -> Bool {
+        let gone = items.filter { ids.contains($0.id) }
+        guard validStorage, !gone.isEmpty else { return false }
+        let next = items.filter { !ids.contains($0.id) }
+        let tasks = Array((deletedTasks + gone.map(\.sourceID).filter { $0.hasPrefix("task.") }).suffix(1_000))
+        do {
+            if let directory {
+                for item in gone {
+                    // Sem o original, vai o texto: nada some sem passar pelo Lixo.
+                    let name = try file(for: item, format: item.originalFilename != nil && url(for: item) == nil ? .extractedText : .original)
+                    let folder = directory.appendingPathComponent(".exports/\(item.id.uuidString)")
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                    let copy = folder.appendingPathComponent(name.name)
+                    try name.data.write(to: copy, options: .atomic)
+                    try trash(copy)
+                }
+                try JSONEncoder().encode(tasks).write(to: directory.appendingPathComponent("deleted.json"), options: .atomic)
+                try JSONEncoder().encode(next).write(to: directory.appendingPathComponent("index.json"), options: .atomic)
+                for item in gone {
+                    for name in Set([item.filename, item.originalFilename].compactMap { $0 }) + [".exports/\(item.id.uuidString)"] {
+                        try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+                    }
+                }
+            }
+            deletedTasks = tasks; items = next; issue = nil
+            return true
+        } catch { issue = "Não foi possível apagar: \(error.localizedDescription)"; return false }
     }
     func url(for item: CompanionArtifact) -> URL? {
         guard let stored = items.first(where: { $0.id == item.id }), let directory else { return nil }

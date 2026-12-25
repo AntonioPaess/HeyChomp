@@ -244,6 +244,27 @@ extension MacContractsTests {
             let preserved = try String(contentsOf: root.appendingPathComponent("index.json"), encoding: .utf8)
             #expect(corrupt.issue != nil && preserved == "corrupt")
         }
+        @Test("G30.05 · Apagar na Biblioteca manda ao Lixo com nome legível e a tarefa apagada não volta")
+        func artifactDeletion() throws {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-library-" + UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: root) }
+            var trashed: [String] = [], fails = true
+            let trash: (URL) throws -> Void = { if fails { throw CocoaError(.fileWriteNoPermission) }; trashed.append($0.lastPathComponent) }
+            let library = CompanionArtifactLibrary(directory: root, trash: trash)
+            for name in ["Um", "Dois"] { library.saveCanvas(GeneratedCanvas(title: name, spokenSummary: name, code: "print(1)", codeLanguage: "python", elements: [])) }
+            let task = CompanionTaskRecord(id: UUID(), kind: .research, request: "Pesquisa", language: "pt-BR", createdAt: Date(), updatedAt: Date(), state: .completed, progress: "", result: "Resultado")
+            library.saveTask(task)
+            #expect(library.items.count == 3)
+            #expect(!library.delete(Set(library.items.map(\.id))) && library.items.count == 3 && library.issue != nil)
+            fails = false
+            let one = try #require(library.items.first { $0.title == "Um" }), file = try #require(library.url(for: one))
+            #expect(library.delete([one.id]) && trashed == ["Um.py"] && !FileManager.default.fileExists(atPath: file.path))
+            #expect(CompanionArtifactLibrary(directory: root).items.count == 2)
+            #expect(library.delete(Set(library.items.map(\.id))) && library.items.isEmpty && library.issue == nil)
+            let reopened = CompanionArtifactLibrary(directory: root, trash: trash)
+            reopened.saveTask(task)
+            #expect(reopened.items.isEmpty)
+        }
         @Test("G30.03 · Fifteen-step walkthrough checkpoints survive restart at the completed offset")
         func checkpointStorage() throws {
             let name = FileManager.default.temporaryDirectory.path + "/HeyChompTests-checkpoint-" + UUID().uuidString, defaults = try #require(UserDefaults(suiteName: name))

@@ -31,11 +31,6 @@ enum CompanionGreetingTiming {
 
 let rigGC0     = CGPoint(x: 320, y: 90)
 let rigGHB:    CGFloat = 58
-let rigGASP:   CGFloat = 1.34
-let rigGEAR_X: CGFloat = 40
-let rigGEAR_HB:CGFloat = 17
-let rigGCARD   = CGRect(x: 10, y: 36, width: 620, height: 104)
-let rigGCARD_R:CGFloat = 20
 
 // MARK: - Easing
 
@@ -54,7 +49,6 @@ enum CompanionEase {
 func rigGClamp(_ v: Double, _ a: Double, _ b: Double) -> Double { max(a, min(b, v)) }
 func rigGLerp(_ a: Double, _ b: Double, _ t: Double)  -> Double { a + (b - a) * t }
 func rigGSeg(_ t: Double, _ a: Double, _ b: Double)   -> Double { rigGClamp((t-a)/(b-a), 0, 1) }
-func rigGLerpF(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b-a)*t }
 
 // MARK: - CompanionRigPose
 
@@ -69,34 +63,6 @@ struct CompanionGreetingPose {
     var header, card: Double
     var iw, ih: Double
 }
-
-// MARK: - Particle data (seeded LCG, seed=7)
-
-struct CompanionWarpStreak { let xNorm, speed, len, thick, alpha, t0: Double }
-struct CompanionRingDot    { let a, j, s, al: Double }
-
-let rigGreetParticles: (warps: [CompanionWarpStreak], ring: [CompanionRingDot]) = {
-    var seed: UInt32 = 7
-    func rnd() -> Double {
-        seed = (seed &* 1103515245 &+ 12345) & 0x7fffffff
-        return Double(seed) / Double(0x7fff_ffff)
-    }
-    // ~70 white warp streaks for the fall-in (0 → 0.55 s)
-    let warps = (0..<70).map { _ in
-        CompanionWarpStreak(xNorm: rnd(),
-                    speed: 400 + rnd() * 300,
-                    len:   6   + rnd() * 16,
-                    thick: 1   + rnd() * 0.5,
-                    alpha: 0.25 + rnd() * 0.55,
-                    t0:   rnd() * 0.35)
-    }
-    // Single burst ring at 0.45 s, ~90 dots, white
-    let ring = (0..<90).map { _ in
-        CompanionRingDot(a: rnd() * .pi * 2, j: (rnd()-0.5)*0.22,
-                 s: 0.7+rnd()*0.9,   al: 0.45+rnd()*0.55)
-    }
-    return (warps, ring)
-}()
 
 // MARK: - CompanionRigPose computation
 

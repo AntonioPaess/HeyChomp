@@ -187,11 +187,14 @@ struct CompanionOnboardingView: View {
         VStack(spacing: 20) {
             FollowingPointer(enabled: moves) { pointer in CompanionCharacter(size: 140, avatar: .sig, animates: moves, gaze: pointer, animation: .wink) }.frame(width: 180, height: 164)
             OnboardingSpeech(text: en ? "Hi! I'm Chomp and I'll coordinate your team. What should I call you?" : "Oi! Eu sou o Chomp e vou coordenar sua equipe. Como prefere que eu te chame?").frame(maxWidth: 460)
+            HStack(spacing: 12) {
+            if MacAccount.photo != nil { PersonPhoto(name: name, size: 54) }
             TextField(en ? "Your name" : "Seu nome", text: $model.about.name).textFieldStyle(.plain).font(.system(size: 17)).focused($typing)
                 .padding(.horizontal, 20).frame(width: 420, height: 54)
                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.13), lineWidth: 1) }
-        }.onAppear { typing = true }
+            }
+        }.onAppear { if name.isEmpty { model.about.name = MacAccount.firstName() }; typing = true }
     }
 
     private var team: some View {

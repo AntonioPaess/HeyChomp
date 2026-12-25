@@ -31,7 +31,7 @@ struct ContentView: View {
             if preferences.onboardingComplete { workspace }
             else { 
                 CompanionOnboardingView(clipboard: notch.clipboard, calendar: notch.calendar, chat: notch.agentRoom.localChat, activation: activation,
-                                        access: .live { _ = await activation.prepareVoiceAccess() }, onFinish: { notch.showWelcome() })
+                                        access: .live { _ = await activation.prepareVoiceAccess() }, onFinish: { notch.show() })
             }
         }
         // An iPad-like canvas: wide enough for the floating sidebar and two columns of panels.
@@ -956,9 +956,6 @@ struct DashTopBar: View {
     private var city: String {
         TimeZone.current.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? ""
     }
-    private var initials: String {
-        PersonInitials.text(userName) ?? "?"
-    }
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
@@ -998,9 +995,7 @@ struct DashTopBar: View {
             GlassIconButton(symbol: tasks.tasks.contains { $0.state == .running || $0.state == .failed } ? "bell.badge" : "bell", label: en ? "Activity" : "Atividade", size: 44) { activityOpen.toggle() }
                 .popover(isPresented: $activityOpen, arrowEdge: .bottom) { activity }
             Button(action: profile) { HStack(spacing: 10) {
-                Circle().fill(CompanionStyle.accent)
-                    .frame(width: 32, height: 32)
-                    .overlay { Text(initials).font(.system(size: 12, weight: .semibold)).foregroundStyle(.black.opacity(0.75)) }
+                PersonPhoto(name: userName, size: 32)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(userName.isEmpty ? (en ? "You" : "Você") : userName).font(.system(size: 13, weight: .medium)).foregroundStyle(CompanionStyle.ink)
                     if !userRole.isEmpty { Text(userRole).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted) }

@@ -13,6 +13,7 @@ struct CompanionArtifactShelf: View {
     @State private var search = ""
     @State private var kind: CompanionArtifact.Kind?
     @State private var sourceMissing = false
+    @State private var doomed: [CompanionArtifact] = []
     private var en: Bool { language.hasPrefix("en") }
     private var filtered: [CompanionArtifact] {
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -75,7 +76,11 @@ struct CompanionArtifactShelf: View {
                         detail: en ? "Try another name, a word from the content or another type." : "Tente outro nome, uma palavra do conteúdo ou outro tipo.")
                     Button(en ? "Clear filters" : "Limpar filtros") { search = ""; kind = nil }
                 } else {
-                    Text(resultCount).font(.caption).foregroundStyle(CompanionStyle.muted)
+                    HStack {
+                        Text(resultCount).font(.caption).foregroundStyle(CompanionStyle.muted)
+                        Spacer()
+                        Button(deleteTitle) { doomed = filtered }.buttonStyle(CompanionButtonStyle(compact: true))
+                    }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 12)], spacing: 12) {
                         ForEach(filtered) { item in card(item) }
                     }
@@ -85,7 +90,16 @@ struct CompanionArtifactShelf: View {
         .onChange(of: library.items) { _, items in
             if let selected { self.selected = items.first { $0.id == selected.id } }
         }
-        .sheet(item: $selected, onDismiss: { sourceMissing = false }) { item in detail(item) }
+        .sheet(item: $selected, onDismiss: { sourceMissing = false }) { item in detail(item).modifier(confirmation) }
+        .modifier(confirmation(active: selected == nil))
+    }
+    private var deleteTitle: String {
+        if filtered.count == library.items.count { return en ? "Delete all…" : "Apagar tudo…" }
+        return en ? "Delete these \(filtered.count)…" : "Apagar \(filtered.count == 1 ? "este" : "estes \(filtered.count)")…"
+    }
+    private var confirmation: DeleteArtifacts { confirmation(active: true) }
+    private func confirmation(active: Bool) -> DeleteArtifacts {
+        DeleteArtifacts(doomed: $doomed, active: active, en: en) { library.delete(Set($0.map(\.id))) }
     }
     private var resultCount: String {
         let count = filtered.count
@@ -137,6 +151,8 @@ struct CompanionArtifactShelf: View {
             .contextMenu {
                 exportActions(item)
                 if let url = library.url(for: item) { Button(en ? "Show in Finder" : "Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
+                Divider()
+                Button(en ? "Delete…" : "Apagar…", role: .destructive) { doomed = [item] }
             }
             .help(en ? "Open preview or drag to another app" : "Abra a prévia ou arraste para outro app")
     }
@@ -148,6 +164,7 @@ struct CompanionArtifactShelf: View {
                     Text(kindTitle(item.kind)).font(.caption).foregroundStyle(CompanionStyle.muted)
                 }
                 Spacer()
+                Button(en ? "Delete…" : "Apagar…", role: .destructive) { doomed = [item] }
                 Menu(en ? "Export" : "Exportar") { exportActions(item) }
                 Button(en ? "Close" : "Fechar") { selected = nil }.keyboardShortcut(.cancelAction)
             }
@@ -204,5 +221,25 @@ struct CompanionArtifactShelf: View {
     }
     private func symbol(_ kind: CompanionArtifact.Kind) -> String {
         switch kind { case .code: "curlybraces"; case .diagram: "point.3.connected.trianglepath.dotted"; case .research: "books.vertical"; case .document: "doc.text"; case .text: "text.alignleft" }
+    }
+}
+
+/// Confirma antes de apagar, na página ou na prévia, a que estiver na frente.
+private struct DeleteArtifacts: ViewModifier {
+    @Binding var doomed: [CompanionArtifact]
+    let active: Bool
+    let en: Bool
+    let delete: ([CompanionArtifact]) -> Void
+    func body(content: Content) -> some View {
+        content.confirmationDialog(title, isPresented: Binding(get: { active && !doomed.isEmpty }, set: { if !$0 { doomed = [] } }), presenting: doomed) { items in
+            Button(en ? "Move to Trash" : "Mover para o Lixo", role: .destructive) { delete(items) }
+            Button(en ? "Cancel" : "Cancelar", role: .cancel) {}
+        } message: { _ in
+            Text(en ? "The files go to the Mac's Trash. Conversations stay as they are." : "Os arquivos vão para o Lixo do Mac. As conversas ficam como estão.")
+        }
+    }
+    private var title: String {
+        if doomed.count == 1, let item = doomed.first { return en ? "Delete “\(item.title)”?" : "Apagar “\(item.title)”?" }
+        return en ? "Delete \(doomed.count) results?" : "Apagar \(doomed.count) resultados?"
     }
 }

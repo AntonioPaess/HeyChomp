@@ -23,7 +23,7 @@ struct AccountSettingsView: View {
         PageRow(height: height) {
             PageCard(title: en ? "You" : "Você") {
                 HStack(spacing: 14) {
-                    badge
+                    PersonPhoto(name: displayName, size: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(displayName.isEmpty ? (en ? "No name yet" : "Ainda sem nome") : displayName).font(.system(size: 16, weight: .medium)).lineLimit(1)
                         Text(status).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
@@ -81,19 +81,6 @@ struct AccountSettingsView: View {
         }
         return en ? "No account. The app works without one, and Sign in with Apple is not available yet."
                   : "Sem conta. O app funciona sem ela, e entrar com a Apple ainda não está disponível."
-    }
-
-    private var badge: some View {
-        Circle().fill(Color(.sRGB, red: 232 / 255, green: 245 / 255, blue: 238 / 255))
-            .frame(width: 48, height: 48)
-            .overlay {
-                Group {
-                    if let initials = PersonInitials.text(displayName) { Text(initials).font(.system(size: 16, weight: .semibold)) }
-                    else { Image(systemName: "person.fill").font(.system(size: 19)) }
-                }
-                .foregroundStyle(Color(.sRGB, red: 11 / 255, green: 26 / 255, blue: 18 / 255))
-            }
-            .accessibilityHidden(true)
     }
 
     private func export() {

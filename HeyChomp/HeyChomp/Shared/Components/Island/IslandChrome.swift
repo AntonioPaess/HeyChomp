@@ -132,10 +132,10 @@ struct IslandTransitionTiming {
     let contentDuration: Double
     let arriving: Bool
     let closing: Bool
-    init(from: CGSize, to: CGSize, closing: Bool, welcome: Bool = false) {
+    init(from: CGSize, to: CGSize, closing: Bool) {
         self.closing = closing
         arriving = from.height <= 70 && to.height > 70 && !closing
-        duration = closing ? 0.24 : arriving ? (welcome ? 0.52 : 0.38) : 0.26
+        duration = closing ? 0.24 : arriving ? 0.38 : 0.26
         contentDelay = arriving ? duration * 0.32 : 0
         contentDuration = closing ? 0.12 : arriving ? duration * 0.55 : 0.16
     }
@@ -192,7 +192,7 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
         backdrop.rootView = AnyView(IslandBackdrop(compact: compact, stripHeight: stripHeight, glassEnabled: glassEnabled).preferredColorScheme(appearance.colorScheme))
     }
 
-    func prepare(target: IslandCanvasGeometry, reserved: CGSize, animated: Bool, closing: Bool, appearance: AppAppearance = .system, glassEnabled: Bool = false, welcome: Bool = false, settled: @escaping @MainActor () -> Void) {
+    func prepare(target: IslandCanvasGeometry, reserved: CGSize, animated: Bool, closing: Bool, appearance: AppAppearance = .system, glassEnabled: Bool = false, settled: @escaping @MainActor () -> Void) {
         let compactAppearance = closing ? backdropIsCompact : target.compact
         // A second delivery of the same target keeps the existing presentation
         // layer and completion. It cannot lengthen an animation indefinitely.
@@ -209,7 +209,7 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
         var translation = CGAffineTransform(translationX: (reserved.width - previousCanvasWidth) / 2, y: 0)
         let visiblePath = maskLayer.presentation()?.path?.copy(using: &translation)
         isDeparting = closing; targetGeometry = target; surface = target.size
-        let timing = IslandTransitionTiming(from: previous, to: target.size, closing: closing, welcome: welcome)
+        let timing = IslandTransitionTiming(from: previous, to: target.size, closing: closing)
         let endPath = Self.path(size: target.size, canvasWidth: reserved.width, floating: target.floating)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         setFrameSize(reserved)

@@ -2,6 +2,20 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: GitHub da Ada, Biblioteca, fim da apresentação, build 149, 25/12/2026
+
+Pedidos do Antônio de 25/12.
+
+- **GitHub da Ada em todos os modelos** (`GitHubTools`): resumo da conta e leitura de commits, issues, PR com as mudanças, arquivos e pastas. Só leitura; vale também para os bots de projeto. O transporte recusa qualquer outro endereço.
+- **Conectar:** página da Ada > Conectar GitHub. Usa a conta em que ele já entrou neste Mac pelo `gh` e guarda no Keychain; token colado continua como saída. O modelo nunca vê o token. **Falta o Antônio clicar.**
+- **Projeto HeyChomp** dentro do app agora aponta para esta pasta (era `~/Documents/ChatGPT/MyDude`). Só esse campo mudou.
+- **Apresentação do time no widget removida**, do app e do código: tocava ao fim do onboarding e a cada abertura. O ajuste "Saudação ao abrir" só servia a ela e saiu. O fim do onboarding abre o widget direto. A gravação do Antônio já tinha sumido do disco: o defeito que ele viu depois da animação não foi reproduzido.
+- **Foto e nome da conta do Mac** (`PersonPhoto`) no passo do nome, na barra de cima e em Ajustes > Conta. Entrar com a Apple segue desligado: ver a fase 4 do ROADMAP.
+- **Página do Gantt:** Lembretes com a altura de Hoje; "Mais N na agenda" quando há mais de seis.
+- **Biblioteca:** apagar um, os filtrados ou tudo, com confirmação. Vai para o Lixo com nome legível. Tarefa apagada não volta: antes, o histórico regravava tudo ao abrir (`deleted.json`).
+- **Verificado:** 896 testes; iPhone compila; Ada leu o GitHub real com o Claude Code (21 s) e o Chomp repassou a ela (27 s), sem token no registro; instalada, aberta, sem relatório de falha, 13 resultados da Biblioteca intactos. **Não conferido:** Codex e Antigravity com o GitHub; a janela instalada, na tela.
+- **Reversão:** `HeyChomp-148.zip` e `dados-antes-149.zip`.
+
 ## Lote: pasta HeyChomp, ensaio do limite, próximo compromisso, build 148, 25/12/2026
 
 - **A pasta do projeto agora é `HeyChomp/`** (código em `HeyChomp/HeyChomp/`, pesquisa em `HeyChomp/Research/`, entitlements `HeyChomp*.entitlements`). O nome antigo fica em `LegacyName.swift`, nos scripts de instalação que reconhecem versões velhas, nas sementes de identificador de `update-project-sources.py` e nos registros históricos. As outras branches ainda têm a pasta antiga: o Git reconhece a mudança ao juntar, mas conferir.

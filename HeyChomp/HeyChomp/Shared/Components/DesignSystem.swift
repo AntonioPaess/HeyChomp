@@ -424,6 +424,8 @@ struct OwnerSays: View {
 struct ToolGroup<Content: View>: View {
     let title: LocalizedStringKey
     var detail: LocalizedStringKey? = nil
+    /// Ao lado de outro cartão: ocupa a altura do maior.
+    var fills = false
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -434,7 +436,7 @@ struct ToolGroup<Content: View>: View {
             }
             content
         }
-        .padding(20).frame(maxWidth: .infinity, alignment: .leading).dashCard()
+        .padding(20).frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading).dashCard()
     }
 }
 

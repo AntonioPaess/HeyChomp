@@ -97,83 +97,16 @@ import SwiftUI
             (member.subtitle as NSString).draw(at: NSPoint(x: x + 72, y: y - 15), withAttributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.lightGray])
         }
         montage.unlockFocus(); try write(montage, "native-family")
-        let team = CompanionTeamScene.Coordinator()
-        let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
-        renderer.scene = team.greeting.scene; renderer.pointOfView = team.camera; renderer.autoenablesDefaultLighting = false
-        let viewport = CompanionOpeningLayout.viewport(for: CompanionHomeLayout().size)
-        let pixels = CGSize(width: viewport.width * 2, height: viewport.height * 2)
-        if CommandLine.arguments.contains("--border-check") {
-            team.update(time: 3.5, animates: true)
-            let light = team.greeting.halo
-            light.geometry?.firstMaterial?.multiply.contents = NSColor.white
-            for (name, order, readsDepth) in [("border-before", 0, true), ("border-after", -100, false)] {
-                light.renderingOrder = order
-                light.geometry?.firstMaterial?.readsFromDepthBuffer = readsDepth
-                try write(renderer.snapshot(atTime: 3.5, with: pixels, antialiasingMode: .multisampling2X), name)
-            }
-            print("PASS: identical geometry and pose rendered with old/new halo composition at native 2× MSAA; app not launched.")
-            return
-        }
-        for (name, t) in [("hello", 1.8), ("hello-rest", 3.5), ("orbit", 6.6), ("dock", 8.7), ("sig", 11.5), ("rita", 14.1), ("ada", 17.1), ("gantt", 20.1), ("elinor", 23.1), ("toni", 26.1), ("ready", 30.5)] {
-            team.update(time: t, animates: true)
-            try write(renderer.snapshot(atTime: t, with: pixels, antialiasingMode: .multisampling4X), name)
-        }
         for member in CompanionAvatar.allCases {
             for (animation, t) in [(CompanionAnimation.listening, 1.1), (.working, 1.3), (.sleeping, 1.7)] {
                 try write(CompanionScene.snapshot(avatar: member, animation: animation, time: t, size: CGSize(width: 448, height: 448)), "\(member.rawValue)-\(animation.rawValue)")
             }
-        }
-        if CommandLine.arguments.contains("--movie") {
-            let frames = URL(fileURLWithPath: "/private/tmp/heychomp-hello-frames", isDirectory: true)
-            try FileManager.default.createDirectory(at: frames, withIntermediateDirectories: true)
-            let layout = CompanionHomeLayout()
-            let dockLabelOffset = viewport.height - CompanionHomeLayout.height
-            // Rasterize the production SwiftUI caption once per stage. Reusing
-            // it keeps export cost bounded and matches the app's actual layout.
-            let captions = [10.0, 13, 16, 19, 22, 25, 28].map { t in
-                let member = CompanionTeamFormation.activeMember(at: t) ?? .sig
-                let view = CompanionIntroductionCaption(member: member, copy: .forIntroduction(at: t))
-                    .frame(width: layout.size.width - 142, alignment: .leading)
-                    .foregroundStyle(Color.white).environment(\.colorScheme, .dark)
-                let caption = ImageRenderer(content: view); caption.scale = 2
-                let cg = caption.cgImage!
-                return NSImage(cgImage: cg, size: CGSize(width: cg.width, height: cg.height))
-            }
-            for frame in 0..<Int(CompanionTeamFormation.duration * 60) {
-                try autoreleasepool {
-                    let t = Double(frame) / 60
-                    team.update(time: t, animates: true)
-                    let scene = renderer.snapshot(atTime: t, with: pixels, antialiasingMode: .multisampling2X)
-                    let image = NSImage(size: pixels)
-                    image.lockFocus()
-                    NSColor(srgbRed: 0.018, green: 0.02, blue: 0.023, alpha: 1).setFill()
-                    NSRect(origin: .zero, size: pixels).fill()
-                    scene.draw(in: NSRect(origin: .zero, size: pixels))
-                    if t >= CompanionTeamFormation.dockTime {
-                        let caption = captions[CompanionTeamFormation.turn(at: t)]
-                        let centerY = pixels.height / 2 + (CompanionHomeLayout.height / 2 - layout.hero.y + CompanionHomeLayout.introductionTextLift) * 2
-                        caption.draw(in: NSRect(x: 284, y: centerY - caption.size.height / 2, width: caption.size.width, height: caption.size.height))
-                    }
-                    if t >= CompanionTeamFormation.dockTime {
-                        for member in CompanionAvatar.allCases {
-                            guard let slot = CompanionTeamFormation.dockSlot(member: member, turn: CompanionTeamFormation.turn(at: t)) else { continue }
-                            let text = member.name as NSString, font = NSFont.systemFont(ofSize: 18, weight: .medium)
-                            let width = text.size(withAttributes: [.font: font]).width
-                            text.draw(at: NSPoint(x: layout.dock(slot).x * 2 - width / 2, y: 9 + dockLabelOffset), withAttributes: [.font: font, .foregroundColor: NSColor.lightGray])
-                        }
-                    }
-                    image.unlockFocus()
-                    let rep = NSBitmapImageRep(data: image.tiffRepresentation!)!
-                    try rep.representation(using: .png, properties: [:])!.write(to: frames.appendingPathComponent(String(format: "%04d.png", frame)))
-                }
-            }
-            print("\(Int(CompanionTeamFormation.duration * 60)) frames exported from the production SceneKit choreography at 60 fps. Text overlay reproduces its layout; this is not an app screen recording.")
         }
         // Exercise frame updates independently of display refresh, after mesh-cache warmup.
         let c = CompanionScene.Coordinator(.sig)
         for i in 0..<90 { c.update(CompanionScene(avatar: .sig, animation: .listening, time: Double(i)/60, animates: true, gaze: nil, replay: 0)) }
         let start = Date()
         for i in 90..<390 { c.update(CompanionScene(avatar: .sig, animation: .listening, time: Double(i)/60, animates: true, gaze: nil, replay: 0)) }
-        print("Native frame update average: \(Date().timeIntervalSince(start) * 1000 / 300) ms. GPU snapshots and 23 PNGs exported; app not launched.")
+        print("Native frame update average: \(Date().timeIntervalSince(start) * 1000 / 300) ms. PNGs exported; app not launched.")
     }
 }

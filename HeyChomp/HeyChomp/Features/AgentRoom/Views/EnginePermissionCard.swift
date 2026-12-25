@@ -63,6 +63,7 @@ struct EnginePermissionCard: View {
     case "screen_action": english ? "screen control" : "controle da tela"
     case "read_file": english ? "files you chose" : "arquivos que você escolheu"
     case "write_file", "edit_file", "open_file", "move_file", "make_folder", "delete_file": english ? "project files" : "arquivos do projeto"
+    case "github_context", "github_read": english ? "GitHub reading" : "leitura do GitHub"
     case "keep_awake", "stop_keep_awake": "Keep Awake"
     case "start_break": english ? "breaks" : "pausas"
     case "add_reminder": english ? "reminders" : "lembretes"

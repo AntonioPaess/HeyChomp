@@ -36,7 +36,7 @@ struct CompanionTeamDock: View {
     var onAda: (() -> Void)?
     var onSelect: ((CompanionAvatar) -> Void)? = nil
     var body: some View {
-        HStack(spacing: CompanionHomeLayout.dockSpacing) {
+        HStack(spacing: 8) {
             ForEach(CompanionAvatar.specialists.filter { $0 != away }) { member in
                 Group {
                     if let onSelect {
@@ -47,7 +47,7 @@ struct CompanionTeamDock: View {
                     } else { portrait(member) }
                 }.frame(maxWidth: .infinity).padding(.vertical, 4)
             }
-        }.padding(.horizontal, 4).frame(height: CompanionHomeLayout.dockHeight)
+        }.padding(.horizontal, 4).frame(height: 59)
     }
     private func portrait(_ member: CompanionAvatar) -> some View {
         VStack(spacing: 2) {
@@ -55,8 +55,8 @@ struct CompanionTeamDock: View {
                         // A soft floor so the team stands on the island's lit lip.
                         Ellipse().fill(Color.black.opacity(0.35)).frame(width: 30, height: 6).blur(radius: 2).offset(y: 2)
                         if let events {
-                            CompanionTaskCharacter(events: events, avatar: member, size: CompanionHomeLayout.dockAvatarSize, animates: animates, supporting: true)
-                        } else { CompanionCharacter(size: CompanionHomeLayout.dockAvatarSize, avatar: member, animates: animates) }
+                            CompanionTaskCharacter(events: events, avatar: member, size: 38, animates: animates, supporting: true)
+                        } else { CompanionCharacter(size: 38, avatar: member, animates: animates) }
                     }
                     HStack(spacing: 4) {
                         Text(member.name).font(.system(size: caption == nil ? 9 : 10, weight: caption == nil ? .medium : .semibold))

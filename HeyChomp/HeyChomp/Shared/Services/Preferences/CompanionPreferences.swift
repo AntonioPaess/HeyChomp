@@ -58,7 +58,6 @@ final class CompanionPreferences: ObservableObject {
     @Published var hoverEnabled: Bool { didSet { save(hoverEnabled, "hover") } }
     @Published var impactsEnabled: Bool { didSet { save(impactsEnabled, "impacts") } }
     @Published var compactTimer: Bool { didSet { save(compactTimer, "compactTimer") } }
-    @Published var launchGreeting: Bool { didSet { save(launchGreeting, "launchGreeting") } }
     @Published var cursorCompanion: Bool { didSet { save(cursorCompanion, "cursorCompanion") } }
     /// Onde o companheiro fica; `nil` deixa o app escolher (notch, ou bolha em telas sem notch).
     @Published var savedPlacement: CompanionPlacement? { didSet { defaults.set(savedPlacement?.rawValue, forKey: "companion.placement") } }
@@ -113,7 +112,6 @@ final class CompanionPreferences: ObservableObject {
         hoverEnabled = defaults.object(forKey: "appearance.hover") as? Bool ?? true
         impactsEnabled = defaults.object(forKey: "appearance.impacts") as? Bool ?? false
         compactTimer = defaults.object(forKey: "appearance.compactTimer") as? Bool ?? true
-        launchGreeting = defaults.object(forKey: "appearance.launchGreeting") as? Bool ?? true
         cursorCompanion = defaults.object(forKey: "appearance.cursorCompanion") as? Bool ?? false
         savedPlacement = defaults.string(forKey: "companion.placement").flatMap(CompanionPlacement.init(rawValue:))
         surfacesEvents = defaults.object(forKey: "appearance.surfacesEvents") as? Bool ?? true

@@ -31,7 +31,7 @@ enum CompanionPlacement: String, CaseIterable, Identifiable, Sendable {
 /// O que a ilha fechada mostra.
 enum IslandForm: Equatable { case rest, working, peek, approval, finished }
 /// O que o painel aberto mostra na página do companheiro.
-enum IslandHomeForm: Equatable { case files, welcome, weather, listening, answer, panel }
+enum IslandHomeForm: Equatable { case files, weather, listening, answer, panel }
 enum IslandHomeTab: String, CaseIterable, Identifiable { case now, chat, approvals; var id: String { rawValue } }
 
 /// Uma pessoa da equipe trabalhando agora. O progresso só existe quando há etapas contadas.

@@ -254,69 +254,6 @@ extension MacContractsTests {
         }
     }
 
-    @MainActor @Suite(.tags(.companions, .nativeView)) struct TeamSceneTests {
-        @Test("G05.06 · Approved full fall/greeting/light precedes specialist emergence") func approvedOpening() throws {
-            let layout = CompanionHomeLayout(), team = CompanionTeamScene.Coordinator()
-            team.update(time: 2.2, animates: true)
-            #expect(team.agents.allSatisfy { $0.root.isHidden })
-            let reference = rigGreetPose(2.2, compact: CompanionGreetingLayout())
-            let sigRoot = try #require(team.greeting.model.root.parent)
-            #expect(abs(Double(sigRoot.scale.x) - Double(layout.size.width / 640)) < 0.00001)
-            #expect(abs(Double(team.greeting.halo.scale.x) - reference.hb * rigGASP * 4.2) < 0.001)
-            team.update(time: 4.4, animates: true)
-            #expect(team.agents.allSatisfy { $0.root.isHidden })
-            team.update(time: 6, animates: true)
-            #expect(team.agents.allSatisfy { !$0.root.isHidden })
-            team.update(time: 8.2, animates: true); team.update(time: 9.1, animates: true); team.update(time: 9.7, animates: true)
-            #expect(team.greeting.halo.renderingOrder < team.greeting.model.head.renderingOrder)
-            #expect(team.greeting.halo.geometry?.firstMaterial?.readsFromDepthBuffer == false)
-            let color = try #require(team.greeting.halo.geometry?.firstMaterial?.multiply.contents as? NSColor)
-            let blue = try #require(color.usingColorSpace(.sRGB))
-            #expect(blue.blueComponent > blue.redComponent)
-        }
-        @Test("G05.07 · Settled dock avoids frame mutations") func stableDock() {
-            let team = CompanionTeamScene.Coordinator(), layout = CompanionHomeLayout()
-            team.update(time: CompanionTeamFormation.dockTime + 2, animates: true)
-            for (index, agent) in team.agents.enumerated() {
-                let target = layout.scene(layout.dock(index))
-                #expect(abs(agent.root.position.x - target.x) < 0.001 && abs(agent.root.position.y - target.y) < 0.001)
-            }
-            let updates = team.agentPoseUpdates
-            team.update(time: CompanionTeamFormation.dockTime + 2.3, animates: true)
-            #expect(team.agentPoseUpdates == updates)
-        }
-        @Test("G05.07 · Spotlight advances each queue member, keeps Sig and five specialists visible", arguments: Array(0..<5))
-        func spotlight(_ index: Int) throws {
-            let layout = CompanionHomeLayout(), team = CompanionTeamScene.Coordinator()
-            let member = CompanionAvatar.specialists[index]
-            let time = CompanionTeamFormation.specialistStart + 0.7 + Double(index) * 3
-            team.update(time: time, animates: true)
-            #expect(CompanionTeamFormation.activeMember(at: time) == member)
-            let hero = layout.scene(layout.hero)
-            #expect(team.agents.filter { abs($0.root.position.x - hero.x) < 0.001 && abs($0.root.position.y - hero.y) < 0.001 }.count == 1)
-            #expect(team.agents.filter { !$0.root.isHidden }.count == 5)
-            let sigRoot = try #require(team.greeting.model.root.parent)
-            #expect(!sigRoot.isHidden && sigRoot.opacity == 1)
-            for (memberIndex, character) in CompanionAvatar.allCases.enumerated() {
-                let root = memberIndex == 0 ? sigRoot : team.agents[memberIndex - 1].root
-                let slot = CompanionTeamFormation.dockSlot(member: character, turn: index + 1)
-                let expected = layout.scene(slot.map(layout.dock) ?? layout.hero)
-                #expect(abs(root.position.x - expected.x) < 0.001 && abs(root.position.y - expected.y) < 0.001)
-            }
-        }
-        @Test("G05.07 · Final rest and Reduce Motion show the full team") func reducedMotion() {
-            let team = CompanionTeamScene.Coordinator(), layout = CompanionHomeLayout()
-            for t in [0.0, 1.8, 5.4, 6.8, 10.3, 14, 20, 26, 30] { team.update(time: t, animates: true) }
-            for (index, member) in team.agents.enumerated() {
-                let target = layout.scene(layout.dock(index))
-                #expect(abs(member.root.position.x - target.x) < 0.001 && abs(member.root.position.y - target.y) < 0.001)
-                #expect(member.root.opacity == 1 && member.activity.isHidden)
-            }
-            team.update(time: 0, animates: false)
-            #expect(team.agents.allSatisfy { $0.root.opacity == 1 && !$0.root.isHidden })
-        }
-    }
-
     @MainActor @Suite(.tags(.companions, .nativeView)) struct CompanionRasterLifecycleTests {
         @Test("G05.08 · Lifecycle timer survives window changes and releases detached or stopped views")
         func renderViewWindowLifecycle() async throws {

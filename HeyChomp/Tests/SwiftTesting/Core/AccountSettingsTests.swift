@@ -18,6 +18,7 @@ extension LogicTests {
             #expect(PersonInitials.text("ana maria lima") == "AL")
             #expect(PersonInitials.text("É") == "É")
             #expect(PersonInitials.text("  ") == nil)
+            #expect(MacAccount.firstName("Ana Maria Lima") == "Ana" && MacAccount.firstName("  ").isEmpty)
         }
 
         @Test("G35.03 export: a private zip with every saved file and personal preference, replacing an older one, and nothing to export is an error")

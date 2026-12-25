@@ -768,6 +768,17 @@
 		C376512FF548BF598BDDCA8C /* LegacyName.swift in Sources */ = {isa = PBXBuildFile; fileRef = C65D1A55EBC17477890B3236 /* LegacyName.swift */; };
 		C1D97A24C0D715618997462F /* LimitDrill.swift in Sources */ = {isa = PBXBuildFile; fileRef = C372C74E7899971CB03309C8 /* LimitDrill.swift */; };
 		CC75FF1996556C05C5117185 /* LimitDrill.swift in Sources */ = {isa = PBXBuildFile; fileRef = C372C74E7899971CB03309C8 /* LimitDrill.swift */; };
+		C4E7D52512E03CBB03D87027 /* GitHubTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30E4542DB0ADC0A80082F77 /* GitHubTools.swift */; };
+		CF14EF984FDE4FE18461EB47 /* GitHubAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14F39B841BDEE64865DA851 /* GitHubAccount.swift */; };
+		C1909399B14E18D36279D8B6 /* AdaGitHubCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9C4C669ED931446D94B408 /* AdaGitHubCard.swift */; };
+		C90854E4D56FFD14F1607DFC /* GitHubTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30E4542DB0ADC0A80082F77 /* GitHubTools.swift */; };
+		C6B38519154EC26172C84B05 /* GitHubAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14F39B841BDEE64865DA851 /* GitHubAccount.swift */; };
+		CF9067141D9BD2D711DBFF3F /* AdaGitHubCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9C4C669ED931446D94B408 /* AdaGitHubCard.swift */; };
+		CA9C0D662F1348441000384E /* GitHubToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3E1D8945274976C3553B2F6 /* GitHubToolsTests.swift */; };
+		C1F16DCE19645A80C8F4610F /* PersonPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3638F372877E94778DA7922 /* PersonPhoto.swift */; };
+		CAC9542B96CB46A7764AC270 /* CompanionGlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C57334BD5A479B79877127 /* CompanionGlow.swift */; };
+		C4ADB64EC34DCC850EBF0AC4 /* PersonPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3638F372877E94778DA7922 /* PersonPhoto.swift */; };
+		C7F299E6E88F608E6974996A /* CompanionGlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C57334BD5A479B79877127 /* CompanionGlow.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1234,6 +1245,12 @@
 		C672A264F94C244BA211F6E6 /* ProjectCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCommand.swift; sourceTree = "<group>"; };
 		C65D1A55EBC17477890B3236 /* LegacyName.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyName.swift; sourceTree = "<group>"; };
 		C372C74E7899971CB03309C8 /* LimitDrill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimitDrill.swift; sourceTree = "<group>"; };
+		C14F39B841BDEE64865DA851 /* GitHubAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubAccount.swift; sourceTree = "<group>"; };
+		CA9C4C669ED931446D94B408 /* AdaGitHubCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaGitHubCard.swift; sourceTree = "<group>"; };
+		C30E4542DB0ADC0A80082F77 /* GitHubTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubTools.swift; sourceTree = "<group>"; };
+		C3E1D8945274976C3553B2F6 /* GitHubToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubToolsTests.swift; sourceTree = "<group>"; };
+		C3638F372877E94778DA7922 /* PersonPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonPhoto.swift; sourceTree = "<group>"; };
+		C0C57334BD5A479B79877127 /* CompanionGlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionGlow.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1367,6 +1384,7 @@
 				C6BD3DDCD91699000F9844A7 /* EngineChatGenerator.swift */,
 				CB87DC69599A869F92599A5C /* EngineHost.swift */,
 				C955DC2D8FCF622D916A2E09 /* EnginePermissionCenter.swift */,
+				C14F39B841BDEE64865DA851 /* GitHubAccount.swift */,
 				CEE99F40864FB3E39AFC57C8 /* GroupWorker.swift */,
 				C006EA4DB04476ED86E5B4D9 /* KeychainEngineSecrets.swift */,
 				BECB6D4A8B3E7B57E6C41308 /* LocalChatStore.swift */,
@@ -1582,6 +1600,7 @@
 			isa = PBXGroup;
 			children = (
 				B13E4AA9436A88B4E01E566E /* AdaChatSettingsView.swift */,
+				CA9C4C669ED931446D94B408 /* AdaGitHubCard.swift */,
 				B0250D6DCC0B5A3D2DBE5CE9 /* AdaGitHubConnectionView.swift */,
 				B7272FA20858073064C775E2 /* AgentChatCompanion.swift */,
 				BAB20190A4D9C9932B8DD87D /* AgentRoomView.swift */,
@@ -2063,7 +2082,7 @@
 				55A25392B285FAD2DB5BECB3 /* CompanionAnimation.swift */,
 				B79CCE4942C00291A239D74E /* CompanionArrival.swift */,
 				B1D9D8F66AD5315F890E690B /* CompanionAvatars.swift */,
-				4715755A0651A2083011AA7C /* CompanionGreetingRig.swift */,
+				C0C57334BD5A479B79877127 /* CompanionGlow.swift */,
 				9FEEF60B715000C355C7E2BB /* CompanionGreetingTiming.swift */,
 				B24C54B1277744D1980207EA /* CompanionIntroductionCopy.swift */,
 				F462BC6D35E29D84FA71D1F9 /* CompanionRenderer.swift */,
@@ -2071,7 +2090,6 @@
 				0B79FD17F7BAF969D91AFA0A /* CompanionRigGeometry.swift */,
 				06919B47F08047A907D239CF /* CompanionRigPose.swift */,
 				B7A270970C8012D967981259 /* CompanionTaskCharacter.swift */,
-				73EDAF24677543C7B264D00D /* CompanionTeamArrival.swift */,
 				8D6101D04631771AFC0B782B /* CompanionTeamGallery.swift */,
 				C33CB9DAC773D8DCF1CF8054 /* CompanionWeatherCharacter.swift */,
 			);
@@ -2275,6 +2293,7 @@
 				C5900A79D34BC416D118C6FF /* ExpandedHistoryTests.swift */,
 				C6860C5AE136C9BD6E3E923C /* FinanceTests.swift */,
 				CD064F321C303D51CB31871D /* FolderToolsTests.swift */,
+				C3E1D8945274976C3553B2F6 /* GitHubToolsTests.swift */,
 				CD2CFDB872B4C1FCF8058E1B /* GroupWorkerTests.swift */,
 				C92BFCD6ABB32D2C76943FE6 /* InputGuardsTests.swift */,
 				C7A9BAB1160F7CF84EA4985F /* IslandHapticsTests.swift */,
@@ -2491,6 +2510,7 @@
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
 				C0E16D6E0221A336E40096E5 /* FinishCheck.swift */,
 				CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */,
+				C30E4542DB0ADC0A80082F77 /* GitHubTools.swift */,
 				CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */,
 				C372C74E7899971CB03309C8 /* LimitDrill.swift */,
 				CF1E86773DF807CAA4D8F55E /* MCPToolEndpoint.swift */,
@@ -2543,6 +2563,7 @@
 			children = (
 				C054270B6CE666CA4005DA7B /* AccountSettingsView.swift */,
 				C83EBBDAE2F036CA5A2C74DD /* DeleteAccountSheet.swift */,
+				C3638F372877E94778DA7922 /* PersonPhoto.swift */,
 			);
 		};
 		C77011966E3280C678B4EFEF /* Account */ = {
@@ -2740,6 +2761,7 @@
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
 				CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */,
 				CEC2F84181F78A0F95DBEC12 /* FolderTools.swift in Sources */,
+				C4E7D52512E03CBB03D87027 /* GitHubTools.swift in Sources */,
 				C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */,
 				C1D97A24C0D715618997462F /* LimitDrill.swift in Sources */,
 				C538765EA3C3A5F193E3ADCA /* MCPToolEndpoint.swift in Sources */,
@@ -2792,6 +2814,7 @@
 				C762B06E3623BA0AB5A9117C /* EngineChatGenerator.swift in Sources */,
 				C1C39C36F3C2577150378F6D /* EngineHost.swift in Sources */,
 				C0CBB35F9C73A162B79680C9 /* EnginePermissionCenter.swift in Sources */,
+				CF14EF984FDE4FE18461EB47 /* GitHubAccount.swift in Sources */,
 				C366A866EE5707B12A32B857 /* GroupWorker.swift in Sources */,
 				CD448AE9FAE963EEAA2F2288 /* KeychainEngineSecrets.swift in Sources */,
 				B1148C0945F231503DAD00C3 /* LocalChatStore.swift in Sources */,
@@ -2857,11 +2880,13 @@
 				BDC7275C10AA24B5FA24089A /* CodexUsageView.swift in Sources */,
 				CF14C420771EA262DA5D8002 /* AccountSettingsView.swift in Sources */,
 				C45A468C6D144F0F75547E34 /* DeleteAccountSheet.swift in Sources */,
+				C1F16DCE19645A80C8F4610F /* PersonPhoto.swift in Sources */,
 				C3FA45B881781A3D120D1611 /* AdaRoomDesignSystem.swift in Sources */,
 				B59CFD0CD61A9E90FF80018C /* AdaGitHubViewModel.swift in Sources */,
 				BC45224A1BB192F51763ACBA /* AgentRoomViewModel.swift in Sources */,
 				B65CFBA566990876EC0314E6 /* LocalChatViewModel.swift in Sources */,
 				B91AA307F8CAA30C72076E28 /* AdaChatSettingsView.swift in Sources */,
+				C1909399B14E18D36279D8B6 /* AdaGitHubCard.swift in Sources */,
 				B04EACB14DE62F971B5AF90B /* AdaGitHubConnectionView.swift in Sources */,
 				BC504FFBC68F757B9CD16835 /* AgentChatCompanion.swift in Sources */,
 				B34B761AB70BB9603F55654A /* AgentRoomView.swift in Sources */,
@@ -2967,7 +2992,7 @@
 				65A5E631A2AC1B130DDCEF5E /* CompanionAnimation.swift in Sources */,
 				B3E71A6211F0A27F4147155E /* CompanionArrival.swift in Sources */,
 				B6FF8742B239E500471147F5 /* CompanionAvatars.swift in Sources */,
-				9734B973EF28CAF3A86EFD8B /* CompanionGreetingRig.swift in Sources */,
+				CAC9542B96CB46A7764AC270 /* CompanionGlow.swift in Sources */,
 				3093B5AD29E03FCEF9D76B24 /* CompanionGreetingTiming.swift in Sources */,
 				A4DC54B1277744D1980207EA /* CompanionIntroductionCopy.swift in Sources */,
 				411AE9B4F26F6A9F2B2F2B42 /* CompanionRenderer.swift in Sources */,
@@ -2975,7 +3000,6 @@
 				D494166DFC81EC83752478F4 /* CompanionRigGeometry.swift in Sources */,
 				7F8EE7E8944B94914F14BC0F /* CompanionRigPose.swift in Sources */,
 				B1792E84B9F02402D363512D /* CompanionTaskCharacter.swift in Sources */,
-				5484FA3CA0198DF92A51967D /* CompanionTeamArrival.swift in Sources */,
 				26842D00D581BE4D2FDCC44F /* CompanionTeamGallery.swift in Sources */,
 				C2E5CC6B3992AA27EC5904ED /* CompanionWeatherCharacter.swift in Sources */,
 				BCF248E62E6294EE353AC492 /* CompanionFileReceiver.swift in Sources */,
@@ -3050,6 +3074,7 @@
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
 				C195B60436366D3914CED242 /* FinishCheck.swift in Sources */,
 				CCA28F94CF07C26D72C32EF8 /* FolderTools.swift in Sources */,
+				C90854E4D56FFD14F1607DFC /* GitHubTools.swift in Sources */,
 				C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */,
 				CC75FF1996556C05C5117185 /* LimitDrill.swift in Sources */,
 				C41922596B36C47E158EA187 /* MCPToolEndpoint.swift in Sources */,
@@ -3102,6 +3127,7 @@
 				C3CC983033A9E47DD868011B /* EngineChatGenerator.swift in Sources */,
 				C28C7C32EC4D3A8983582035 /* EngineHost.swift in Sources */,
 				CFC55FFA32A018F60D61320D /* EnginePermissionCenter.swift in Sources */,
+				C6B38519154EC26172C84B05 /* GitHubAccount.swift in Sources */,
 				C90BCE6D7AD001293613F30C /* GroupWorker.swift in Sources */,
 				CFA5DA57AAAED1221DE8572D /* KeychainEngineSecrets.swift in Sources */,
 				CB800B50AEB43A80B887EF7A /* LocalChatStore.swift in Sources */,
@@ -3167,11 +3193,13 @@
 				C68F95F4407E27C504384276 /* CodexUsageView.swift in Sources */,
 				C7867EC191A9E67FCAC53CCC /* AccountSettingsView.swift in Sources */,
 				C77905CCA11FD73297C2F7AB /* DeleteAccountSheet.swift in Sources */,
+				C4ADB64EC34DCC850EBF0AC4 /* PersonPhoto.swift in Sources */,
 				C8DFFB169CC8FA096B5277AA /* AdaRoomDesignSystem.swift in Sources */,
 				C026809481631DC2264DB420 /* AdaGitHubViewModel.swift in Sources */,
 				C23ADE7EB3AD0C68B052999F /* AgentRoomViewModel.swift in Sources */,
 				C0A691020B76C0DEA4FB6E60 /* LocalChatViewModel.swift in Sources */,
 				CC6C985C4FC3D5564D52F7D0 /* AdaChatSettingsView.swift in Sources */,
+				CF9067141D9BD2D711DBFF3F /* AdaGitHubCard.swift in Sources */,
 				CF1CBF51A12A1454DAF840C4 /* AdaGitHubConnectionView.swift in Sources */,
 				CC716FEAE76BD06C3D6A20D8 /* AgentChatCompanion.swift in Sources */,
 				C5071A6E539BC03328772D4C /* AgentRoomView.swift in Sources */,
@@ -3277,7 +3305,7 @@
 				CF6E1460CEB30D6BECEAE0CF /* CompanionAnimation.swift in Sources */,
 				C63F669BC5087444257E3E17 /* CompanionArrival.swift in Sources */,
 				C1B1614ACE9B0200D3420BB7 /* CompanionAvatars.swift in Sources */,
-				C029D53D71FD6658B9B8EA4C /* CompanionGreetingRig.swift in Sources */,
+				C7F299E6E88F608E6974996A /* CompanionGlow.swift in Sources */,
 				C679A0E880A596C5F4943C57 /* CompanionGreetingTiming.swift in Sources */,
 				C38BB828D6619FA45CA46370 /* CompanionIntroductionCopy.swift in Sources */,
 				C77C3E7DBF6C150B4FAFD8A6 /* CompanionRenderer.swift in Sources */,
@@ -3285,7 +3313,6 @@
 				C1A75A9829AC8C9D788597A7 /* CompanionRigGeometry.swift in Sources */,
 				C78B41B19E8205D3BE777DEE /* CompanionRigPose.swift in Sources */,
 				C6BA717323359B2526F74406 /* CompanionTaskCharacter.swift in Sources */,
-				C15A642B6DC363223D5C9072 /* CompanionTeamArrival.swift in Sources */,
 				CF01284603099BD62230CCD2 /* CompanionTeamGallery.swift in Sources */,
 				C682C3A591673CF64E4A70F6 /* CompanionWeatherCharacter.swift in Sources */,
 				C2C6C8EF9BBD1655ED179D1C /* CompanionFileReceiver.swift in Sources */,
@@ -3417,6 +3444,7 @@
 				CDA1F3AB8921F5B7394ED52F /* ExpandedHistoryTests.swift in Sources */,
 				CFB9A881D81A4004384E88D0 /* FinanceTests.swift in Sources */,
 				C7E9DF22B82A835135316C3A /* FolderToolsTests.swift in Sources */,
+				CA9C0D662F1348441000384E /* GitHubToolsTests.swift in Sources */,
 				C85D406D553D265499C16498 /* GroupWorkerTests.swift in Sources */,
 				C40310182DE403BB832EBDF9 /* InputGuardsTests.swift in Sources */,
 				CF79E5922485A8E612509913 /* IslandHapticsTests.swift in Sources */,

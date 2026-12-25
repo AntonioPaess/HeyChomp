@@ -15,7 +15,6 @@ struct GeneralSettingsPage: View {
             PageRow(height: room * 0.56) {
                 PageCard(title: en ? "On your Mac" : "No seu Mac", spacing: 8) { VStack(spacing: 0) {
                     PageToggle(title: en ? "Open on the screen with the pointer" : "Abrir na tela onde está o cursor", isOn: Binding(get: { notch.followsPointerScreen }, set: { notch.followsPointerScreen = $0 })).pageLine(first: true)
-                    PageToggle(title: en ? "Launch greeting" : "Saudação ao abrir", isOn: $preferences.launchGreeting).pageLine()
                     PageToggle(title: en ? "Chomp beside the pointer" : "Chomp ao lado do cursor", isOn: $preferences.cursorCompanion).pageLine()
                     PageSetting(title: en ? "Currency and units" : "Moeda e medidas") {
                         HStack(spacing: 8) {

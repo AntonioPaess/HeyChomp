@@ -926,6 +926,7 @@ extension EngineHost {
     let keyPresence = EngineKeyPresence { secrets.hasKey(for: $0) }
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     let agenda: CalendarTools.Agenda = { CalendarTools.live }
+    let github: GitHubTools.Source = { GitHubTools.live }
     return EngineHost(
       environment: SystemEngineEnvironment(
         hasKey: { keyPresence.hasKey($0) },
@@ -938,9 +939,10 @@ extension EngineHost {
       usage: CodexEngineUsage(timeout: usageFetchTimeout),
       stateDirectory: base.appendingPathComponent("HeyChomp/Engine"),
       sleep: { try? await Task.sleep(for: $0) },
-      tools: CalendarTools(base: MacToolCatalog.production(consult: { who, question, work, request in
+      tools: GitHubTools(base: CalendarTools(base: MacToolCatalog.production(consult: { who, question, work, request in
         await EngineHost.shared.consult(who, question: question, work: work, from: request)
-      }), agenda: agenda), delegatedTools: CalendarTools(base: MacToolCatalog.production(delegated: true), agenda: agenda),
+      }), agenda: agenda), source: github),
+      delegatedTools: GitHubTools(base: CalendarTools(base: MacToolCatalog.production(delegated: true), agenda: agenda), source: github),
       mcp: MCPToolEndpoint(), keyPresence: keyPresence)
   }
 }

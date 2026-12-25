@@ -152,17 +152,6 @@ extension MacContractsTests {
                 #expect(timing.contentDelay + timing.contentDuration <= timing.duration)
             }
         }
-        @Test("G04.14 · Disabling decorative motion opens usable Home without a static introduction wait")
-        func optionalIntroduction() throws {
-            let f = try PresentationFixture(); defer { f.cleanup() }
-            f.preferences.reduceMotion = true
-            f.notch.showWelcome()
-            #expect(f.notch.isVisible && f.notch.presentation == .home && f.notch.welcomeStartedAt == nil)
-            f.preferences.reduceMotion = false; f.preferences.characterMotion = false
-            f.notch.showWelcome()
-            #expect(f.notch.isVisible && f.notch.welcomeStartedAt == nil)
-        }
-
         @Test("G04.14 · Modifier-only shortcuts suppress ordinary keys and backend duplicates") func shortcutDelivery() throws {
             let f = try PresentationFixture(); defer { f.cleanup() }
             let activation = try f.activation()

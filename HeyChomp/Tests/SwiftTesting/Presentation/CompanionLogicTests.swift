@@ -79,18 +79,10 @@ extension LogicTests {
     }
 
     @Suite(.tags(.logic, .companions)) struct CompanionIdentityTests {
-        @Test("G05.01 · Fixed six identities, five specialists and bilingual introduction") func identities() {
+        @Test("G05.01 · Fixed six identities, five specialists") func identities() {
             #expect(CompanionAvatar.allCases == [.sig, .rita, .ada, .gantt, .elinor, .toni])
             #expect(CompanionAvatar.specialists.count == 5 && !CompanionAvatar.specialists.contains(.sig))
             #expect(CompanionAvatar.sig.name == "Chomp" && CompanionAvatar.sig.id == "sig")
-            #expect(CompanionIntroductionCopy.forMember(.rita).headline == "Breathe with me.")
-            #expect(CompanionIntroductionCopy.forMember(.rita, language: .portuguese).headline == "Respira comigo.")
-            let opening = CompanionIntroductionCopy.forIntroduction(at: CompanionTeamFormation.dockTime)
-            let closing = CompanionIntroductionCopy.forIntroduction(at: CompanionTeamFormation.returnTime)
-            #expect(opening.headline != closing.headline && !opening.role.contains("orchestrator"))
-            #expect(closing.role == "Your orchestrator")
-            #expect(CompanionIntroductionCopy.forIntroduction(at: CompanionTeamFormation.specialistStart).headline == CompanionIntroductionCopy.forMember(.rita).headline)
-            #expect(CompanionIntroductionCopy.forIntroduction(at: CompanionTeamFormation.returnTime, language: .portuguese).role == "Seu orquestrador")
         }
     }
     @Suite(.tags(.logic, .companions)) struct CompanionAnimationTests {
@@ -114,38 +106,12 @@ extension LogicTests {
             #expect(motion.fileOpacity >= 0 && motion.fileOpacity <= 1 && motion.suction >= 0 && motion.suction <= 1)
         }
     }
-    @Suite(.tags(.logic, .companions)) struct TeamFormationTests {
-        @Test("G05.06 · Presentation order and approved opening geometry") func opening() {
-            let intro = CompanionTeamFormation.specialistStart
-            #expect(CompanionTeamFormation.activeMember(at: CompanionTeamFormation.dockTime + 0.8) == nil)
-            #expect(CompanionTeamFormation.activeMember(at: intro + 0.3) == .rita)
-            #expect(CompanionTeamFormation.activeMember(at: intro + 3.3) == .ada)
-            #expect(CompanionTeamFormation.activeMember(at: CompanionTeamFormation.returnTime + 0.3) == nil)
-            let layout = CompanionHomeLayout()
-            #expect(layout.hero == CGPoint(x: 62, y: 48) && layout.dock(0).y == 131)
-            let opening = CompanionOpeningLayout(home: layout)
-            for index in 0..<5 {
-                let p = CompanionTeamFormation.position(index: index, time: 7.3)
-                #expect(abs(hypot(p.x - Double(opening.center.x), p.y - Double(opening.center.y)) - 112 * opening.scale) < 0.001)
-            }
-        }
-        @Test("G05.07 · Distinct greetings, unique queue slots, resting positions and selective waiting") func queue() {
+    @Suite(.tags(.logic, .companions)) struct IdentityPoseTests {
+        @Test("G05.07 · Distinct greetings and waiting poses") func poses() {
             let greetings = CompanionAvatar.allCases.map { rigIdentityHelloPose($0, 0.9) }
             #expect(Set(greetings.map { "\($0.y):\($0.sy):\($0.pitch):\($0.wink):\($0.roll)" }).count == 6)
-            for turn in 0...6 {
-                let slots = CompanionAvatar.allCases.compactMap { CompanionTeamFormation.dockSlot(member: $0, turn: turn) }
-                #expect(Set(slots) == Set(0..<5))
-                #expect(slots.count == 5)
-            }
-            let layout = CompanionHomeLayout()
-            for index in 0..<5 {
-                let p = CompanionTeamFormation.position(index: index, time: 30)
-                #expect(abs(p.x - Double(layout.dock(index).x)) < 0.001 && p.y == Double(layout.dock(index).y) && p.dock == 1)
-            }
             let waiting = CompanionAvatar.allCases.map { rigWaitingPose($0, 0.35) }
             #expect(Set(waiting.map { "\($0.y):\($0.roll):\($0.pitch):\($0.wink):\($0.open)" }).count == 6)
-            #expect(CompanionTeamFormation.waitingTime(member: .ada, time: CompanionTeamFormation.specialistStart + 1.3) != nil)
-            #expect(CompanionTeamFormation.waitingTime(member: .gantt, time: CompanionTeamFormation.specialistStart + 1.3) == nil)
         }
     }
 }
