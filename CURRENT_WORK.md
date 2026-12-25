@@ -11,7 +11,8 @@ Pedido do Antônio de 25/12, pelo chat do motor. Base `d3d6f72` (151); ainda nã
 - **Botão:** `AppleSignInButton` usa o botão oficial do AppKit, porque o `SignInWithAppleButton` do SwiftUI não passa de 30 pontos de altura no Mac.
 - **iPhone:** mesmos textos e mesma tela do nome. Mostra cancelamento e erro, que antes não apareciam, e usa só o primeiro nome, sem trocar o que já estava escrito.
 - **Verificado:** 906 testes no Mac e 28 no iPhone; app do Mac compila; cada estado desenhado em pt e en com contas falsas; iPhone visto no simulador. **Não conferido:** login real com a Apple pelo botão novo, no Mac e no iPhone.
-- **Próximo:** o Antônio aprova as imagens; o chat do motor junta, instala e testa um login de verdade.
+- **Aprovado pelo Antônio em 25/12**, pelas imagens de cada estado.
+- **Próximo:** o chat do motor junta e instala; depois, um login de verdade no Mac e no iPhone.
 
 ## Lote: Hoje novo junto, perfil com iniciais, build 151, 25/12/2026
 
