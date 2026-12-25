@@ -85,6 +85,10 @@ enum InterfaceMotion {
     static let feedback = Animation.easeOut(duration: feedbackDuration)
     static let page = Animation.easeOut(duration: pageDuration)
     static let arrival = Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: arrivalDuration)
+    /// O que abre, fecha ou desliza dentro da janela: paleta de comandos, barra lateral, seleção.
+    static let panel = Animation.spring(duration: 0.3, bounce: 0.15)
+    /// Intervalo entre um cartão e o próximo quando a página entra.
+    static let stagger = 0.025
 }
 
 struct WorkspacePageArrival: ViewModifier {
@@ -613,7 +617,7 @@ extension View {
     func glassPanel(radius: CGFloat = 24, live: Bool = false) -> some View {
         modifier(GlassPanelModifier(radius: radius, live: live))
     }
-    /// Panels arrive one after another: 8 pt rise and a fade, ~40 ms apart.
+    /// Panels arrive one after another: 8 pt rise and a fade, 25 ms apart.
     func cascade(_ index: Int) -> some View { modifier(CascadeArrival(index: index)) }
 }
 
@@ -644,7 +648,7 @@ struct CascadeArrival: ViewModifier {
         content.opacity(shown || preview ? 1 : 0).offset(y: shown || preview || reduceMotion ? 0 : 8)
             .onAppear {
                 guard !preview else { return }
-                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.12).delay(Double(index) * 0.04)) { shown = true }
+                withAnimation(reduceMotion ? InterfaceMotion.feedback : InterfaceMotion.arrival.delay(Double(index) * InterfaceMotion.stagger)) { shown = true }
             }
     }
 }

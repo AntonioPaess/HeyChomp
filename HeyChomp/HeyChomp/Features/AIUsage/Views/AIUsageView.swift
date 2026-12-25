@@ -594,7 +594,7 @@ struct AIUsageOverview: View {
         return card(days > 1 ? (en ? "Usage by day" : "Uso por dia") : (en ? "Usage by hour" : "Uso por hora"),
                     trailing: shown.map { "\(moment($0.0, current: current)) · \(compact($0.1))" }, order: 4) {
             Chart(data, id: \.0) { item in
-                BarMark(x: .value("Quando", item.0, unit: unit), y: .value("Tokens", grown ? Double(item.1) : 0), width: .ratio(days == 7 ? 0.34 : 0.6))
+                BarMark(x: .value("Quando", item.0, unit: unit), y: .value("Tokens", Double(item.1)), width: .ratio(days == 7 ? 0.34 : 0.6))
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
                     .foregroundStyle(item.0 == shown?.0 ? CompanionStyle.accent : Color.white.opacity(0.4))
             }
@@ -603,6 +603,8 @@ struct AIUsageOverview: View {
             .chartYAxis(.hidden)
             .chartXSelection(value: $hovered)
             .chartXAxis(.hidden)
+            // As barras crescem como imagem: animar os valores refazia o gráfico inteiro a cada quadro.
+            .chartPlotStyle { plot in plot.scaleEffect(y: grown ? 1 : 0.001, anchor: .bottom) }
             // Rótulos à mão: os do eixo começam no traço em vez de centralizar na barra.
             .chartOverlay { proxy in
                 GeometryReader { space in

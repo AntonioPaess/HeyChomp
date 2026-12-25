@@ -1091,6 +1091,9 @@ private struct AdaBoard: View {
 // what is running, the automations and the permissions each teammate relies on
 // (herdr, Vorssaint's permissions page). Not a copy of Hoje.
 struct ChompBoard: View {
+    @State private var access = GrantedAccess.last
+    /// O macOS responde por outro processo e pode demorar: nunca perguntar ao desenhar a página.
+    private func readAccess() async { access = await GrantedAccess.read() }
     let go: (AppSection) -> Void
     let en: Bool
     @ObservedObject var projects = ProjectsViewModel.shared
@@ -1164,14 +1167,16 @@ struct ChompBoard: View {
             }
         }
         ToolGroup(title: LocalizedStringKey(en ? "Permissions" : "Permissões"), detail: LocalizedStringKey(en ? "What each teammate can use" : "O que cada um pode usar")) {
-            permission(en ? "Accessibility" : "Acessibilidade", symbol: "hand.raised", users: [.sig], granted: AXIsProcessTrusted())
+            permission(en ? "Accessibility" : "Acessibilidade", symbol: "hand.raised", users: [.sig], granted: access?.control)
             Divider()
-            permission(en ? "Screen recording" : "Gravação de tela", symbol: "rectangle.dashed.badge.record", users: [.sig], granted: CGPreflightScreenCaptureAccess())
+            permission(en ? "Screen recording" : "Gravação de tela", symbol: "rectangle.dashed.badge.record", users: [.sig], granted: access?.screen)
             Divider()
             permission(en ? "Calendar" : "Agenda", symbol: "calendar", users: [.gantt], granted: notch.calendar.accessState == .fullAccess)
             Divider()
-            permission(en ? "Microphone" : "Microfone", symbol: "mic", users: [.sig], granted: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+            permission(en ? "Microphone" : "Microfone", symbol: "mic", users: [.sig], granted: access?.microphone)
         }
+        .task { await readAccess() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await readAccess() } }
         ToolGroup(title: LocalizedStringKey(en ? "This Mac" : "Este Mac")) {
             ForEach([AppSection.desktop, .displayPower, .keepAwake, .capture, .audio, .system, .settings]) { section in
                 BoardLink(section: section, en: en, go: go)
@@ -1243,15 +1248,29 @@ struct ChompBoard: View {
             .accessibilityLabel("\(person(run.from).title) → \(person(run.bot).title): \(run.request)")
     }
 
-    private func permission(_ title: String, symbol: String, users: [LocalChatPersona], granted: Bool) -> some View {
+    private func permission(_ title: String, symbol: String, users: [LocalChatPersona], granted: Bool?) -> some View {
         HStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 12, weight: .medium)).frame(width: 28, height: 28)
                 .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             Text(verbatim: title).font(.system(size: 12, weight: .semibold))
             HStack(spacing: -4) { ForEach(users, id: \.self) { AgentRingAvatar(persona: $0, size: 18) } }
             Spacer(minLength: 4)
-            StatusPill(text: LocalizedStringKey(granted ? (en ? "Allowed" : "Permitido") : (en ? "Not allowed" : "Sem acesso")), on: granted)
+            if let granted { StatusPill(text: LocalizedStringKey(granted ? (en ? "Allowed" : "Permitido") : (en ? "Not allowed" : "Sem acesso")), on: granted) }
         }
+    }
+}
+
+/// O que o macOS liberou para o app, lido fora da linha principal.
+struct GrantedAccess: Equatable, Sendable {
+    var control: Bool, screen: Bool, microphone: Bool
+    /// A última resposta, para a página já abrir preenchida.
+    @MainActor private(set) static var last: GrantedAccess?
+    @MainActor static func read() async -> GrantedAccess {
+        let now = await Task.detached(priority: .userInitiated) {
+            GrantedAccess(control: AXIsProcessTrusted(), screen: CGPreflightScreenCaptureAccess(), microphone: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+        }.value
+        last = now
+        return now
     }
 }
 

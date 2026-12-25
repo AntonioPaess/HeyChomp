@@ -185,3 +185,15 @@ extension MacContractsTests {
         }
     }
 }
+
+@Suite struct MotionTests {
+    /// Uma página inteira precisa terminar de entrar em menos de meio segundo, até o último cartão.
+    @Test func pagesArriveQuickly() {
+        #expect(InterfaceMotion.arrivalDuration + 6 * InterfaceMotion.stagger < 0.5)
+    }
+    /// A página do Chomp abre com a última resposta do macOS, sem perguntar de novo ao desenhar.
+    @MainActor @Test func accessIsRememberedAfterReading() async {
+        let read = await GrantedAccess.read()
+        #expect(GrantedAccess.last == read)
+    }
+}

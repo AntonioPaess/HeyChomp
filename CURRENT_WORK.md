@@ -2,6 +2,18 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: fase 2, animação, build 156, 25/12/2026
+
+O Antônio aprovou a 155 como base. Esta etapa mexe só no movimento: leiaute, cores, personagens e menu ficam iguais.
+
+- **Medida:** cópia otimizada do app com dados de exemplo, 17 páginas, duas voltas, linha principal ocupada nos 850 ms depois de cada troca. Média de 416 ms na 155 para 191 ms na 156. O maior trecho sem responder, em média, foi de 67 para 56 ms; os picos caíram (Chomp de 242 para 88, Conversas de 238 para 133, Uso de IA de 133 para 83). A medida varia uns 20 ms sozinha.
+- **Corrigido:** a troca de página animava a janela inteira e refazia o leiaute das duas páginas a cada quadro, agora só a página que chega se move; a página do Chomp consultava as permissões do macOS ao desenhar, agora lê fora da linha principal (`GrantedAccess`); o gráfico de Uso de IA era recalculado a cada quadro, agora cresce como imagem; a cena 3D do personagem é montada depois que a página entrou.
+- **Ritmo único:** `InterfaceMotion.arrival`, `.panel` e `.stagger` valem para página, cartões, paleta de comandos e barra lateral. Reduzir Movimento continua respeitado.
+- **Verificado:** 936 testes no Mac (2 novos), Release assinada, 156 instalada, sem relatório de falha, cerca de 3% de CPU parada. iPhone e Watch não usam os arquivos alterados e não foram testados de novo.
+- **Não verificado:** a sensação no uso real; a janela do widget no notch de verdade. Só o conteúdo do widget foi medido na 155 (abrir de 4 a 20 ms, Timers de 23 a 41 ms) e ele não foi alterado.
+- **Armadilha:** `Locale` com `pt-BR` no ambiente do SwiftUI relê o arquivo de traduções a cada texto (1,7 ms cada). O app usa `pt_BR`, que é rápido. Não trocar.
+- **Próximo:** o Antônio usar e dizer onde ainda sente tranco; depois, personagens vivos.
+
 ## Lote: fase 2, telas e widgets ao lado dos boards, build 155, 25/12/2026
 
 O Antônio pulou as cinco tarefas e a alfa por agora e mandou começar a fase 2 pelas capturas. 24 telas (1050x800 e 1440x900) e os cinco lugares do widget foram capturados e comparados com os boards.
@@ -9,7 +21,7 @@ O Antônio pulou as cinco tarefas e a alfa por agora e mandou começar a fase 2 
 - **Corrigido:** páginas da equipe com rosto e botão "Conversar" no cabeçalho; cartões de número sem vazio embaixo; pedido com a ação exata ("quer apagar um evento"); pedido longo com linhas inteiras e quantas faltam; descrição e pasta do projeto sem corte; cartões do Toni com a mesma altura; compromisso seguinte em Hoje some quando não cabe; bolha sem a bolinha em cima do anel; "Barra de menus" e idioma da apresentação sem corte; "Conversa encerrada" só com conversa aberta; a Elinor não pergunta se a pessoa ainda usa aluguel, luz ou internet.
 - **Verificado:** 934 testes no Mac (2 novos), 30 no iPhone; 155 instalada, sem relatório de falha. As capturas usam dados de exemplo e personagem parado: a cena 3D não entra na imagem. Movimento não foi avaliado.
 - **Diferente dos boards de propósito:** o que não tem dado de verdade ou é de outra fase (copiloto de reunião, caixa de entrada, idade do corpo, compras do Toni, "Não lidas", "Reunir a equipe toda").
-- **Falta:** o Antônio aprovar ou criticar os 18 pares, em https://claude.ai/artifact/FTfysZk7huvmz7hoTuXS1N
+- **Aprovado:** o Antônio aprovou a 155 como base em 25/12. Pares em https://claude.ai/artifact/FTfysZk7huvmz7hoTuXS1N
 - **Próximo:** corrigir o que ele apontar; depois, animação lisa.
 
 ## Lote: revisão externa do Astra, build 154, 25/12/2026

@@ -64,9 +64,10 @@ struct ContentView: View {
             if viewModel.section == .overview {
                 DashAskBar(en: en, type: { paletteOpen = true }, speak: { activation.toggleListening() })
                     .padding(.bottom, 22).padding(.leading, sidebarExpanded ? 224 : 80)
+                    .transition(.opacity.animation(pageMotion))
             }
             if paletteOpen {
-                CommandPalette(en: en, close: { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { paletteOpen = false } },
+                CommandPalette(en: en, close: { withAnimation(InterfaceMotion.panel) { paletteOpen = false } },
                                go: { viewModel.section = $0 }, ask: { text in
                                    let room = notch.agentRoom
                                    Task { if await room.localChat.openPersona(.sig) != nil { room.localChat.draft = text; room.page = .chat; viewModel.section = .agentRoom } }
@@ -75,16 +76,15 @@ struct ContentView: View {
                     .zIndex(20)
             }
         }
-        .animation(.spring(duration: 0.38, bounce: 0.12), value: viewModel.section)
         .background {
             // Global shortcuts, shown in tooltips and in the command menu.
             Group {
-                Button("") { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { paletteOpen.toggle() } }.keyboardShortcut("k", modifiers: .command)
+                Button("") { withAnimation(InterfaceMotion.panel) { paletteOpen.toggle() } }.keyboardShortcut("k", modifiers: .command)
                 Button("") { viewModel.section = .overview }.keyboardShortcut("1", modifiers: .command)
                 Button("") { viewModel.section = .agentRoom }.keyboardShortcut("2", modifiers: .command)
                 Button("") { viewModel.section = .aiLimits }.keyboardShortcut("3", modifiers: .command)
                 Button("") { viewModel.section = .settings }.keyboardShortcut("4", modifiers: .command)
-                Button("") { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { paletteOpen = false } }.keyboardShortcut(.cancelAction).disabled(!paletteOpen)
+                Button("") { withAnimation(InterfaceMotion.panel) { paletteOpen = false } }.keyboardShortcut(.cancelAction).disabled(!paletteOpen)
             }.opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
         }
         .frame(minWidth: 1040, minHeight: 720)
@@ -102,6 +102,8 @@ struct ContentView: View {
         }
     }
 
+    private var reducesMotion: Bool { preferences.usesReducedMotion || systemReducedMotion }
+    private var pageMotion: Animation { reducesMotion ? .easeOut(duration: InterfaceMotion.feedbackDuration) : InterfaceMotion.arrival }
     private var pageContent: some View {
         Group {
             if scrollable && ![.agentRoom, .projects].contains(viewModel.section) {
@@ -109,7 +111,8 @@ struct ContentView: View {
             } else { page }
         }
         .id(viewModel.section)
-        .transition(.opacity.combined(with: .offset(y: 6)))
+        // Só a chegada se move. Animar a janela inteira refazia o layout das duas páginas a cada quadro.
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: reducesMotion ? 0 : 6)).animation(pageMotion), removal: .identity))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
@@ -832,7 +835,7 @@ struct DashSidebar: View {
     @State private var toolsOpen = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let toolPages: [AppSection] = AppSection.tools
-    private var motion: Animation { reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.42, bounce: 0.18) }
+    private var motion: Animation { reduceMotion ? .easeOut(duration: 0.15) : InterfaceMotion.panel }
     private var selectedPlace: String {
         switch section {
         case .overview: "today"
