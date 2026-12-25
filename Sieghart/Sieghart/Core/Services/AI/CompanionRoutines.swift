@@ -32,7 +32,7 @@ struct CompanionRoutine: Identifiable, Codable, Equatable, Sendable {
     @Published private(set) var issue: String?
     var execute: (@MainActor (CompanionRoutine) async throws -> Void)?
     private let defaults: UserDefaults?
-    private let key = "sieg.routines.v1"
+    private let key = "heychomp.routines.v1"
     private var storageValid = true
     private var timer: Task<Void, Never>?
     private var task: Task<Void, Never>?

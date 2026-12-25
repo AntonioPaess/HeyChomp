@@ -37,7 +37,7 @@ import Darwin
 
     func request(_ method: String, params: AgentJSON = .object([:]), timeout: Duration = .seconds(20)) async throws -> AgentJSON {
         guard running else { throw CodingAgentError.disconnected }
-        counter += 1; let id = "sieg-\(counter)"
+        counter += 1; let id = "heychomp-\(counter)"
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 pending[id] = continuation
@@ -101,7 +101,7 @@ import Darwin
 // to interrupt a full pipe without blocking the main actor or leaking a worker.
 private final class RPCInputWriter: @unchecked Sendable {
     private let handle: FileHandle
-    private let queue = DispatchQueue(label: "sieg.agent-rpc.write", qos: .utility)
+    private let queue = DispatchQueue(label: "heychomp.agent-rpc.write", qos: .utility)
     private let lock = NSLock()
     private var stopped = false
     init(_ handle: FileHandle) throws {

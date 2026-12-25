@@ -3,7 +3,7 @@ import Foundation
 // The fixed GitHub pulse query and field selection follow Coucou (MIT),
 // Louis-CFM/coucou commit 71b773f08101237e1ec950efdaee17a626c830e6,
 // GithubPoller.swift / GitHubPulse.swift / VoiceDataSources.swift.
-// Credentials and transport belong to Sieg; Coucou's accounts are never read.
+// Credentials and transport belong to Chomp; Coucou's accounts are never read.
 
 enum AdaGitHubError: Error, LocalizedError, Equatable {
     case notConnected, invalidToken, busy, credentialStorage, responseTooLarge, redirectDenied

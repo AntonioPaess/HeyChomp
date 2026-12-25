@@ -492,7 +492,7 @@ struct GreenZoomTarget: Equatable, Sendable {
         }
         guard let applied = lastAppliedMru, current == applied else {
             saveOriginalMru(nil); setLastAppliedMru(nil)
-            spacesStatus = "Preserved the Spaces setting changed outside Sieghart."; return true
+            spacesStatus = "Preserved the Spaces setting changed outside HeyChomp."; return true
         }
         guard spacesBackend.writeMruSpaces(original) else {
             spacesStatus = "Could not restore Spaces order. Click Restore original Spaces setting to retry."; return false
@@ -511,7 +511,7 @@ struct GreenZoomTarget: Equatable, Sendable {
         }
         if savedOriginalMruSpaces != nil, let applied = lastAppliedMru, current != applied {
             saveOriginalMru(nil); setLastAppliedMru(nil); keepSpacesOrderFixed = false
-            spacesStatus = "Preserved the Spaces setting changed outside Sieghart. Re-enable to apply again."; return
+            spacesStatus = "Preserved the Spaces setting changed outside HeyChomp. Re-enable to apply again."; return
         }
         if savedOriginalMruSpaces == nil || lastAppliedMru == nil { saveOriginalMru(current) }
         if spacesBackend.writeMruSpaces(false) {

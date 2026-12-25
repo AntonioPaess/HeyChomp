@@ -43,7 +43,7 @@ struct CompanionTaskRecord: Identifiable, Codable, Equatable, Sendable {
     @Published private(set) var tasks: [CompanionTaskRecord] = []
     @Published private(set) var storageIssue: String?
     private let defaults: UserDefaults?
-    private let key = "sieg.tasks.v1"
+    private let key = "heychomp.tasks.v1"
     static let maximumBytes = 1_500_000
 
     init(defaults: UserDefaults? = nil) {

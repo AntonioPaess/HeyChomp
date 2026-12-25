@@ -14,7 +14,7 @@ fi
 
 # LaunchServices gives this app its own privacy attribution. Running the Mach-O
 # executable as a child of the development agent makes TCC inspect the parent
-# app's speech purpose instead and can terminate Sieghart before permission UI.
+# app's speech purpose instead and can terminate HeyChomp before permission UI.
 if [[ $# -eq 1 ]]; then
     /usr/bin/open -a "$app_bundle" --args "$1"
 else

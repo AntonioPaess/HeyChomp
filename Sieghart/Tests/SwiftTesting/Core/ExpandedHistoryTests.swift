@@ -8,7 +8,7 @@ extension MacContractsTests {
     func expandedHistory() async throws {
       let now = Date(timeIntervalSince1970: 1_800_000_000)
       let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "Sieghart-History-\(UUID())")
+        "HeyChomp-History-\(UUID())")
       defer { try? FileManager.default.removeItem(at: root) }
       let sessions = root.appendingPathComponent(".codex/sessions")
       let archived = root.appendingPathComponent(".codex/archived_sessions")

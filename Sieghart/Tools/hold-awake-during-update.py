@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 import time
 
-STATE = Path(tempfile.gettempdir()) / f"sieghart-update-awake-{os.getuid()}.json"
+STATE = Path(tempfile.gettempdir()) / f"heychomp-update-awake-{os.getuid()}.json"
 # com.heychomp.mac desde 17/11/2026; com.sieghart.app antes disso. Durante a
 # primeira atualização, quem está rodando ainda é o app antigo: vale o arquivo
 # de preferências mais recente.
@@ -100,7 +100,7 @@ def running(record):
 
 
 def write_state(record):
-    fd, name = tempfile.mkstemp(prefix="sieg-update-awake-", dir=STATE.parent)
+    fd, name = tempfile.mkstemp(prefix="heychomp-update-awake-", dir=STATE.parent)
     try:
         with os.fdopen(fd, "w") as output:
             json.dump(record, output)
@@ -128,7 +128,7 @@ def prepare():
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         marker = identity(process.pid)
         if not marker or process.poll() is not None:
-            raise RuntimeError("Could not start the temporary update guard; leave Sieghart running")
+            raise RuntimeError("Could not start the temporary update guard; leave HeyChomp running")
         for _ in range(20):
             guard_display = held_assertion(process.pid)
             if guard_display is True or (guard_display is False and not requested["display"]):
@@ -136,10 +136,10 @@ def prepare():
             time.sleep(0.05)
         else:
             process.terminate()
-            raise RuntimeError("Temporary protection was not confirmed by macOS; leave Sieghart running")
+            raise RuntimeError("Temporary protection was not confirmed by macOS; leave HeyChomp running")
         record.update(pid=process.pid, identity=marker, display=requested["display"], until=now + requested["seconds"])
     elif valid_session(value, now) and not any(value["request"].get(k) for k in ("onlyOnAC", "externalDisplayOnly", "applications")):
-        raise RuntimeError("Active session has no confirmed assertion. Keep Sieghart open and resolve its state before updating")
+        raise RuntimeError("Active session has no confirmed assertion. Keep HeyChomp open and resolve its state before updating")
     write_state(record)
     if running(previous):
         os.kill(previous["pid"], signal.SIGTERM)
@@ -152,7 +152,7 @@ def check():
         return
     record = read_state()
     if not record or record["fingerprint"] != fingerprint(value):
-        raise RuntimeError("Run hold-awake-during-update.py prepare BEFORE quitting Sieghart; update stopped before replacing files")
+        raise RuntimeError("Run hold-awake-during-update.py prepare BEFORE quitting HeyChomp; update stopped before replacing files")
     if record["pid"] and (record["until"] <= now or not running(record)):
         raise RuntimeError("The temporary update guard ended; resume the app before updating")
     if record["pid"]:

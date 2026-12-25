@@ -37,7 +37,7 @@ import Foundation
 }
 @main struct UtilityChecks {
     @MainActor static func main() async {
-        let suite = "Sieghart.UtilityChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.UtilityChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         var first = MonitorReading(); first.sampledAt = Date(); first.counters = SystemCounters(time: 10, cpu: [10, 10, 80, 0], received: 1000, sent: 500, diskRead: 500, diskWritten: 100, diskIOAvailable: true)
         var second = first; second.counters = SystemCounters(time: 12, cpu: [20, 20, 160, 0], received: 1600, sent: 700, diskRead: 1100, diskWritten: 300, diskIOAvailable: true)

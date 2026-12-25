@@ -356,7 +356,7 @@ private func systemWrite(_ fd: Int32, _ bytes: UnsafeRawPointer, _ count: Int) -
 /// `close` interrompe um pipe cheio sem travar ninguém.
 private final class EngineInputWriter: @unchecked Sendable {
   private let handle: FileHandle
-  private let queue = DispatchQueue(label: "sieg.engine-process.write", qos: .utility)
+  private let queue = DispatchQueue(label: "heychomp.engine-process.write", qos: .utility)
   private let lock = NSLock()
   private var stopped = false
 

@@ -120,12 +120,12 @@ final class SpatialAssistantCoordinator: ObservableObject {
         self.routines = CompanionRoutines(defaults: managesWindows ? .standard : nil)
         self.workflows = CompanionWorkflowRunner(journal: self.taskJournal)
         self.workflowResearch = managesWindows ? PublicWebResearchService() as any ResearchProviding : UnavailableResearchProvider()
-        if managesWindows, let data = UserDefaults.standard.data(forKey: "sieg.conversation.context"), data.count <= 90_000,
+        if managesWindows, let data = UserDefaults.standard.data(forKey: "heychomp.conversation.context"), data.count <= 90_000,
            let history = try? JSONDecoder().decode([LocalChatMessage].self, from: data) {
             // Respostas antigas ainda traziam o nome de antes, e o modelo o repetia.
             self.voiceHistory = history.suffix(LocalChatContext.maximumPastTurns * 2).map { message in
                 var message = message
-                message.text = message.text.replacingOccurrences(of: #"\bSieg\b"#, with: "Chomp", options: .regularExpression)
+                message.text = LegacyName.cleaned(message.text)
                 return message
             }
         }
@@ -141,7 +141,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
             : OfflineFallbackChatEngine(forVoice: true))
         if managesWindows {
             Self.activeInstance = self
-            if let data = memoryDefaults?.data(forKey: "sieg.weather.context"), data.count < 1024,
+            if let data = memoryDefaults?.data(forKey: "heychomp.weather.context"), data.count < 1024,
                let context = try? JSONDecoder().decode(WeatherMemory.self, from: data), (0..<600).contains(Date().timeIntervalSince(context.date)) {
                 lastWeatherCity = context.city; lastWeatherAt = context.date
             }
@@ -822,7 +822,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
     private func rememberWeather(query: VoiceWeatherQuery, report: VoiceWeatherReport) {
         guard report.observation != nil, let city = query.city else { return }
         lastWeatherCity = city; lastWeatherAt = .now
-        if let data = try? JSONEncoder().encode(WeatherMemory(city: city, date: lastWeatherAt)) { memoryDefaults?.set(data, forKey: "sieg.weather.context") }
+        if let data = try? JSONEncoder().encode(WeatherMemory(city: city, date: lastWeatherAt)) { memoryDefaults?.set(data, forKey: "heychomp.weather.context") }
     }
 
     private func updateWeatherObservation(_ observation: VoiceWeatherObservation?, updatingReceipt: Bool = true) {
@@ -963,14 +963,14 @@ final class SpatialAssistantCoordinator: ObservableObject {
             voiceHistory[voiceHistory.count-1].text = reply
         } else { voiceHistory += [.init(role: .user, text: prompt), .init(role: .assistant, text: reply)] }
         voiceHistory = Array(voiceHistory.suffix(LocalChatContext.maximumPastTurns * 2))
-        if let data = try? JSONEncoder().encode(voiceHistory), data.count <= 90_000 { memoryDefaults?.set(data, forKey: "sieg.conversation.context") }
+        if let data = try? JSONEncoder().encode(voiceHistory), data.count <= 90_000 { memoryDefaults?.set(data, forKey: "heychomp.conversation.context") }
     }
 
     func clearConversationContext() {
         voiceHistory = []; awaitingWeatherPlace = false; lastWeatherCity = nil; lastWeatherAt = .distantPast; screenAccessIssue = nil; lastScreenReading = nil; lastScreenReadAt = .distantPast
         screenInteraction.cancel()
-        memoryDefaults?.removeObject(forKey: "sieg.conversation.context")
-        memoryDefaults?.removeObject(forKey: "sieg.weather.context")
+        memoryDefaults?.removeObject(forKey: "heychomp.conversation.context")
+        memoryDefaults?.removeObject(forKey: "heychomp.weather.context")
     }
 
     func publishResponse(_ text: String, kind: CompanionResponse.Kind, succeeded: Bool = true, speaker: LocalChatPersona = .sig) {

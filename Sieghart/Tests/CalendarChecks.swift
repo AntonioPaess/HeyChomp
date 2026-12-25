@@ -17,14 +17,14 @@ import Foundation
     var cancelled: [UUID] = []
     var eventKeys: [String] = []
     var cancelledEventKeys: Set<String> = []
-    func schedule(_ reminder: SieghartReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async { scheduled.append(reminder.id) }
+    func schedule(_ reminder: ChompReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async { scheduled.append(reminder.id) }
     func scheduleEvent(_ event: CalendarEventSummary, key: String, at due: Date, quietStart: Int, quietEnd: Int) async { eventKeys.append(key) }
     func cancelEvents(_ keys: Set<String>) { cancelledEventKeys.formUnion(keys) }
     func cancel(_ id: UUID) { cancelled.append(id) }
 }
 @main struct CalendarChecks {
     @MainActor static func main() async {
-        let suite = "sieghart.calendar.checks.\(UUID().uuidString)"
+        let suite = "heychomp.calendar.checks.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let reader = FakeCalendarReader(), notifier = FakeReminderNotifier()
@@ -40,7 +40,7 @@ import Foundation
         await Task.yield()
         precondition(notifier.eventKeys.count >= 1)
         let eventKey = notifier.eventKeys.first!
-        model.handleNotificationAction("sieghart.dismiss", reminderID: nil, eventKey: eventKey)
+        model.handleNotificationAction("heychomp.dismiss", reminderID: nil, eventKey: eventKey)
         precondition(model.isEventAlertDismissed(reader.all[0]))
         let reopenForAlerts = CalendarViewModel(reader: reader, notifier: notifier, defaults: defaults, observesSystem: false)
         precondition(reopenForAlerts.isEventAlertDismissed(reader.all[0]))
@@ -50,11 +50,11 @@ import Foundation
         model.addReminder(title: "  Call Sam  ", due: now.addingTimeInterval(7200))
         precondition(model.visibleReminders.count == 1 && model.visibleReminders[0].title == "Call Sam")
         let id = model.visibleReminders[0].id
-        model.handleNotificationAction("sieghart.snooze", reminderID: id.uuidString, eventKey: nil)
+        model.handleNotificationAction("heychomp.snooze", reminderID: id.uuidString, eventKey: nil)
         precondition(model.visibleReminders[0].snoozedUntil != nil)
         let reopened = CalendarViewModel(reader: reader, notifier: notifier, defaults: defaults, observesSystem: false)
         precondition(reopened.visibleReminders.count == 1 && !reopened.isSelected("two"))
-        reopened.handleNotificationAction("sieghart.dismiss", reminderID: id.uuidString, eventKey: nil)
+        reopened.handleNotificationAction("heychomp.dismiss", reminderID: id.uuidString, eventKey: nil)
         precondition(reopened.visibleReminders.isEmpty && notifier.cancelled.contains(id))
         let calendar = Calendar(identifier: .gregorian)
         let night = calendar.date(from: DateComponents(year: 2026, month: 10, day: 10, hour: 23))!

@@ -20,7 +20,7 @@ actor MacCaptureBackend: CaptureProviding {
     func requestAccess() async -> Bool { await MainActor.run { CGRequestScreenCaptureAccess() } }
     func selectRegion() async throws -> CapturedImage {
         guard CGPreflightScreenCaptureAccess() else { throw CaptureToolError.access }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sieghart-capture-\(UUID())", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-capture-\(UUID())", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: folder) }
         let image = folder.appendingPathComponent("selection.png")

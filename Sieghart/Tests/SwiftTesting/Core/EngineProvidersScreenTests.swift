@@ -60,7 +60,7 @@ extension LogicTests {
       provider(.ollama, .ready), provider(.openAI, .needsKey), provider(.codex, .notInstalled),
     ])
     private let keys = FakeKeys()
-    private let defaults = UserDefaults(suiteName: "engine-providers-\(UUID().uuidString)")!
+    private let defaults = UserDefaults(suiteName: FileManager.default.temporaryDirectory.path + "/HeyChompTests-engine-providers-\(UUID().uuidString)")!
     private var model: ProvidersViewModel {
       ProvidersViewModel(host: host, secrets: keys, defaults: defaults)
     }

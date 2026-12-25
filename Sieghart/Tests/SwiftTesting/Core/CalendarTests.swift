@@ -21,7 +21,7 @@ extension MacContractsTests {
       var iterator = signal.stream.makeAsyncIterator()
       _ = await iterator.next()
       let key = try #require(f.notifier.eventKeys.first)
-      model.handleNotificationAction("sieghart.dismiss", reminderID: nil, eventKey: key)
+      model.handleNotificationAction("heychomp.dismiss", reminderID: nil, eventKey: key)
       let event = try #require(f.reader.events.first)
       #expect(model.isEventAlertDismissed(event))
       #expect(f.model().isEventAlertDismissed(event))
@@ -50,12 +50,12 @@ extension MacContractsTests {
       let reminder = try #require(model.visibleReminders.first)
       #expect(model.visibleReminders.count == 1 && reminder.title == "Call Sam")
       model.handleNotificationAction(
-        "sieghart.snooze", reminderID: reminder.id.uuidString, eventKey: nil)
+        "heychomp.snooze", reminderID: reminder.id.uuidString, eventKey: nil)
       #expect(model.visibleReminders.first?.snoozedUntil == f.now.addingTimeInterval(600))
       let reopened = f.model()
       #expect(reopened.visibleReminders.count == 1 && !reopened.isSelected("two"))
       reopened.handleNotificationAction(
-        "sieghart.dismiss", reminderID: reminder.id.uuidString, eventKey: nil)
+        "heychomp.dismiss", reminderID: reminder.id.uuidString, eventKey: nil)
       #expect(reopened.visibleReminders.isEmpty && f.notifier.cancelled.contains(reminder.id))
     }
 

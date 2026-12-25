@@ -19,8 +19,8 @@ import SwiftUI
     @MainActor static func main() async throws {
         let output = URL(fileURLWithPath: "Sieghart/Design/Validation/ada-room")
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        AIProviderResources.bundle = Bundle(path: CommandLine.arguments.dropFirst().first ?? "/private/tmp/sieghart-s5-final/Build/Products/Debug/Sieghart.app")!
-        let suite = "sieg.room.preview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        AIProviderResources.bundle = Bundle(path: CommandLine.arguments.dropFirst().first ?? "/private/tmp/heychomp-s5-final/Build/Products/Debug/HeyChomp.app")!
+        let suite = "heychomp.room.preview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let backend = RoomPreviewBackend(), model = AgentRoomViewModel(services: [.codex: backend])
         let preferences = CompanionPreferences(defaults: defaults); preferences.onboardingComplete = true
@@ -40,8 +40,8 @@ import SwiftUI
                 .environmentObject(preferences).environmentObject(codex).environmentObject(usage).padding(36).background(Color(white: 0.16))
         }
         notch.showAgentRoom(); try render(island(), "disconnected-widget")
-        backend.values = [CodingSession(provider: .codex, providerID: "fixture", title: "Voice-command parser", directory: "/Preview/Sieg", state: .working, turnID: "fixture-turn", managed: true),
-                          CodingSession(provider: .codex, providerID: "fixture-2", title: "Calendar layout", directory: "/Preview/Sieg", state: .completed, managed: true)]
+        backend.values = [CodingSession(provider: .codex, providerID: "fixture", title: "Voice-command parser", directory: "/Preview/Chomp", state: .working, turnID: "fixture-turn", managed: true),
+                          CodingSession(provider: .codex, providerID: "fixture-2", title: "Calendar layout", directory: "/Preview/Chomp", state: .completed, managed: true)]
         await model.connect(.codex)
         backend.onEvent?(.message(sessionID: "codex:fixture", CodingMessage(id: "u", role: .user, text: "Review the pause detection in this fixture project. Explain the next step.")))
         backend.onEvent?(.delta(sessionID: "codex:fixture", messageID: "a", text: "I’m tracing capture → silence detection → command dispatch. The transcript stays visible while I check the transition.")); model.flushDeltas()
@@ -65,7 +65,7 @@ import SwiftUI
         }
         for (index, title) in ["Clipboard workflow", "Local AI notes", "Onboarding polish"].enumerated() {
             backend.onEvent?(.session(CodingSession(provider: .codex, providerID: "room-\(index)", title: title,
-                directory: "/Preview/Sieg", state: .ready)))
+                directory: "/Preview/Chomp", state: .ready)))
         }
         model.page = .room
         for _ in 0..<30 { await Task.yield() }

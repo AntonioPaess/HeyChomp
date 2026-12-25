@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Sieg owns these conversations. Coucou's MIT chat layout and interaction are
+// Chomp owns these conversations. Coucou's MIT chat layout and interaction are
 // reused through AgentChatBackground, AgentChatBubble and AgentChatComposer;
 // generation uses Apple's on-device model or Private Cloud Compute with thinking.
 struct AgentRoomView: View {

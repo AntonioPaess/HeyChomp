@@ -10,7 +10,7 @@ struct SigVoiceConfiguration: Sendable, Equatable, Codable {
     var volume: Float = 0.85
     var enabled: Bool = true
 
-    static let sieg = SigVoiceConfiguration(voiceIdentifier: "microsoft.online.antonio", pitchCents: 0, rate: AVSpeechUtteranceDefaultSpeechRate * 0.97)
+    static let chomp = SigVoiceConfiguration(voiceIdentifier: "microsoft.online.antonio", pitchCents: 0, rate: AVSpeechUtteranceDefaultSpeechRate * 0.97)
 
     var normalized: Self {
         var result = self

@@ -32,7 +32,7 @@ extension LogicTests {
 
         @Test("G33.73 recursos guardados ficam escondidos com o app no padrão")
         func parked() throws {
-            let defaults = try #require(UserDefaults(suiteName: "parked-\(UUID().uuidString)"))
+            let defaults = try #require(UserDefaults(suiteName: FileManager.default.temporaryDirectory.path + "/HeyChompTests-parked-\(UUID().uuidString)"))
             #expect(!ParkedFeatures.visible)
             let preferences = CompanionPreferences(defaults: defaults)
             #expect(!preferences.impactsEnabled)

@@ -7,12 +7,12 @@ protocol AdaGitHubCredentialStoring: Sendable {
     func clear() async throws
 }
 
-/// Owns only Sieg's GitHub credential. Initializing it never reads the Keychain.
+/// Owns only Chomp's GitHub credential. Initializing it never reads the Keychain.
 actor KeychainAdaGitHubCredentials: AdaGitHubCredentialStoring {
     private let service = "com.heychomp.mac.github"
-    /// Nome usado até 17/11/2026, quando o app ainda era `com.sieghart.app`.
+    /// Nome usado até 17/11/2026, quando o app ainda era outro.
     /// O token encontrado nele é movido para o nome novo na primeira leitura.
-    private let legacyService = "com.sieghart.app.github"
+    private let legacyService = LegacyName.keychainService
     private let account = "personal-access-token"
 
     private var identity: [String: Any] { identity(service) }

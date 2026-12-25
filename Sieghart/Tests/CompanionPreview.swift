@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 @main struct CompanionPreview {
     @MainActor static func board(time: Double? = nil, dark: Bool = true, sleeping: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("SIEGHART — SIMPLE COMPANIONS").font(.system(size: 24, weight: .semibold))
+            Text("HEYCHOMP — SIMPLE COMPANIONS").font(.system(size: 24, weight: .semibold))
             Text(sleeping ? "Sleeping · Soft breathing and floating z" : time == nil ? "Native artwork · Small shapes, expressive eyes" : "Native movement · Breathing, gaze and soft blinking")
                 .font(.callout).foregroundStyle(CompanionStyle.muted)
             Grid(horizontalSpacing: 18, verticalSpacing: 18) {

@@ -35,7 +35,7 @@ import Foundation
         print("PASS: local chat streaming, persistence, drafts, cancellation, isolation, bounds and unavailable-model states. No model inference or provider calls.")
     }
     @MainActor static func configurationChecks() async {
-        let suite = "sieg.apple.configuration.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "heychomp.apple.configuration.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let engine = LocalEngineFixture()
         let model = LocalChatViewModel(generator: engine, defaults: defaults)

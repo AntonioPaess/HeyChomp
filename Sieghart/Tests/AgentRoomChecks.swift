@@ -110,7 +110,7 @@ import Foundation
         let pending = Task { await room.select(a.id) }; try await until { backend.readGate != nil }
         room.disconnect(.codex); backend.readGate?.resume(); backend.readGate = nil; await pending.value
         precondition(room.loadingID == nil)
-        let suite = "sieg.room.integration.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "heychomp.room.integration.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(["Companion", "Audio", "AI agents", "Timers", "Clipboard", "Calendar", "Team", "System", "Keep awake", "Display & power"], forKey: "island.tools")
         let preferences = CompanionPreferences(defaults: defaults)
@@ -258,7 +258,7 @@ import Foundation
         claudeRoom.shutdown()
     }
     @MainActor static func protocolChecks() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-room-fixture-\(UUID())")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-room-fixture-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let script = folder.appendingPathComponent("runtime.py")
@@ -318,7 +318,7 @@ import Foundation
     @MainActor static func claudeChecks() async throws {
         let node = ClaudeCodingAgent.nodeExecutable()
         precondition(!node.isEmpty, "Node required for the owned SDK fixture")
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-sdk-fixture-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-sdk-fixture-\(UUID())")
         let package = root.appendingPathComponent("node_modules/@anthropic-ai/claude-agent-sdk")
         try FileManager.default.createDirectory(at: package, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

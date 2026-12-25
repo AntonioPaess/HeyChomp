@@ -35,7 +35,7 @@ extension LogicTests {
             for _ in 0..<100 { _ = memo.value("total", 1) { runs += 1; return runs } }
             #expect(runs == 1)
             #expect(memo.value("total", 2) { runs += 1; return runs } == 2)
-            let usage = AIUsageViewModel(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+            let usage = AIUsageViewModel(defaults: UserDefaults(suiteName: FileManager.default.temporaryDirectory.path + "/HeyChompTests-\(UUID().uuidString)")!)
             let before = usage.dataRevision
             usage.useAutomaticPrices(.codex)
             #expect(usage.dataRevision > before)

@@ -6,7 +6,7 @@ import SwiftUI
     @MainActor static func main() throws {
         precondition(CompanionAvatar.allCases == [.sig, .rita, .ada, .gantt, .elinor, .toni])
         precondition(CompanionAvatar.specialists.count == 5 && !CompanionAvatar.specialists.contains(.sig))
-        let suite = "Sieghart.TeamChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.TeamChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(["All tools", "Avatars", "Clipboard", "Preferences", "Speak", "Audio"], forKey: "island.rails")
         let prefs = CompanionPreferences(defaults: defaults)

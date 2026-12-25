@@ -10,7 +10,7 @@ private final class NoEditorSensor: AccelerometerProviding {
 
 @main struct IslandEditorPreview {
     @MainActor static func main() throws {
-        let suite = "Sieghart.IslandEditorPreview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.IslandEditorPreview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let preferences = CompanionPreferences(defaults: defaults)
         preferences.onboardingComplete = true; preferences.characterMotion = false

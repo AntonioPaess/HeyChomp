@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Coucou's explicit token connection pattern, backed by Sieg's own Keychain.
+/// Coucou's explicit token connection pattern, backed by Chomp's own Keychain.
 /// The parent presents this view and explicitly asks the model to restore once.
 struct AdaGitHubConnectionView: View {
     @ObservedObject var model: AdaGitHubViewModel

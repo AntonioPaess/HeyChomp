@@ -123,7 +123,7 @@ extension LogicTests {
             #expect(FocusVoiceParser.parse("Open Warp") == .openApp(name: "warp"))
             #expect(FocusVoiceParser.parse("Abra o WhatsApp") == .openApp(name: "whatsapp"))
             #expect(FocusVoiceParser.parse("Open Safari") == .openApp(name: "safari"))
-            #expect(FocusVoiceParser.parse("Open Sieghart") == .show)
+            #expect(FocusVoiceParser.parse("Open HeyChomp") == .show)
             #expect(FocusVoiceParser.parse("Open Chomp") == .show)
             #expect(FocusVoiceParser.parse("Open HeyChomp") == .show)
             #expect(FocusVoiceParser.parse("Abra o HeyChomp") == .show)

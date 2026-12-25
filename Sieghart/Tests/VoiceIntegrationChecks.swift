@@ -27,7 +27,7 @@ import Foundation
 }
 
 @MainActor private final class VoiceFixture {
-    let suite = "Sieghart.VoiceIntegration.\(UUID().uuidString)"
+    let suite = "HeyChomp.VoiceIntegration.\(UUID().uuidString)"
     let defaults: UserDefaults
     let capture = FixtureVoiceCapture()
     let assistant: AssistantViewModel

@@ -21,7 +21,7 @@ struct CodexUsageChecks {
         let legacy = try JSONDecoder().decode(CodexUsageResponse.self, from: Data("{\"rateLimits\":{\"primary\":{\"usedPercent\":50}}}".utf8))
         precondition(legacy.codex?.primary?.remainingPercent(at: now) == 50)
 
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sieghart-usage-checks-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-usage-checks-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let cli = directory.appendingPathComponent("codex")
@@ -45,7 +45,7 @@ struct CodexUsageChecks {
         do { _ = try LocalCodexUsage.fetch(executable: cli, timeout: 0.2); preconditionFailure("Expected timeout") }
         catch { precondition(Date().timeIntervalSince(started) < 2) }
 
-        let suite = "Sieghart.UsageChecks.\(UUID().uuidString)"
+        let suite = "HeyChomp.UsageChecks.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = CodexUsageViewModel(defaults: defaults, load: { response })

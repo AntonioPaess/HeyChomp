@@ -29,7 +29,7 @@ import Foundation
         expect(parsedClaude.first?.id == "claude-sonnet-4-6" && parsedClaude.first?.creationLong == "6", "Claude cache-write durations are distinct")
         let quote = try JSONDecoder().decode(ExchangeQuote.self, from: Data("{\"date\":\"2026-10-06\",\"base\":\"USD\",\"quote\":\"BRL\",\"rate\":5.0712}".utf8))
         expect(quote.valid && quote.rate == Decimal(string: "5.0712"), "Actual public USD/BRL response preserves date and decimal rate")
-        let suite = "Sieghart.Pricing.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.Pricing.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let point = AIUsagePoint(id: "one", provider: .codex, date: .now, model: "gpt-6.1-sol", project: "Fixture", input: 1000000, output: 100000, cached: 900000, perRequest: false)
         let usage = AIUsageViewModel(defaults: defaults, initialAnalytics: AIAnalytics(points: [point]), initialPrices: catalog, read: { _ in nil })

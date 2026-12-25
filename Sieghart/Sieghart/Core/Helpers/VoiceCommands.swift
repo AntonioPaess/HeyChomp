@@ -51,7 +51,7 @@ enum FocusVoiceParser {
         }
         guard !negatedRequest else { return nil }
         let open = has(["open", "launch", "abrir", "abra", "abre"])
-        let companion = has(["heychomp", "chomp", "sieghart", "companion", "widget", "companheiro"])
+        let companion = has(["heychomp", "chomp", "companion", "widget", "companheiro"])
         if open && !companion {
             guard !has(["and", "then", "search", "pesquisar", "pesquise", "depois", "tambem"]), !text.contains(" e ") else { return nil }
             let pattern = #"^(?:please\s+|por favor\s+)?(?:open|launch|abrir|abra|abre)\s+(?:(?:the|o|a|app|aplicativo)\s+)*([\p{L}\p{N} ._-]+)[.!?]?$"#
@@ -108,7 +108,7 @@ enum SearchVoiceParser {
     private static let verb = #"(?:search(?:\s+the\s+web)?|look\s+up|google|pesquis[ae]|pesquisar|bus(?:que|ca|car)|procur(?:e|a|ar)|(?:fa[çc]a|fazer)\s+uma\s+pesquisa)"#
     static func requestText(_ transcript: String) -> String {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.replacingOccurrences(of: #"^(?:hey\s+|oi\s+)?(?:heychomp|sieg|sig|sieghart|chomp)[, :]+"#, with: "", options: [.regularExpression, .caseInsensitive])
+        return text.replacingOccurrences(of: #"^(?:hey\s+|oi\s+)?(?:heychomp|chomp|sig)[, :]+"#, with: "", options: [.regularExpression, .caseInsensitive])
     }
     static func hasNegatedIntent(_ text: String) -> Bool {
         text.range(of: #"^(?:please\s+|por favor\s+)?(?:n[ãa]o|don't|do not|never|not now)\b"#, options: [.regularExpression, .caseInsensitive]) != nil

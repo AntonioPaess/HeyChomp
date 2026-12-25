@@ -91,7 +91,7 @@ struct CompanionDocument: Sendable {
             items = saved
         } catch { validStorage = false; issue = "A biblioteca não pôde ser lida. Os arquivos originais foram preservados." }
     }
-    static var productionDirectory: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sieghart/Artifacts") }
+    static var productionDirectory: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("HeyChomp/Artifacts") }
     func report(_ error: Error) { issue = error.localizedDescription }
     func clearIssue() { issue = nil }
     /// Unlike the display parser, saving must never fall back to a thought-only
@@ -198,7 +198,7 @@ struct CompanionDocument: Sendable {
     /// from the committed index; a missing original is never replaced by text.
     func representationURL(for item: CompanionArtifact) throws -> URL {
         let representation = try file(for: item)
-        let base = directory ?? FileManager.default.temporaryDirectory.appendingPathComponent("Sieghart-Artifact-Exports")
+        let base = directory ?? FileManager.default.temporaryDirectory.appendingPathComponent("HeyChomp-Artifact-Exports")
         let folder = base.appendingPathComponent(".exports/\(item.id.uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let url = folder.appendingPathComponent(representation.name)

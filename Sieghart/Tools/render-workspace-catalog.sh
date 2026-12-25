@@ -7,7 +7,7 @@ mode="${3:-workspace}"
 case "$mode" in workspace|chat-states|audio|review|artifacts) ;; *) echo 'Choose workspace, chat-states, audio, review or artifacts.' >&2; exit 1 ;; esac
 [[ ! -e "$output" ]] || { echo 'Use a new catalog directory.' >&2; exit 1; }
 /bin/bash "$project_root/Tests/verify-built-app.sh" "$source_bundle"
-catalog_root="$(/usr/bin/mktemp -d /private/tmp/sieg-design-catalog.XXXXXX)"
+catalog_root="$(/usr/bin/mktemp -d /private/tmp/heychomp-design-catalog.XXXXXX)"
 trap '/bin/rm -rf "$catalog_root"' EXIT
 bundle="$catalog_root/WorkspaceCatalog.app"
 /bin/mkdir -p "$bundle/Contents/MacOS"
@@ -19,7 +19,7 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 PLIST
 sources=()
 while IFS= read -r file; do sources+=("$file"); done < <(rg --files "$project_root/Sieghart" -g '*.swift' | sort | sed '/\/App\//d')
-xcrun swiftc -swift-version 6 -module-cache-path /private/tmp/sieghart-check-module-cache \
+xcrun swiftc -swift-version 6 -module-cache-path /private/tmp/heychomp-check-module-cache \
     "${sources[@]}" "$project_root/Tests/PlatformFixtures.swift" "$project_root/Tests/WorkspaceCatalog.swift" \
     -o "$bundle/Contents/MacOS/WorkspaceCatalog"
 # This is an isolated, offscreen exporter with no resident app entry point,

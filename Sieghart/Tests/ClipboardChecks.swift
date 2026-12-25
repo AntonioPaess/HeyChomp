@@ -26,7 +26,7 @@ actor FixtureClipboardStorage: ClipboardStorage {
 }
 @main struct ClipboardChecks {
     @MainActor static func main() async throws {
-        let suite = "Sieghart.ClipboardChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.ClipboardChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let now = Date(timeIntervalSince1970: 1_790_000_000), access = FakeClipboard(), store = FixtureClipboardStorage()
         let model = ClipboardViewModel(defaults: defaults, access: access, storage: store, monitorsSystem: false, now: { now })
@@ -129,7 +129,7 @@ actor FixtureClipboardStorage: ClipboardStorage {
         precondition(prefs.toolActions == IslandToolAction.defaultSelection)
         defaults.set(Array(repeating: IslandToolAction.calendar.rawValue, count: 10), forKey: "island.tools")
         precondition(CompanionPreferences(defaults: defaults).toolActions == IslandToolAction.defaultSelection)
-        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("Sieghart-Clipboard-\(UUID())")
+        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("HeyChomp-Clipboard-\(UUID())")
         defer { try? FileManager.default.removeItem(at: temporary) }
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
         let file = temporary.appendingPathComponent("history.json"), disk = LocalClipboardStorage(url: file)

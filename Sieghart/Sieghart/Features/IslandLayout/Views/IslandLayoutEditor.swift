@@ -139,10 +139,10 @@ struct IslandLayoutEditor: View {
         }
         if staticPreview { tile }
         else {
-            tile.draggable("sieghart.tool.\(slot)")
+            tile.draggable("heychomp.tool.\(slot)")
                 .dropDestination(for: String.self) { items, _ in
-                    guard let value = items.first, items.count == 1, value.hasPrefix("sieghart.tool."),
-                          let source = Int(value.dropFirst("sieghart.tool.".count)), (0..<10).contains(source) else { return false }
+                    guard let value = items.first, items.count == 1, value.hasPrefix("heychomp.tool."),
+                          let source = Int(value.dropFirst("heychomp.tool.".count)), (0..<10).contains(source) else { return false }
                     preferences.moveTool(from: source, to: slot)
                     dropTool = nil
                     return true
@@ -173,7 +173,7 @@ struct IslandLayoutEditor: View {
         // same control directly for offscreen previews; runtime keeps it live.
         if staticPreview { IslandEditorSlot(action: action, active: false, edit: {}) }
         else if action == .none { slotButton(slot, action: action) }
-        else { slotButton(slot, action: action).draggable("sieghart.rail.\(slot)") }
+        else { slotButton(slot, action: action).draggable("heychomp.rail.\(slot)") }
     }
 
     private func slotButton(_ slot: Int, action: IslandRailAction) -> some View {
@@ -184,8 +184,8 @@ struct IslandLayoutEditor: View {
                 actionPicker(slot)
             }
             .dropDestination(for: String.self) { items, _ in
-                guard items.count == 1, let value = items.first, value.hasPrefix("sieghart.rail."),
-                      let source = Int(value.dropFirst("sieghart.rail.".count)), (0..<6).contains(source), source != slot,
+                guard items.count == 1, let value = items.first, value.hasPrefix("heychomp.rail."),
+                      let source = Int(value.dropFirst("heychomp.rail.".count)), (0..<6).contains(source), source != slot,
                       preferences.railActions[source] != .none else { return false }
                 preferences.moveRail(from: source, to: slot); viewModel.editingSlot = nil; viewModel.dropSlot = nil; return true
             } isTargeted: { targeted in

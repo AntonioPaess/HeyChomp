@@ -2,7 +2,7 @@ import Foundation
 
 @main struct TokenSpendingChecks {
     @MainActor static func main() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Sieghart.TokenChecks.\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("HeyChomp.TokenChecks.\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let codex = root.appendingPathComponent(".codex/sessions/2026/10/05"), claude = root.appendingPathComponent(".claude/projects/example")
         try FileManager.default.createDirectory(at: codex, withIntermediateDirectories: true)
@@ -33,7 +33,7 @@ import Foundation
         precondition(prices.estimate(sample) == Decimal(string: "5.675"))
         precondition(prices.estimate(nil) == nil)
         precondition(TokenPrices(inputUSD: nil, outputUSD: 8).estimate(sample) == nil)
-        let suite = "Sieghart.SpendingChecks.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.SpendingChecks.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let readerRoot = root
         let model = AIUsageViewModel(defaults: defaults, read: { LocalTokenReader.read($0, home: readerRoot) })

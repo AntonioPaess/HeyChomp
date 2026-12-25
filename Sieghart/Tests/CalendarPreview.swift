@@ -16,7 +16,7 @@ import SwiftUI
     }
 }
 @MainActor private final class PreviewNotifier: ReminderNotifying {
-    func schedule(_ reminder: SieghartReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async {}
+    func schedule(_ reminder: ChompReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async {}
     func cancel(_ id: UUID) {}
     func scheduleEvent(_ event: CalendarEventSummary, key: String, at due: Date, quietStart: Int, quietEnd: Int) async {}
     func cancelEvents(_ keys: Set<String>) {}
@@ -37,8 +37,8 @@ private final class PreviewSensor: AccelerometerProviding {
     }
     @MainActor static func main() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        AIProviderResources.bundle = Bundle(path: CommandLine.arguments.dropFirst().first ?? "/private/tmp/sieghart-team-build/Build/Products/Debug/Sieghart.app")!
-        let suite = "sieghart.calendar.preview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        AIProviderResources.bundle = Bundle(path: CommandLine.arguments.dropFirst().first ?? "/private/tmp/heychomp-team-build/Build/Products/Debug/HeyChomp.app")!
+        let suite = "heychomp.calendar.preview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let preferences = CompanionPreferences(defaults: defaults)
         preferences.onboardingComplete = true

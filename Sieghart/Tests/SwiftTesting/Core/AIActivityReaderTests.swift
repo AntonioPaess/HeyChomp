@@ -7,7 +7,7 @@ extension MacContractsTests {
     @Test("G08.01 deduplicated metadata, lifecycle, opt-out and stale work")
     func countersAndLifecycle() async throws {
       let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "sieghart-analytics-\(UUID())")
+        "heychomp-analytics-\(UUID())")
       defer { try? FileManager.default.removeItem(at: root) }
       let sessions = root.appendingPathComponent(".codex/sessions")
       try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
@@ -74,7 +74,7 @@ extension MacContractsTests {
     @Test("G08.03 long histories recover lifecycle and pricing context without inventing work")
     func tailMetadata() throws {
       let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "sieghart-analytics-\(UUID())")
+        "heychomp-analytics-\(UUID())")
       defer { try? FileManager.default.removeItem(at: root) }
       let sessions = root.appendingPathComponent(".codex/sessions")
       try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
@@ -144,7 +144,7 @@ extension MacContractsTests {
     @Test("G08.04 response IDs take precedence over quota counters and retain tier")
     func responseRecords() throws {
       let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "sieghart-analytics-\(UUID())")
+        "heychomp-analytics-\(UUID())")
       defer { try? FileManager.default.removeItem(at: root) }
       let sessions = root.appendingPathComponent(".codex/sessions")
       try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
@@ -197,7 +197,7 @@ extension MacContractsTests {
     @Test("G08.05 initial scan and polling retain records before a long tail")
     func pollingHistory() async throws {
       let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "sieghart-analytics-\(UUID())")
+        "heychomp-analytics-\(UUID())")
       defer { try? FileManager.default.removeItem(at: root) }
       let sessions = root.appendingPathComponent(".codex/sessions")
       try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
@@ -248,7 +248,7 @@ extension MacContractsTests {
     @Test("G08.06 Claude cache creation survives terminal messages")
     func claudeState() throws {
       let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "sieghart-analytics-\(UUID())")
+        "heychomp-analytics-\(UUID())")
       defer { try? FileManager.default.removeItem(at: root) }
       let sessions = root.appendingPathComponent(".codex/sessions")
       try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
@@ -286,7 +286,7 @@ extension MacContractsTests {
     @Test("G08.07 Antigravity transcripts parse activity points, live work and provider detection")
     func antigravityState() async throws {
       let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "sieghart-antigravity-\(UUID())")
+        "heychomp-antigravity-\(UUID())")
       defer { try? FileManager.default.removeItem(at: root) }
       let convLogs = root.appendingPathComponent(
         ".gemini/antigravity/brain/conv-abcd-1234/.system_generated/logs")
@@ -308,7 +308,7 @@ extension MacContractsTests {
         "created_at": stamp(-5), "input_tokens": 500, "cache_read_tokens": 1500,
         "output_tokens": 120,
         "tool_calls": [
-          ["name": "run_command", "args": ["Cwd": "\"/Users/test/Projects/Sieghart\""]]
+          ["name": "run_command", "args": ["Cwd": "\"/Users/test/Projects/HeyChomp\""]]
         ],
       ]
       let payload = [step1, step2].compactMap {
@@ -323,7 +323,7 @@ extension MacContractsTests {
           && active.points[0].input == 2000
           && active.points[0].cached == 1500
           && active.points[0].output == 120
-          && active.points[0].project == "Sieghart"
+          && active.points[0].project == "HeyChomp"
       )
       #expect(active.work.count == 1 && active.work.first?.provider == .antigravity)
     }

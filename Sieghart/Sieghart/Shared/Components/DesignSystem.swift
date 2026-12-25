@@ -361,6 +361,25 @@ struct PeekingCharacter: View {
     }
 }
 
+/// A marca do app: o Chomp apoiado na borda, como no ícone.
+struct ChompMark: View {
+    var size: CGFloat = 36
+    var body: some View {
+        // Na arte, a borda fica na linha 250 de 340 e o corpo tem 330 dos 480 de largura.
+        let width = size * 1.24, height = width * 340 / 480, edge = size * 0.72
+        ZStack(alignment: .top) {
+            Color(red: 0.09, green: 0.11, blue: 0.12)
+            RadialGradient(colors: [Color(red: 0.17, green: 0.45, blue: 0.34), .clear], center: .init(x: 0.5, y: 0.45), startRadius: 0, endRadius: size * 0.62)
+            Color(red: 0.07, green: 0.43, blue: 0.30).frame(height: size - edge).offset(y: edge)
+            Image("Peek-sig").resizable().interpolation(.high).frame(width: width, height: height).offset(y: edge - height * 250 / 340)
+        }
+        .frame(width: size, height: size, alignment: .top)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5) }
+        .accessibilityHidden(true)
+    }
+}
+
 /// A teammate says something in a speech bubble: used for empty states and hints, so
 /// quiet screens still feel like the team is there.
 /// Placeholder bars shown while real content loads, so a card never opens blank or as a lone "Loading…".

@@ -92,7 +92,7 @@ struct InteractionChecks {
         precondition(FocusVoiceParser.parse("Open Safari") == .openApp(name: "safari"))
         precondition(FocusVoiceParser.parse("Open Safari; rm -rf something") == nil)
         precondition(FocusVoiceParser.parse("Não abra o WhatsApp") == nil)
-        precondition(FocusVoiceParser.parse("Open Sieghart") == .show)
+        precondition(FocusVoiceParser.parse("Open HeyChomp") == .show)
         precondition(FocusVoiceParser.parse("What is my ai limits") == .aiLimits)
         precondition(FocusVoiceParser.parse("What are my AI limits?") == .aiLimits)
         precondition(FocusVoiceParser.parse("Mostre meus limites do Codex") == .aiLimits)
@@ -111,7 +111,7 @@ struct InteractionChecks {
         _ = tracker.update([.option, .command, .shift])
         precondition(tracker.update([]) != ShortcutChord.legacyVoice.modifiers)
 
-        let suite = "Sieghart.InteractionChecks.\(UUID().uuidString)"
+        let suite = "HeyChomp.InteractionChecks.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         var clock = Date(timeIntervalSince1970: 1_800_000_000)

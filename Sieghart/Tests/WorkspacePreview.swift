@@ -8,8 +8,8 @@ import CoreAudio
         try png.write(to: URL(fileURLWithPath: path))
     }
     @MainActor static func main() async throws {
-        AIProviderResources.bundle = Bundle(path: "/private/tmp/sieghart-simple-build/Build/Products/Debug/Sieghart.app")!
-        let suite = "Sieghart.WorkspacePreview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        AIProviderResources.bundle = Bundle(path: "/private/tmp/heychomp-simple-build/Build/Products/Debug/HeyChomp.app")!
+        let suite = "HeyChomp.WorkspacePreview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let preferences = CompanionPreferences(defaults: defaults); preferences.onboardingComplete = true; preferences.characterMotion = false
         preferences.appearance = .dark

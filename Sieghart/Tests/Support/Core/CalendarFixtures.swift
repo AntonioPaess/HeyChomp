@@ -54,7 +54,7 @@ import Foundation
   var eventKeys: [String] = []
   var cancelledEventKeys: Set<String> = []
   var onEventScheduled: (() -> Void)?
-  func schedule(_ reminder: SieghartReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async {
+  func schedule(_ reminder: ChompReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async {
     scheduled.append(reminder.id)
   }
   func scheduleEvent(

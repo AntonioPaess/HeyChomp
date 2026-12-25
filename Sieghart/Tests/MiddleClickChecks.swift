@@ -18,7 +18,7 @@ import Foundation
         precondition(!tap.consume(contacts, at: 3)); precondition(!tap.consume(contacts.map { TrackpadContact(id: $0.id, x: $0.x + 0.1, y: $0.y) }, at: 3.1)); precondition(!tap.consume([], at: 3.2))
         precondition(!tap.consume(contacts + [TrackpadContact(id: 9, x: 0.8, y: 0.5)], at: 4)); precondition(!tap.consume([], at: 4.1))
         precondition(!tap.consume(Array(contacts.prefix(1)), at: 5)); precondition(!tap.consume(contacts, at: 5.06)); precondition(!tap.consume(Array(contacts.prefix(2)), at: 5.08)); precondition(tap.consume([], at: 5.15))
-        let suite = "Sieghart.MiddleClickChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.MiddleClickChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let backend = FakeMiddleClickBackend(); var trusted = false, emitted = 0, asked = 0
         let model = MiddleClickController(defaults: defaults, backend: backend, trusted: { trusted }, requestAccess: { asked += 1 }, emit: { emitted += 1 })

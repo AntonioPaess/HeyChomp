@@ -10,7 +10,7 @@ import Foundation
     }
 }
 @MainActor private final class IsolatedReminderNotifier: ReminderNotifying {
-    func schedule(_ reminder: SieghartReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async {}
+    func schedule(_ reminder: ChompReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async {}
     func cancel(_ id: UUID) {}
     func scheduleEvent(_ event: CalendarEventSummary, key: String, at due: Date, quietStart: Int, quietEnd: Int) async {}
     func cancelEvents(_ keys: Set<String>) {}

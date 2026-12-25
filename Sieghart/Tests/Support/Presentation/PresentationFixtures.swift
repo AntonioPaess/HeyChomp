@@ -71,7 +71,7 @@ import Testing
 }
 
 /// Keeps shortcut/language tests on their injected generator when a coding or
-/// mathematics request is now delegated to Ada instead of Sieg's generic model.
+/// mathematics request is now delegated to Ada instead of Chomp's generic model.
 @MainActor final class PresentationSpecialistContent: SpatialContentGenerating {
     let engine: any LocalChatGenerating
     init(_ engine: any LocalChatGenerating) { self.engine = engine }

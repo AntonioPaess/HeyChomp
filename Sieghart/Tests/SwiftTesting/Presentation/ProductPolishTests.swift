@@ -48,7 +48,7 @@ extension LogicTests {
             #expect(!WeatherNameMatching.matches("Paris no Texas", place: paris))
             #expect(WeatherNameMatching.matches("Paris na França", place: paris))
         }
-        @Test("G03.05 · Responsibilities route code and mathematics to Ada, utilities to Sieg")
+        @Test("G03.05 · Responsibilities route code and mathematics to Ada, utilities to Chomp")
         func responsibilities() {
             for text in ["Explique o Two Sum em Swift", "Explique pi e a circunferência", "Faça o diagrama dessa classe do CarPlay"] {
                 #expect(CompanionConversationRouting.destination(for: text, current: .sig, history: []) == .ada)
@@ -56,6 +56,15 @@ extension LogicTests {
             for text in ["Qual a temperatura de Recife?", "Ativa o Keep Awake por 2 horas"] {
                 #expect(CompanionConversationRouting.destination(for: text, current: .ada, history: []) == .sig)
             }
+        }
+        @Test("G03.07 · Quem a pessoa abriu responde: palavra de código não tira a conversa da Rita, só o nome de outro tira")
+        func ownerAnswers() {
+            let health = "Ritinha, quando você tiver meus dados de saude o que seu algoritmo atual consegue analizar?\nSuade corporal?\nmetabolismo basal?"
+            #expect(CompanionConversationRouting.destination(for: health, current: .rita, history: []) == .rita)
+            for persona in [LocalChatPersona.rita, .gantt, .elinor, .toni, .ada] {
+                #expect(CompanionConversationRouting.destination(for: "Qual a função dessa classe de despesa?", current: persona, history: []) == persona)
+            }
+            #expect(CompanionConversationRouting.destination(for: "Ada, explica esse algoritmo", current: .rita, history: []) == .ada)
         }
         @Test("G30.03 · Selected source and accessible editor text take priority over noisy screen OCR")
         func sourcePriority() {
@@ -550,7 +559,7 @@ extension MacContractsTests {
             #expect(speech.lastSpokenText == nil && coordinator.response == nil)
         }
 
-        @Test("G03.05 · Handoff opens Ada's conversation and preserves the originating Sieg chat")
+        @Test("G03.05 · Handoff opens Ada's conversation and preserves the originating Chomp chat")
         func chatHandoff() async throws {
             let engine = PresentationVoiceGenerator(); engine.reply = "Code explanation fixture"
             let chat = LocalChatViewModel(generator: engine)

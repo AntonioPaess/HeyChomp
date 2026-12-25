@@ -764,6 +764,8 @@
 		C365B6069E94899DFCC929BA /* AgendaSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EDD86565B80C746A88651B /* AgendaSettings.swift */; };
 		CB9CEFF8783CD6585931B0A4 /* ProjectCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = C672A264F94C244BA211F6E6 /* ProjectCommand.swift */; };
 		C23BD8A0EBA2CDCD8FE2B137 /* ProjectCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = C672A264F94C244BA211F6E6 /* ProjectCommand.swift */; };
+		CD5ED03CB6D8288608E195E5 /* LegacyName.swift in Sources */ = {isa = PBXBuildFile; fileRef = C65D1A55EBC17477890B3236 /* LegacyName.swift */; };
+		C376512FF548BF598BDDCA8C /* LegacyName.swift in Sources */ = {isa = PBXBuildFile; fileRef = C65D1A55EBC17477890B3236 /* LegacyName.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1228,6 +1230,7 @@
 		CB9D1D485C1AC50C3B320DEF /* CalendarToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarToolsTests.swift; sourceTree = "<group>"; };
 		C9EDD86565B80C746A88651B /* AgendaSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaSettings.swift; sourceTree = "<group>"; };
 		C672A264F94C244BA211F6E6 /* ProjectCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCommand.swift; sourceTree = "<group>"; };
+		C65D1A55EBC17477890B3236 /* LegacyName.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyName.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1434,6 +1437,7 @@
 				B50248F63D2382FFB4861F4B /* FileDropReceiver.swift */,
 				BAB472A62BE97DB958E75BFA /* FileOperations.swift */,
 				BDC2C6A2F5A9EDCBF7635371 /* FolderObservation.swift */,
+				C65D1A55EBC17477890B3236 /* LegacyName.swift */,
 				B3C2E9DD931AD40587BFAABE /* MemoryFilesStore.swift */,
 				C33DA2A8EB8C887653BB87B0 /* PersonalData.swift */,
 				C152E2BCC5F21D9D551AC2E1 /* PersonalDataExport.swift */,
@@ -2814,6 +2818,7 @@
 				B0FBCA2F9EA5FFFB962B329B /* FileDropReceiver.swift in Sources */,
 				B5C2383B6D102D42E13737FB /* FileOperations.swift in Sources */,
 				BA01EEDBF69044B097139F60 /* FolderObservation.swift in Sources */,
+				CD5ED03CB6D8288608E195E5 /* LegacyName.swift in Sources */,
 				BD0846C574D3D81AA880D778 /* MemoryFilesStore.swift in Sources */,
 				C1F8A8932C2233ADDB8C2A37 /* PersonalData.swift in Sources */,
 				C9585A2C167EE43ABF661433 /* PersonalDataExport.swift in Sources */,
@@ -3122,6 +3127,7 @@
 				CA3EB9B480886F596F420D9E /* FileDropReceiver.swift in Sources */,
 				C27EA9D4FD1F1FEE5788CD4B /* FileOperations.swift in Sources */,
 				CA7F54258F1833E6E0EA136A /* FolderObservation.swift in Sources */,
+				C376512FF548BF598BDDCA8C /* LegacyName.swift in Sources */,
 				C82FEF8CF5811B539F76E552 /* MemoryFilesStore.swift in Sources */,
 				CB9E54BB4E32495AAF615E9C /* PersonalData.swift in Sources */,
 				C8775937B2D01E32C2DAF4D0 /* PersonalDataExport.swift in Sources */,

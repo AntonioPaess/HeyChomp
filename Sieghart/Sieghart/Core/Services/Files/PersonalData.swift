@@ -6,14 +6,14 @@ import Foundation
 /// A new feature that saves personal content adds its preference key here.
 enum PersonalData {
     static var directory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sieghart", isDirectory: true)
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("HeyChomp", isDirectory: true)
     }
 
     /// Preferences with the person's content. The rest are app settings, and some hold the
     /// original macOS values to restore (pointer speed, Spaces), so they are never wiped.
     static let preferenceKeys = [
         "companion.userName", "companion.userRole", AboutPerson.likesKey, AboutPerson.choresKey, VoiceVocabulary.key,
-        "sieg.conversation.context", "sieg.weather.context", "sieg.tasks.v1", "sieg.routines.v1", "tasks.seen", FocusLog.key,
+        "heychomp.conversation.context", "heychomp.weather.context", "heychomp.tasks.v1", "heychomp.routines.v1", "tasks.seen", FocusLog.key,
         "input.guards.snippets",
         "calendar.reminders", "calendar.scheduledEventKeys", "calendar.dismissedEventKeys", "calendar.snoozedEventKeys", "calendar.excludedIDs",
         "integrations.usageLedger", "integrations.claudeReport", "integrations.antigravityReport", "integrations.codexLastReading",
@@ -34,7 +34,7 @@ struct PersonalDataEraser {
     var defaults: UserDefaults = .standard
     var directory: URL = PersonalData.directory
     /// Preferences written under the identifier used until 17/11/2026.
-    var legacyDomain = LegacyIdentifierMigration.legacyIdentifier
+    var legacyDomain = LegacyName.identifier
 
     var isPending: Bool { defaults.bool(forKey: Self.pendingKey) }
 

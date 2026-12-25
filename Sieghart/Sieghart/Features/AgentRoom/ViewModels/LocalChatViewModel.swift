@@ -155,7 +155,7 @@ struct LocalChatMessageFocus: Equatable {
             do {
                 conversations = try await store.load(); canPersist = true
                 // Older builds put all requests in Ada's room. Preserve those
-                // histories while correcting chats started with a Sieg utility.
+                // histories while correcting chats started with a Chomp utility.
                 for index in conversations.indices where conversations[index].persona == .ada {
                     let questions = conversations[index].messages.filter { $0.role == .user }
                     if let first = questions.first, CompanionConversationRouting.isGeneralUtility(first.text) {
@@ -169,7 +169,7 @@ struct LocalChatMessageFocus: Equatable {
             loaded = true; loading = false
         }
         preparation = task; await task.value; preparation = nil
-        // Opening Ada restores only a previously saved Sieg connection. New
+        // Opening Ada restores only a previously saved Chomp connection. New
         // credentials still require the explicit GitHub settings action.
         await github.restore()
     }

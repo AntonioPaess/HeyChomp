@@ -1,7 +1,7 @@
 import AppKit
 
 // The panel is never ordered onscreen. Override visibility only to exercise
-// the layer lifecycle without opening Sieg or changing the user's desktop.
+// the layer lifecycle without opening Chomp or changing the user's desktop.
 @MainActor private final class MotionFixturePanel: NSPanel {
     override var isVisible: Bool { true }
     override var isMiniaturized: Bool { false }

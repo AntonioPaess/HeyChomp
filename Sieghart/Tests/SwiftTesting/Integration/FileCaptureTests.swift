@@ -187,7 +187,7 @@ extension MacContractsTests {
         let png = try IntegrationCaptureImage.make(), captureBackend = MacCaptureBackend()
         let captured = try await captureBackend.readImage(png)
         let reading = try await captureBackend.recognize(captured)
-        #expect(reading.text.localizedCaseInsensitiveContains("HELLO SIEG"), "Real Vision OCR on a generated local image")
+        #expect(reading.text.localizedCaseInsensitiveContains("HELLO CHOMP"), "Real Vision OCR on a generated local image")
         #expect(reading.qrPayloads.contains("https://example.com/offline"), "Real Vision QR on a generated local image")
         let annotation = CaptureAnnotation(kind: .box, points: [CGPoint(x: 0.06, y: 0.1), CGPoint(x: 0.7, y: 0.33)], ink: .coral)
         let annotated = try await captureBackend.annotate(captured, annotations: [annotation])

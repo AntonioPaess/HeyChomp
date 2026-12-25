@@ -57,7 +57,7 @@ actor LocalFolderObserver: FolderObserving {
 private final class FolderWatch: @unchecked Sendable {
     private let source: DispatchSourceFileSystemObject
     private let file: ScopedFile
-    private let queue = DispatchQueue(label: "sieghart.files.folder", qos: .utility)
+    private let queue = DispatchQueue(label: "heychomp.files.folder", qos: .utility)
     private let lock = NSLock()
     private var pending: DispatchWorkItem?
     private var stopped = false

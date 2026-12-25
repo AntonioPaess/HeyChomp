@@ -134,8 +134,8 @@ extension LogicTests {
     @Test("G33.152 ninguém da equipe se apresenta com o nome antigo")
     func name() {
       for persona in LocalChatPersona.allCases {
-        #expect(!CompanionSpecialistInstructions.make(persona).contains("Sieg"))
-        #expect(!AdaAgentInstructions.make(persona: persona, githubConnected: false).contains("Sieg"))
+        #expect(LegacyName.cleaned(CompanionSpecialistInstructions.make(persona)) == CompanionSpecialistInstructions.make(persona))
+        #expect(LegacyName.cleaned(AdaAgentInstructions.make(persona: persona, githubConnected: false)) == AdaAgentInstructions.make(persona: persona, githubConnected: false))
       }
     }
 

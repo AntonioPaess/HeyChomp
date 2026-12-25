@@ -28,13 +28,13 @@ private final class PreviewSensor: AccelerometerProviding {
     @MainActor static func main() async throws {
         let output = URL(fileURLWithPath: "Sieghart/Design/Validation/sprint-5", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-s5-preview-\(UUID())", isDirectory: true)
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-s5-preview-\(UUID())", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: scratch) }
-        let suite = "sieg.s5.preview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "heychomp.s5.preview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(0, forKey: "calendar.quietStart"); defaults.set(0, forKey: "calendar.quietEnd")
-        AIProviderResources.bundle = Bundle(path: CommandLine.arguments.dropFirst().first ?? "/private/tmp/sieghart-s5-final/Build/Products/Debug/Sieghart.app")!
+        AIProviderResources.bundle = Bundle(path: CommandLine.arguments.dropFirst().first ?? "/private/tmp/heychomp-s5-final/Build/Products/Debug/HeyChomp.app")!
         let events = CompanionEventCenter(defaults: defaults, notifier: SilentCompanionTaskNotifier())
         let files = FilesViewModel(defaults: defaults, events: events, store: MemoryFilesStore(), observer: InactiveFolderObserver(), observesSystem: false)
         let brief = scratch.appendingPathComponent("One useful next step.md")

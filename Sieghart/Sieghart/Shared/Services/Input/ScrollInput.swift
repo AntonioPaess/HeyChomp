@@ -308,7 +308,7 @@ struct PointerAccelerationOptions: Equatable, Sendable {
         }
         guard let applied = lastAppliedScaling, abs(current - applied) < 0.000001 else {
             saveOriginalScaling(nil); setLastAppliedScaling(nil)
-            accelerationStatus = "Preserved the mouse acceleration changed outside Sieghart."; return true
+            accelerationStatus = "Preserved the mouse acceleration changed outside HeyChomp."; return true
         }
         guard accelerationBackend.writeScaling(original) else {
             accelerationStatus = "Could not restore previous mouse acceleration. Click Restore original Mac acceleration to retry."; return false
@@ -328,7 +328,7 @@ struct PointerAccelerationOptions: Equatable, Sendable {
         }
         if savedOriginalScaling != nil, let applied = lastAppliedScaling, abs(current - applied) >= 0.000001 {
             saveOriginalScaling(nil); setLastAppliedScaling(nil); pointerAcceleration.enabled = false
-            accelerationStatus = "Preserved mouse acceleration changed outside Sieghart. Re-enable to apply again."; return
+            accelerationStatus = "Preserved mouse acceleration changed outside HeyChomp. Re-enable to apply again."; return
         }
         if savedOriginalScaling == nil || lastAppliedScaling == nil { saveOriginalScaling(current) }
         if accelerationBackend.writeScaling(pointerAcceleration.targetScaling) {

@@ -60,7 +60,7 @@ private actor FixtureImageProcess: ToolProcessRunning {
             mounts.append(mount)
             let app = mount.appendingPathComponent("Fixture.app/Contents", isDirectory: true)
             try FileManager.default.createDirectory(at: app.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
-            let info: [String: Any] = ["CFBundleIdentifier": "org.sieg.fixture", "CFBundleExecutable": "Fixture", "CFBundlePackageType": "APPL"]
+            let info: [String: Any] = ["CFBundleIdentifier": "org.heychomp.fixture", "CFBundleExecutable": "Fixture", "CFBundlePackageType": "APPL"]
             try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: app.appendingPathComponent("Info.plist"))
             let executable = app.appendingPathComponent("MacOS/Fixture")
             try Data("fixture bytes, never execute".utf8).write(to: executable)
@@ -120,10 +120,10 @@ private actor TestCaptureBackend: CaptureProviding {
 
 @main struct FileCaptureChecks {
     @MainActor static func main() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-s5-check-\(UUID())", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-s5-check-\(UUID())", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let suite = "sieg.s5.check.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "heychomp.s5.check.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(0, forKey: "calendar.quietStart"); defaults.set(0, forKey: "calendar.quietEnd")
         let native = LocalFileAccess(), operations = LocalFileOperations(access: native)
@@ -262,7 +262,7 @@ private actor TestCaptureBackend: CaptureProviding {
         let png = makeImage(), captureBackend = MacCaptureBackend()
         let captured = try await captureBackend.readImage(png)
         let reading = try await captureBackend.recognize(captured)
-        precondition(reading.text.localizedCaseInsensitiveContains("HELLO SIEG"), "Real Vision OCR on a generated local image")
+        precondition(reading.text.localizedCaseInsensitiveContains("HELLO CHOMP"), "Real Vision OCR on a generated local image")
         precondition(reading.qrPayloads.contains("https://example.com/offline"), "Real Vision QR on a generated local image")
         let annotation = CaptureAnnotation(kind: .box, points: [CGPoint(x: 0.06, y: 0.1), CGPoint(x: 0.7, y: 0.33)], ink: .coral)
         let annotated = try await captureBackend.annotate(captured, annotations: [annotation])
@@ -439,12 +439,12 @@ private actor TestCaptureBackend: CaptureProviding {
         await shortcutFiles.shutdownAndFlush()
         print("PASS: optional Finder shortcut persistence/conflicts, foreground restriction, no passive-monitor duplication, selected-file rename and reviewed move routing")
         print("PASS: child-process cancellation, persistent task deduplication, specialist ownership and shared app/menu/island feature state")
-        print("Sprint 5 files/capture checks passed. No Sieghart, Finder automation, native screen/audio capture, real clipboard or permission prompt used.")
+        print("Sprint 5 files/capture checks passed. No HeyChomp, Finder automation, native screen/audio capture, real clipboard or permission prompt used.")
     }
     static func makeImage() -> Data {
         let context = CGContext(data: nil, width: 640, height: 360, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.setFillColor(CGColor(gray: 1, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "HELLO SIEG", attributes: [.font: CTFontCreateWithName("Helvetica-Bold" as CFString, 38, nil), .foregroundColor: CGColor(gray: 0, alpha: 1)]))
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "HELLO CHOMP", attributes: [.font: CTFontCreateWithName("Helvetica-Bold" as CFString, 38, nil), .foregroundColor: CGColor(gray: 0, alpha: 1)]))
         context.textPosition = CGPoint(x: 45, y: 275); CTLineDraw(line, context)
         let filter = CIFilter(name: "CIQRCodeGenerator", parameters: ["inputMessage": Data("https://example.com/offline".utf8), "inputCorrectionLevel": "M"])!
         let code = filter.outputImage!.transformed(by: CGAffineTransform(scaleX: 6, y: 6)), cg = CIContext().createCGImage(code, from: code.extent)!

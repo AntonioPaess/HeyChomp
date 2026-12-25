@@ -15,7 +15,7 @@ import Foundation
         do { _ = try history("{\"version\":true,\"samples\":[]}"); preconditionFailure("Boolean version accepted") } catch {}
         do { _ = try history("{\"version\":3,\"samples\":[]}"); preconditionFailure("Unknown version accepted") } catch {}
 
-        let suite = "Sieghart.UsageImportChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.UsageImportChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = AIUsageViewModel(defaults: defaults, readClaude: { v2 }, read: { _ in nil })
         await model.refresh(codexEnabled: false)
@@ -45,7 +45,7 @@ import Foundation
         let manualRoundtrip = try ChargeFile.decode(ChargeFile.export([manual]), csv: false, source: "export.json", now: now)
         check(try ChargeFile.additions(manualRoundtrip, existing: [manual]).isEmpty)
 
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Sieghart-History-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("HeyChomp-History-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let sessions = root.appendingPathComponent(".codex/sessions"), archived = root.appendingPathComponent(".codex/archived_sessions")
         try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
-check_dir="$(mktemp -d /private/tmp/sieghart-checks.XXXXXX)"
+check_dir="$(mktemp -d /private/tmp/heychomp-checks.XXXXXX)"
 trap 'rm -rf "$check_dir"' EXIT
 cd "$repo_root"
 # Keep test fixtures in the permitted temporary workspace, independently of
@@ -9,7 +9,7 @@ cd "$repo_root"
 mkdir -p "$check_dir/fixtures"
 export TMPDIR="$check_dir/fixtures/"
 source_root="Sieghart/Sieghart"
-module_cache="${CLANG_MODULE_CACHE_PATH:-/private/tmp/sieghart-check-module-cache}"
+module_cache="${CLANG_MODULE_CACHE_PATH:-/private/tmp/heychomp-check-module-cache}"
 
 # Resolve feature/Core/Shared sources once. App composition is excluded so
 # isolated checks never construct the resident app or start platform services.

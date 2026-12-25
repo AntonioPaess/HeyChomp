@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 @main struct VoiceMotionPreview {
     @MainActor static func board(time: Double) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("SIEGHART · VOICE GESTURES").font(.system(size: 23, weight: .semibold))
+            Text("HEYCHOMP · VOICE GESTURES").font(.system(size: 23, weight: .semibold))
             Text("Native animation · Listening, processing and verified completion").font(.callout).foregroundStyle(.secondary)
             ForEach(0..<3) { row in
                 let phase: CompanionVoicePhase = row == 0 ? .listening : row == 1 ? .thinking : .success

@@ -13,7 +13,7 @@ extension MacContractsTests {
         sourceName: "Fixture", sourceBundle: "fixture")
       pinned.pinned = true
       let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "Sieghart-Clipboard-\(UUID())")
+        "HeyChomp-Clipboard-\(UUID())")
       defer { try? FileManager.default.removeItem(at: temporary) }
       try FileManager.default.createDirectory(
         at: temporary, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
@@ -43,7 +43,7 @@ extension MacContractsTests {
         payload: ClipboardPayload(kind: .text, text: "Texto"), copiedAt: now,
         sourceName: "Fixture", sourceBundle: "fixture")
       let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "Sieghart-Clipboard-\(UUID())")
+        "HeyChomp-Clipboard-\(UUID())")
       defer { try? FileManager.default.removeItem(at: temporary) }
       let file = temporary.appendingPathComponent("history.json")
       let media = temporary.appendingPathComponent("media")
@@ -82,7 +82,7 @@ extension MacContractsTests {
         payload: ClipboardPayload(kind: .image, image: png), copiedAt: now,
         sourceName: "Fixture", sourceBundle: "fixture")]
       let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "Sieghart-Clipboard-\(UUID())")
+        "HeyChomp-Clipboard-\(UUID())")
       defer { try? FileManager.default.removeItem(at: temporary) }
       try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
       let file = temporary.appendingPathComponent("history.json")

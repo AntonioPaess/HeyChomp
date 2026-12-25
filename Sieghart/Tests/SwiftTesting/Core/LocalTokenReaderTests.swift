@@ -7,7 +7,7 @@ extension MacContractsTests {
     @Test("G07.01 cumulative counters and cloned sessions do not count reasoning or cache twice")
     func codexCounters() throws {
       let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "Sieghart.TokenChecks.\(UUID().uuidString)")
+        "HeyChomp.TokenChecks.\(UUID().uuidString)")
       defer { try? FileManager.default.removeItem(at: root) }
       let codex = root.appendingPathComponent(".codex/sessions/2026/10/05")
       let claude = root.appendingPathComponent(".claude/projects/example")
@@ -40,7 +40,7 @@ extension MacContractsTests {
     @Test("G07.02 latest Claude messages preserve cache creation and ignore users")
     func claudeCounters() throws {
       let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "Sieghart.TokenChecks.\(UUID().uuidString)")
+        "HeyChomp.TokenChecks.\(UUID().uuidString)")
       defer { try? FileManager.default.removeItem(at: root) }
       let codex = root.appendingPathComponent(".codex/sessions/2026/10/05")
       let claude = root.appendingPathComponent(".claude/projects/example")
@@ -82,7 +82,7 @@ extension MacContractsTests {
     @Test("G07.03 Antigravity transcript counters traverse .system_generated logs and skip transcript_full")
     func antigravityCounters() throws {
       let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "Sieghart.AntigravityTokenChecks.\(UUID().uuidString)")
+        "HeyChomp.AntigravityTokenChecks.\(UUID().uuidString)")
       defer { try? FileManager.default.removeItem(at: root) }
       let convLogs = root.appendingPathComponent(
         ".gemini/antigravity/brain/conv-1/.system_generated/logs")

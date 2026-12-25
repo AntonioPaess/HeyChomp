@@ -278,10 +278,10 @@ extension MacContractsTests {
             let loaded = CompanionPreferences(defaults: store.value)
             #expect(loaded.speechConfiguration.voiceIdentifier == SigVoiceCatalog.antonio)
             #expect(loaded.speechConfiguration.pitchCents == 0)
-            #expect(loaded.speechConfiguration.rate == SigVoiceConfiguration.sieg.rate && loaded.speechConfiguration.volume == 1)
+            #expect(loaded.speechConfiguration.rate == SigVoiceConfiguration.chomp.rate && loaded.speechConfiguration.volume == 1)
             #expect(loaded.windowGlass)
             store.value.set(Data("invalid JSON".utf8), forKey: "voice.output.configuration.v1")
-            #expect(CompanionPreferences(defaults: store.value).speechConfiguration == SigVoiceConfiguration.sieg)
+            #expect(CompanionPreferences(defaults: store.value).speechConfiguration == SigVoiceConfiguration.chomp)
             let normalized = SigVoiceConfiguration(pitchCents: .nan, rate: .infinity, volume: -.infinity).normalized
             #expect(normalized.pitchCents == -100 && normalized.rate.isFinite && normalized.volume == 0.85)
         }
@@ -483,7 +483,7 @@ extension MacContractsTests {
             var snapshots: [String] = []
             do {
                 _ = try await engine.generate(
-                    history: [LocalChatMessage(role: .user, text: "Explique a arquitetura espacial do Sieghart")],
+                    history: [LocalChatMessage(role: .user, text: "Explique a arquitetura espacial do HeyChomp")],
                     persona: .ada
                 ) { snapshots.append($0) }
                 Issue.record("Missing inference must produce an unavailable error")

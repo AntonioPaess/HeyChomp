@@ -8,7 +8,7 @@ extension LogicTests {
     @Suite(.tags(.logic, .interactions)) struct ProductRecoveryLogicTests {
         @Test("G30.02 · Weather accepts global unqualified names, English and contextual follow-ups")
         func locationPhrasing() {
-            for (question, city) in [("Qual a temperatura de Alasca?", "alasca"), ("Sieg, como está o tempo em Zermmat?", "zermmat"), ("What's the temperature in Tokyo?", "tokyo"), ("Está chovendo em Porto?", "porto")] {
+            for (question, city) in [("Qual a temperatura de Alasca?", "alasca"), ("Chomp, como está o tempo em Zermmat?", "zermmat"), ("What's the temperature in Tokyo?", "tokyo"), ("Está chovendo em Porto?", "porto")] {
                 #expect(VoiceWeatherQuery.parse(question)?.city == city)
             }
             #expect(VoiceWeatherQuery.parse("E em Lisboa?", previousCity: "Porto")?.city == "lisboa")
@@ -228,7 +228,7 @@ extension MacContractsTests {
         }
         @Test("G30.04 · Artifact files survive reopening and cannot turn into executable SVG markup")
         func artifactStorage() throws {
-            let root = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-library-" + UUID().uuidString)
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-library-" + UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: root) }
             let library = CompanionArtifactLibrary(directory: root)
             let canvas = GeneratedCanvas(title: "Example code", spokenSummary: "Display only", code: "print(1)", codeLanguage: "python", elements: [])
@@ -246,7 +246,7 @@ extension MacContractsTests {
         }
         @Test("G30.03 · Fifteen-step walkthrough checkpoints survive restart at the completed offset")
         func checkpointStorage() throws {
-            let name = "sieg-checkpoint-" + UUID().uuidString, defaults = try #require(UserDefaults(suiteName: name))
+            let name = FileManager.default.temporaryDirectory.path + "/HeyChompTests-checkpoint-" + UUID().uuidString, defaults = try #require(UserDefaults(suiteName: name))
             defer { defaults.removePersistentDomain(forName: name) }
             let plan = try ScreenGuidancePlan(title: "Long workflow", steps: (0..<15).map { .init(instruction: "Step \($0)", targetText: "Target \($0)", expectedText: "") }).validated()
             let journal = CompanionTaskJournal(defaults: defaults)
@@ -271,7 +271,7 @@ extension MacContractsTests {
         }
         @Test("G30.04 · Document reading includes the last PDF page and rejects a symbolic-link attachment")
         func documentPages() throws {
-            let root = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-pdf-test-"+UUID().uuidString)
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-pdf-test-"+UUID().uuidString)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: root) }
             let url = root.appendingPathComponent("example.pdf")
@@ -357,7 +357,7 @@ extension MacContractsTests {
     @MainActor @Suite(.tags(.isolated, .interactions, .localChat)) struct ArtifactReplyTests {
         @Test("G30.04 · Saved replies preserve source, code bytes and identity across restart")
         func replyPersistence() throws {
-            let root = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-reply-" + UUID().uuidString)
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-reply-" + UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: root) }
             let reply = LocalChatMessage(role: .assistant, text: "<think>private draft\n```swift\nsecret()\n```</think>\nA useful answer.\n```python\nprint('olá')\n```\n```swift\nlet value = 42\n```")
             let chat = LocalChatConversation(persona: .ada, title: "An answer / example", messages: [reply])
@@ -399,7 +399,7 @@ extension MacContractsTests {
         }
         @Test("G30.04 · Legacy index without chat links still opens and exports")
         func legacyIndex() throws {
-            let root = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-legacy-" + UUID().uuidString)
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-legacy-" + UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: root) }
             let library = CompanionArtifactLibrary(directory: root)
             library.saveCanvas(.init(title: "Legacy", spokenSummary: "Display", code: "hello", codeLanguage: "text", elements: []))

@@ -45,7 +45,7 @@ private final class NoUtilitySensor: AccelerometerProviding {
         try data.write(to: URL(fileURLWithPath: "Sieghart/Design/Concepts/\(name).png"))
     }
     @MainActor static func main() async throws {
-        let suite = "Sieghart.UtilityPreview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.UtilityPreview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let prefs = CompanionPreferences(defaults: defaults); prefs.onboardingComplete = true; prefs.appearance = .dark
         let monitor = SystemMonitorViewModel(backend: PreviewSystem()); for _ in 0..<30 { monitor.refresh() }

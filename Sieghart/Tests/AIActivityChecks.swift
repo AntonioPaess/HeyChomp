@@ -2,7 +2,7 @@ import Foundation
 
 @main struct AIActivityChecks {
     @MainActor static func main() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("sieghart-analytics-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-analytics-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let sessions = root.appendingPathComponent(".codex/sessions")
         try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
@@ -98,7 +98,7 @@ import Foundation
         try encoded.write(to: claude)
         let claudeReading = AIActivityParser.parse(claude, provider: .claude, now: now)
         expect(claudeReading.points.first?.input == 130 && claudeReading.points.first?.cacheCreation == 10 && claudeReading.work.isEmpty, "Claude graph counters preserve cache creation and terminal state")
-        let suite = "Sieghart.OnboardingChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.OnboardingChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let prefs = CompanionPreferences(defaults: defaults)
         expect(!prefs.onboardingComplete && CompanionAvatar.allCases.count == 6, "First run introduces Sig and five specialists")

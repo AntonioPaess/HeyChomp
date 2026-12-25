@@ -86,7 +86,7 @@ actor LocalClipboardStorage: ClipboardStorage {
 
     private let url: URL
     private var lastRevision: UInt64 = 0
-    init(url: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sieghart/Clipboard/history.json")) { self.url = url }
+    init(url: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("HeyChomp/Clipboard/history.json")) { self.url = url }
     private var mediaDirectory: URL { url.deletingLastPathComponent().appendingPathComponent("media", isDirectory: true) }
 
     func load() throws -> [ClipboardEntry] {
@@ -166,7 +166,7 @@ actor LocalClipboardStorage: ClipboardStorage {
 // unlimited reads. A timeout discards its result; the worker remains reserved
 // until the original operation actually returns.
 final class PasteboardWorker: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "sieghart.clipboard", qos: .utility)
+    private let queue = DispatchQueue(label: "heychomp.clipboard", qos: .utility)
     private let lock = NSLock()
     private var busy = false
     func run<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T? {

@@ -17,7 +17,7 @@ def read_project(path):
 
 class ProjectSourceChecks(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="sieghart-project-check-")
+        self.temp = tempfile.TemporaryDirectory(prefix="heychomp-project-check-")
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         (self.root / "Tools").mkdir()

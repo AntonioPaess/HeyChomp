@@ -4,7 +4,7 @@ import Foundation
 // No installed account, provider request, or user's conversation is accessed.
 enum NewCodexChatChecks {
     @MainActor static func run() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-new-chat-fixture-\(UUID())")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-new-chat-fixture-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let script = folder.appendingPathComponent("runtime.py")

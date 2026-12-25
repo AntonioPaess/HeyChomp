@@ -2,6 +2,20 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: nome antigo fora, Hoje sem invadir, boneco apoiado, build 147, 25/12/2026
+
+Pedidos do Antônio de 25/12, testando a 146.
+
+- **"Hoje" invadia "Lembretes" no mês:** a 146 só rolava com mais de 5 itens; com 5 vazava. Agora mostra tudo se cabe e rola se não cabe, e quem tem mais itens fica com o espaço. Visto com 5 e 8 compromissos e com 7 lembretes, no mês e na semana.
+- **Sieghart virou HeyChomp** no código, nos textos, nas preferências e na pasta de dados (`~/Library/Application Support/HeyChomp`). Só `LegacyName.swift` ainda cita o nome antigo, para trazer os dados. "sig" é o identificador interno do Chomp nas conversas salvas e fica.
+- **Falta:** a pasta do projeto no disco ainda se chama `Sieghart/`, e com ela caminhos, entitlements e scripts que apontam para ela. Trocar só depois que o Astra terminar a revisão.
+- **Boneco apoiado** (`ChompMark`) ao lado do nome, com a arte do ícone.
+- **Rita passava pergunta dela para a Ada:** uma regra trocava de pessoa ao ler "algoritmo", "classe" ou "função". Agora só o Chomp distribui por assunto; em outra conversa, só chamando pelo nome.
+- **Testes não sujam mais o Mac:** cada rodada deixava arquivos vazios em `~/Library/Preferences`; agora usam a pasta temporária.
+- **Verificado:** 895 testes; iPhone compila; os 25 arquivos de dados chegaram idênticos à pasta nova. **Não conferido:** a janela instalada, na tela.
+- **Reversão:** `HeyChomp-146.zip` e `dados-antes-147.zip`. A 146 lê a pasta com o nome antigo: ao voltar, renomear `HeyChomp` para `Sieghart`.
+- **Próximo:** provar a troca de IA no limite; mais cinco tarefas reais; revisão do Astra.
+
 ## Lote: agenda, filtro, uso do Antigravity e Terminal dos bots, build 146, 25/12/2026
 
 Pedidos do Antônio de 25/12, testando a 145.

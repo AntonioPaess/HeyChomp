@@ -204,7 +204,7 @@ final class EventKitCalendarReader: CalendarReading {
     }
 }
 
-struct SieghartReminder: Identifiable, Codable, Equatable {
+struct ChompReminder: Identifiable, Codable, Equatable {
     var id: UUID
     var title: String
     var dueDate: Date
@@ -215,7 +215,7 @@ struct SieghartReminder: Identifiable, Codable, Equatable {
 
 @MainActor
 protocol ReminderNotifying {
-    func schedule(_ reminder: SieghartReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async
+    func schedule(_ reminder: ChompReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async
     func cancel(_ id: UUID)
     func scheduleEvent(_ event: CalendarEventSummary, key: String, at due: Date, quietStart: Int, quietEnd: Int) async
     func cancelEvents(_ keys: Set<String>)
@@ -224,7 +224,7 @@ protocol ReminderNotifying {
 @MainActor
 final class LocalReminderNotifier: ReminderNotifying {
     private let center = UNUserNotificationCenter.current()
-    func schedule(_ reminder: SieghartReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async {
+    func schedule(_ reminder: ChompReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async {
         cancel(reminder.id)
         guard enabled, !reminder.completed else { return }
         let now = Date()
@@ -235,7 +235,7 @@ final class LocalReminderNotifier: ReminderNotifying {
         content.title = "HeyChomp reminder"
         content.body = reminder.title
         content.userInfo = ["reminderID": reminder.id.uuidString]
-        content.categoryIdentifier = "sieghart.schedule"
+        content.categoryIdentifier = "heychomp.schedule"
         try? await center.add(UNNotificationRequest(identifier: reminder.id.uuidString, content: content,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, due.timeIntervalSinceNow), repeats: false)))
     }
@@ -252,7 +252,7 @@ final class LocalReminderNotifier: ReminderNotifying {
         content.title = "Upcoming event"
         content.body = event.title
         content.userInfo = ["calendarEventKey": key]
-        content.categoryIdentifier = "sieghart.schedule"
+        content.categoryIdentifier = "heychomp.schedule"
         try? await center.add(UNNotificationRequest(identifier: key, content: content,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, due.timeIntervalSinceNow), repeats: false)))
     }
@@ -269,8 +269,8 @@ final class LocalReminderNotifier: ReminderNotifying {
     func cancel(_ id: UUID) { center.removePendingNotificationRequests(withIdentifiers: [id.uuidString]) }
     func requestAccess() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .badge, .sound])) ?? false }
     static func registerActions() {
-        let actions = [UNNotificationAction(identifier: "sieghart.snooze", title: "Snooze 10 minutes"),
-                       UNNotificationAction(identifier: "sieghart.dismiss", title: "Dismiss")]
-        UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: "sieghart.schedule", actions: actions, intentIdentifiers: [], options: [])])
+        let actions = [UNNotificationAction(identifier: "heychomp.snooze", title: "Snooze 10 minutes"),
+                       UNNotificationAction(identifier: "heychomp.dismiss", title: "Dismiss")]
+        UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: "heychomp.schedule", actions: actions, intentIdentifiers: [], options: [])])
     }
 }

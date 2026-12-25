@@ -124,7 +124,7 @@ import SwiftUI
             }
         }
         if CommandLine.arguments.contains("--movie") {
-            let frames = URL(fileURLWithPath: "/private/tmp/sieghart-hello-frames", isDirectory: true)
+            let frames = URL(fileURLWithPath: "/private/tmp/heychomp-hello-frames", isDirectory: true)
             try FileManager.default.createDirectory(at: frames, withIntermediateDirectories: true)
             let layout = CompanionHomeLayout()
             let dockLabelOffset = viewport.height - CompanionHomeLayout.height

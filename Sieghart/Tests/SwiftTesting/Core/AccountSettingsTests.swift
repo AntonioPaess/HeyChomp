@@ -25,7 +25,7 @@ extension LogicTests {
             let files = FileManager.default
             let root = files.temporaryDirectory.appendingPathComponent("account-export-\(UUID().uuidString)")
             defer { try? files.removeItem(at: root) }
-            let source = root.appendingPathComponent("Sieghart"), out = root.appendingPathComponent("out")
+            let source = root.appendingPathComponent("HeyChomp"), out = root.appendingPathComponent("out")
             let zip = out.appendingPathComponent("data.zip")
             try files.createDirectory(at: source.appendingPathComponent("Chat"), withIntermediateDirectories: true)
             try files.createDirectory(at: out, withIntermediateDirectories: true)
@@ -33,10 +33,10 @@ extension LogicTests {
             try Data("[]".utf8).write(to: source.appendingPathComponent("files.json"))
             try Data("old".utf8).write(to: zip)
 
-            let suite = "account-export-\(UUID().uuidString)"
+            let suite = FileManager.default.temporaryDirectory.path + "/HeyChompTests-account-export-\(UUID().uuidString)"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            defaults.set(Data("[\"oi\"]".utf8), forKey: "sieg.conversation.context")
+            defaults.set(Data("[\"oi\"]".utf8), forKey: "heychomp.conversation.context")
             defaults.set("Alex", forKey: "companion.userName")
             defaults.set(["evento": Date(timeIntervalSince1970: 0)], forKey: "calendar.snoozedEventKeys")
             defaults.set(true, forKey: "island.setting")
@@ -55,8 +55,8 @@ extension LogicTests {
             #expect(try Data(contentsOf: read.appendingPathComponent("files.json")) == Data("[]".utf8))
             #expect(try files.contentsOfDirectory(atPath: out.path) == ["data.zip"])
             let saved = read.appendingPathComponent("Preferences")
-            #expect(try Set(files.contentsOfDirectory(atPath: saved.path)) == ["sieg.conversation.context.json", "companion.userName.json", "calendar.snoozedEventKeys.json"])
-            #expect(try Data(contentsOf: saved.appendingPathComponent("sieg.conversation.context.json")) == Data("[\"oi\"]".utf8))
+            #expect(try Set(files.contentsOfDirectory(atPath: saved.path)) == ["heychomp.conversation.context.json", "companion.userName.json", "calendar.snoozedEventKeys.json"])
+            #expect(try Data(contentsOf: saved.appendingPathComponent("heychomp.conversation.context.json")) == Data("[\"oi\"]".utf8))
             for name in try files.contentsOfDirectory(atPath: saved.path) {
                 #expect(throws: Never.self) { try JSONSerialization.jsonObject(with: Data(contentsOf: saved.appendingPathComponent(name)), options: .fragmentsAllowed) }
             }
@@ -142,7 +142,7 @@ extension LogicTests {
         @MainActor func eraser() async throws {
             let files = FileManager.default, id = UUID().uuidString
             let folder = files.temporaryDirectory.appendingPathComponent("account-erase-\(id)")
-            let suite = "account-erase-\(id)", legacy = suite + ".legacy"
+            let suite = FileManager.default.temporaryDirectory.path + "/HeyChompTests-account-erase-\(id)", legacy = suite + ".legacy"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer {
                 try? files.removeItem(at: folder)

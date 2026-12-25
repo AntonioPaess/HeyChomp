@@ -60,7 +60,7 @@ enum CompanionNotificationModule: String, CaseIterable, Identifiable {
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
         let content = UNMutableNotificationContent(); content.title = event.title; content.body = event.detail
         content.userInfo = ["siegTaskModule": event.module.rawValue]
-        try? await center.add(UNNotificationRequest(identifier: "sieghart.task." + event.id.uuidString, content: content, trigger: nil))
+        try? await center.add(UNNotificationRequest(identifier: "heychomp.task." + event.id.uuidString, content: content, trigger: nil))
     }
 }
 

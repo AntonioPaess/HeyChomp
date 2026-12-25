@@ -80,7 +80,7 @@ actor LocalFilesStore: FilesStoring {
     private let url: URL
     private var revision: UInt64 = 0
     init(url: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Sieghart/files.json")) { self.url = url }
+        .appendingPathComponent("HeyChomp/files.json")) { self.url = url }
     func load() throws -> FilesSnapshot {
         guard FileManager.default.fileExists(atPath: url.path) else { return FilesSnapshot() }
         guard (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0 < 4 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }

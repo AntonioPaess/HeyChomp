@@ -13,7 +13,7 @@ extension MacContractsTests {
     func handshake() throws {
       let now = Date(timeIntervalSince1970: 1_800_000_000)
       let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "sieghart-usage-checks-\(UUID().uuidString)")
+        "heychomp-usage-checks-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: directory) }
       let cli = directory.appendingPathComponent("codex")
@@ -37,7 +37,7 @@ extension MacContractsTests {
     @Test("G06.03 an owned unresponsive process is terminated within the deadline")
     func timeout() throws {
       let directory = URL(fileURLWithPath: "/private/tmp", isDirectory: true).appendingPathComponent(
-        "sieghart-usage-timeout-\(UUID())")
+        "heychomp-usage-timeout-\(UUID())")
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: directory) }
       let cli = directory.appendingPathComponent("codex")

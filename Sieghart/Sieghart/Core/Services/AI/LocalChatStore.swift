@@ -19,7 +19,7 @@ actor JSONLocalChatStore: LocalChatStoring {
     private struct File: Codable { var version: Int; var conversations: [LocalChatConversation] }
     let url: URL
     private var validated = false
-    init(url: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sieghart/Chat/history.json")) { self.url = url }
+    init(url: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("HeyChomp/Chat/history.json")) { self.url = url }
     func load() throws -> [LocalChatConversation] {
         guard FileManager.default.fileExists(atPath: url.path) else { validated = true; return [] }
         let reader = try FileHandle(forReadingFrom: url); defer { try? reader.close() }

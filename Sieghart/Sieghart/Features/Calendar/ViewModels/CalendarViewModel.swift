@@ -5,7 +5,7 @@ import Foundation
 
 @MainActor
 final class CalendarViewModel: ObservableObject {
-    var onReminderAdded: ((SieghartReminder) -> Void)?
+    var onReminderAdded: ((ChompReminder) -> Void)?
     var onNotificationDelivered: ((String, String, Bool) -> Void)?
     enum Span: String, CaseIterable { case day = "Day", week = "Week", month = "Month" }
     @Published private(set) var accessState: CalendarAccessState = .notDetermined
@@ -14,7 +14,7 @@ final class CalendarViewModel: ObservableObject {
     @Published private(set) var nearby: [CalendarEventSummary] = []
     @Published private(set) var nextEvent: CalendarEventSummary?
     @Published private(set) var calendars: [CalendarSource] = []
-    @Published private(set) var reminders: [SieghartReminder] = []
+    @Published private(set) var reminders: [ChompReminder] = []
     @Published private(set) var status = "Calendar access not requested"
     @Published private(set) var isRequestingAccess = false
     @Published private(set) var isLoading = false
@@ -51,7 +51,7 @@ final class CalendarViewModel: ObservableObject {
         self.snoozedEventKeys = defaults.dictionary(forKey: "calendar.snoozedEventKeys") as? [String: Date] ?? [:]
         self.quietStart = defaults.object(forKey: "calendar.quietStart") as? Int ?? 22
         self.quietEnd = defaults.object(forKey: "calendar.quietEnd") as? Int ?? 8
-        if let data = defaults.data(forKey: "calendar.reminders"), let saved = try? JSONDecoder().decode([SieghartReminder].self, from: data) { reminders = saved }
+        if let data = defaults.data(forKey: "calendar.reminders"), let saved = try? JSONDecoder().decode([ChompReminder].self, from: data) { reminders = saved }
         accessState = reader.accessState; status = accessState.title
         rescheduleReminders()
         if observesSystem {
@@ -60,7 +60,7 @@ final class CalendarViewModel: ObservableObject {
         }
     }
 
-    var visibleReminders: [SieghartReminder] { reminders.filter { !$0.completed }.sorted { $0.effectiveDate < $1.effectiveDate } }
+    var visibleReminders: [ChompReminder] { reminders.filter { !$0.completed }.sorted { $0.effectiveDate < $1.effectiveDate } }
     var upcomingEvents: [CalendarEventSummary] { upcomingEventsForAlerts }
     var accessButtonLabel: String {
         switch accessState {
@@ -255,7 +255,7 @@ final class CalendarViewModel: ObservableObject {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { status = "Enter a reminder title"; return }
         guard due > now() else { status = "Choose a future time"; return }
-        let reminder = SieghartReminder(id: UUID(), title: trimmed, dueDate: due)
+        let reminder = ChompReminder(id: UUID(), title: trimmed, dueDate: due)
         reminders.append(reminder); saveReminders(); rescheduleReminders(); status = "Reminder added"; onReminderAdded?(reminder)
     }
     func dismiss(_ id: UUID) {
@@ -272,13 +272,13 @@ final class CalendarViewModel: ObservableObject {
         Task { status = await notifier.requestAccess() ? "Notifications allowed" : "Enable notifications in System Settings"; rescheduleReminders() }
     }
     func handleNotificationAction(_ action: String, reminderID: String?, eventKey: String?) {
-        guard ["sieghart.dismiss", "sieghart.snooze"].contains(action) else { return }
+        guard ["heychomp.dismiss", "heychomp.snooze"].contains(action) else { return }
         if let raw = reminderID, let id = UUID(uuidString: raw) {
-            if action == "sieghart.dismiss" { dismiss(id) } else { snooze(id) }
+            if action == "heychomp.dismiss" { dismiss(id) } else { snooze(id) }
             return
         }
         guard let key = eventKey else { return }
-        if action == "sieghart.dismiss" {
+        if action == "heychomp.dismiss" {
             dismissedEventKeys.insert(key)
             notifier.cancelEvents([key]); scheduledEventKeys.remove(key); saveScheduledEventKeys()
             status = "Event alert dismissed"
@@ -317,7 +317,7 @@ final class CalendarViewModel: ObservableObject {
         get { Set(defaults.stringArray(forKey: "calendar.dismissedEventKeys") ?? []) }
         set { defaults.set(Array(newValue), forKey: "calendar.dismissedEventKeys") }
     }
-    private static func eventKey(_ event: CalendarEventSummary) -> String { "sieghart.event.\(event.id).\(Int(event.startDate.timeIntervalSince1970))" }
+    private static func eventKey(_ event: CalendarEventSummary) -> String { "heychomp.event.\(event.id).\(Int(event.startDate.timeIntervalSince1970))" }
     private func saveScheduledEventKeys() { defaults.set(Array(scheduledEventKeys), forKey: "calendar.scheduledEventKeys") }
     private func cancelEventAlerts() {
         notifier.cancelEvents(scheduledEventKeys)

@@ -30,7 +30,7 @@ import Foundation
         guard let data = try? Data(contentsOf: manifest), let package = try? JSONDecoder().decode(AgentJSON.self, from: data), package["name"].string == "@anthropic-ai/claude-agent-sdk" else {
             throw CodingAgentError.unavailable("Choose the folder containing node_modules/@anthropic-ai/claude-agent-sdk. Install the official SDK there first.")
         }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-claude-\(UUID())", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-claude-\(UUID())", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let script = folder.appendingPathComponent("bridge.mjs")
         try Self.bridge.write(to: script, atomically: true, encoding: .utf8)
@@ -40,7 +40,7 @@ import Foundation
         environment.removeValue(forKey: "CLAUDE_CODE_OAUTH_TOKEN")
         environment.removeValue(forKey: "ANTHROPIC_API_KEY")
         if !apiKey.isEmpty { environment["ANTHROPIC_API_KEY"] = apiKey }
-        environment["CLAUDE_AGENT_SDK_CLIENT_APP"] = "sieghart/0.1.0"
+        environment["CLAUDE_AGENT_SDK_CLIENT_APP"] = "heychomp/0.1.0"
         do {
             try rpc.start(URL(fileURLWithPath: nodePath), arguments: [script.path, sdkDirectory], environment: environment)
             _ = try await rpc.request("initialize"); connected = true

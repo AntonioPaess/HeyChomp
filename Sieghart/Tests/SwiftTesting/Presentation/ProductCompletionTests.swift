@@ -133,7 +133,7 @@ extension LogicTests {
             #expect(BackgroundResearchAgent.parseResearchTopic(from:"Search for Swift programming") == "Swift programming")
             #expect(BackgroundResearchAgent.parseResearchTopic(from:"Pesquise no Google sobre energia solar") == nil)
         }
-        @Test("G30.01 · Each companion has a fixed voice per language while Sieg keeps Antonio")
+        @Test("G30.01 · Each companion has a fixed voice per language while Chomp keeps Antonio")
         func fixedVoices() {
             #expect(EdgeNeuralSpeechService.voice(for:"pt-BR",speaker:.sig) == "pt-BR-AntonioNeural")
             for language in ["pt-BR","en-US"] {
@@ -174,7 +174,7 @@ extension MacContractsTests {
     @MainActor @Suite(.tags(.isolated,.voiceIntegration)) struct ProductCompletionContracts {
         @Test("G30.04 · Restart pauses unfinished tasks and resumption updates the same saved record")
         func durableTasks() throws {
-            let name = "sieg.tests.tasks."+UUID().uuidString
+            let name = FileManager.default.temporaryDirectory.path+"/HeyChompTests-tasks-"+UUID().uuidString
             let defaults = try #require(UserDefaults(suiteName:name))
             defer { defaults.removePersistentDomain(forName:name) }
             let journal = CompanionTaskJournal(defaults:defaults)
@@ -189,15 +189,15 @@ extension MacContractsTests {
         }
         @Test("G30.04 · Corrupt saved tasks remain intact instead of being overwritten")
         func corruptTaskStore() throws {
-            let name = "sieg.tests.corrupt."+UUID().uuidString
+            let name = FileManager.default.temporaryDirectory.path+"/HeyChompTests-corrupt-"+UUID().uuidString
             let defaults = try #require(UserDefaults(suiteName:name))
             defer { defaults.removePersistentDomain(forName:name) }
             let original = Data("unreadable".utf8)
-            defaults.set(original,forKey:"sieg.tasks.v1")
+            defaults.set(original,forKey:"heychomp.tasks.v1")
             let journal = CompanionTaskJournal(defaults:defaults)
             #expect(journal.storageIssue != nil)
             _ = journal.begin(kind:.canvas,request:"Draw something",language:"en-US")
-            #expect(defaults.data(forKey:"sieg.tasks.v1") == original)
+            #expect(defaults.data(forKey:"heychomp.tasks.v1") == original)
         }
         @Test("G30.03 · Screen targets cannot be invented or reused after action, and review is required before sending")
         func actualControlTokens() throws {
@@ -293,7 +293,7 @@ extension MacContractsTests {
         }
         @Test("G14.01 · App update carries over an active Keep Awake deadline without changing restoration preferences")
         func keepAwakeUpdate() throws {
-            let name = "sieg.tests.awake-update."+UUID().uuidString
+            let name = FileManager.default.temporaryDirectory.path+"/HeyChompTests-awake-update-"+UUID().uuidString
             let defaults = try #require(UserDefaults(suiteName:name))
             defer { defaults.removePersistentDomain(forName:name) }
             let now = Date(timeIntervalSince1970:1_000_000)
@@ -312,7 +312,7 @@ extension MacContractsTests {
             #expect(CompanionSpecialistTools.authorizedFile("notes.txt",request:"Toni, resuma notes.txt"))
             #expect(!CompanionSpecialistTools.authorizedFile("notes.txt",request:"Toni, resuma private-notes.txt"))
             #expect(!CompanionSpecialistTools.authorizedFile("notes.txt",request:"Como ler notes.txt?"))
-            let root = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-file-test-"+UUID().uuidString,isDirectory:true)
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-file-test-"+UUID().uuidString,isDirectory:true)
             try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
             defer { try? FileManager.default.removeItem(at:root) }
             let url = root.appendingPathComponent("notes.txt")

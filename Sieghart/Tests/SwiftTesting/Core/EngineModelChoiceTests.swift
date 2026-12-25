@@ -104,7 +104,7 @@ extension LogicTests {
 
     @Test("G33.91 a escolha da conversa continua depois de reabrir o app")
     @MainActor func choicePersists() throws {
-      let name = "engine-choice-\(UUID().uuidString)"
+      let name = FileManager.default.temporaryDirectory.path + "/HeyChompTests-engine-choice-\(UUID().uuidString)"
       let defaults = try #require(UserDefaults(suiteName: name))
       defer { defaults.removePersistentDomain(forName: name) }
       let sol = ModelRef(provider: .codex, model: "gpt-6.2-sol", account: nil)

@@ -36,10 +36,12 @@ extension Tag {
 }
 
 @MainActor final class TestDefaults {
-    let suiteName = "Sieghart.SwiftTesting.\(UUID().uuidString)"
+    /// Um caminho em vez de um nome: o arquivo nasce na pasta temporária e some no fim. Com nome, cada
+    /// teste deixava um arquivo vazio na pasta de preferências do Mac.
+    let suiteName = FileManager.default.temporaryDirectory.appendingPathComponent("HeyChompTests-\(UUID().uuidString)").path
     let value: UserDefaults
     init() throws { value = try #require(UserDefaults(suiteName: suiteName)) }
-    func cleanup() { value.removePersistentDomain(forName: suiteName) }
+    func cleanup() { value.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(atPath: suiteName + ".plist") }
 }
 
 private final class TestBundleMarker: NSObject {}
@@ -60,7 +62,7 @@ enum TestResources {
     }
 }
 @MainActor private final class IsolatedReminderNotifier: ReminderNotifying {
-    func schedule(_ reminder: SieghartReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async {}
+    func schedule(_ reminder: ChompReminder, enabled: Bool, quietStart: Int, quietEnd: Int) async {}
     func cancel(_ id: UUID) {}
     func scheduleEvent(_ event: CalendarEventSummary, key: String, at due: Date, quietStart: Int, quietEnd: Int) async {}
     func cancelEvents(_ keys: Set<String>) {}

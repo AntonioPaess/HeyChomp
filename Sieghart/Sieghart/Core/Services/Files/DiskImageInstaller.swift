@@ -28,7 +28,7 @@ actor LocalDiskImageInstaller: DiskImageInstalling {
         await close()
         let file = try await access.resolve(image)
         guard file.url.pathExtension.lowercased() == "dmg" else { file.close(); throw FileToolError.unsupported }
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("sieghart-dmg-\(UUID())", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-dmg-\(UUID())", isDirectory: true)
         let mount = root.appendingPathComponent("volume", isDirectory: true)
         try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         do {
@@ -73,7 +73,7 @@ actor LocalDiskImageInstaller: DiskImageInstalling {
         guard !folder.url.standardizedFileURL.path.hasPrefix(session.root.path) else { throw FileToolError.invalidDestination }
         let target = folder.url.appendingPathComponent(plan.targetName)
         guard !FileManager.default.fileExists(atPath: target.path) else { throw FileToolError.conflict(plan.targetName) }
-        let staged = folder.url.appendingPathComponent(".sieghart-install-\(UUID()).app")
+        let staged = folder.url.appendingPathComponent(".heychomp-install-\(UUID()).app")
         defer { try? FileManager.default.removeItem(at: staged) }
         try Task.checkCancellation()
         try FileManager.default.copyItem(at: source, to: staged)

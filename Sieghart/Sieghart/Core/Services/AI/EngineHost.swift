@@ -931,7 +931,7 @@ extension EngineHost {
       process: SystemEngineProcess(), http: SystemEngineHTTP(), secrets: secrets,
       apple: SystemAppleTextGenerator(),
       usage: CodexEngineUsage(timeout: usageFetchTimeout),
-      stateDirectory: base.appendingPathComponent("Sieghart/Engine"),
+      stateDirectory: base.appendingPathComponent("HeyChomp/Engine"),
       sleep: { try? await Task.sleep(for: $0) },
       tools: CalendarTools(base: MacToolCatalog.production(consult: { who, question, work, request in
         await EngineHost.shared.consult(who, question: question, work: work, from: request)

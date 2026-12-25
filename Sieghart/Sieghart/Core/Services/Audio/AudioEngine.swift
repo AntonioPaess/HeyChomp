@@ -32,7 +32,7 @@ struct AudioApplicationInfo: Identifiable, Equatable {
 // It is optional and Mac-only; ancestry/bundle/path lookup remains the fallback.
 enum AudioAppIdentity {
     private static let responsibilityLookup: (@convention(c) (pid_t) -> pid_t)? = {
-        #if SIEGHART_CHALLENGE
+        #if HEYCHOMP_CHALLENGE
         return nil
         #else
         guard let handle = dlopen(nil, RTLD_LAZY) else { return nil }

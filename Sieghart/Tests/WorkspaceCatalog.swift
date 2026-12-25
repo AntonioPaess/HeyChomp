@@ -25,7 +25,7 @@ import SwiftUI
             try FileManager.default.createDirectory(at: chatOutput, withIntermediateDirectories: true)
             try await chatStates(output: chatOutput)
         }
-        let suite = "Sieghart.DesignCatalog.\(UUID())"
+        let suite = "HeyChomp.DesignCatalog.\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let preferences = CompanionPreferences(defaults: defaults)

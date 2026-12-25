@@ -18,7 +18,7 @@ extension LogicTests {
             _ = pair.receive(.down) { true }; pair.recover(pressed: false)
             #expect(!pair.captured)
         }
-        @Test("G25.01 dock preview aspect ratio clamps extreme dimensions and protected bundles include Finder and Sieghart")
+        @Test("G25.01 dock preview aspect ratio clamps extreme dimensions and protected bundles include Finder and HeyChomp")
         func previewAspectAndProtectedBundles() {
             let app = DesktopApp(pid: 100, launchedAt: Date(timeIntervalSince1970: 1_800_000_000), name: "Safari")
             let wide = DockWindowPreview(id: UUID(), app: app, title: "Wide", frame: CGRect(x: 0, y: 0, width: 4000, height: 200), isMinimized: false)

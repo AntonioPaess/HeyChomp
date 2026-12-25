@@ -17,8 +17,8 @@ import SwiftUI
     @MainActor static func main() async throws {
         let output = URL(fileURLWithPath: CommandLine.arguments.dropFirst(2).first ?? "Sieghart/Design/Validation/ada-apple27")
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        AIProviderResources.bundle = Bundle(path: CommandLine.arguments.dropFirst().first ?? "/private/tmp/sieghart-s5-room-gallery/Build/Products/Debug/Sieghart.app")!
-        let suite = "sieg.local.preview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        AIProviderResources.bundle = Bundle(path: CommandLine.arguments.dropFirst().first ?? "/private/tmp/heychomp-s5-room-gallery/Build/Products/Debug/HeyChomp.app")!
+        let suite = "heychomp.local.preview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let engine = PreviewLocalEngine(), local = LocalChatViewModel(generator: engine)
         let model = AgentRoomViewModel(services: [:], localChat: local)

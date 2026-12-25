@@ -6,7 +6,7 @@ import Testing
 final class IntegrationDirectory {
     let url: URL
     init(_ label: String = "integration") throws {
-        url = FileManager.default.temporaryDirectory.appendingPathComponent("sieg-testing-\(label)-\(UUID())", isDirectory: true)
+        url = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-testing-\(label)-\(UUID())", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
     deinit { cleanup() }

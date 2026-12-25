@@ -24,8 +24,8 @@ private final class NoPreviewSensor: AccelerometerProviding {
         try data.write(to: URL(fileURLWithPath: "Sieghart/Design/Concepts/\(name).png"))
     }
     @MainActor static func main() async throws {
-        AIProviderResources.bundle = Bundle(path: "/private/tmp/sieghart-simple-build/Build/Products/Debug/Sieghart.app")!
-        let suite = "Sieghart.Sprint4Preview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        AIProviderResources.bundle = Bundle(path: "/private/tmp/heychomp-simple-build/Build/Products/Debug/HeyChomp.app")!
+        let suite = "HeyChomp.Sprint4Preview.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let prefs = CompanionPreferences(defaults: defaults); prefs.appearance = .dark; prefs.onboardingComplete = true
         let clipboard = ClipboardViewModel(defaults: defaults, access: PreviewClipboard(), storage: PreviewStorage(), monitorsSystem: false)

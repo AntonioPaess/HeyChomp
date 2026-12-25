@@ -59,7 +59,7 @@ def main():
                 parser.error("The filter matches no registered group; no tests were run.")
         except re.error as error:
             parser.error(f"Invalid group filter: {error}")
-    output = args.output.resolve() if args.output else Path(tempfile.mkdtemp(prefix="sieghart-tests-"))
+    output = args.output.resolve() if args.output else Path(tempfile.mkdtemp(prefix="heychomp-tests-"))
     if args.output:
         output.mkdir(parents=True, exist_ok=False)
     print(f"Evidence: {output}", flush=True)
@@ -69,13 +69,13 @@ def main():
     derived.mkdir(parents=True, exist_ok=True)
     # A stable source path lets Xcode reuse compilation between output bundles.
     # Keep an exclusive lock for this invocation so another run cannot change its plan.
-    cache_lock = (derived / ".sieghart-tests.lock").open("a+")
+    cache_lock = (derived / ".heychomp-tests.lock").open("a+")
     try:
         fcntl.flock(cache_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         raise RuntimeError("This derived-data directory is already running HeyChomp tests.")
     snapshot = derived / "SourceWorkspace"
-    marker = snapshot / ".sieghart-source-root"
+    marker = snapshot / ".heychomp-source-root"
     if snapshot.exists() and (not marker.is_file() or marker.read_text() != str(ROOT)):
         raise RuntimeError("Refusing to overwrite an unrecognized source workspace.")
     snapshot.mkdir(exist_ok=True)

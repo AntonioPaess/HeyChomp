@@ -61,8 +61,8 @@ extension LogicTests {
             let frame = Data([UInt8(header.count >> 8), UInt8(header.count & 255)]) + header + audio
             #expect(try EdgeNeuralSpeechService.audioPayload(frame) == audio)
             #expect(throws: NeuralSpeechError.self) { try EdgeNeuralSpeechService.audioPayload(Data([0, 100, 1])) }
-            let xml = EdgeNeuralSpeechService.ssml(text: "Hi <Sieg> & 'friend'", language: "en-US", rate: 100)
-            #expect(xml.contains("en-US-AndrewNeural") && xml.contains("&lt;Sieg&gt; &amp; &apos;friend&apos;") && xml.contains("+30%"))
+            let xml = EdgeNeuralSpeechService.ssml(text: "Hi <Chomp> & 'friend'", language: "en-US", rate: 100)
+            #expect(xml.contains("en-US-AndrewNeural") && xml.contains("&lt;Chomp&gt; &amp; &apos;friend&apos;") && xml.contains("+30%"))
             let text = String(repeating: "Olá! &<>\"' 🌦️ ", count: 400)
             let chunks = EdgeNeuralSpeechService.chunks(text)
             #expect(chunks.joined() == text)
@@ -168,7 +168,7 @@ extension MacContractsTests {
         @Test("G30.01 · Antonio playback completes on audio drain and drops cancelled/stale callbacks")
         func neuralPlaybackLifecycle() async throws {
             let service = NeuralAudioFixture(), player = NeuralPlayerFixture()
-            let synth = SigVoiceSynthesizer(configuration: .sieg, playsHardwareAudio: true, neuralService: service, neuralPlayer: player)
+            let synth = SigVoiceSynthesizer(configuration: .chomp, playsHardwareAudio: true, neuralService: service, neuralPlayer: player)
             var completions = 0
             synth.speak("Primeira", language: "pt-BR") { completions += 1 }
             while await service.count < 1 { await Task.yield() }
@@ -190,7 +190,7 @@ extension MacContractsTests {
             await service.deliver(Data([3]))
             try await PresentationWait.until { player.audios.count == 2 }
             player.completions.last?()
-            #expect(!synth.isSpeaking && completions == 1 && player.volume == SigVoiceConfiguration.sieg.volume)
+            #expect(!synth.isSpeaking && completions == 1 && player.volume == SigVoiceConfiguration.chomp.volume)
         }
 
         @Test("G03.03 · Shortcut hold never executes during pauses or recognizer finals; release sends once")
@@ -379,12 +379,12 @@ extension MacContractsTests {
             let image = NSImage(size: .init(width: 700, height: 180))
             image.lockFocus()
             NSColor.white.setFill(); NSRect(x: 0, y: 0, width: 700, height: 180).fill()
-            ("SIEG SCREEN TEST" as NSString).draw(at: .init(x: 40, y: 65), withAttributes: [.font: NSFont.systemFont(ofSize: 38), .foregroundColor: NSColor.black])
+            ("CHOMP SCREEN TEST" as NSString).draw(at: .init(x: 40, y: 65), withAttributes: [.font: NSFont.systemFont(ofSize: 38), .foregroundColor: NSColor.black])
             image.unlockFocus()
             let pixels = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
             let inspector = ScreenSemanticInspector(queriesSystemAX: false, capture: { _ in pixels })
             let reading = await inspector.inspectAtCursor(query: "Read my screen")
-            #expect(reading.failure == nil && reading.ocrText.contains("SIEG SCREEN TEST"))
+            #expect(reading.failure == nil && reading.ocrText.contains("CHOMP SCREEN TEST"))
             let denied = ScreenSemanticInspector(queriesSystemAX: false, capture: { _ in throw ScreenInspectionFailure.permission })
             let failure = await denied.inspectAtCursor(query: "Read my screen")
             #expect(failure.failure == .permission && failure.ocrText.isEmpty)

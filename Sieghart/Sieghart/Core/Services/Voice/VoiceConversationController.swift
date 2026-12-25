@@ -2,7 +2,7 @@ import Foundation
 import Combine
 
 /// Barge-in uses recognized near-end words after system voice processing, not
-/// raw speaker level alone. A repeated copy of Sieg's words is treated as echo.
+/// raw speaker level alone. A repeated copy of Chomp's words is treated as echo.
 struct ConversationInterruptionGate {
     private(set) var interrupted = false
     mutating func reset() { interrupted = false }

@@ -354,7 +354,7 @@ extension LogicTests {
 
     @Test("G32.34 preferência desligada mantém o gerador antigo")
     func preferenceOff() {
-      let suite = "engine-host-\(UUID().uuidString)"
+      let suite = FileManager.default.temporaryDirectory.path + "/HeyChompTests-engine-host-\(UUID().uuidString)"
       let defaults = UserDefaults(suiteName: suite)!
       defer { defaults.removePersistentDomain(forName: suite) }
       let off = LocalChatViewModel.makeGenerator(github: nil, defaults: defaults) {
@@ -479,7 +479,7 @@ extension LogicTests {
 
     @Test("G33.45 ligar a preferência troca o gerador sem reabrir")
     func livePreference() async throws {
-      let suite = "engine-live-\(UUID().uuidString)"
+      let suite = FileManager.default.temporaryDirectory.path + "/HeyChompTests-engine-live-\(UUID().uuidString)"
       let defaults = try #require(UserDefaults(suiteName: suite))
       defer { defaults.removePersistentDomain(forName: suite) }
       let engine = ScriptedHost([.finished("do motor", .done)])

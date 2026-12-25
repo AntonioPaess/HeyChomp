@@ -14,7 +14,9 @@ enum CompanionConversationRouting {
     static func destination(for text: String, current: LocalChatPersona, history: [LocalChatMessage]) -> LocalChatPersona {
         if isGeneralUtility(text) { return .sig }
         if let explicit = CompanionSpecialistInstructions.requested(in: text) { return explicit }
-        if isAdaTopic(text) { return .ada }
+        // Só o Chomp distribui por assunto. Quem a pessoa abriu responde: "algoritmo" numa pergunta
+        // de saúde para a Rita ia parar na Ada.
+        if current == .sig, isAdaTopic(text) { return .ada }
         if current == .ada, let previous = history.last(where: { $0.role == .user }), isGeneralUtility(previous.text) { return .sig }
         return current
     }

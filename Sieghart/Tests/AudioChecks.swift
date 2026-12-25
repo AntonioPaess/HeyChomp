@@ -68,7 +68,7 @@ private final class Buffers {
         precondition(resolve(12, lookup: { _ in 19 }) == 12 && resolve(1) == nil)
         precondition(AudioDeviceInfo(id: 1, name: "AirPods Pro", uid: "fixture", inputChannels: 1, outputChannels: 2, transport: kAudioDeviceTransportTypeBluetooth).symbol == "airpodspro")
         precondition(AudioDeviceInfo(id: 1, name: "Wireless headphones", uid: "fixture", inputChannels: 0, outputChannels: 2, transport: kAudioDeviceTransportTypeBluetooth).symbol == "headphones")
-        let suite = "Sieghart.AudioChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
+        let suite = "HeyChomp.AudioChecks.\(UUID())", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let backend = MockAudio(), audio = AudioViewModel(backend: backend, defaults: defaults)
         precondition(backend.calls == 0 && !audio.perAppEnabled)
@@ -135,7 +135,7 @@ private final class Buffers {
         delayed.disableApplications(); delayedBackend.pending?.resume(); await request.value
         precondition(delayed.access == .off && !delayed.perAppEnabled && delayedBackend.calls == 0, "An obsolete permission request must not enable capture")
 
-        let mixerSuite = "Sieghart.AudioApps.\(UUID())", mixerDefaults = UserDefaults(suiteName: mixerSuite)!
+        let mixerSuite = "HeyChomp.AudioApps.\(UUID())", mixerDefaults = UserDefaults(suiteName: mixerSuite)!
         defer { mixerDefaults.removePersistentDomain(forName: mixerSuite) }
         let browserBackend = MockAudio(), mixer = AudioViewModel(backend: browserBackend, defaults: mixerDefaults)
         let safari = AudioApplicationInfo(id: "com.apple.Safari", name: "Safari", processes: [501], pid: 12)

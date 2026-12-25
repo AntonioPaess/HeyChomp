@@ -17,8 +17,8 @@ struct HeyChompApp: App {
     })
 
     init() {
-        // Antes de qualquer ViewModel ler o UserDefaults.
-        LegacyIdentifierMigration.run()
+        // Antes de qualquer tela ler preferências ou arquivos.
+        LegacyName.run()
         // Apagar conta termina aqui, antes de qualquer tela carregar os dados.
         PersonalDataEraser().runIfPending(finishing: true)
         let preferences = CompanionPreferences()

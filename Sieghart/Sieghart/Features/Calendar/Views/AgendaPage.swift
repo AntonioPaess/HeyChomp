@@ -26,7 +26,11 @@ struct AgendaPage: View {
                     if month {
                         HStack(alignment: .top, spacing: 14) {
                             monthCard.frame(maxHeight: .infinity)
-                            VStack(spacing: 14) { dayCard; remindersCard }.frame(width: 290)
+                            // Quem tem mais itens fica com o espaço que sobra.
+                            VStack(spacing: 14) {
+                                dayCard.layoutPriority(dayFirst ? 1 : 0)
+                                remindersCard.layoutPriority(dayFirst ? 0 : 1)
+                            }.frame(width: 290)
                         }.fixedSize(horizontal: false, vertical: true)
                     } else {
                         weekCard
@@ -178,6 +182,7 @@ struct AgendaPage: View {
 
     // MARK: Dia escolhido
 
+    private var dayFirst: Bool { Self.events(on: day, in: model.events, calendar: calendar).count >= model.visibleReminders.count + (composing ? 2 : 0) }
     private var dayCard: some View {
         let items = Self.events(on: day, in: model.events, calendar: calendar)
         return VStack(alignment: .leading, spacing: 14) {
@@ -188,10 +193,8 @@ struct AgendaPage: View {
             }
             if items.isEmpty {
                 Text(en ? "Nothing scheduled." : "Nada marcado.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
-            } else if items.count > 5 && !preview {
-                // Encolhe com o cartão: altura fixa vazava por cima dos Lembretes no mês.
-                ScrollView { rows(items) }.frame(minHeight: 80, idealHeight: 236, maxHeight: .infinity).clipped()
-            } else { rows(items) }
+            } else if preview { rows(items)
+            } else { list(items.count) { rows(items) } }
             Spacer(minLength: 0)
         }
         .padding(18).frame(maxWidth: .infinity, minHeight: 190, maxHeight: .infinity, alignment: .topLeading).glassPanel(radius: 24)
@@ -221,6 +224,15 @@ struct AgendaPage: View {
 
     // MARK: Lembretes
 
+    /// Mostra tudo quando cabe e rola quando não cabe, com qualquer quantidade: contar itens para
+    /// decidir deixava cinco compromissos vazarem por cima dos Lembretes.
+    private func list(_ count: Int, @ViewBuilder _ rows: () -> some View) -> some View {
+        let rows = rows()
+        return ViewThatFits(in: .vertical) {
+            rows
+            ScrollView { rows }.clipped()
+        }.frame(minHeight: 60, idealHeight: CGFloat(min(count, 5)) * 54, maxHeight: .infinity, alignment: .top)
+    }
     private var remindersCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -240,9 +252,8 @@ struct AgendaPage: View {
             }
             if model.visibleReminders.isEmpty {
                 if !composing { Text(en ? "No reminders." : "Nenhum lembrete.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted) }
-            } else if model.visibleReminders.count > (composing ? 1 : 4) && !preview {
-                ScrollView { reminderRows }.frame(minHeight: 60, idealHeight: composing ? 110 : 180, maxHeight: .infinity).clipped()
-            } else { reminderRows }
+            } else if preview { reminderRows
+            } else { list(model.visibleReminders.count) { reminderRows } }
             Spacer(minLength: 0)
         }
         .padding(18).frame(maxWidth: .infinity, minHeight: 190, maxHeight: .infinity, alignment: .topLeading).glassPanel(radius: 24)

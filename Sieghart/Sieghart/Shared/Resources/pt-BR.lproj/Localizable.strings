@@ -801,11 +801,11 @@
 "Desktop order uses macOS setting." = "A ordem das mesas segue o ajuste do macOS.";
 "Desktop order lock paused." = "Trava da ordem das mesas pausada.";
 "Could not read Spaces order; no setting was overwritten. Retry restore." = "Não foi possível ler a ordem dos Spaces; nenhum ajuste foi sobrescrito. Tente restaurar de novo.";
-"Preserved the Spaces setting changed outside Sieghart." = "O ajuste de Spaces alterado fora do HeyChomp foi mantido.";
+"Preserved the Spaces setting changed outside HeyChomp." = "O ajuste de Spaces alterado fora do HeyChomp foi mantido.";
 "Could not restore Spaces order. Click Restore original Spaces setting to retry." = "Não foi possível restaurar a ordem dos Spaces. Clique em restaurar o ajuste original dos Spaces para tentar de novo.";
 "Desktop order restored to previous Mac setting." = "Ordem das mesas restaurada para o ajuste anterior do Mac.";
 "Could not read current macOS Spaces setting; nothing was changed." = "Não foi possível ler o ajuste atual de Spaces do macOS; nada foi alterado.";
-"Preserved the Spaces setting changed outside Sieghart. Re-enable to apply again." = "O ajuste de Spaces alterado fora do HeyChomp foi mantido. Ative de novo para aplicar outra vez.";
+"Preserved the Spaces setting changed outside HeyChomp. Re-enable to apply again." = "O ajuste de Spaces alterado fora do HeyChomp foi mantido. Ative de novo para aplicar outra vez.";
 "Desktop Spaces order locked (auto-rearrange disabled). Original setting saved for restore." = "Ordem dos Spaces travada (reorganização automática desligada). O ajuste original foi guardado para restaurar.";
 "Could not update Spaces order." = "Não foi possível atualizar a ordem dos Spaces.";
 "Find an app or window" = "Buscar um app ou janela";

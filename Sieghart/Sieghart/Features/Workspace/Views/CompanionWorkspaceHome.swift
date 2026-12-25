@@ -952,7 +952,7 @@ private struct GanttBoard: View {
     private var today: [CalendarEventSummary] {
         calendar.nearby.filter { Calendar.current.isDateInToday($0.startDate) }.sorted { $0.startDate < $1.startDate }
     }
-    private var reminders: [SieghartReminder] { Array(calendar.reminders.filter { !$0.completed }.sorted { $0.effectiveDate < $1.effectiveDate }.prefix(5)) }
+    private var reminders: [ChompReminder] { Array(calendar.reminders.filter { !$0.completed }.sorted { $0.effectiveDate < $1.effectiveDate }.prefix(5)) }
 
     var body: some View {
         HStack(spacing: 4) {

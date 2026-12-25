@@ -52,7 +52,7 @@ struct NativeToolProcess: ToolProcessRunning {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 DispatchQueue.global(qos: .utility).async {
-                    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sieghart-process-\(UUID())", isDirectory: true)
+                    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("heychomp-process-\(UUID())", isDirectory: true)
                     do {
                         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
                         let stdout = folder.appendingPathComponent("out"), stderr = folder.appendingPathComponent("err")

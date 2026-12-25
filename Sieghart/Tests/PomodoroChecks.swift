@@ -9,7 +9,7 @@ struct PomodoroChecks {
     }
 
     @MainActor static func main() {
-        let suite = "Sieghart.Checks.\(UUID().uuidString)"
+        let suite = "HeyChomp.Checks.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let clock = Clock()

@@ -78,7 +78,7 @@ extension LogicTests {
 
         @Test("G36.06 focus by day: only a finished session counts, on the day it ended, and it survives a restart")
         func focusLog() throws {
-            let suite = "focus-log-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
+            let suite = FileManager.default.temporaryDirectory.path + "/HeyChompTests-focus-log-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             var time = now
             let model = AssistantViewModel(defaults: defaults, now: { time }, schedulesTimer: false)

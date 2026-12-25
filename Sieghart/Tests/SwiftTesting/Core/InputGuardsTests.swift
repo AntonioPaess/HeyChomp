@@ -91,7 +91,7 @@ extension LogicTests {
             #expect(TextSnippet.validate(trigger: ";ok", replacement: "Great!", existing: existing) == nil)
 
             var matcher = SnippetMatcher()
-            let snippets = [TextSnippet(trigger: ";sig", replacement: "Sieghart Companion")]
+            let snippets = [TextSnippet(trigger: ";sig", replacement: "HeyChomp Companion")]
             let s1 = matcher.feed(.init(keyCode: 41, phase: .down, characters: ";", frontmostPID: 77), enabled: true, snippets: snippets)
             let s2 = matcher.feed(.init(keyCode: 1, phase: .down, characters: "s", frontmostPID: 77), enabled: true, snippets: snippets)
             let s3 = matcher.feed(.init(keyCode: 3, phase: .down, characters: "x", frontmostPID: 77), enabled: true, snippets: snippets)
@@ -100,7 +100,7 @@ extension LogicTests {
             let s5 = matcher.feed(.init(keyCode: 34, phase: .down, characters: "i", frontmostPID: 77), enabled: true, snippets: snippets)
             #expect(s1 == nil && s2 == nil && s3 == nil && s4 == nil && s5 == nil)
             let match = matcher.feed(.init(keyCode: 5, phase: .down, characters: "g", frontmostPID: 77), enabled: true, snippets: snippets)
-            #expect(match == SnippetExpansionRequest(trigger: ";sig", replacement: "Sieghart Companion", pid: 77))
+            #expect(match == SnippetExpansionRequest(trigger: ";sig", replacement: "HeyChomp Companion", pid: 77))
             #expect(matcher.buffer.isEmpty)
         }
     }

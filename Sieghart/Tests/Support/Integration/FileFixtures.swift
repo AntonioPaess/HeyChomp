@@ -71,7 +71,7 @@ actor FixtureImageProcess: ToolProcessRunning {
             mounts.append(mount)
             let app = mount.appendingPathComponent("Fixture.app/Contents", isDirectory: true)
             try FileManager.default.createDirectory(at: app.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
-            let info: [String: Any] = ["CFBundleIdentifier": "org.sieg.fixture", "CFBundleExecutable": "Fixture", "CFBundlePackageType": "APPL"]
+            let info: [String: Any] = ["CFBundleIdentifier": "org.heychomp.fixture", "CFBundleExecutable": "Fixture", "CFBundlePackageType": "APPL"]
             try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: app.appendingPathComponent("Info.plist"))
             let executable = app.appendingPathComponent("MacOS/Fixture")
             try Data("fixture bytes, never execute".utf8).write(to: executable)
@@ -174,7 +174,7 @@ enum IntegrationCaptureImage {
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(data: nil, width: 640, height: 360, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.setFillColor(CGColor(gray: 1, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "HELLO SIEG", attributes: [.font: CTFontCreateWithName("Helvetica-Bold" as CFString, 38, nil), .foregroundColor: CGColor(gray: 0, alpha: 1)]))
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "HELLO CHOMP", attributes: [.font: CTFontCreateWithName("Helvetica-Bold" as CFString, 38, nil), .foregroundColor: CGColor(gray: 0, alpha: 1)]))
         context.textPosition = CGPoint(x: 45, y: 275); CTLineDraw(line, context)
         let filter = try #require(CIFilter(name: "CIQRCodeGenerator", parameters: ["inputMessage": Data("https://example.com/offline".utf8), "inputCorrectionLevel": "M"]))
         let code = try #require(filter.outputImage).transformed(by: CGAffineTransform(scaleX: 6, y: 6))

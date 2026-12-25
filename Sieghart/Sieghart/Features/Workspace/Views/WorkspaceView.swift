@@ -491,7 +491,7 @@ struct CompanionVoiceSettings: View {
                 }.buttonStyle(CompanionButtonStyle()).disabled(!preferences.speechConfiguration.enabled)
                 Button("Restaurar padrão") {
                     previewVoice.stop()
-                    preferences.speechConfiguration = .sieg
+                    preferences.speechConfiguration = .chomp
                 }.buttonStyle(CompanionButtonStyle(compact: true))
             }
             if preferences.speechConfiguration.voiceIdentifier == SigVoiceCatalog.antonio {
@@ -841,9 +841,7 @@ struct DashSidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.10))
-                    .frame(width: 32, height: 32)
-                    .overlay { CompanionCharacter(size: 24, avatar: LocalChatPersona.sig.avatar, animates: animates) }
+                ChompMark(size: 36)
                 if expanded { Text("HeyChomp").font(.system(size: 17, weight: .semibold)).foregroundStyle(CompanionStyle.ink).transition(.opacity) }
             }
             .padding(.horizontal, 8).padding(.bottom, 14)
