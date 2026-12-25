@@ -170,7 +170,7 @@ actor TurnRunner {
     scope.session = session
     var input = DriverTurnInput(
       model: current, agent: request.agent, instructions: instructions, handoff: nil,
-      userText: request.text, workingDirectory: workingDirectory, tools: session,
+      userText: request.text, attached: request.attached, workingDirectory: workingDirectory, tools: session,
       history: window(transcript, for: current), conversationID: conversationID)
     var steps: [CompletedStep] = []
     var switches = 0

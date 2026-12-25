@@ -25,16 +25,12 @@ enum CompanionParticle {case heart,star,spark,sweat,z}
 
 final class CompanionRigActor {
     let model:CompanionRigModel
-    let halo=SCNNode(),hands=[SCNNode(),SCNNode()],slot=SCNNode(),file=SCNNode(),bar=SCNNode(),fill=SCNNode(),cursor=SCNNode()
+    let hands=[SCNNode(),SCNNode()],slot=SCNNode(),file=SCNNode(),bar=SCNNode(),fill=SCNNode(),cursor=SCNNode()
     let question:SCNNode,exclamation:SCNNode,check:SCNNode
     var particles:[CompanionParticle:[SCNNode]]=[:],cheeks:[SCNNode]=[]
     let bounds:CGRect,index:Int
     init(_ hero:CompanionAvatar,_ index:Int) {
         self.index=index;model=CompanionRigModel(hero);model.prepareMotion();bounds=rigNsPath(rigBodyPath(hero)).bounds
-        let hm=SCNMaterial();hm.lightingModel = .constant;hm.diffuse.contents=CompanionGreetingRig.glowTexture();hm.isDoubleSided=true;hm.writesToDepthBuffer=false;hm.readsFromDepthBuffer=false
-        let haloDiameter=max(bounds.width,bounds.height)*1.22
-        halo.geometry=SCNPlane(width:haloDiameter,height:haloDiameter);halo.geometry?.materials=[hm];halo.position=SCNVector3(bounds.midX,bounds.midY,-32);model.root.addChildNode(halo)
-        halo.renderingOrder = -100
         for (i,h) in hands.enumerated() {
             let path = Path(ellipseIn: CGRect(x: 42, y: 44, width: 12, height: 8))
             let color = hero == .toni || hero == .gantt ? rigCream : hero.color
@@ -202,7 +198,7 @@ final class CompanionRigActor {
         if id == 9 && animates && !model.usesIllustration { model.updateActivity(time: t.truncatingRemainder(dividingBy: 3.4)) }
         model.activity.opacity=id==9 && !model.usesIllustration ? rigSmooth(t/0.25) : 0
         var p=rigPose(hero,.idle,t,global+Double(index)*0.17)
-        var color=rigRgb(0.50,0.55,0.55),haloStrength=0.0,blush=0.0
+        var blush=0.0
         var customScale=1.0,rollEyes=false,showHand=0.0
         func burst(_ start:Double,_ length:Double=0.7)->Double {sin(rigGSeg(t,start,start+length)*Double.pi)}
         func squash(_ start:Double=0.55) {
@@ -217,8 +213,6 @@ final class CompanionRigActor {
         if model.usesIllustration {
             p = CompanionPaintedMotion.sample(hero, id: id, time: t, global: global)
             updatePaintedExtras(id: id, time: t, pose: p)
-            color = hero == .ada || hero == .sig ? rigJade : rigLilac
-            haloStrength = [9,10,11,26,33].contains(id) ? 0.13 : 0.05
         } else {
         switch id {
         case 1:
@@ -226,7 +220,7 @@ final class CompanionRigActor {
             customScale=g.hb/58;p.x=(g.x-320)*0.7;p.y=(90-g.y)*0.7;p.opacity=g.hb>0 ? 1 : 0
             p.sx=g.sx;p.sy=g.sy;p.open=g.open;p.joy=g.eye == .happy ? 0.85 : g.eye == .content ? 0.6 : 0
             p.gaze=CGSize(width:g.lookX*4,height:g.lookY*3);showHand=max(g.handL,g.handR)
-            handWave(max(0,g.wave),showHand);color=rigRgb(rigGLerp(0.91,0.23,g.haloBlue),rigGLerp(0.76,0.62,g.haloBlue),rigGLerp(0.60,1,g.haloBlue));haloStrength=g.halo*0.85
+            handWave(max(0,g.wave),showHand)
             particle(.spark,t-0.5,amount:5,strength:0.5)
         case 2:
             // Hover follows the user's real pointer. A simulated cursor belongs
@@ -249,20 +243,20 @@ final class CompanionRigActor {
         case 8:
             let u=t-0.8;rollEyes=u>0 && u<1.9;p.roll=u>0 && u<1.3 ? CompanionEase.inOut(u/1.3)*Double.pi*4 : 0;p.open=0.9
             if t<0.8 {p.y=abs(sin(t*Double.pi*4))*2;cursor.opacity=0.8;cursor.position=SCNVector3(-12,14,model.front+18)}
-            if u>1.3 {squash(2.1)};color=rigLilac;haloStrength=0.5
+            if u>1.3 {squash(2.1)}
         case 9:
-            p=rigPose(hero,.working,t,global);color=rigRgb(0.24,0.62,1);haloStrength=0.60
+            p=rigPose(hero,.working,t,global)
         case 10,26:
-            p=rigPose(hero,.thinking,t,global);p.gaze=CGSize(width:-2.5,height:-2);color=rigLilac;haloStrength=0.55
+            p=rigPose(hero,.thinking,t,global);p.gaze=CGSize(width:-2.5,height:-2)
         case 11:
-            p.gaze.width=sin(t*2.6)*4;p.yaw=sin(t*2.6)*0.35;p.loading=1;color=rigRgb(0.44,0.50,0.95);haloStrength=0.55
+            p.gaze.width=sin(t*2.6)*4;p.yaw=sin(t*2.6)*0.35;p.loading=1
         case 12:
             let entry=t<0.15 ? 0.2*CompanionEase.out(t/0.15) : 0.2*(1-CompanionEase.back(rigGSeg(t,0.15,0.45)))
-            p.y+=(entry+abs(sin(t*5.2))*0.07)*24;p.open=1.12;question.opacity=1;color=rigGold;haloStrength=0.52
+            p.y+=(entry+abs(sin(t*5.2))*0.07)*24;p.open=1.12;question.opacity=1
         case 13:
-            p.roll=0.17*rigSmooth(t/0.25);p.gaze=CGSize(width:2,height:-1);question.opacity=1;color=rigGold;haloStrength=0.36
+            p.roll=0.17*rigSmooth(t/0.25);p.gaze=CGSize(width:2,height:-1);question.opacity=1
         case 14:
-            let u=t-0.5;p.x=u>=0 && u<0.28 ? sin(u*Double.pi*4/0.28)*4*(1-u/0.28) : 0;p.open=0.55;p.anger=3;exclamation.opacity=rigSmooth(t/0.15);color=rigCoral;haloStrength=0.45
+            let u=t-0.5;p.x=u>=0 && u<0.28 ? sin(u*Double.pi*4/0.28)*4*(1-u/0.28) : 0;p.open=0.55;p.anger=3;exclamation.opacity=rigSmooth(t/0.15)
         case 15:
             if hero == .ada {
                 let turn = rigSmooth((t - 0.10) / 0.61) * (1 - rigSmooth((t - 1.68) / 0.74))
@@ -280,9 +274,8 @@ final class CompanionRigActor {
                 let u=t-0.30;p.roll=u>=0 && u<0.95 ? CompanionEase.inOut(u/0.95)*Double.pi*2 : 0;p.joy=0.8
                 particle(.spark,t-0.8);check.opacity=rigSmooth((t-1.2)/0.2)
             }
-            color=rigMint;haloStrength=0.55
         case 16:
-            p.open=0.62;p.gaze.height=1.6;p.roll = -0.05;particle(.sweat,t-0.3,amount:1);exclamation.opacity=0.8;color=rigGold;haloStrength=0.36
+            p.open=0.62;p.gaze.height=1.6;p.roll = -0.05;particle(.sweat,t-0.3,amount:1);exclamation.opacity=0.8
         case 17:
             let sleepTime=t+Double(index)*0.43
             p=rigPose(hero,.sleeping,sleepTime,global)
@@ -290,13 +283,13 @@ final class CompanionRigActor {
                 let inhale=(1-cos(sleepTime*1.8))/2
                 p.sx=1+inhale*0.022;p.sy=p.sx;p.y = -1+inhale
             }
-            p.open=0.04;p.loading=0;particle(.z,t-offset,repeatEvery:2.2,amount:2,strength:0.7);haloStrength=0.05
+            p.open=0.04;p.loading=0;particle(.z,t-offset,repeatEvery:2.2,amount:2,strength:0.7)
         case 18:
-            p.joy=0.83;p.roll=sin(t*2.5)*0.055;p.y+=burst(0.2,0.6)*3;blush=0.28;particle(.heart,t-0.3,amount:4);color=rigCoral;haloStrength=0.22
+            p.joy=0.83;p.roll=sin(t*2.5)*0.055;p.y+=burst(0.2,0.6)*3;blush=0.28;particle(.heart,t-0.3,amount:4)
         case 19:
-            let s=burst(0.3,0.6);p.open=1+s*0.25;p.y+=s*7;p.pitch = -s*0.10;color=rigLilac;haloStrength=0.20
+            let s=burst(0.3,0.6);p.open=1+s*0.25;p.y+=s*7;p.pitch = -s*0.10
         case 20:
-            squash(0.15);p.roll = -0.14*rigSmooth(t/0.22);p.joy=0.85;blush=0.22;particle(.star,t-0.4);color=rigGold;haloStrength=0.3
+            squash(0.15);p.roll = -0.14*rigSmooth(t/0.22);p.joy=0.85;blush=0.22;particle(.star,t-0.4)
         case 21:
             let k=rigSmooth((t-0.4)/0.16)*(1-rigSmooth((t-1.2)/0.24));p.wink=k;p.roll=k*0.12;p.joy=k*0.25
         case 22:
@@ -307,24 +300,22 @@ final class CompanionRigActor {
             let level=(0.5+0.5*sin(t*9+offset))*0.45;p.open=1.06+level*0.15;p.roll = -0.07*rigSmooth(t/0.18);p.pitch=sin(t*3.5)*0.025;p.gaze.height = -0.7
             if hero != .ada && hero != .gantt {p.sy+=level*0.025}
             if id==24 {showHand=rigSmooth((t-0.2)/0.2)*0.5;handWave(t*0.2,showHand)}
-            color=rigRgb(0.40,0.75,0.80);haloStrength=id==24 ? 0.45 : 0.17
         case 27:
-            p=rigPose(hero,.speaking,t,global);p.sy+=sin(t*Double.pi*7)*0.012;showHand=(0.3+sin(t*2)*0.10)*rigSmooth(t/0.25);handWave(t*0.15,showHand);color=rigRgb(0.4,0.75,0.8);haloStrength=0.30
+            p=rigPose(hero,.speaking,t,global);p.sy+=sin(t*Double.pi*7)*0.012;showHand=(0.3+sin(t*2)*0.10)*rigSmooth(t/0.25);handWave(t*0.15,showHand)
         case 28:
             if t<0.55 {p.open=1.12;p.roll = -0.07;handWave(t*0.2,0.5*(1-rigSmooth((t-0.4)/0.15)))}
             else {let u=t-0.55;p=rigPose(hero,.understood,u,global);p.joy=burst(0.55,1.0)*0.65}
-            color=rigMint;haloStrength=0.24
         case 29:
             let fade=rigSmooth(t/0.3)*(1-rigSmooth((t-duration+0.5)/0.5)),beat=t*Double.pi*2*112/60
             p.y+=abs(sin(beat))*4*fade;p.roll=sin(beat/2+offset)*0.11*fade;p.yaw=sin(beat/2+offset)*0.22*fade;p.joy=0.6*fade
             if hero != .ada && hero != .gantt {p.sx+=sin(beat)*0.03*fade;p.sy-=sin(beat)*0.04*fade}
-            p.fold=0.3+sin(beat)*0.15;color=rigLilac;haloStrength=0.24
+            p.fold=0.3+sin(beat)*0.15
         case 30:
             let x=sin(t*2.1)*20;p.gaze=CGSize(width:x*0.13,height:-2);p.yaw=x*0.003
-            slot.opacity=rigSmooth(t/0.2);slot.scale.y=0.35;p.loading=0;color=rigMint;haloStrength=0.2
+            slot.opacity=rigSmooth(t/0.2);slot.scale.y=0.35;p.loading=0
         case 31:
             let k=rigSmooth(t/0.35);slot.opacity=k;slot.scale.y=CGFloat(max(0.01,k*0.65))
-            p.open=1-k*0.12;p.gaze.height = -1.2*k;p.pitch = -0.03*k;p.yaw=0;p.loading=0;color=rigMint;haloStrength=0.18*k
+            p.open=1-k*0.12;p.gaze.height = -1.2*k;p.pitch = -0.03*k;p.yaw=0;p.loading=0
         case 32:
             let intake = rigFileIntake(time: t)
             p.sx=intake.scaleX;p.sy=intake.scaleY;p.yaw=0;p.pitch=intake.pitch;p.open=intake.eyeOpen;p.joy=intake.joy;p.gaze.height = -intake.aperture
@@ -332,17 +323,17 @@ final class CompanionRigActor {
             file.opacity=intake.fileOpacity;file.scale=SCNVector3(intake.fileScaleX,intake.fileScaleY,1)
             file.position=SCNVector3(12*(1-intake.suction),bounds.maxY+rigGLerp(30,-9,intake.suction),model.front+rigGLerp(14,-5,intake.suction))
             file.eulerAngles.z=CGFloat((1-intake.suction)*(-0.14+sin(t*15)*0.03))
-            color=rigMint;haloStrength=0.22*(1-rigSmooth((t-0.8)/0.4));p.loading=0
+            p.loading=0
         case 33:
             let chew=sin(t*Double.pi*2/0.28)*0.045*rigSmooth(t/0.15)*(1-rigSmooth((t-2.3)/0.5))
-            if hero != .ada && hero != .gantt {p.sy+=chew;p.sx-=chew*0.6};p.joy=0.5;p.fold=0.1+abs(chew)*2;p.loading=0.65;color=rigLilac;haloStrength=0.28
+            if hero != .ada && hero != .gantt {p.sy+=chew;p.sx-=chew*0.6};p.joy=0.5;p.fold=0.1+abs(chew)*2;p.loading=0.65
         case 34:
             let u=CompanionEase.inOut(rigGSeg(t,0.6,3.3)),shrink=CompanionEase.inOut(rigGSeg(t,0.1,0.6));customScale=rigGLerp(1,0.25,shrink);p.x=rigGLerp(0,-38+u*76,shrink);p.y=rigGLerp(0,-40,shrink);p.gaze.width=3;p.loading=0
-            bar.opacity=shrink;fill.opacity=shrink;fill.scale.x=CGFloat(max(0.001,u));fill.position.x=CGFloat(-38+38*u);color=rigMint;haloStrength=0.23
+            bar.opacity=shrink;fill.opacity=shrink;fill.scale.x=CGFloat(max(0.001,u));fill.position.x=CGFloat(-38+38*u)
         case 35:
-            p.y+=burst(0.2,0.4)*6;p.joy=0.85;check.opacity=CompanionEase.back(rigGSeg(t,0.2,0.45));particle(.spark,t-0.4,amount:3);color=rigMint;haloStrength=0.55
+            p.y+=burst(0.2,0.4)*6;p.joy=0.85;check.opacity=CompanionEase.back(rigGSeg(t,0.2,0.45));particle(.spark,t-0.4,amount:3)
         case 36:
-            let grow=CompanionEase.back(rigGSeg(t,0.2,0.7));customScale=rigGLerp(0.25,1,grow);p.x=38*(1-CompanionEase.inOut(rigGSeg(t,0.2,0.7)));p.y = -40*(1-CompanionEase.inOut(rigGSeg(t,0.2,0.7)));p.joy=0.5;check.opacity=rigSmooth((t-0.7)/0.2);color=rigMint;haloStrength=0.25
+            let grow=CompanionEase.back(rigGSeg(t,0.2,0.7));customScale=rigGLerp(0.25,1,grow);p.x=38*(1-CompanionEase.inOut(rigGSeg(t,0.2,0.7)));p.y = -40*(1-CompanionEase.inOut(rigGSeg(t,0.2,0.7)));p.joy=0.5;check.opacity=rigSmooth((t-0.7)/0.2)
         case 37:
             let f=sin(t*3)*0.13;p.roll=f;p.yaw=sin(t*3)*0.20;model.accessory.eulerAngles.z=CGFloat(sin(t*3-0.75)*0.12-f);p.fold=0.4+sin(t*3-0.4)*0.2
         case 38:
@@ -354,13 +345,13 @@ final class CompanionRigActor {
         case 39:
             let out=CompanionEase.inOut(rigGSeg(t,0.4,0.85)),back=CompanionEase.inOut(rigGSeg(t,2.5,2.95)),k=out-back;p.x=k*28;p.y = -k*24;p.roll=sin(t*2)*k*0.07;p.gaze.width = -k*2
         case 40:
-            let back=CompanionEase.inOut(rigGSeg(t,0.4,0.85)),returnHome=CompanionEase.inOut(rigGSeg(t,2.5,2.95)),k=1-back+returnHome;p.x=k*28;p.y = -k*24;exclamation.opacity=back-returnHome;color=rigGold;haloStrength=0.40
+            let back=CompanionEase.inOut(rigGSeg(t,0.4,0.85)),returnHome=CompanionEase.inOut(rigGSeg(t,2.5,2.95)),k=1-back+returnHome;p.x=k*28;p.y = -k*24;exclamation.opacity=back-returnHome
         case 41:
             if t<1 {showHand=CompanionEase.out(rigGSeg(t,0.25,0.5));handWave(t,showHand);p.joy=0.7}
             else if t<1.15 {showHand=1-CompanionEase.inOut((t-1)/0.15);handWave(t,showHand);p.joy=0.7*showHand}
-            else if t<2.4 {p=rigPose(hero,.thinking,t-1.15,global);color=rigLilac;haloStrength=0.4}
+            else if t<2.4 {p=rigPose(hero,.thinking,t-1.15,global)}
         case 42:
-            let hide=1-CompanionEase.inOut(rigGSeg(t,0.6,0.69)),pop=CompanionEase.back(rigGSeg(t,0.7,0.98));p.loading=t<0.7 ? hide : 0;question.opacity=t>=0.7 ? max(0,min(1,pop)) : 0;question.scale=SCNVector3(max(0.01,pop),max(0.01,pop),1);color=rigGold;haloStrength=0.3
+            let hide=1-CompanionEase.inOut(rigGSeg(t,0.6,0.69)),pop=CompanionEase.back(rigGSeg(t,0.7,0.98));p.loading=t<0.7 ? hide : 0;question.opacity=t>=0.7 ? max(0,min(1,pop)) : 0;question.scale=SCNVector3(max(0.01,pop),max(0.01,pop),1)
         case 43:
             p = rigIdentityHelloPose(hero, t)
             model.updateIdentityHello(time: t, strength: animates ? 1 : 0)
@@ -372,7 +363,7 @@ final class CompanionRigActor {
             let k=rigSmooth((t-0.4)/0.1)*(1-rigSmooth((t-0.86)/0.12));slot.opacity=k;slot.scale.y=CGFloat(max(0.01,k*0.7));file.opacity=1-rigSmooth((t-0.76)/0.10);file.position=SCNVector3(0,bounds.maxY+rigGLerp(30,-9,rigGSeg(t,0.4,0.86)),model.front+rigGLerp(12,-5,rigGSeg(t,0.4,0.86)))
             squash(0.86);p.fold=k;p.joy=rigSmooth((t-0.86)/0.2)*0.65
         case 45:
-            let k=1-CompanionEase.inOut(rigGSeg(t,0.5,0.76));p.open=1+k*0.12;p.roll = -0.06*k;p.gaze.height = -k*0.8;haloStrength=0.05+0.15*k
+            let k=1-CompanionEase.inOut(rigGSeg(t,0.5,0.76));p.open=1+k*0.12;p.roll = -0.06*k;p.gaze.height = -k*0.8
         case 47:p=rigPose(hero,.waking,t,global);p.loading=0
         case 48:p=rigPose(hero,.stroll,t,global);p.loading=0
         case 49:p=rigPose(hero,.understood,t,global);p.loading=0
@@ -394,7 +385,7 @@ final class CompanionRigActor {
             model.accessory.eulerAngles = SCNVector3Zero
             p = CompanionRigPose(); p.open = id == 17 ? 0.045 : 1
             p.loading = [9,10,11,26,33].contains(id) ? 1 : 0
-            customScale = 1; haloStrength = 0.08; blush = 0; rollEyes = false
+            customScale = 1; blush = 0; rollEyes = false
             hands.forEach { $0.opacity = 0 }; particles.values.flatMap { $0 }.forEach { $0.opacity = 0 }
             [slot,file,bar,fill,cursor,question,exclamation,check].forEach { $0.opacity = 0 }
             model.activity.opacity = 0
@@ -438,7 +429,6 @@ final class CompanionRigActor {
             model.paper?.eulerAngles.y = CGFloat(p.fold * 0.7)
         }
         cheeks.forEach{$0.opacity=blush*(1-leave)}
-        halo.geometry?.firstMaterial?.multiply.contents=color;halo.opacity=haloStrength*(1-leave)+0.05*leave
         if leave>0 {hands.forEach{$0.opacity*=1-leave};[question,exclamation,check,slot,file,bar,fill].forEach{$0.opacity*=1-leave}}
     }
 }

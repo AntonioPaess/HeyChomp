@@ -63,6 +63,7 @@ struct ClaudeCodeDriver: ProviderDriver {
   /// não está em `--allowedTools`. Ler arquivos pela CLI, só com uma pasta de trabalho dada.
   static func arguments(for input: DriverTurnInput, mcpConfig: String? = nil) -> [String] {
     var args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
+    if !input.attached.images.isEmpty { args += ["--input-format", "stream-json"] }
     if input.model.model != "default" { args += ["--model", input.model.model] }
     let builtIn = (input.workingDirectory == nil ? [] : ["Read", "Glob", "Grep"]) + ["WebSearch"]
     let allowed = builtIn + (mcpConfig == nil ? [] : ["mcp__\(MCPLink.serverName)"])
@@ -196,7 +197,8 @@ struct ClaudeCodeDriver: ProviderDriver {
     emit: @Sendable (DriverEvent) -> Void
   ) async -> DriverEvent {
     do {
-      try await handle.write(prompt(input))
+      guard let message = message(input) else { return .failed(unreadableImage) }
+      try await handle.write(message)
       // `claude -p` lê o stdin até o EOF.
       await handle.closeInput()
     } catch {
@@ -295,8 +297,26 @@ struct ClaudeCodeDriver: ProviderDriver {
     FailureClassifier.classify(statusCode: nil, message: message, resetsAt: nil)
   }
 
+  static let unreadableImage = ProviderFailure(
+    cause: .unknown, message: "A imagem anexada não pôde ser lida. Anexe de novo.", resetsAt: nil)
+
+  /// Com imagem, uma mensagem em JSON de uma linha; sem imagem, só o texto.
+  private static func message(_ input: DriverTurnInput) -> String? {
+    guard !input.attached.images.isEmpty else { return prompt(input) }
+    var content: [AgentJSON] = []
+    for image in input.attached.images {
+      guard let data = image.base64 else { return nil }
+      content.append(.object(["type": .string("image"), "source": .object([
+        "type": .string("base64"), "media_type": .string(image.mime), "data": .string(data)])]))
+    }
+    content.append(.object(["type": .string("text"), "text": .string(prompt(input))]))
+    let packet: AgentJSON = .object([
+      "type": .string("user"), "message": .object(["role": .string("user"), "content": .array(content)])])
+    return (try? JSONEncoder().encode(packet)).map { String(decoding: $0, as: UTF8.self) }
+  }
+
   private static func prompt(_ input: DriverTurnInput) -> String {
-    [input.instructions, input.handoff ?? "", ConversationWindow.block(input.history), input.userText]
+    [input.instructions, input.handoff ?? "", ConversationWindow.block(input.history), input.fullText]
       .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
       .joined(separator: "\n\n")
   }

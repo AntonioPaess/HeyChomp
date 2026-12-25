@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 struct LocalChatPrompt: View {
     @ObservedObject var chat: LocalChatViewModel
     @ObservedObject private var permissions = EnginePermissionCenter.shared
-    @ObservedObject private var dictation = DictationController.shared
     let conversation: LocalChatConversation
     var compact: Bool
     var active: Bool
@@ -44,11 +43,13 @@ struct LocalChatPrompt: View {
                 headerBar
                 transcript
                 if !compact { recoverySections }
-                if let attachments = chat.attachments[conversation.id], !attachments.isEmpty {
+                let attached = working ? [] : chat.attachments[conversation.id] ?? [], reading = chat.attaching[conversation.id] ?? 0
+                if !attached.isEmpty || reading > 0 {
+                    let strip = AttachmentStrip(documents: attached, loading: reading, en: en) { chat.removeAttachment(at: $0, from: conversation.id) }
                     Group {
-                        if preview { attachmentChips(attachments).frame(maxWidth: .infinity, alignment: .leading).clipped() }
-                        else { ScrollView(.horizontal) { attachmentChips(attachments) }.scrollIndicators(.hidden) }
-                    }.frame(height: 30)
+                        if preview { strip.frame(maxWidth: .infinity, alignment: .leading).clipped() }
+                        else { ScrollView(.horizontal) { strip }.scrollIndicators(.hidden) }
+                    }.frame(height: 36)
                 }
                 if !preview, chat.usesEngine { EngineScreenNotice(host: .shared) }
                 if !preview, let request = permissions.pending.first {
@@ -67,7 +68,7 @@ struct LocalChatPrompt: View {
         .padding(.bottom, 10)
         .dropDestination(for: URL.self) { urls, _ in
             guard !working, !urls.isEmpty else { return false }
-            for url in urls.prefix(2) { Task { await chat.attach(url, to: conversation.id) } }
+            for url in urls { Task { await chat.attach(url, to: conversation.id) } }
             return true
         }
         .onChange(of: notebookResult) { previous, current in
@@ -191,6 +192,7 @@ struct LocalChatPrompt: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(.trailing, 8)
                 }
+                if let files = message.attachments, !files.isEmpty { MessageAttachments(items: files).frame(maxWidth: .infinity, alignment: .trailing) }
                 AgentChatBubble(message: CodingMessage(id: message.id, role: message.role == .user ? .user : .assistant, text: message.text + (message.attachedFiles.map { "\n\n📎 " + $0.joined(separator: " · ") } ?? "")),
                     isStreaming: working && message.id == conversation.messages.last?.id)
                 if let author = message.answeredBy {
@@ -251,21 +253,6 @@ struct LocalChatPrompt: View {
             }, isRetrying: chat.generatingID != nil).padding(10)
         }
     }
-    private func attachmentChips(_ documents: [CompanionDocument]) -> some View {
-        HStack(spacing: 6) {
-            ForEach(Array(documents.enumerated()), id: \.offset) { index, document in
-                HStack(spacing: 6) {
-                    Image(systemName: "doc.text").foregroundStyle(CompanionStyle.accentInk)
-                    Text(document.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 180)
-                    Button { chat.removeAttachment(at: index, from: conversation.id) } label: {
-                        Image(systemName: "xmark.circle.fill")
-                    }.buttonStyle(.plain).disabled(working)
-                        .accessibilityLabel(en ? "Remove \(document.name)" : "Remover \(document.name)")
-                }.font(.caption).padding(.horizontal, 9).padding(.vertical, 6)
-                    .background(CompanionStyle.edge.opacity(0.06), in: SoftRect()).help(document.name)
-            }
-        }.fixedSize(horizontal: true, vertical: false)
-    }
     private var availability: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Model unavailable", systemImage: "apple.intelligence").font(.caption.weight(.semibold))
@@ -303,48 +290,8 @@ struct LocalChatPrompt: View {
         }.font(.caption).foregroundStyle(CompanionStyle.muted).padding(10)
             .background(CompanionStyle.edge.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
     }
-    private var picker: some View {
-        Group {
-            if preview {
-                pickerLabel
-            } else {
-                Menu {
-                    ForEach(chat.conversations) { value in Button(value.title) { chat.select(value.id) } }
-                    Divider()
-                    Menu("New chat with…") {
-                        ForEach(LocalChatPersona.allCases, id: \.rawValue) { persona in
-                            Button(persona.title) { Task { _ = await chat.create(persona) } }
-                        }
-                    }
-                    Button("Delete this conversation", role: .destructive) { Task { await chat.delete(conversation.id) } }
-                } label: { pickerLabel }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-            }
-        }
-    }
-    private var pickerLabel: some View {
-        Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.ink.opacity(0.85))
-            .frame(width: 32, height: 32)
-            .background(Color.white.opacity(0.07), in: Circle())
-            .overlay { Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75) }
-            .help(en ? "Conversations and options" : "Conversas e opções")
-    }
-    private var dictationButton: some View {
-        let on = dictation.isActive(conversation.id), id = conversation.id
-        let title = !on ? (en ? "Dictate" : "Ditar") : dictation.phase == .listening ? (en ? "Listening. Click to stop." : "Ouvindo. Clique para parar.") : (en ? "One moment…" : "Um momento…")
-        return Button {
-            dictation.toggle(id, language: SpatialAssistantCoordinator.activeInstance?.responseLanguage ?? "pt-BR",
-                             read: { chat.drafts[id] ?? "" }, write: { chat.drafts[id] = $0 }, fail: { chat.notice = $0 })
-        } label: {
-            Image(systemName: on ? "waveform" : "mic").font(.system(size: 13, weight: .semibold))
-                .symbolEffect(.variableColor.iterative, isActive: dictation.phase == .listening && on && !reduceMotion)
-                .foregroundStyle(on ? CompanionStyle.accentOnFill : CompanionStyle.ink)
-                .frame(width: 30, height: 30)
-                .background(on ? CompanionStyle.accent : Color.white.opacity(0.07), in: Circle())
-        }
-        .buttonStyle(PressScale()).disabled(working || dictation.phase == .finishing).help(title).accessibilityLabel(title)
-        .onDisappear { if dictation.isActive(id) { dictation.cancel() } }
-        .onChange(of: working) { _, now in if now, dictation.isActive(id) { dictation.cancel() } }
-        .onChange(of: id) { old, _ in if dictation.isActive(old) { dictation.cancel() } }
+    @ViewBuilder private var picker: some View {
+        if preview { ConversationMenuDots() } else { ConversationMenu(chat: chat, conversationID: conversation.id, en: en) }
     }
     private var composer: some View {
         // Like the reference chat apps: a rounded glass box, the text on top and the controls under it.
@@ -354,18 +301,12 @@ struct LocalChatPrompt: View {
                     .font(.system(size: 14)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 AgentChatComposer(text: Binding(get: { chat.drafts[conversation.id] ?? "" }, set: { chat.drafts[conversation.id] = $0 }),
-                    focusID: conversation.id, placeholder: promptPlaceholder) { chat.send(to: conversation.id) }
+                    focusID: conversation.id, placeholder: promptPlaceholder,
+                    paste: { items in for item in items { Task { await chat.attach(to: conversation.id) { try await item.load(SpatialAssistantCoordinator.activeInstance?.responseLanguage ?? "pt-BR") } } } }) { chat.send(to: conversation.id) }
                     .frame(minHeight: 30)
             }
             HStack(spacing: 10) {
-                Button {
-                    let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-                    panel.allowedContentTypes = [.pdf, .plainText, .sourceCode, .json, .commaSeparatedText]
-                    if panel.runModal() == .OK, let url = panel.url { Task { await chat.attach(url, to: conversation.id) } }
-                } label: {
-                    Image(systemName: "plus").font(.system(size: 13, weight: .semibold)).frame(width: 30, height: 30)
-                        .background(Color.white.opacity(0.07), in: Circle())
-                }.buttonStyle(PressScale()).disabled(working).help(en ? "Attach document" : "Anexar documento")
+                AttachButton(types: chat.usesEngine ? CompanionDocument.attachable : CompanionDocument.readable, en: en) { url in Task { await chat.attach(url, to: conversation.id) } }.disabled(working)
                 if chat.usesEngine && !preview {
                     Spacer(minLength: 8)
                     EngineModelPicker(chat: chat, conversationID: conversation.id)
@@ -374,7 +315,10 @@ struct LocalChatPrompt: View {
                         .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                     Spacer(minLength: 8)
                 }
-                if !preview { dictationButton }
+                if !preview {
+                    let id = conversation.id
+                    DictationButton(id: id, en: en, disabled: working, read: { chat.drafts[id] ?? "" }, write: { chat.drafts[id] = $0 }, fail: { chat.notice = $0 })
+                }
                 if working {
                     Button { chat.stop() } label: { Image(systemName: "stop.fill").font(.system(size: 11)) }
                         .buttonStyle(AgentChatSendStyle()).help(en ? "Stop reply" : "Interromper resposta").accessibilityLabel(en ? "Stop reply" : "Interromper resposta")

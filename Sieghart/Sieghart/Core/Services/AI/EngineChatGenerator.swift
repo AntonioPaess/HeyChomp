@@ -6,6 +6,10 @@ import Foundation
     _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
     conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent>
+  func turn(
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+    conversationID: String?, userChoice: ModelRef?, attached: TurnAttachments
+  ) async -> AsyncStream<EngineEvent>
   func respond(_ key: String, allow: Bool, always: Bool) async
   /// Modelos que o usuário pode escolher na conversa.
   func modelOptions() async -> [ModelRef]
@@ -19,6 +23,15 @@ import Foundation
 }
 
 extension EngineChatHosting {
+  /// Turnos de grupo e de especialista já guardam os anexos no próprio host.
+  func turn(
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+    conversationID: String?, userChoice: ModelRef?, attached: TurnAttachments
+  ) async -> AsyncStream<EngineEvent> {
+    await turn(
+      text, agent: agent, transcript: transcript, instructions: instructions,
+      conversationID: conversationID, userChoice: userChoice)
+  }
   var hasReadyProvider: Bool { true }
   func refreshProviders() async {}
   func modelOptions() async -> [ModelRef] { [] }
@@ -43,15 +56,17 @@ struct UnavailableModel: Equatable, Sendable {
   /// Modelo escolhido para a conversa (id do chat); `nil` deixa o motor rotear.
   var userChoice: (@MainActor (String) -> ModelRef?)?
   private let instructions: @MainActor (LocalChatPersona) async -> String
+  private let attachments: AttachmentStore
   /// Quem escreveu a última resposta entregue.
   private(set) var answeredBy: String?
   private(set) var answeredModel: ModelRef?
 
   init(
-    host: any EngineChatHosting, center: EnginePermissionCenter = .shared,
+    host: any EngineChatHosting, center: EnginePermissionCenter = .shared, attachments: AttachmentStore = .shared,
     instructions: @MainActor @escaping (LocalChatPersona) async -> String
   ) {
     self.host = host
+    self.attachments = attachments
     self.center = center
     self.instructions = instructions
   }
@@ -95,7 +110,8 @@ struct UnavailableModel: Equatable, Sendable {
     let choice = LocalChatExecutionContext.owner.flatMap { userChoice?($0.chatID) }
     let stream = await host.turn(
       history[last].text, agent: agent, transcript: Array(transcript),
-      instructions: await instructions(persona), conversationID: history.first?.id, userChoice: choice)
+      instructions: await instructions(persona), conversationID: history.first?.id, userChoice: choice,
+      attached: attachments.recent(history.filter { $0.role == .user }.map { $0.attachments ?? [] }))
 
     var text = ""
     answeredBy = nil

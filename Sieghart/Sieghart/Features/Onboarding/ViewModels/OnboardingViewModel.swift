@@ -8,6 +8,10 @@ final class OnboardingViewModel: ObservableObject {
     @Published var detected: Set<AIProvider> = []
     @Published var allowUsage = true
     @Published var allowClipboard = false
+    /// Ligada, com a conta entrada e sem custo à parte.
+    static func answers(_ row: ProviderRow) -> Bool {
+        row.enabled && ProviderCost.of(row.id) == .subscription && row.state == ProvidersViewModel.state(.ready)
+    }
     init(initialStep: Int = 0) { step = min(3, max(0, initialStep)) }
     func loadTools(usage: AIUsageViewModel, clipboard: ClipboardViewModel?) {
         detected = InstalledAIProviders.detect()

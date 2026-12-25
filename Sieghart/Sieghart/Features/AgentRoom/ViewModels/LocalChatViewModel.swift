@@ -21,6 +21,9 @@ struct LocalChatMessageFocus: Equatable {
     @Published private(set) var submitted: [String: UUID] = [:]
     @Published private(set) var failures: [String: UUID] = [:]
     @Published private(set) var attachments: [String: [CompanionDocument]] = [:]
+    /// Arquivos ainda sendo lidos ou transcritos, por conversa.
+    @Published private(set) var attaching: [String: Int] = [:]
+    private let files: AttachmentStore
     private let documentEngine: any DocumentAnswering = AppleDocumentAnswerService()
     @Published var drafts: [String: String] = [:]
     /// Modelo escolhido por conversa no motor de agentes; sem entrada, o motor escolhe ("Automático").
@@ -57,7 +60,9 @@ struct LocalChatMessageFocus: Equatable {
 
     init(generator: any LocalChatGenerating, store: any LocalChatStoring = MemoryLocalChatStore(),
          configuration: AppleChatConfiguration = .init(), github: AdaGitHubViewModel? = nil, defaults: UserDefaults? = nil,
-         responseTimeout: Duration? = .seconds(45), makeGenerator: (@MainActor () -> any LocalChatGenerating)? = nil) {
+         responseTimeout: Duration? = .seconds(45), makeGenerator: (@MainActor () -> any LocalChatGenerating)? = nil,
+         files: AttachmentStore = .shared) {
+        self.files = files
         self.makeGenerator = makeGenerator
         self.generator = generator; self.store = store
         self.responseTimeout = responseTimeout
@@ -135,7 +140,9 @@ struct LocalChatMessageFocus: Equatable {
         get { selectedID.flatMap { drafts[$0] } ?? "" }
         set { if let selectedID { drafts[selectedID] = newValue } }
     }
-    var canSend: Bool { selectedID != nil && readiness.available && generatingID == nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var canSend: Bool { selectedID != nil && readiness.available && generatingID == nil && attaching[selectedID ?? ""] == nil && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || bareFiles(selectedID ?? "")) }
+    /// Com o motor, dá para mandar só os arquivos.
+    private func bareFiles(_ id: String) -> Bool { usesEngine && attachments[id]?.isEmpty == false }
     func prepare() async {
         followEnginePreference()
         readiness = generator.readiness; modelName = generator.modelName
@@ -235,6 +242,7 @@ struct LocalChatMessageFocus: Equatable {
     func delete(_ ids: Set<String>) async {
         guard !ids.isEmpty else { return }
         if let generatingID, ids.contains(generatingID) { stop() }
+        files.remove(conversations.filter { ids.contains($0.id) }.flatMap { $0.messages.flatMap { $0.attachments ?? [] } })
         conversations.removeAll { ids.contains($0.id) }
         for id in ids {
             drafts[id] = nil; attachments[id] = nil; submitted[id] = nil; failures[id] = nil; states[id] = nil
@@ -245,13 +253,21 @@ struct LocalChatMessageFocus: Equatable {
         await persist()
     }
     func attach(_ url: URL, to id: String) async {
-        guard generatingID != id, conversations.contains(where: { $0.id == id }), (attachments[id]?.count ?? 0) < 2 else { return }
+        await attach(to: id) { try await CompanionDocument.load(url, language: SpatialAssistantCoordinator.activeInstance?.responseLanguage ?? "pt-BR") }
+    }
+    func attach(to id: String, _ load: () async throws -> CompanionDocument) async {
+        let limit = usesEngine ? CompanionDocument.limit : 2
+        guard generatingID != id, conversations.contains(where: { $0.id == id }) else { return }
+        guard (attachments[id]?.count ?? 0) + (attaching[id] ?? 0) < limit else { notice = AttachmentFailure.tooMany(limit).localizedDescription; return }
+        attaching[id, default: 0] += 1
+        defer { attaching[id] = (attaching[id] ?? 1) > 1 ? attaching[id]! - 1 : nil }
         do {
-            let document = try await Task.detached(priority: .userInitiated) { try CompanionDocument.read(url) }.value
-            guard conversations.contains(where: { $0.id == id }), (attachments[id]?.count ?? 0) < 2 else { return }
+            let document = try await load()
+            guard conversations.contains(where: { $0.id == id }) else { return }
+            guard document.kind == .document || usesEngine else { throw AttachmentFailure.needsEngine }
             attachments[id, default: []].append(document)
-            SpatialAssistantCoordinator.activeInstance?.artifacts.saveDocument(document)
-        } catch { showNotice("This document could not be read. Try a different file.", detail: error.localizedDescription) }
+            if document.kind == .document { SpatialAssistantCoordinator.activeInstance?.artifacts.saveDocument(document) }
+        } catch let error as AttachmentFailure { notice = error.localizedDescription } catch { showNotice("This document could not be read. Try a different file.", detail: error.localizedDescription) }
     }
     func removeAttachment(at index: Int, from id: String) {
         guard attachments[id]?.indices.contains(index) == true else { return }
@@ -278,7 +294,9 @@ struct LocalChatMessageFocus: Equatable {
         readiness = generator.readiness
         guard readiness.available || screenRetry != nil else { notice = readiness.reason; return }
         guard generatingID == nil else { notice = LocalChatError.busy.localizedDescription; return }
-        let text = (screenRetry ?? drafts[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard attaching[id] == nil else { return }
+        var text = (screenRetry ?? drafts[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty, bareFiles(id) { text = CompanionDocument.bareRequest }
         guard !text.isEmpty else { return }
         guard text.utf8.count <= LocalChatContext.maximumPromptBytes else { notice = LocalChatError.inputTooLong.localizedDescription; return }
         guard screenRetry != nil || conversations[index].messages.count <= 58 else { notice = "This chat has reached its local history limit. Start a new chat to continue."; return }
@@ -294,7 +312,12 @@ struct LocalChatMessageFocus: Equatable {
             guard let originalUser = conversations[index].messages.last(where: { $0.role == .user }) else { return }
             user = originalUser
         }
-        if screenRetry == nil { user.attachedFiles = documents.isEmpty ? nil : documents.map(\.name) }
+        let engine = usesEngine
+        if screenRetry == nil, !documents.isEmpty {
+            if engine {
+                do { user.attachments = try files.save(documents) } catch { showNotice("The attached files could not be saved. Try again.", detail: error.localizedDescription); return }
+            } else { user.attachedFiles = documents.map(\.name) }
+        }
         let reply = LocalChatMessage(role: .assistant, text: "")
         SpatialAssistantCoordinator.activeInstance?.registerResearchChat(self, id: id)
         let retryHandler = screenRetryHandler, retrySelection = screenSelections[id]
@@ -303,7 +326,7 @@ struct LocalChatMessageFocus: Equatable {
         let history = conversations[index].messages, persona = conversations[index].persona
         conversations[index].messages.append(reply); conversations[index].updatedAt = .now
         if screenRetry == nil {
-            if history.count == 1 { conversations[index].title = String(text.prefix(70)) }
+            if history.count == 1 { conversations[index].title = String((text == CompanionDocument.bareRequest ? documents.first?.name ?? text : text).prefix(70)) }
             drafts[id] = ""; submitted[id] = UUID()
         }
         notice = nil; states[id] = .working; generatingID = id
@@ -327,7 +350,7 @@ struct LocalChatMessageFocus: Equatable {
                     if screenRetry != nil {
                         guard let retryHandler, let result = await retryHandler(text, id, retrySelection) else { throw CancellationError() }
                         return result
-                    } else if documents.isEmpty {
+                    } else if documents.isEmpty || engine {
                         return try await generator.generate(history: history, persona: persona) { [weak self] snapshot in
                             guard let self, runID == run, !Task.isCancelled, snapshot.utf8.count <= 16_384 else { return }
                             pendingSnapshot = (id, reply.id, snapshot)
@@ -345,7 +368,7 @@ struct LocalChatMessageFocus: Equatable {
                 if screenRetry == nil { attachments[id] = nil }
                 guard !final.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, final.utf8.count <= 16_384 else { throw LocalChatError.emptyResponse }
                 flush(); replace(reply.id, in: id, text: final); states[id] = .completed
-                if documents.isEmpty, screenRetry == nil, let author = (generator as? EngineChatGenerator)?.answeredBy,
+                if documents.isEmpty || engine, screenRetry == nil, let author = (generator as? EngineChatGenerator)?.answeredBy,
                    let chatIndex = conversations.firstIndex(where: { $0.id == id }), let messageIndex = conversations[chatIndex].messages.firstIndex(where: { $0.id == reply.id }) {
                     conversations[chatIndex].messages[messageIndex].answeredBy = author
                 }
@@ -359,6 +382,7 @@ struct LocalChatMessageFocus: Equatable {
                 spatialCancellationHandler?(id, run)
                 snapshotTask?.cancel(); snapshotTask = nil; pendingSnapshot = nil
                 // Failed/cancelled output is not saved as a completed answer.
+                if previousReply == nil { files.remove(user.attachments ?? []) }
                 if let index = conversations.firstIndex(where: { $0.id == id }) {
                     if let previousReply {
                         if let item = conversations[index].messages.firstIndex(where: { $0.id == reply.id }) { conversations[index].messages[item] = previousReply }
@@ -406,6 +430,7 @@ struct LocalChatMessageFocus: Equatable {
                 if let item = conversations[index].messages.firstIndex(where: { $0.id == turn.reply.id }) { conversations[index].messages[item] = previousReply }
             } else {
                 conversations[index].messages.removeAll { $0.id == turn.user.id || $0.id == turn.reply.id }
+                files.remove(turn.user.attachments ?? [])
                 if (drafts[turn.chat] ?? "").isEmpty { drafts[turn.chat] = turn.user.text }
             }
             states[turn.chat] = timedOut ? .failed : .interrupted

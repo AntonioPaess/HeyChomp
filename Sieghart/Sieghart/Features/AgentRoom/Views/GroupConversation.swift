@@ -9,7 +9,11 @@ struct GroupConversation: View {
     let en: Bool
     let animates: Bool
     let openProject: () -> Void
-    @State private var draft = ""
+    @State private var caret = 0
+    /// Linha marcada na lista de menções, e a menção que a pessoa fechou com Esc.
+    @State private var marked = 0
+    @State private var closed: Int?
+    @State private var pilot = ComposerPilot()
     @State private var rules = false
     private var members: [ProjectsViewModel.Member] { model.members(of: group) }
     private var isBoard: Bool { group == ProjectBook.board }
@@ -37,8 +41,11 @@ struct GroupConversation: View {
                     permissions.answer(request.idempotencyKey, allow: choice != .deny, always: choice == .always)
                 }.id(request.idempotencyKey).frame(maxWidth: 760).padding(.top, 12)
             }
-            composer.padding(.top, 12).frame(maxWidth: 760)
+            // A lista flutua sobre a conversa: nada muda de lugar enquanto a pessoa escreve.
+            composer.overlay(alignment: .top) { Color.clear.frame(height: 0).overlay(alignment: .bottom) { if let token { mentions(token).padding(.bottom, 8) } } }
+                .padding(.top, 12).frame(maxWidth: 760).zIndex(1)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .dropDestination(for: URL.self) { urls, _ in urls.forEach { attach(.file($0)) }; return !urls.isEmpty }
     }
 
     private var header: some View {
@@ -136,8 +143,11 @@ struct GroupConversation: View {
             }.foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
         case .said:
             if message.author == .you {
+                VStack(alignment: .trailing, spacing: 6) {
+                if let files = message.attachments { MessageAttachments(items: files) }
                 Text(verbatim: message.text).font(.system(size: 14)).lineSpacing(3).textSelection(.enabled).padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).frame(maxWidth: 520, alignment: .trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).frame(maxWidth: 520, alignment: .trailing)
+                }.frame(maxWidth: .infinity, alignment: .trailing)
             } else {
                 HStack(alignment: .top, spacing: 12) {
                     face(message.author, size: 34)
@@ -165,23 +175,81 @@ struct GroupConversation: View {
 
     // MARK: Campo
 
-    private var composer: some View {
-        let names = members.map(\.name), typing = GroupMention.typing(in: draft, among: names)
-        return VStack(alignment: .leading, spacing: 8) {
-            if let typing {
-                HStack(spacing: 6) {
-                    ForEach(members.filter { typing.isEmpty || $0.name.range(of: typing, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil }) { member in
-                        Button { if let at = draft.lastIndex(of: "@") { draft = String(draft[...at]) + member.name + " " } } label: {
-                            HStack(spacing: 6) { face(member.author, size: 20); Text(verbatim: member.name).font(.system(size: 12)).lineLimit(1) }.padding(.horizontal, 8).frame(height: 30).background(Color.white.opacity(0.10), in: SoftRect()).contentShape(SoftRect())
-                        }.buttonStyle(PressScale())
+    private var draft: String { model.drafts[group] ?? "" }
+    private var token: GroupMention.Token? {
+        let found = GroupMention.token(in: draft, caret: caret, among: members.map(\.name))
+        return found?.range.location == closed ? nil : found
+    }
+    private func matches(_ token: GroupMention.Token) -> [ProjectsViewModel.Member] { members.filter { GroupMention.matches($0.name, token.query) } }
+    private func pick(_ member: ProjectsViewModel.Member) {
+        guard let token else { return }
+        pilot.replace(token.range, with: "@" + member.name + " ")
+    }
+    private func key(_ key: ComposerKey) -> Bool {
+        guard let token else { return false }
+        let found = matches(token)
+        guard !found.isEmpty else { return false }
+        switch key {
+        case .up: marked = (min(marked, found.count - 1) + found.count - 1) % found.count
+        case .down: marked = (min(marked, found.count - 1) + 1) % found.count
+        case .pick: pick(found[min(marked, found.count - 1)])
+        case .close: closed = token.range.location
+        }
+        return true
+    }
+    private func mentions(_ token: GroupMention.Token) -> some View {
+        let found = matches(token)
+        return ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 2) {
+                    ForEach(Array(found.enumerated()), id: \.element.id) { index, member in
+                        Button { pick(member) } label: {
+                            HStack(spacing: 10) {
+                                face(member.author, size: 28)
+                                Text(verbatim: member.name).font(.system(size: 13)).lineLimit(1)
+                                Text(verbatim: role(member.author)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                                Spacer(minLength: 0)
+                            }.padding(.horizontal, 10).frame(height: 40)
+                                .background(Color.white.opacity(index == min(marked, found.count - 1) ? 0.12 : 0), in: SoftRect()).contentShape(SoftRect())
+                        }.buttonStyle(PressScale()).onHover { if $0 { marked = index } }.id(index)
+                            .accessibilityAddTraits(index == marked ? .isSelected : [])
                     }
-                }
+                }.padding(8)
+            }.scrollBounceBehavior(.basedOnSize).frame(height: min(6, CGFloat(found.count)) * 42 + 14)
+                .onChange(of: marked) { _, now in reader.scrollTo(now) }
+        }.background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75) }
+    }
+    private func attach(_ item: PastedAttachment) {
+        guard !busy else { return }
+        Task { await model.attach(to: group) { try await item.load(SpatialAssistantCoordinator.activeInstance?.responseLanguage ?? "pt-BR") } }
+    }
+
+    private var composer: some View {
+        let files = model.attachments[group] ?? [], reading = model.attaching[group] ?? 0
+        return VStack(alignment: .leading, spacing: 8) {
+            if let notice = model.notices[group] {
+                HStack(spacing: 8) {
+                    Text(verbatim: notice).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+                    Button { model.notices[group] = nil } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).frame(width: 20, height: 20).contentShape(Rectangle()) }.buttonStyle(PressScale()).accessibilityLabel(en ? "Dismiss" : "Fechar")
+                }.foregroundStyle(CompanionStyle.muted).padding(.leading, 14)
             }
             VStack(alignment: .leading, spacing: 10) {
-                TextField(en ? "Message \(name), @ to call someone" : "Mensagem para \(name), @ para chamar alguém", text: $draft, axis: .vertical).textFieldStyle(.plain).font(.system(size: 14)).lineLimit(1...6).onSubmit(send)
+                if !files.isEmpty || reading > 0 {
+                    ScrollView(.horizontal) { AttachmentStrip(documents: files, loading: reading, en: en, disabled: busy) { model.removeAttachment(at: $0, from: group) } }.scrollIndicators(.hidden).frame(height: 36)
+                }
+                AgentChatComposer(text: Binding(get: { model.drafts[group] ?? "" }, set: { model.drafts[group] = $0 }), focusID: group,
+                                  placeholder: en ? "Message \(name), @ to call someone" : "Mensagem para \(name), @ para chamar alguém",
+                                  pilot: pilot, caret: { place in if caret != place { caret = place } }, key: key, paste: { $0.forEach(attach) }, submit: send).frame(minHeight: 24)
+                    .onChange(of: token) { old, now in
+                        if old?.query != now?.query { marked = 0 }
+                        if now == nil, closed != nil, GroupMention.token(in: draft, caret: caret, among: members.map(\.name)) == nil { closed = nil }
+                    }
                 HStack(spacing: 10) {
+                    AttachButton(types: CompanionDocument.attachable, en: en) { attach(.file($0)) }.disabled(busy)
                     Text(verbatim: model.ready ? (isBoard ? (en ? "Chomp hands it out" : "O Chomp distribui") : (en ? "With @, answers who you call" : "Com @, responde quem você chamar")) : (en ? "Turn on the agent engine in Settings, AI models, for groups to answer." : "Para os grupos responderem, ligue o motor de agentes em Ajustes, Modelos de IA.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
+                    DictationButton(id: "group." + group, en: en, disabled: busy, read: { model.drafts[group] ?? "" }, write: { model.drafts[group] = $0 }, fail: { model.notices[group] = NSLocalizedString($0, comment: "") })
                     if busy {
                         Button { model.stop(group) } label: { Image(systemName: "stop.fill").font(.system(size: 12)).foregroundStyle(CompanionStyle.ink).frame(width: 32, height: 32).background(Color.white.opacity(0.14), in: SoftRect()).contentShape(SoftRect()) }
                             .buttonStyle(PressScale()).accessibilityLabel(en ? "Stop" : "Parar").help(en ? "Stop" : "Parar")
@@ -193,6 +261,9 @@ struct GroupConversation: View {
             }.padding(14).dashCard()
         }
     }
-    private var canSend: Bool { model.ready && !busy && !members.isEmpty && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private func send() { if model.send(draft, in: group) { draft = "" } }
+    private var canSend: Bool {
+        model.ready && !busy && !members.isEmpty && model.attaching[group] == nil
+            && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.attachments[group]?.isEmpty == false)
+    }
+    private func send() { if model.send(draft, in: group) { model.drafts[group] = "" } }
 }

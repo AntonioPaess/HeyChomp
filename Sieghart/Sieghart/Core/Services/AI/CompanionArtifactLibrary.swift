@@ -41,6 +41,9 @@ struct CompanionDocument: Sendable {
     let truncated: Bool
     var originalData: Data? = nil
     var originalExtension: String? = nil
+    var kind = ChatAttachment.Kind.document
+    /// Só em imagens: JPEG reduzido.
+    var image: Data? = nil
     var text: String { pages.enumerated().map { "[\($0.offset + 1)] \($0.element)" }.joined(separator: "\n\n") }
     static func read(_ url: URL) throws -> Self {
         let scope = url.startAccessingSecurityScopedResource(); defer { if scope { url.stopAccessingSecurityScopedResource() } }

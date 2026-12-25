@@ -56,6 +56,8 @@ import Foundation
   private var sideDrivers: [UUID: [any ProviderDriver]] = [:]
   private var helpers: [String] = []
   /// Quem acompanha um turno de grupo, para mostrar o trabalho sendo passado.
+  /// O que veio anexado ao turno de cada agente: o especialista chamado por ele também vê.
+  private var agentAttachments: [AgentRef: TurnAttachments] = [:]
   private var groupWatchers: [AgentRef: @MainActor (GroupStep) -> Void] = [:]
   /// Memória de qual modelo é melhor para cada trabalho.
   @Published private(set) var guide: ModelGuide
@@ -414,12 +416,14 @@ import Foundation
   /// Monta o plano e roda o turno. O estado vai para o disco ao fim de cada turno.
   func send(
     _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String = "",
-    conversationID: String? = nil, userChoice: ModelRef?
+    conversationID: String? = nil, userChoice: ModelRef?, attached: TurnAttachments = .none
   ) -> AsyncStream<EngineEvent> {
     let runner = runner
-    let available = providers, known = detected
     let request = RouteRequest(
-      text: text, agent: agent, isVoice: false, online: true, userChoice: userChoice)
+      text: text, agent: agent, isVoice: false, online: true, userChoice: userChoice, attached: attached)
+    let available = Self.able(providers, for: request), known = detected
+    if Self.isBlind(request, available) { return Self.failing(TurnAttachments.blindMessage) }
+    agentAttachments[agent] = attached
     var router = ModelRouter(
       table: .default, triage: KeywordTriage(), overrides: [:], settings: settings)
     router.guide = guide
@@ -440,11 +444,25 @@ import Foundation
           continuation.yield(.failed(Self.noPlanMessage(choice: userChoice, known: known)))
         }
         self?.learn(meter)
+        self?.agentAttachments[agent] = nil
         await self?.finishTurn(runner)
         continuation.finish()
       }
       continuation.onTermination = { _ in task.cancel() }
     }
+  }
+
+  /// Provedores que conseguem usar o que foi anexado.
+  static func able(_ providers: [DetectedProvider], for request: RouteRequest) -> [DetectedProvider] {
+    request.attached.images.isEmpty ? providers : providers.filter { TurnAttachments.seesImages($0.id) }
+  }
+  /// Imagem sem ninguém que a veja: melhor dizer do que responder sem olhar.
+  static func isBlind(_ request: RouteRequest, _ able: [DetectedProvider]) -> Bool {
+    guard !request.attached.images.isEmpty else { return false }
+    return able.isEmpty || request.userChoice.map { !TurnAttachments.seesImages($0.provider) } == true
+  }
+  static func failing(_ message: String) -> AsyncStream<EngineEvent> {
+    AsyncStream { $0.yield(.failed(message)); $0.finish() }
   }
 
   /// Modelo privado escolhido à mão e fora do ar: diz o motivo dele, não o geral.
@@ -504,10 +522,19 @@ extension EngineHost: EngineChatHosting {
     _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
     conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent> {
+    await turn(
+      text, agent: agent, transcript: transcript, instructions: instructions,
+      conversationID: conversationID, userChoice: userChoice, attached: .none)
+  }
+
+  func turn(
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+    conversationID: String?, userChoice: ModelRef?, attached: TurnAttachments
+  ) async -> AsyncStream<EngineEvent> {
     await refreshIfStale()
     return send(
       text, agent: agent, transcript: transcript, instructions: instructions,
-      conversationID: conversationID, userChoice: userChoice)
+      conversationID: conversationID, userChoice: userChoice, attached: attached)
   }
 }
 
@@ -646,7 +673,8 @@ extension EngineHost {
     activeTurns += 1
     let choice = request.userChoice.flatMap { ModelRouter.privateProviders.contains($0.provider) ? $0 : nil }
     let generator = EngineChatGenerator(
-      host: DelegatedTurn(host: self, runner: runner, choice: choice, work: work, project: request.agent.project), center: center,
+      host: DelegatedTurn(host: self, runner: runner, choice: choice, work: work, project: request.agent.project,
+        attached: agentAttachments[request.agent] ?? .none), center: center,
       instructions: { await instructions($0) + "\nO Chomp passou este pedido a você em nome do usuário. Devolva só o resultado, pronto para ele usar, e diga o que não conseguiu confirmar." })
     let answer: String
     do {
@@ -685,10 +713,11 @@ extension EngineHost {
     var router = ModelRouter(table: .default, triage: KeywordTriage(), overrides: [:], settings: settings)
     router.guide = guide
     if needsModelList { router.models = await models() }
-    let usable = providers.filter { !avoidsBilled || !ModelRouter.needsChosenModel.contains($0.id) }
+    let usable = Self.able(providers, for: request).filter { !avoidsBilled || !ModelRouter.needsChosenModel.contains($0.id) }
     if let choice = request.userChoice, avoidsBilled, ModelRouter.needsChosenModel.contains(choice.provider) {
       return AsyncStream { $0.yield(.failed(Self.billedMessage)); $0.finish() }
     }
+    if Self.isBlind(request, usable) { return Self.failing(TurnAttachments.blindMessage) }
     guard let plan = await router.plan(for: request, available: usable) else {
       let message = Self.noPlanMessage(choice: request.userChoice, known: detected)
       return AsyncStream { $0.yield(.failed(message)); $0.finish() }
@@ -738,6 +767,7 @@ extension EngineHost: GroupTurnRunning {
     delegatedRunners[id] = runner
     sideDrivers[id] = drivers
     groupWatchers[turn.agent] = watch
+    agentAttachments[turn.agent] = turn.attached
     activeTurns += 1
     let generator = EngineChatGenerator(
       host: GroupTurnHost(host: self, runner: runner, turn: turn, folder: folder, watch: watch), center: center,
@@ -750,6 +780,7 @@ extension EngineHost: GroupTurnRunning {
         history: [LocalChatMessage(role: .user, text: turn.text)], persona: .sig, onSnapshot: { _ in }))
     } catch { result = .failure(error) }
     groupWatchers[turn.agent] = nil
+    agentAttachments[turn.agent] = nil
     delegatedRunners[id] = nil
     sideDrivers[id] = nil
     activeTurns -= 1
@@ -800,7 +831,7 @@ extension EngineHost: GroupTurnRunning {
     conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent> {
     let events = await host.delegatedStream(
-      RouteRequest(text: text, agent: turn.agent, isVoice: false, online: true, userChoice: turn.choice, work: turn.work),
+      RouteRequest(text: text, agent: turn.agent, isVoice: false, online: true, userChoice: turn.choice, work: turn.work, attached: turn.attached),
       runner: runner, instructions: instructions, transcript: turn.transcript, folder: folder, avoidsBilled: turn.avoidsBilled)
     let watch = watch
     return AsyncStream { continuation in
@@ -828,8 +859,10 @@ extension EngineHost: GroupTurnRunning {
   private let work: WorkKind?
   /// Grupo de onde o pedido saiu: o cartão de permissão aparece nele.
   private let project: String?
-  init(host: EngineHost, runner: TurnRunner, choice: ModelRef?, work: WorkKind?, project: String?) {
+  private let attached: TurnAttachments
+  init(host: EngineHost, runner: TurnRunner, choice: ModelRef?, work: WorkKind?, project: String?, attached: TurnAttachments) {
     self.project = project
+    self.attached = attached
     self.work = work
     self.host = host
     self.runner = runner
@@ -842,7 +875,7 @@ extension EngineHost: GroupTurnRunning {
     var agent = agent
     agent.project = project
     return await host.delegatedStream(
-      RouteRequest(text: text, agent: agent, isVoice: false, online: true, userChoice: choice, work: work),
+      RouteRequest(text: text, agent: agent, isVoice: false, online: true, userChoice: choice, work: work, attached: attached),
       runner: runner, instructions: instructions)
   }
   func respond(_ key: String, allow: Bool, always: Bool) async {

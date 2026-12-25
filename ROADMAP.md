@@ -44,6 +44,7 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 - [ ] Apple respondendo (depende de reiniciar o Mac e do download do Apple Intelligence)
 - [ ] Troca de IA no limite de uso, vista acontecendo uma vez
 - [ ] O Chomp recebe um pedido, passa ao especialista certo e devolve o resultado pronto
+- [ ] **Onboarding novo no Mac** (prioridade do Antônio, 25/12): as 12 telas dos boards `MacOnboarding`, 2 e 3. O iPhone já tem a versão dele; o Mac ainda usa o antigo
 - [ ] Dez tarefas reais do Antônio feitas do começo ao fim, com a lista anotada
 
 ### Fase 2. Bonito a ponto de marcar (junto com a 1, no chat de design)
@@ -62,8 +63,10 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 **Aqui sai o post no LinkedIn:** vídeo curto da equipe trabalhando e do desenho na tela.
 
 ### Fase 4. No bolso
+**Lançamento conjunto** (decisão do Antônio, 25/12/2026): Mac, iPhone e Watch saem juntos, porque os dados de saúde vêm do iPhone e do Watch. O motor com Claude Code, Codex e Antigravity só roda no Mac; iPhone e Watch usam os modelos da Apple até existir a ligação entre os aparelhos.
 - [ ] iPhone com a equipe, finanças e saúde no aparelho físico
-- [ ] Mesmos dados nos aparelhos, por iCloud
+- [ ] Mesmos dados nos aparelhos, por iCloud (hoje saúde, finanças, diário e foco não passam de um para o outro)
+- [ ] Watch testado no aparelho físico, junto com o iPhone
 - [ ] TestFlight
 
 ### Trilha separada: Swift Student Challenge

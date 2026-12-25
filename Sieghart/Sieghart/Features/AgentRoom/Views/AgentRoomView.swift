@@ -206,7 +206,7 @@ private struct LocalChatRooms: View {
                 CompanionCharacter(size: compact ? 38 : 48, avatar: conversation.persona.avatar, animates: false)
                 Spacer()
             }.frame(height: compact ? 50 : 66)
-            Text(conversation.title)
+            Text(verbatim: conversation.shownTitle(en))
                 .font(AdaRoomTheme.titleFont(size: 11.5))
                 .foregroundStyle(CompanionStyle.ink)
                 .lineLimit(1)
@@ -425,7 +425,7 @@ struct WorkspaceConversations: View {
                         Text(item.updatedAt.formatted(.dateTime.hour().minute().locale(locale)))
                             .font(.system(size: 10).monospacedDigit()).foregroundStyle(CompanionStyle.muted)
                     }
-                    Text(working ? (en ? "Working…" : "Trabalhando…") : item.title)
+                    Text(working ? (en ? "Working…" : "Trabalhando…") : item.shownTitle(en))
                         .font(.system(size: 12)).foregroundStyle(working ? CompanionStyle.accent : CompanionStyle.muted).lineLimit(1)
                 }
             }

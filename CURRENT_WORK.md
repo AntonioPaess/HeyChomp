@@ -2,6 +2,20 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: menção, anexos, ditado e menu do chat, build 140, 25/12/2026
+
+Pedido: @ sem autocomplete nem clique; menu de três pontos fora do padrão; grupo sem imagem, áudio e transcrição; fundo claro atrás dos personagens.
+
+- **@ no grupo:** lista flutuante com clique, setas, Tab/Return e Esc. E-mail não é menção.
+- **Anexos (grupo e individual):** imagem, áudio, PDF e texto pelo "+", arrastando ou com ⌘V; até 6. Áudio é transcrito no Mac (macOS 26) e a IA recebe só o texto. Imagem vai a Claude Code, Codex, Antigravity e APIs; Apple e modelos locais recusam com aviso. Conteúdo de arquivo vai como dado, sem segredos. Guardados em `Sieghart/Attachments` (0600), apagados com a conversa.
+- **Documento no individual** agora passa pelo motor (antes dependia do modelo da Apple, que não está pronto neste Mac).
+- **Ditado no grupo:** o mesmo botão do individual. Microfone não foi testado.
+- **Três pontos:** `ConversationMenu`, com a equipe, as conversas e apagar com confirmação.
+- **Personagens:** saiu o disco de luz de trás em todos os movimentos. O vídeo enviado não pôde ser aberto (arquivo temporário já apagado): a correção vem da reprodução.
+- **Onboarding antigo:** a última missão conecta uma IA e liga o motor. Será trocado pelo novo.
+- **IA real:** as três leram o texto de uma imagem (9 a 14 s); m4a e opus transcritos; no grupo, Elinor cruzou documento e imagem em 7 s.
+- 836 testes. **Não conferido:** janela real. Reversão: `HeyChomp-139.zip` e `dados-antes-140.zip`.
+
 ## Lote: grupos, Projetos e bots funcionando, build 139, 25/12/2026
 
 Pedido: a aba Conversas do design era melhor (cada agente separado e em grupo) e Projetos tem que existir; a animação dos olhos dos bots era exagerada.

@@ -81,6 +81,7 @@ struct GroupMessage: Identifiable, Codable, Equatable, Sendable {
     var text: String
     var date: Date
     var kind = Kind.said
+    var attachments: [ChatAttachment]? = nil
 }
 
 struct ProjectBook: Codable, Equatable, Sendable {
@@ -98,17 +99,30 @@ enum GroupMention {
         let longest = names.sorted { $0.count > $1.count }
         while let at = rest.firstIndex(of: "@") {
             rest = rest[rest.index(after: at)...]
-            guard let name = longest.first(where: { rest.range(of: $0, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
+            guard opens(text, at), let name = longest.first(where: { rest.range(of: $0, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
             if !found.contains(name) { found.append(name) }
         }
         return found
     }
-    /// O pedaço que está sendo digitado depois do último @, ou `nil` se já acabou.
-    static func typing(in text: String, among names: [String]) -> String? {
-        guard let at = text.lastIndex(of: "@") else { return nil }
-        let word = String(text[text.index(after: at)...])
-        guard !word.contains("\n") else { return nil }
-        if word.isEmpty { return "" }
-        return names.contains { $0.count > word.count && $0.range(of: word, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil } ? word : nil
+    /// "ana@rita.com" é um endereço, não uma menção.
+    private static func opens(_ text: String, _ at: String.Index) -> Bool {
+        guard at > text.startIndex else { return true }
+        let before = text[text.index(before: at)]
+        return !before.isLetter && !before.isNumber && !"._-+".contains(before)
+    }
+    struct Token: Equatable { var range: NSRange; var query: String }
+    /// A menção que está sendo escrita onde está o cursor, com o @ incluído no trecho.
+    static func token(in text: String, caret: Int, among names: [String]) -> Token? {
+        guard let cursor = Range(NSRange(location: caret, length: 0), in: text)?.lowerBound,
+              let at = text[..<cursor].lastIndex(of: "@"), opens(text, at) else { return nil }
+        let query = String(text[text.index(after: at)..<cursor])
+        guard query.isEmpty || names.contains(where: { $0.count > query.count && matches($0, query) }) else { return nil }
+        return Token(range: NSRange(at..<cursor, in: text), query: query)
+    }
+    /// Começo do nome ou de uma das palavras dele.
+    static func matches(_ name: String, _ query: String) -> Bool {
+        let options: String.CompareOptions = [.anchored, .caseInsensitive, .diacriticInsensitive]
+        return query.isEmpty || name.range(of: query, options: options) != nil
+            || name.split(separator: " ").contains { $0.range(of: query, options: options) != nil }
     }
 }

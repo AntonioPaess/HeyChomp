@@ -93,6 +93,30 @@ private let assistantOi =
 extension LogicTests {
   @Suite(.tags(.engine))
   struct EngineClaudeDriverTests {
+    @Test("G33.117 com imagem, a pergunta vai em JSON com a imagem; sem imagem, nada muda")
+    func sendsImages() async throws {
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).jpg")
+      try Data("foto".utf8).write(to: url)
+      defer { try? FileManager.default.removeItem(at: url) }
+      let done = #"{"type":"result","subtype":"success","result":"Oi","is_error":false}"#
+      let process = RecordingProcess(lines: [initLine, assistantOi, done])
+      let driver = ClaudeCodeDriver(executable: "/bin/claude", process: process)
+      var turn = input()
+      _ = await collect(driver, turn)
+      turn.attached = TurnAttachments(images: [TurnImage(path: url.path)])
+      _ = await collect(driver, turn)
+      #expect(!process.args[0].contains("--input-format"))
+      let format = try #require(process.args[1].firstIndex(of: "--input-format"))
+      #expect(process.args[1][format + 1] == "stream-json")
+      let line = try #require(process.handles[1].written.first)
+      let packet = try JSONDecoder().decode(AgentJSON.self, from: Data(line.utf8))
+      let content = packet["message"]["content"].array
+      #expect(content.count == 2 && content[0]["source"]["data"].string == Data("foto".utf8).base64EncodedString())
+      #expect(content[1]["text"].string?.contains("oi") == true && !line.contains("\n"))
+      turn.attached = TurnAttachments(images: [TurnImage(path: "/nao/existe.jpg")])
+      #expect(await collect(driver, turn).contains { if case .failed = $0 { true } else { false } })
+    }
+
     @Test("G32.17 stream-json vira texto e finished")
     func streamJSON() async throws {
       let process = RecordingProcess(lines: [

@@ -49,9 +49,6 @@ import SwiftUI
             coordinator.update(CompanionScene(avatar: member, animation: .fileOpen, time: 0, animates: true, gaze: nil, replay: 0))
             coordinator.update(CompanionScene(avatar: member, animation: .fileOpen, time: 2, animates: true, gaze: nil, replay: 0))
             precondition(coordinator.actor.slot.opacity > 0.9 && coordinator.actor.file.opacity == 0, "Hover holds the receiver open without a fake second file or an endless render loop")
-            precondition(coordinator.actor.halo.renderingOrder < 0
-                         && coordinator.actor.halo.geometry?.firstMaterial?.readsFromDepthBuffer == false,
-                         "Every active character draws its light below the opaque silhouette")
             func render(_ animation: CompanionAnimation, _ time: Double, animates: Bool = true) {
                 coordinator.update(CompanionScene(avatar: member, animation: animation, time: time, animates: animates, gaze: nil, replay: 0))
             }

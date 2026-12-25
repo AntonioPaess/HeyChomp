@@ -23,13 +23,19 @@ import Foundation
     @Published private(set) var spent: [String: Decimal] = [:]
     @Published private(set) var writing: [String: GroupMessage.Author] = [:]
     @Published private(set) var ready = false
+    /// O que está sendo escrito e anexado em cada grupo; trocar de conversa não apaga.
+    @Published var drafts: [String: String] = [:]
+    @Published private(set) var attachments: [String: [CompanionDocument]] = [:]
+    @Published private(set) var attaching: [String: Int] = [:]
+    @Published var notices: [String: String] = [:]
     weak var engine: (any ProjectEngine)? { didSet { ready = engine != nil } }
 
     private let url: URL
     private let now: () -> Date
+    private let store: AttachmentStore
 
-    init(url: URL = PersonalData.directory.appendingPathComponent("Projects/projects.json"), now: @escaping () -> Date = { .now }) {
-        self.url = url; self.now = now
+    init(url: URL = PersonalData.directory.appendingPathComponent("Projects/projects.json"), store: AttachmentStore = .shared, now: @escaping () -> Date = { .now }) {
+        self.url = url; self.now = now; self.store = store
         guard let data = try? Data(contentsOf: url) else { return }
         if let saved = try? JSONDecoder().decode(ProjectBook.self, from: data) { book = saved; selected = saved.projects.first?.id }
         // Ilegível: guarda uma cópia antes que a próxima gravação passe por cima.
@@ -48,6 +54,8 @@ import Foundation
     }
 
     func delete(_ project: Project) {
+        store.remove(messages(project.id).flatMap { $0.attachments ?? [] })
+        drafts[project.id] = nil; attachments[project.id] = nil; notices[project.id] = nil
         change { $0.projects.removeAll { $0.id == project.id }; $0.messages[project.id] = nil }
         if selected == project.id { selected = book.projects.first?.id }
         if openGroup == project.id { openGroup = nil }
@@ -87,17 +95,35 @@ import Foundation
 
     /// Só manda quando existe motor para responder; sem ele, nada fica guardado como se tivesse ido.
     @discardableResult func send(_ text: String, in group: String) -> Bool {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty, attachments[group]?.isEmpty == false { text = CompanionDocument.bareRequest }
         guard let engine, !text.isEmpty, writing[group] == nil else { return false }
         let members = members(of: group)
         guard !members.isEmpty else { return false }
+        guard attaching[group] == nil else { return false }
+        var files: [ChatAttachment] = []
+        if let documents = attachments[group], !documents.isEmpty {
+            do { files = try store.save(documents) } catch { notices[group] = "Não consegui guardar os arquivos: \(error.localizedDescription)"; return false }
+        }
+        attachments[group] = nil; notices[group] = nil
         let called = GroupMention.called(in: text, among: members.map(\.name))
-        receive(GroupMessage(author: .you, text: text, date: now()), in: group)
+        receive(GroupMessage(author: .you, text: text, date: now(), attachments: files.isEmpty ? nil : files), in: group)
         engine.send(text, group: group, to: members.filter { called.contains($0.name) }.map(\.ref))
         return true
     }
 
     func stop(_ group: String) { engine?.stop(group) }
+
+    func attach(to group: String, _ load: () async throws -> CompanionDocument) async {
+        guard (attachments[group]?.count ?? 0) + (attaching[group] ?? 0) < CompanionDocument.limit else { notices[group] = AttachmentFailure.tooMany(CompanionDocument.limit).localizedDescription; return }
+        attaching[group, default: 0] += 1; notices[group] = nil
+        defer { attaching[group] = (attaching[group] ?? 1) > 1 ? attaching[group]! - 1 : nil }
+        do { attachments[group, default: []].append(try await load()) }
+        catch { notices[group] = (error as? AttachmentFailure)?.localizedDescription ?? "Este arquivo não pôde ser lido. Tente outro." }
+    }
+    func removeAttachment(at index: Int, from group: String) {
+        if attachments[group]?.indices.contains(index) == true { attachments[group]?.remove(at: index) }
+    }
 
     struct Member: Identifiable, Equatable {
         let author: GroupMessage.Author, name: String, ref: AgentRef, look: BotLook?

@@ -16,6 +16,7 @@ struct GroupTurn: Sendable {
   var delegated = false
   /// Projeto com limite de gasto: o app não mede chave de API, então não a usa.
   var avoidsBilled = false
+  var attached = TurnAttachments.none
 }
 
 /// O que acontece no meio do turno, para a conversa mostrar.
@@ -59,15 +60,17 @@ enum GroupHandoff {
 
   private let model: ProjectsViewModel
   private let runner: any GroupTurnRunning
+  private let attachments: AttachmentStore
   private let team: @MainActor (LocalChatPersona) async -> String
   private var tasks: [String: Task<Void, Never>] = [:]
 
   init(
-    model: ProjectsViewModel, runner: any GroupTurnRunning,
+    model: ProjectsViewModel, runner: any GroupTurnRunning, attachments: AttachmentStore = .shared,
     team: @escaping @MainActor (LocalChatPersona) async -> String = EngineChatGenerator.productionInstructions
   ) {
     self.model = model
     self.runner = runner
+    self.attachments = attachments
     self.team = team
   }
 
@@ -170,6 +173,7 @@ enum GroupHandoff {
 
   private func turn(_ job: Job, group: String) async -> GroupTurn? {
     let history = transcript(group, for: job)
+    let attached = attachments.recent(model.messages(group).filter { $0.author == .you }.map { $0.attachments ?? [] })
     switch job.member.author {
     case .you: return nil
     case .team(let persona):
@@ -177,14 +181,15 @@ enum GroupHandoff {
       return GroupTurn(
         agent: agent, text: job.text, transcript: history,
         instructions: await team(persona)
-          + "\nEsta é a Diretoria, o grupo da equipe toda com o usuário. As mensagens dos outros vêm com o nome de quem falou. Responda só por você, sem escrever o seu nome na frente e sem repetir o que já foi dito.")
+          + "\nEsta é a Diretoria, o grupo da equipe toda com o usuário. As mensagens dos outros vêm com o nome de quem falou. Responda só por você, sem escrever o seu nome na frente e sem repetir o que já foi dito.",
+        attached: attached)
     case .bot(let id):
       guard let project = model.project(group), let bot = project.bots.first(where: { $0.id == id }) else { return nil }
       return GroupTurn(
         agent: job.member.ref, text: job.text, transcript: history,
         instructions: Self.instructions(bot, in: project, from: job.from?.name), folder: project.folder,
         choice: bot.model, work: bot.job.work, access: bot.access, delegated: true,
-        avoidsBilled: project.monthlyLimit != nil)
+        avoidsBilled: project.monthlyLimit != nil, attached: attached)
     }
   }
 

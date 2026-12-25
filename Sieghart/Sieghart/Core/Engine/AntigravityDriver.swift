@@ -146,9 +146,16 @@ struct AntigravityDriver: ProviderDriver {
         _ = try await turn.call(
           "session/set_model", .object(["sessionId": .string(sessionID), "modelId": .string(model)]))
       }
+      var images: [AgentJSON] = []
+      for image in input.attached.images {
+        guard let data = image.base64 else {
+          return .failed(ProviderFailure(cause: .unknown, message: "A imagem anexada não pôde ser lida. Anexe de novo.", resetsAt: nil))
+        }
+        images.append(.object(["type": .string("image"), "mimeType": .string(image.mime), "data": .string(data)]))
+      }
       let prompt: AgentJSON = .object(["type": .string("text"), "text": .string(Self.prompt(input))])
       let result = try await turn.call(
-        "session/prompt", .object(["sessionId": .string(sessionID), "prompt": .array([prompt])]))
+        "session/prompt", .object(["sessionId": .string(sessionID), "prompt": .array(images + [prompt])]))
       switch result["stopReason"].string {
       case "refusal":
         return .failed(ProviderFailure(cause: .refusal, message: "O Antigravity recusou o pedido.", resetsAt: nil))
@@ -206,7 +213,7 @@ struct AntigravityDriver: ProviderDriver {
   private static func prompt(_ input: DriverTurnInput) -> String {
     let rule =
       "Para agir no Mac, use apenas as ferramentas do servidor \(MCPLink.serverName). Comandos de terminal e leitura direta de arquivos estão bloqueados."
-    return [rule, input.instructions, input.handoff ?? "", ConversationWindow.block(input.history), input.userText]
+    return [rule, input.instructions, input.handoff ?? "", ConversationWindow.block(input.history), input.fullText]
       .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
       .joined(separator: "\n\n")
   }

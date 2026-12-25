@@ -184,7 +184,7 @@ struct AppleEngineDriver: ProviderDriver {
 
   private static func prompt(_ input: DriverTurnInput, history: [TranscriptEntry]) -> String {
     let block = ConversationWindow.block(history)
-    return block.isEmpty ? input.userText : block + "\n\n" + input.userText
+    return block.isEmpty ? input.fullText : block + "\n\n" + input.fullText
   }
 
   private func execute(_ input: DriverTurnInput, emit: @Sendable (DriverEvent) -> Void) async -> DriverEvent {

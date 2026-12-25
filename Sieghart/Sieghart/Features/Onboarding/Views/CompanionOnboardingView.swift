@@ -4,6 +4,7 @@ struct CompanionOnboardingView: View {
     @State private var tutorial = false
     @State private var arrivalStarted = Date()
     @StateObject private var viewModel: OnboardingViewModel
+    @StateObject private var providers: ProvidersViewModel
     @EnvironmentObject private var preferences: CompanionPreferences
     @EnvironmentObject private var codex: CodexUsageViewModel
     @EnvironmentObject private var usage: AIUsageViewModel
@@ -22,11 +23,13 @@ struct CompanionOnboardingView: View {
     @AppStorage("companion.userName") private var userName = ""
     @State private var arrived = false
     private var en: Bool { preferences.introductionLanguage == .english }
-    init(scrollable: Bool = true, clipboard: ClipboardViewModel? = nil, initialStep: Int = 0, arrivalPreviewTime: Double? = nil, onFinish: @escaping () -> Void = {}, prepareVoice: (() async -> String)? = nil, showCompanion: (() -> Void)? = nil) {
+    init(scrollable: Bool = true, clipboard: ClipboardViewModel? = nil, initialStep: Int = 0, arrivalPreviewTime: Double? = nil, onFinish: @escaping () -> Void = {}, prepareVoice: (() async -> String)? = nil, showCompanion: (() -> Void)? = nil, providers: @autoclosure @escaping () -> ProvidersViewModel = .production()) {
+        _providers = StateObject(wrappedValue: providers())
         self.scrollable = scrollable; self.clipboard = clipboard; self.arrivalPreviewTime = arrivalPreviewTime; self.onFinish = onFinish; self.prepareVoice = prepareVoice; self.showCompanion = showCompanion
         _viewModel = StateObject(wrappedValue: OnboardingViewModel(initialStep: initialStep))
     }
-    private var chosen: CompanionAvatar { .sig }
+    /// Alguma IA pronta para responder.
+    private var connected: Bool { providers.rows.contains(where: OnboardingViewModel.answers) }
     private var moves: Bool { preferences.characterMotion && !preferences.usesReducedMotion && !reducedMotion }
     var body: some View {
         VStack(spacing: 22) {
@@ -50,9 +53,10 @@ struct CompanionOnboardingView: View {
                     Text("\(viewModel.step + 1) of 4").font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted)
                 }.accessibilityElement(children: .ignore).accessibilityLabel("Step \(viewModel.step + 1) of 4")
                 Spacer()
-                Button(LocalizedStringKey(viewModel.step == 3 ? "Start using Chomp" : (viewModel.step == 0 && !greeted) || (viewModel.step == 2 && !calledCompanion) ? "Skip" : "Continue")) {
+                Button(LocalizedStringKey(viewModel.step == 3 ? (connected ? "Start using Chomp" : "Start without an AI") : (viewModel.step == 0 && !greeted) || (viewModel.step == 2 && !calledCompanion) ? "Skip" : "Continue")) {
                     if viewModel.step < 3 { viewModel.step += 1 }
                     else {
+                        if connected { providers.engineOn = true }
                         viewModel.complete(preferences: preferences, usage: usage, codex: codex, clipboard: clipboard)
                         onFinish()
                     }
@@ -65,6 +69,8 @@ struct CompanionOnboardingView: View {
             .environment(\.islandReduceMotion, preferences.usesReducedMotion)
             .animation(moves ? .spring(response: 0.55, dampingFraction: 0.86) : nil, value: viewModel.step)
             .sheet(isPresented: $tutorial) { CompanionVoiceTutorial(language: preferences.introductionLanguage == .english ? "en" : "pt") }
+            // Procura as IAs desde a primeira missão: na última, a resposta já está pronta.
+            .task { if arrivalPreviewTime == nil { await providers.load() } }
             .onAppear { viewModel.loadTools(usage: usage, clipboard: clipboard) }
             .onChange(of: viewModel.step) { _, step in if step == 0 { arrivalStarted = Date() } }
             .onChange(of: moves) { _, enabled in if enabled { arrivalStarted = Date() } }
@@ -80,20 +86,11 @@ struct CompanionOnboardingView: View {
                     OnboardingTeamCluster(animates: moves).scaleEffect(1.12).offset(y: 44).frame(width: 340, height: 440)
                     VStack(alignment: .leading, spacing: 16) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Bring your tools along").font(.system(size: 30, weight: .light))
-                            Text("Give Chomp optional access to this Mac for a more complete, useful experience.")
+                            Text(en ? "Connect an AI" : "Conecte uma IA").font(.system(size: 30, weight: .light))
+                            Text(en ? "The team answers with the subscription you already have. One is enough to start; you can add others in Settings." : "A equipe responde com a assinatura que você já tem. Uma basta para começar; as outras entram depois, em Ajustes.")
                                 .font(.system(size: 15)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
                         }
-                        HStack(spacing: 10) {
-                            ForEach(AIProvider.allCases) { provider in
-                                HStack(spacing: 6) {
-                                    ProviderMark(provider: provider, size: 18)
-                                    Text(provider.title).font(WorkspaceTypography.caption.weight(.medium))
-                                    if viewModel.detected.contains(provider) { Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(.secondary) }
-                                }
-                                .help(viewModel.detected.contains(provider) ? "Detected on this Mac" : "Available when installed")
-                            }
-                        }
+                        OnboardingConnect(model: providers, en: en)
                         optionCard(symbol: "cpu", title: "Follow local AI usage",
                                    detail: "Lets Chomp read, on this Mac, token counts and work status of your AI tools. Conversation text is not saved.",
                                    isOn: $viewModel.allowUsage)
@@ -118,8 +115,8 @@ struct CompanionOnboardingView: View {
     }
 
     private var missionStrip: some View {
-        let titles: [LocalizedStringKey] = ["Say hi", "Meet the team", "Call me anywhere", "Your tools"]
-        let done = [greeted, viewModel.step > 1, calledCompanion, false]
+        let titles: [LocalizedStringKey] = ["Say hi", "Meet the team", "Call me anywhere", "Your AIs"]
+        let done = [greeted, viewModel.step > 1, calledCompanion, connected]
         return HStack(spacing: 8) {
             ForEach(0..<4) { index in
                 let current = viewModel.step == index

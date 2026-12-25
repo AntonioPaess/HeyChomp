@@ -29,6 +29,15 @@ enum LocalChatPersona: String, Codable, CaseIterable, Sendable {
     var avatar: CompanionAvatar { CompanionAvatar(rawValue: rawValue) ?? .sig }
 }
 
+/// Arquivo que foi junto com uma mensagem. O conteúdo fica no `AttachmentStore`.
+struct ChatAttachment: Codable, Equatable, Hashable, Sendable {
+    enum Kind: String, Codable, Sendable { case document, image, audio }
+    var name: String
+    var kind: Kind
+    var file: String
+    var symbol: String { switch kind { case .document: "doc.text"; case .image: "photo"; case .audio: "waveform" } }
+}
+
 struct LocalChatMessage: Identifiable, Codable, Equatable, Sendable {
     enum Role: String, Codable, Sendable { case user, assistant, system }
 
@@ -37,6 +46,7 @@ struct LocalChatMessage: Identifiable, Codable, Equatable, Sendable {
     var text: String
     var date: Date
     var attachedFiles: [String]? = nil
+    var attachments: [ChatAttachment]? = nil
     var handoff: LocalChatHandoff? = nil
     var utilityReceipt: LocalChatUtilityReceipt? = nil
     /// Modelo que escreveu a resposta, quando o motor sabe.

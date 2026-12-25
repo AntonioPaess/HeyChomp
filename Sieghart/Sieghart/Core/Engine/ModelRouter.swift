@@ -69,6 +69,7 @@ struct RouteRequest: Sendable {
   var userChoice: ModelRef?
   /// Tipo de trabalho dito por quem passou o pedido; `nil` deixa o texto decidir.
   var work: WorkKind? = nil
+  var attached = TurnAttachments.none
 }
 
 struct ModelRouter: Sendable {

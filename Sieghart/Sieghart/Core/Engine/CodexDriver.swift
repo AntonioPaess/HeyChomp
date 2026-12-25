@@ -191,7 +191,9 @@ actor CodexDriver: ProviderDriver {
         "turn/start",
         .object([
           "threadId": .string(threadID),
-          "input": .array([.object(["type": .string("text"), "text": .string(Self.prompt(input, reusingThread: reused))])]),
+          "input": .array(
+            input.attached.images.map { .object(["type": .string("localImage"), "path": .string($0.path)]) }
+              + [.object(["type": .string("text"), "text": .string(Self.prompt(input, reusingThread: reused))])]),
           "approvalPolicy": .string("untrusted"),
         ]))
       turnID = turn["turn"]["id"].string
@@ -763,8 +765,8 @@ actor CodexDriver: ProviderDriver {
   private static func prompt(_ input: DriverTurnInput, reusingThread: Bool) -> String {
     let parts =
       reusingThread
-      ? [input.handoff ?? "", input.userText]
-      : [input.instructions, input.handoff ?? "", ConversationWindow.block(input.history), input.userText]
+      ? [input.handoff ?? "", input.fullText]
+      : [input.instructions, input.handoff ?? "", ConversationWindow.block(input.history), input.fullText]
     return parts
       .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
       .joined(separator: "\n\n")

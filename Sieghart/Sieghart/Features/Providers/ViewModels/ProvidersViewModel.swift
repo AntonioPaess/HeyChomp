@@ -128,6 +128,8 @@ struct ProviderRow: Identifiable, Equatable {
   func load(again: Bool = false) async {
     loading = true
     if again { await host.recheck() } else { await host.refresh() }
+    // Quem está conectado aparece logo; a lista de modelos vem depois, pela rede.
+    if rows.isEmpty { show([:]) }
     await rebuild()
     loading = false
   }
@@ -233,9 +235,13 @@ struct ProviderRow: Identifiable, Equatable {
   private func rebuild() async {
     showGuide()
     let models = await host.models()
-    let settings = host.settings
-    accessLevels = settings.accessLevels
+    accessLevels = host.settings.accessLevels
     grants = await host.standingGrants()
+    show(models)
+  }
+
+  private func show(_ models: [ProviderID: [String]]) {
+    let settings = host.settings
     rows = host.detected.map { provider in
       // "default" é o padrão da conta: a tela o mostra como opção vazia.
       let choices = (models[provider.id] ?? []).filter { $0 != "default" }

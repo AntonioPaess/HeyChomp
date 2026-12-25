@@ -31,7 +31,6 @@ extension MacContractsTests {
             coordinator.update(CompanionScene(avatar: member, animation: .fileOpen, time: 0, animates: true, gaze: nil, replay: 0))
             coordinator.update(CompanionScene(avatar: member, animation: .fileOpen, time: 2, animates: true, gaze: nil, replay: 0))
             #expect(actor.slot.opacity > 0.9 && actor.file.opacity == 0)
-            #expect(actor.halo.renderingOrder < 0 && actor.halo.geometry?.firstMaterial?.readsFromDepthBuffer == false)
         }
 
         @Test("Ada faces the notebook, reaches its keys and settles after the result")

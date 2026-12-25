@@ -9,8 +9,8 @@ extension MacContractsTests {
         }
         @Test func mentionsPreferTheLongestName() {
             #expect(GroupMention.called(in: "@Dev Bot Dois e @dev bot", among: ["Dev Bot", "Dev Bot Dois"]) == ["Dev Bot Dois", "Dev Bot"])
-            #expect(GroupMention.typing(in: "oi @De", among: ["Dev Bot"]) == "De")
-            #expect(GroupMention.typing(in: "oi @Dev Bot ", among: ["Dev Bot"]) == nil)
+            #expect(GroupMention.token(in: "oi @De", caret: 6, among: ["Dev Bot"]) == .init(range: NSRange(location: 3, length: 3), query: "De"))
+            #expect(GroupMention.token(in: "oi @Dev Bot ", caret: 12, among: ["Dev Bot"]) == nil)
         }
         @Test func projectsAndBotsSurviveARestart() {
             let (first, url) = model(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

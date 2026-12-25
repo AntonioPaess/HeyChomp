@@ -3,18 +3,35 @@ import SwiftUI
 
 // Native single-line field matching Coucou's PromptView. Every edit updates the
 // draft; Return and the adjacent button use the same send action.
+/// Teclas que uma lista aberta acima do campo pode tomar para si.
+enum ComposerKey { case up, down, pick, close }
+
+/// Acesso ao campo em foco, para trocar um trecho sem perder o cursor nem o desfazer.
+@MainActor final class ComposerPilot {
+    fileprivate(set) weak var field: AgentChatEditor?
+    func replace(_ range: NSRange, with text: String) { field?.replace(range, with: text) }
+}
+
 struct AgentChatComposer: NSViewRepresentable {
     @Binding var text: String
     var focusID: String?
     var placeholder = "Ask me anything…"
+    var pilot: ComposerPilot?
+    var caret: (Int) -> Void = { _ in }
+    var key: (ComposerKey) -> Bool = { _ in false }
+    var paste: ([PastedAttachment]) -> Void = { _ in }
     var submit: () -> Void
+    private func connect(_ field: AgentChatEditor) {
+        field.changed = { text = $0 }; field.submit = submit
+        field.caret = caret; field.key = key; field.pasted = paste; pilot?.field = field
+    }
     func makeNSView(context: Context) -> AgentChatEditor {
         let field = AgentChatEditor()
-        field.changed = { text = $0 }; field.submit = submit
+        connect(field)
         return field
     }
     func updateNSView(_ field: AgentChatEditor, context: Context) {
-        field.changed = { text = $0 }; field.submit = submit
+        connect(field)
         field.placeholderString = placeholder
         field.setAccessibilityLabel(placeholder)
         field.update(text: text, focusID: focusID)
@@ -28,6 +45,9 @@ struct AgentChatComposer: NSViewRepresentable {
 final class AgentChatEditor: NSTextField, NSTextFieldDelegate {
     var changed: ((String) -> Void)?
     var submit: (() -> Void)?
+    var caret: ((Int) -> Void)?
+    var key: ((ComposerKey) -> Bool)?
+    var pasted: (([PastedAttachment]) -> Void)?
     private var lastFocusID: String?
     private var lastBoundText: String?
     override init(frame: NSRect) {
@@ -72,8 +92,31 @@ final class AgentChatEditor: NSTextField, NSTextFieldDelegate {
         }
     }
     private var currentDraft: String { currentEditor()?.string ?? stringValue }
-    func controlTextDidChange(_ notification: Notification) { changed?(currentDraft) }
+    func controlTextDidChange(_ notification: Notification) { changed?(currentDraft); reportCaret() }
+    private func reportCaret() { if let editor = currentEditor() { caret?(editor.selectedRange.location) } }
+    func textViewDidChangeSelection(_ notification: Notification) { reportCaret() }
+    func replace(_ range: NSRange, with text: String) {
+        if currentEditor() == nil { window?.makeFirstResponder(self) }
+        guard let editor = currentEditor() as? NSTextView, NSMaxRange(range) <= (editor.string as NSString).length else { return }
+        editor.insertText(text, replacementRange: range)
+    }
+    /// ⌘V com imagem ou arquivo vira anexo; com texto, segue o caminho normal.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if currentEditor() != nil, event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command, event.charactersIgnoringModifiers?.lowercased() == "v" {
+            let found = PastedAttachment.read(.general)
+            if !found.isEmpty { pasted?(found); return true }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        let command: ComposerKey? = switch commandSelector {
+        case #selector(NSResponder.moveUp(_:)): .up
+        case #selector(NSResponder.moveDown(_:)): .down
+        case #selector(NSResponder.insertTab(_:)), #selector(NSResponder.insertNewline(_:)): .pick
+        case #selector(NSResponder.cancelOperation(_:)): .close
+        default: nil
+        }
+        if let command, !textView.hasMarkedText(), key?(command) == true { return true }
         if commandSelector == #selector(NSResponder.insertNewline(_:)) { sendDraft(); return true }
         return false
     }

@@ -198,7 +198,13 @@ struct OpenAICompatibleDriver: ProviderDriver {
     for entry in input.history {
       messages.append(["role": entry.role == "user" ? "user" : "assistant", "content": entry.text])
     }
-    messages.append(["role": "user", "content": input.userText])
+    let images = input.attached.images.compactMap { image in
+      image.base64.map { ["type": "image_url", "image_url": ["url": "data:\(image.mime);base64,\($0)"]] as [String: Any] }
+    }
+    messages.append([
+      "role": "user",
+      "content": images.isEmpty ? input.fullText as Any : images + [["type": "text", "text": input.fullText]] as Any,
+    ])
     return messages
   }
 
