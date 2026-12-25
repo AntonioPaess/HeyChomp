@@ -63,7 +63,7 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 - [ ] Animação lisa e nenhuma tela travando
 - [x] Projetos (pedido de 25/12), build 143: cartões que encolhem, ficha de cada bot com histórico e gasto, uso por modelo e por bot com o limite, modelos prontos, lista que recolhe, pasta que abre no Finder. Falta o Antônio usar com pedidos reais
 - [ ] iPhone e Watch em inglês quando o aparelho não está em português (hoje só existem em português)
-- [ ] Captura de cada tela ao lado do board, aprovada pelo Antônio
+- [ ] Captura de cada tela ao lado do board, aprovada pelo Antônio. **Aprovadas:** Hoje (25/12)
 
 ### Fase 3. O momento "caralho"
 **Um só.** Você pergunta "me explica buraco negro" e o Chomp explica desenhando na tela, com voz e traço juntos, sem precisar pedir o desenho. O desenho já existe, mas usa só o modelo local da Apple: precisa passar pelo motor. Referência de comportamento: Roamies (licença AGPL, recriar sem copiar código).
@@ -127,7 +127,7 @@ Conversas (com ditado e grupos), Projetos, equipe, Hoje, Ajustes e seis ferramen
 Não trabalhar nisto sem o Antônio tirar da lista:
 - **Busca na web para os modelos da Apple** (observação de 25/12/2026, "over demais"): eles não acessam a internet; para pesquisar, usar Claude Code ou Codex
 - **Cor do corpo dos bots** (pedido em 25/12/2026, "talvez não para agora"): hoje só a cor do acessório muda
-- **Hoje editável** (pedido em 25/12/2026): escolher quais cartões aparecem e em que ordem. Primeiro da fila quando o Hoje novo estiver aprovado
+- **Hoje editável** (pedido em 25/12/2026): escolher quais cartões aparecem e em que ordem. O Hoje novo foi aprovado em 25/12: é o primeiro da fila, falta o Antônio descongelar
 - **Memória da equipe, visível e apagável** (pedido em 25/12/2026): o que os agentes sabem do Antônio, por projeto, com opção de apagar. Proposta: notas Markdown do próprio app, com ligações entre si, que o Obsidian abre se a pessoa quiser; sem obrigar a baixar nada. Lista por projeto primeiro, grafo depois. Melhora a equipe, então é a primeira candidata quando a fase 1 fechar
 - Loja de conexões MCP (Gmail, Obsidian e outras) e loja de agentes prontos
 - **Faxina do Mac com o Chomp** (pedido em 24/12/2026, "não é agora"): achar arquivos esquecidos e apps sem uso, mostrar quanto espaço cada um ocupa e sugerir o que apagar. Só sugere; apagar sempre pergunta e vai para o Lixo

@@ -11,7 +11,8 @@ Pedido do Antônio de 25/12: arrumar o Hoje padrão e deixar a saúde organizada
 - **Saúde no Mac** (`HealthViewModel`): um arquivo em `Health/health.json`, só para o usuário, coberto por "Baixar meus dados" e "Apagar conta"; quadro atrasado é ignorado e quadro vazio limpa. O bloco do Hoje e os três cartões da Rita só aparecem com dado recebido, com hora da leitura e "Apagar deste Mac".
 - **Não existe ainda:** a ligação entre iPhone e Mac (nada chama `receive`), nem saúde na conversa da Rita. iCloud é proibido para saúde (App Store 5.1.3 ii) e o Mac não lê o app Saúde (`isHealthDataAvailable` deu falso no macOS 27.0.1). ROADMAP corrigido.
 - **Verificado:** 905 testes no Mac e 28 no iPhone; os dois apps compilam; telas desenhadas fora do app com dados de teste, em 1050x800 e 1440x900, pt e en. **Não conferido:** app instalado, dado real de saúde, iPhone físico.
-- **Próximo:** chat do motor junta e instala; o Antônio aprova o Hoje; depois o Hoje editável.
+- **Aprovado pelo Antônio em 25/12**, vendo a prévia aberta no Mac com dados de exemplo.
+- **Próximo:** chat do motor junta e instala. O Hoje editável é o primeiro da fila e só começa quando o Antônio tirar do Congelado.
 
 ## Lote: pasta HeyChomp, ensaio do limite, próximo compromisso, build 148, 25/12/2026
 
