@@ -94,8 +94,8 @@ struct VoiceWeatherReport: Equatable, Sendable {
     func spokenReply(language: String) -> String {
         guard let observation else { return reply }
         let en = language.hasPrefix("en"), name = observation.location.components(separatedBy: ",")[0]
-        let temperature = Int(observation.temperature.rounded()), feels = Int(observation.feelsLike.rounded())
-        let result = en ? "In \(name), it is \(temperature) degrees Celsius and feels like \(feels). \(observation.condition(language: language))." : "Em \(name), está \(temperature) graus, com sensação de \(feels). \(observation.condition(language: language))."
+        let temperature = DisplayUnits().degrees(observation.temperature), feels = DisplayUnits().degrees(observation.feelsLike)
+        let result = en ? "In \(name), it is \(temperature) degrees \(DisplayUnits().degreeName) and feels like \(feels). \(observation.condition(language: language))." : "Em \(name), está \(temperature) graus, com sensação de \(feels). \(observation.condition(language: language))."
         return result + (observation.regionEstimate ? (en ? " This is a regional reference point; weather varies locally." : " É uma referência regional; o clima varia conforme a cidade.") : "")
     }
 }
@@ -194,10 +194,10 @@ struct VoiceWeatherService: VoiceWeatherProviding {
         let observation = VoiceWeatherObservation(location: location, temperature: current.temperature_2m,
             feelsLike: current.apparent_temperature, date: Date(timeIntervalSince1970: current.time),
             timezone: weather.timezone, code: current.weather_code, isDay: current.is_day != 0, regionEstimate: place.isRegion)
-        let temperature = Int(current.temperature_2m.rounded()), feels = Int(current.apparent_temperature.rounded())
+        let temperature = DisplayUnits().degrees(current.temperature_2m), feels = DisplayUnits().degrees(current.apparent_temperature)
         let reply = en
-            ? "According to Open-Meteo, the estimated temperature in \(location) is \(temperature) degrees Celsius and feels like \(feels). \(observation.condition(language: language)). Updated at \(time), local time."
-            : "Segundo a Open-Meteo, em \(location) a temperatura estimada é de \(temperature) graus Celsius, com sensação de \(feels) graus. \(observation.condition(language: language)). Dados das \(time), no horário local."
+            ? "According to Open-Meteo, the estimated temperature in \(location) is \(temperature) degrees \(DisplayUnits().degreeName) and feels like \(feels). \(observation.condition(language: language)). Updated at \(time), local time."
+            : "Segundo a Open-Meteo, em \(location) a temperatura estimada é de \(temperature) graus \(DisplayUnits().degreeName), com sensação de \(feels) graus. \(observation.condition(language: language)). Dados das \(time), no horário local."
         let regionNote = place.isRegion ? (en ? " This is an estimate for a reference point in this region; conditions vary by city." : " É uma estimativa para um ponto dessa região; o clima varia entre as cidades.") : ""
         return .init(reply: reply + regionNote, observation: observation)
     }

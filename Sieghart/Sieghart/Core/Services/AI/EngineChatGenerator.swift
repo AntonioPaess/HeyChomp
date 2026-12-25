@@ -85,7 +85,7 @@ struct UnavailableModel: Equatable, Sendable {
       + (persona == .sig
         ? "\nQuando o pedido for da área de um especialista, passe a ele com ask_agent em vez de responder de cabeça, e junte as respostas numa só. Se o pedido tiver duas áreas, chame os dois; se um depender do outro, leve o resultado do primeiro no pedido do segundo." : "")
       // Nome e gostos vêm da apresentação, que avisa que vão para a IA conectada.
-      + AboutPerson(.standard).instruction
+      + AboutPerson(.standard).instruction + DisplayUnits(defaults: .standard).instruction
       + "\nDados do app (agenda, tarefas, gastos, saúde) não vêm nesta mensagem. Quando precisar deles,"
       + " chame specialist_context com query \"\(persona.rawValue)\". Sem o resultado, diga que não consultou."
   }

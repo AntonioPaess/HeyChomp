@@ -12,7 +12,7 @@ enum PersonalData {
     /// Preferences with the person's content. The rest are app settings, and some hold the
     /// original macOS values to restore (pointer speed, Spaces), so they are never wiped.
     static let preferenceKeys = [
-        "companion.userName", "companion.userRole", AboutPerson.likesKey, AboutPerson.choresKey,
+        "companion.userName", "companion.userRole", AboutPerson.likesKey, AboutPerson.choresKey, VoiceVocabulary.key,
         "sieg.conversation.context", "sieg.weather.context", "sieg.tasks.v1", "sieg.routines.v1", "tasks.seen", FocusLog.key,
         "input.guards.snippets",
         "calendar.reminders", "calendar.scheduledEventKeys", "calendar.dismissedEventKeys", "calendar.snoozedEventKeys", "calendar.excludedIDs",

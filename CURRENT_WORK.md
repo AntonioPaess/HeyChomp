@@ -2,6 +2,19 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: aviso no canto, atualizar, etapa de voz, moeda e medidas, build 144, 25/12/2026
+
+Pedidos do Antônio de 25/12.
+
+- **Aviso preso no canto superior direito** (erro da 143): com a bolha, o cartão ficava invisível mas o lugar dele ainda valia para o mouse, e encostar no canto o abria. Agora só conta o que está na tela (`cardOnScreen`); espiar abre ao lado da bolha; no canto só aparecem pedido e falha, com botão de fechar. O pedido fechado continua em Aprovações.
+- **Atualizar em "Uso do mês"**, no projeto e em cada bot: busca preços e câmbio e dá valor ao que ficou sem preço. O que já tinha valor não muda.
+- **"O que pesa"** separa volume de preço: "custou 4,8× a média dos outros bots: processou 2,6× mais tokens e o modelo custa 1,9× mais por token".
+- **Etapa de voz** (`VoiceLesson`, `VoiceVocabulary`, `OnboardingVoice`), depois de IA e permissões: três frases, microfone só após "Começar" e só durante cada frase, áudio nunca guardado. Aprende o que o reconhecedor troca nos nomes; palavra comum só vira nome quando a pessoa chama alguém. Vale na voz e no ditado; dá para esquecer. Usa o reconhecimento de fala da Apple, não um modelo de IA. O Antônio recusou o anel colorido: a Siri era referência de função, não de visual.
+- **Moeda e medidas** (`DisplayUnits`, Ajustes › Geral): real, dólar, euro ou libra em Projetos e Uso de IA; °C ou °F no clima; a equipe recebe a escolha para responder em kg ou libra. Sem cotação, o valor fica na moeda de origem. Elinor continua em real, que é a moeda das contas.
+- **Roadmap:** alfa com amigos na fase 1; fase 5 com o que os boards têm e o app não (Cofre primeiro).
+- **Verificado:** 866 testes, app do iPhone compila, telas conferidas fora do app. **Não conferido:** microfone de verdade, aviso com o app em uso, troca de moeda no app instalado. Reversão: `HeyChomp-143.zip` e `dados-antes-144.zip`.
+- **Próximo:** dez tarefas reais; decidir o destino do Feedback.
+
 ## Lote: Projetos por dentro, fundo branco e avisos, build 143, 25/12/2026
 
 Pedidos do Antônio de 25/12 (voz e dois vídeos).
@@ -14,7 +27,7 @@ Pedidos do Antônio de 25/12 (voz e dois vídeos).
 - **Fundo branco:** a cena 3D aparecia antes do primeiro quadro pronto. O retrato fica por baixo até ela desenhar. Medido em janela real, 1.964 leituras: antes, 462 células vazias; agora, 0. O branco em si não se repetiu no teste, nem no jeito antigo.
 - **Avisos:** com a bolha, quem terminou aparece nela, pula com gesto próprio e espera até 60 s; o clique abre a conversa. Pedido de aprovação e falha viram cartão no alto à direita. No notch nada mudou.
 - **Verificado:** 855 testes, app do iPhone compila, 28 testes do iPhone. **Não conferido:** o aviso com o app instalado em uso, um grupo real de bots na 143. Reversão: `HeyChomp-142.zip` e `dados-antes-143.zip`.
-- **Depois da 143, ainda não instalado:** a hora na Atividade saía "12:2"; agora "12:02" (856 testes). Entra na 144.
+- A hora na Atividade saía "12:2"; agora "12:02" (instalado na 144).
 - **Próximo:** o Antônio testar Projetos com um pedido real; decidir a etapa de voz do onboarding.
 
 ## Lote: widget, voz, idioma e bots, build 142, 25/12/2026

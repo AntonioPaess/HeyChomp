@@ -34,6 +34,7 @@ struct HeyChompApp: App {
         notch.aiUsage = aiUsage
         aiUsage.startMonitoring(codex: codexUsage)
         ProjectsViewModel.shared.price = { aiUsage.price($0, $1) }
+        ProjectsViewModel.shared.refreshPrices = { await aiUsage.refreshPricing(providers: [.codex, .claude], force: true) }
         notch.observeAIActivity()
         notch.restoreSessionPresence()
         notch.clipboard.start()

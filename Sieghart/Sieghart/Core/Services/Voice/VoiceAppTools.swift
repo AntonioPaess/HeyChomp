@@ -152,7 +152,7 @@ enum VoiceAppCommand: Equatable {
             else if battery { facts.append(l("O app não tem uma leitura de bateria disponível.", "A battery reading is unavailable.")) }
         }
         if thermal {
-            if let temperature = r.temperature { facts.append(l("A temperatura medida é de \(Int(temperature.rounded())) graus Celsius.", "The measured temperature is \(Int(temperature.rounded())) degrees Celsius.")) }
+            if let temperature = r.temperature { facts.append(l("A temperatura medida é de \(DisplayUnits().degrees(temperature)) graus \(DisplayUnits().degreeName).", "The measured temperature is \(DisplayUnits().degrees(temperature)) degrees \(DisplayUnits().degreeName).")) }
             else { facts.append(l("O macOS não disponibilizou uma temperatura em graus para o app. O estado térmico informado é \(r.thermalState).", "macOS did not provide a temperature reading. The reported thermal state is \(r.thermalState).")) }
         }
         return facts.joined(separator: " ")

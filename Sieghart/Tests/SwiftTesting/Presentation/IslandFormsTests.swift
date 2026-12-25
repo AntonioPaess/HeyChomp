@@ -123,6 +123,24 @@ extension MacContractsTests {
             #expect(Set(LocalChatPersona.allCases.map(BubbleArrival.gesture)).count == LocalChatPersona.allCases.count)
         }
 
+        @Test("G33.137 trabalhando não ocupa o canto da tela; o pedido vai para lá e dá para fechar") func corner() async throws {
+            let (f, center) = try make(), notch = f.notch; defer { f.cleanup() }
+            f.preferences.savedPlacement = .bubble
+            let journal = notch.spatialAssistant.taskJournal
+            let id = journal.begin(kind: .workflow, request: "Proposta", language: "pt-BR")
+            journal.update(id, workflow: [.init(persona: .ada, request: "revisar")])
+            notch.updateSnapshot(); notch.showIsland()
+            #expect(notch.islandForm == .working && !notch.cardOnScreen && notch.cardPlacement == .bubble)
+            let answer = Task { await center.ask(request("c")) }
+            while center.pending.isEmpty { await Task.yield() }
+            notch.updateSnapshot()
+            #expect(notch.isNotice && notch.cardOnScreen && notch.cardPlacement == .menuBar)
+            notch.dismissNotice()
+            #expect(!notch.isNotice && !notch.cardOnScreen && notch.snapshot.approvals.count == 1, "O pedido continua esperando")
+            notch.answer(try #require(notch.snapshot.approvals.first), allow: false)
+            _ = await answer.value
+        }
+
         @Test("G33.103 Projetos aparecem na busca, e o painel cresce com a linha das abas") func hiddenProjects() {
             #expect(AppSection.reachable.contains(.projects))
             let quiet = IslandSnapshot()

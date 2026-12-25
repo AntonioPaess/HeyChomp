@@ -227,7 +227,7 @@ struct AIUsageDetailsView: View {
             }
             Text(usage.pricingDescription(provider) + " · Partial local history · Not a bill")
                 .font(.caption2).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
-            if let date = usage.conversionDate {
+            if DisplayUnits().currency == .brl, let date = usage.conversionDate {
                 Text("BRL reference rate: \(date.formatted(date: .abbreviated, time: .omitted)) · \(usage.ledger.customExchangeRate == true ? "Custom rate" : "Frankfurter")")
                     .font(.caption2).foregroundStyle(CompanionStyle.muted)
             }
@@ -250,8 +250,7 @@ struct AIUsageDetailsView: View {
     private func estimateMoney(_ provider: AIProvider) -> String {
         let estimate = usage.estimate(usage.analytics.points, provider: provider)
         guard estimate.hasValue else { return "—" }
-        if let rate = usage.conversionRate { return estimate.label + " · " + (estimate.isLowerBound ? "≥ " : "") + money(estimate.usd * rate, .BRL) }
-        return estimate.label
+        return (estimate.isLowerBound ? "≥ " : "") + DisplayUnits().money(estimate.usd, from: .usd)
     }
 }
 

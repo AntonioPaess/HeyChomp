@@ -17,6 +17,9 @@ import Speech
 
     private let makeCapture: @MainActor () -> any VoiceCapturing
     private let finishLimit: Duration
+    /// Os nomes aprendidos na etapa de voz, lidos no começo de cada ditado.
+    private let vocabulary: () -> [VoiceCorrection]
+    private var words: [VoiceCorrection] = []
     private var capture: (any VoiceCapturing)?
     private var run = 0
     private var base = ""
@@ -25,8 +28,8 @@ import Speech
     private var write: (String) -> Void = { _ in }
     private var fail: (String) -> Void = { _ in }
 
-    init(finishLimit: Duration = .seconds(3), makeCapture: @escaping @MainActor () -> any VoiceCapturing = DictationController.systemCapture) {
-        self.finishLimit = finishLimit
+    init(finishLimit: Duration = .seconds(3), vocabulary: @escaping () -> [VoiceCorrection] = { VoiceVocabulary.load() }, makeCapture: @escaping @MainActor () -> any VoiceCapturing = DictationController.systemCapture) {
+        self.finishLimit = finishLimit; self.vocabulary = vocabulary
         self.makeCapture = makeCapture
     }
 
@@ -45,7 +48,7 @@ import Speech
         run += 1
         let token = run, capture = makeCapture()
         self.capture = capture; self.read = read; self.write = write; self.fail = fail
-        owner = id; phase = .preparing
+        owner = id; phase = .preparing; words = vocabulary()
         Task {
             do {
                 try await capture.prepareAccess()
@@ -89,7 +92,7 @@ import Speech
         case .recognition(let text, let final):
             // Enviou, apagou ou editou no meio: vale o que a pessoa escreveu.
             guard read() == written else { cancel(); return }
-            written = Self.join(base, text)
+            written = Self.join(base, VoiceVocabulary.fix(text, words))
             write(written)
             if final { cancel() }
         }

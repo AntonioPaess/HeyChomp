@@ -708,8 +708,9 @@ final class ActivationController: ObservableObject {
         isPresentingVoiceProcessing = false
         isExecutingVoiceCommand = false
         voicePresented = true
-        transcript = text
-        let text = VoiceAddressNormalization.request(text)
+        let heard = VoiceVocabulary.fix(text)
+        transcript = heard
+        let text = VoiceAddressNormalization.request(heard)
         notch.spatialAssistant.responseLanguage = voiceLanguage.replacingOccurrences(of: "_", with: "-")
         commandAcknowledged = false
         notch.spatialAssistant.cancelVoiceResponse(preserveGuidance: true)

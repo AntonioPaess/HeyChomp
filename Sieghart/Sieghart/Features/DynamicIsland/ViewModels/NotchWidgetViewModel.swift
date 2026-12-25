@@ -106,7 +106,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private var pointerInsideInteractiveArea: Bool {
         guard managesWindows else { return isPointerInsidePanel || isPointerInsideHoverZone }
         let point = NSEvent.mouseLocation
-        return trackingIslandMenu || (!placement.floats && (hoverPanel?.frame.contains(point) ?? false)) || (accessory.frame?.contains(point) ?? false) || (isVisible && (panel?.frame.contains(point) ?? false))
+        return trackingIslandMenu || (!placement.floats && (hoverPanel?.frame.contains(point) ?? false)) || (accessory.frame?.contains(point) ?? false) || (isVisible && cardOnScreen && (panel?.frame.contains(point) ?? false))
     }
     private var lastPointerInside = false
     private var pointerPresenceTask: Task<Void, Never>?
@@ -1121,15 +1121,27 @@ final class NotchWidgetViewModel: ObservableObject {
     }
     private func floatingFrame(on screen: NSScreen) -> CGRect {
         // O aviso aparece onde o Mac mostra os dele, no alto à direita; o painel abre junto da âncora.
-        FloatingPlacement.frame(size: geometry.size, placement: presentation == .island ? .menuBar : placement, area: screen.visibleFrame, anchor: accessory.frame ?? floatingAnchor)
+        FloatingPlacement.frame(size: geometry.size, placement: cardPlacement, area: screen.visibleFrame, anchor: accessory.frame ?? floatingAnchor)
+    }
+    /// Só aviso de verdade (pedido ou falha) vai para o canto. Espiar abre ao lado da âncora.
+    var cardPlacement: CompanionPlacement { placement.floats && isNotice ? .menuBar : placement }
+    var isNotice: Bool { presentation == .island && (islandForm == .approval || islandForm == .finished) }
+    /// Fora do notch, repouso e trabalho não têm cartão. O lugar onde ele estaria não conta para o mouse:
+    /// contava, e encostar no canto abria um cartão por cima do que a pessoa queria clicar.
+    var cardOnScreen: Bool {
+        guard presentation == .island else { return true }
+        return !hidesNow && !(placement.floats && (islandForm == .rest || islandForm == .working))
+    }
+    /// Fecha o aviso agora. Um pedido continua esperando em Aprovações, com o número na âncora.
+    func dismissNotice() {
+        snoozeTask?.cancel(); snoozedApprovals.formUnion(snapshot.approvals.map(\.id))
+        clearFinish(); peeking = false; hide()
     }
     private var hidesNow: Bool { coversNotch && preferences.hidesInFullScreen }
 
     /// A janela principal só aparece quando tem o que dizer: fora do notch, repouso e trabalho ficam na âncora.
     private func orderPanel() {
-        let form = islandForm
-        let anchored = placement.floats && presentation == .island && (form == .rest || form == .working)
-        if anchored || (presentation == .island && hidesNow) { panel?.orderOut(nil) } else { panel?.orderFrontRegardless() }
+        if cardOnScreen { panel?.orderFrontRegardless() } else { panel?.orderOut(nil) }
     }
     private func refreshResting(delayed: Bool = false) {
         guard managesWindows else { return }

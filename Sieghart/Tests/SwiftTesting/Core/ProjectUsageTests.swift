@@ -90,6 +90,34 @@ extension LogicTests {
       #expect(UsageText.causes(ProjectUsage([], month: .now), of: "qa", in: whole, false) == ["Nada fora do comum."])
     }
 
+    @Test("G33.138 atualizar dá valor ao que ficou sem preço e não mexe no que já tinha")
+    @MainActor func refresh() async throws {
+      let file = FileManager.default.temporaryDirectory.appendingPathComponent("ref-\(UUID())/p.json")
+      defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+      let model = ProjectsViewModel(url: file)
+      var project = Project(name: "P", bots: [])
+      let old = BotRun.Use(provider: .claudeCode, model: "a", tokens: 10, read: 8, usd: 1, brl: 5), blank = BotRun.Use(provider: .codex, model: "b", tokens: 100, read: 60, cached: 20)
+      project.runs = [BotRun(date: .now, bot: "x", request: "", answer: "", seconds: 1, uses: [old, blank])]
+      model.save(project)
+      var fetched = 0, seen: TurnSpend?
+      model.refreshPrices = { fetched += 1 }
+      model.price = { _, spend in seen = spend; return fetched > 0 ? (2, 12) : (nil, nil) }
+      await model.refreshUsage()
+      let uses = try #require(model.project(project.id)?.runs?.first?.uses)
+      #expect(uses[0] == old && uses[1].usd == 2 && uses[1].brl == 12 && seen?.input == 60 && seen?.cached == 20 && seen?.output == 40)
+      #expect(fetched == 1 && !model.refreshing && model.refreshedAt != nil)
+      #expect(ProjectsViewModel(url: file).project(project.id)?.runs?.first?.brl == 17)
+    }
+
+    @Test("G33.144 a causa separa volume de preço do modelo")
+    func why() {
+      // Os números de um projeto real de 25/12: 4,8× = 2,6× mais tokens a um preço 1,9× maior.
+      func run(_ bot: String, _ tokens: Int, _ brl: String) -> BotRun { BotRun(date: .now, bot: bot, request: "", answer: "", seconds: 1, uses: [.init(provider: .claudeCode, model: bot, tokens: tokens, read: tokens / 2, brl: Decimal(string: brl))]) }
+      let runs = [run("dev", 398_551, "6.71"), run("po", 211_343, "1.949"), run("cto", 99_806, "0.837")]
+      let causes = UsageText.causes(ProjectUsage([runs[0]], month: .now), of: "dev", in: ProjectUsage(runs, month: .now), false)
+      #expect(causes == ["Esta resposta custou 4,8× a média dos outros bots: processou 2,6× mais tokens e o modelo custa 1,9× mais por token."])
+    }
+
     @Test("G33.136 a hora na Atividade tem sempre dois dígitos nos minutos")
     @MainActor func clock() throws {
       let date = try #require(Calendar.current.date(bySettingHour: 0, minute: 2, second: 0, of: .now))

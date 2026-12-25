@@ -980,7 +980,7 @@ struct DashTopBar: View {
                     let temperature = weather?.temperature ?? savedTemperature
                     if !temperature.isNaN {
                         Image(systemName: weather?.symbol ?? (savedSymbol.isEmpty ? "thermometer.medium" : savedSymbol)).symbolRenderingMode(.hierarchical)
-                        Text("\(Int(temperature.rounded()))°").monospacedDigit()
+                        Text(verbatim: "\(DisplayUnits().degrees(temperature))°").monospacedDigit()
                     }
                     if !city.isEmpty { Text(temperature.isNaN ? city : "· \(city)").foregroundStyle(CompanionStyle.muted) }
                     Text("· " + context.date.formatted(.dateTime.hour().minute())).foregroundStyle(CompanionStyle.muted).monospacedDigit()

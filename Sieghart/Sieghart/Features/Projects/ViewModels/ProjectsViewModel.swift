@@ -22,6 +22,10 @@ import Foundation
     @Published private(set) var states: [String: BotState] = [:]
     /// Preço de tabela em dólar e em real de um consumo; ligado pelo app ao catálogo e ao câmbio.
     var price: (@MainActor (ModelRef, TurnSpend) -> (usd: Decimal?, brl: Decimal?))?
+    /// Busca de novo a tabela de preços e o câmbio; ligado pelo app.
+    var refreshPrices: (@MainActor () async -> Void)?
+    @Published private(set) var refreshing = false
+    @Published private(set) var refreshedAt: Date?
     @Published private(set) var writing: [String: GroupMessage.Author] = [:]
     @Published private(set) var ready = false
     /// O pedido em que cada bot está agora.
@@ -121,11 +125,28 @@ import Foundation
         let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return line.count > limit ? line.prefix(limit).trimmingCharacters(in: .whitespaces) + "…" : line
     }
+    /// O uso entra sozinho a cada resposta. Atualizar busca preços e câmbio e dá valor ao que
+    /// tinha ficado sem preço; o que já tinha valor continua no câmbio do dia em que foi feito.
+    func refreshUsage() async {
+        guard !refreshing else { return }
+        refreshing = true; defer { refreshing = false }
+        await refreshPrices?()
+        var projects = book.projects, changed = false
+        for p in projects.indices { for r in projects[p].history.indices { for u in projects[p].history[r].uses.indices {
+            let use = projects[p].history[r].uses[u]
+            guard use.brl == nil, let tokens = use.tokens, let read = use.read else { continue }
+            let spend = TurnSpend(model: use.model, input: read, cached: use.cached ?? 0, output: max(0, tokens - read), usd: use.usd.map { NSDecimalNumber(decimal: $0).doubleValue })
+            guard let value = price?(use.ref, spend), value.brl != nil || (value.usd != nil && use.usd == nil) else { continue }
+            projects[p].runs?[r].uses[u].usd = use.usd ?? value.usd; projects[p].runs?[r].uses[u].brl = value.brl; changed = true
+        } } }
+        if changed { change { $0.projects = projects } }
+        refreshedAt = now()
+    }
     func usage(_ project: Project) -> ProjectUsage { ProjectUsage(project.history, month: now()) }
     /// O limite é um freio: chegou nele, os bots param até a pessoa aumentar ou o mês virar.
     func limitNotice(_ id: String) -> String? {
         guard let project = project(id), let limit = project.monthlyLimit, usage(project).brl >= limit else { return nil }
-        return "O projeto chegou ao limite de \(Money.text(limit)) deste mês. Para continuar agora, aumente o limite em Editar projeto."
+        return "O projeto chegou ao limite de \(DisplayUnits().round(limit, from: .brl)) deste mês. Para continuar agora, aumente o limite em Editar projeto."
     }
     func setWriting(_ author: GroupMessage.Author?, in group: String) { writing[group] = author }
 

@@ -15,6 +15,7 @@ extension LogicTests {
       #expect(again.step == .access && again.about.name == "Alex Silva")
       again.back(); #expect(again.step == .connect)
       again.go(.ready); again.next(); #expect(again.step == .ready)
+      #expect(OnboardingStep.access.rawValue < OnboardingStep.voice.rawValue && OnboardingStep.voice.rawValue < OnboardingStep.talk.rawValue)
       #expect(OnboardingStep.connect.rawValue < OnboardingStep.talk.rawValue, "Sem IA não há resposta para mostrar")
       let preferences = CompanionPreferences(defaults: defaults)
       again.complete(preferences: preferences, usage: AIUsageViewModel(defaults: defaults, readClaude: { nil }, read: { _ in nil }),

@@ -1,7 +1,23 @@
 import SwiftUI
 
+/// O mesmo botão de "Uso de IA": busca preços e câmbio e refaz a conta.
+struct UsageRefresh: View {
+    @ObservedObject var model: ProjectsViewModel
+    let en: Bool
+    var size: CGFloat = 26
+    var body: some View {
+        GlassIconButton(symbol: "arrow.clockwise", label: en ? "Refresh now" : "Atualizar agora", size: size) { Task { await model.refreshUsage() } }
+            .disabled(model.refreshing).opacity(model.refreshing ? 0.5 : 1)
+    }
+    static func text(_ model: ProjectsViewModel, _ en: Bool) -> String? {
+        if model.refreshing { return en ? "Updating…" : "Atualizando…" }
+        return model.refreshedAt.map { (en ? "Updated at " : "Atualizado às ") + $0.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
+    }
+}
+
 /// Quanto o projeto usou no mês, por dia e por modelo, contra o limite dele.
 struct ProjectUsageCard: View {
+    @ObservedObject var model: ProjectsViewModel
     let usage: ProjectUsage
     let bots: [ProjectBot]
     let limit: Decimal?
@@ -13,11 +29,12 @@ struct ProjectUsageCard: View {
     var body: some View {
         PageCard(title: en ? "Usage this month" : "Uso do mês") {
             Button(limit == nil ? (en ? "Set a limit" : "Definir limite") : (en ? "Change limit" : "Mudar limite"), action: setLimit).buttonStyle(.plain)
+            UsageRefresh(model: model, en: en)
         } content: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(verbatim: UsageText.money(usage.brl)).font(.system(size: 30, weight: .thin)).monospacedDigit()
-                    Text(verbatim: limit.map { (en ? "of " : "de ") + Money.text($0) } ?? (en ? "no limit" : "sem limite")).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+                    Text(verbatim: limit.map { (en ? "of " : "de ") + DisplayUnits().round($0, from: .brl) } ?? (en ? "no limit" : "sem limite")).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                     Spacer(minLength: 0)
                     if let part { Text(verbatim: "\(Int(min(part, 9.99) * 100))%").font(.system(size: 13)).monospacedDigit().foregroundStyle(CompanionStyle.muted) }
                 }.lineLimit(1)
@@ -43,10 +60,10 @@ struct ProjectUsageCard: View {
     }
 
     private var note: String {
-        var lines = [en ? "Reference value: each model's list price, in reais at the day's rate. It is not a charge: Claude Code and Codex are in your subscription." : "Valor de referência: preço de tabela de cada modelo, no câmbio do dia. Não é cobrança: Claude Code e Codex já estão na sua assinatura."]
+        var lines = [UsageRefresh.text(model, en).map { $0 + (model.refreshing ? "" : ".") }, en ? "Reference value: each model's list price, at the day's rate. It is not a charge: Claude Code and Codex are in your subscription." : "Valor de referência: preço de tabela de cada modelo, no câmbio do dia. Não é cobrança: Claude Code e Codex já estão na sua assinatura."]
         if usage.unpriced > 0 { lines.append(en ? "\(UsageText.answers(usage.unpriced, en)) without a reported price stay out of the sum." : "\(UsageText.answers(usage.unpriced, en)) sem preço informado \(usage.unpriced == 1 ? "fica" : "ficam") fora da soma.") }
         if limit != nil { lines.append(en ? "With a limit, bots skip models billed by API key." : "Com limite, os bots não usam modelos cobrados por chave de API.") }
-        return lines.joined(separator: " ")
+        return lines.compactMap { $0 }.joined(separator: " ")
     }
 
     private var days: some View {

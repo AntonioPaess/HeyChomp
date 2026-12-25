@@ -65,9 +65,13 @@ struct BotHistory: View {
     private func spending(_ month: ProjectUsage, _ whole: ProjectUsage) -> some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(en ? "Usage this month" : "Uso do mês").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                HStack(spacing: 8) {
+                    Text(en ? "Usage this month" : "Uso do mês").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                    UsageRefresh(model: model, en: en, size: 22)
+                }.frame(height: 15)
                 Text(verbatim: UsageText.money(month.brl)).font(.system(size: 26, weight: .thin)).monospacedDigit()
                 Text(verbatim: UsageText.answers(month.answers, en) + (whole.brl > 0 ? " · " + "\(UsageText.percent(month.brl, whole.brl))% " + (en ? "of the project" : "do projeto") : "")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                if let when = UsageRefresh.text(model, en) { Text(verbatim: when).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 6) {
                 Text(en ? "Models, most used first" : "Modelos, do mais usado ao menos").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
@@ -117,12 +121,22 @@ enum UsageText {
     /// Só o que os números mostram: preço por resposta contra os colegas, leitura, falhas.
     static func causes(_ month: ProjectUsage, of bot: String, in whole: ProjectUsage, _ en: Bool) -> [String] {
         var causes: [String] = []
-        let others = whole.bots.filter { $0.id != bot }, count = others.reduce(0) { $0 + $1.answers }
-        if let own = whole.bots.first(where: { $0.id == bot }), own.average > 0, count > 0 {
-            let rest = others.reduce(Decimal(0)) { $0 + $1.brl } / Decimal(count)
-            if rest > 0 {
-                let times = NSDecimalNumber(decimal: own.average / rest).doubleValue
-                if times >= 1.5 { let shown = times.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: en ? "en_US" : "pt_BR"))); causes.append(en ? "Each answer costs \(shown)× the other bots'." : "Cada resposta custa \(shown)× a dos outros bots.") }
+        let others = whole.bots.filter { $0.id != bot && $0.brl > 0 }, count = others.reduce(0) { $0 + $1.answers }
+        if let own = whole.bots.first(where: { $0.id == bot }), own.brl > 0, own.answers > 0, count > 0 {
+            func number(_ value: Decimal) -> Double { NSDecimalNumber(decimal: value).doubleValue }
+            func shown(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: en ? "en_US" : "pt_BR"))) }
+            let spent = number(others.reduce(Decimal(0)) { $0 + $1.brl }), tokens = Double(others.reduce(0) { $0 + $1.tokens })
+            let times = number(own.average) / (spent / Double(count))
+            if times >= 1.5 {
+                // O custo é volume × preço. Separar os dois diz o que mudar.
+                var why: [String] = []
+                if tokens > 0, own.tokens > 0 {
+                    let volume = Double(own.tokens) / Double(own.answers) / (tokens / Double(count)), rate = times / volume
+                    if volume >= 1.2 { why.append(en ? "it processed \(shown(volume))× more tokens" : "processou \(shown(volume))× mais tokens") }
+                    if rate >= 1.2 { why.append(en ? "its model costs \(shown(rate))× more per token" : "o modelo custa \(shown(rate))× mais por token") }
+                }
+                let start = own.answers == 1 ? (en ? "This answer cost \(shown(times))× the other bots'" : "Esta resposta custou \(shown(times))× a média dos outros bots") : (en ? "Each answer costs \(shown(times))× the other bots'" : "Cada resposta custa \(shown(times))× a média dos outros bots")
+                causes.append(start + (why.isEmpty ? "." : ": " + why.joined(separator: en ? " and " : " e ") + "."))
             }
         }
         if let read = month.readPart, read >= 0.9 { causes.append(en ? "\(Int(read * 100))% is reading: conversation, memory and files. A shorter request or a smaller folder lowers it." : "\(Int(read * 100))% é leitura: conversa, memória e arquivos. Pedido mais curto ou pasta menor reduz.") }
@@ -132,6 +146,7 @@ enum UsageText {
     static func model(_ ref: ModelRef) -> String { ref.model == "default" ? TurnRunner.providerName(ref.provider) : ModelName.title(ref) }
     static func answers(_ count: Int, _ en: Bool) -> String { count == 1 ? (en ? "1 answer" : "1 resposta") : en ? "\(count) answers" : "\(count) respostas" }
     static func tokens(_ count: Int, _ en: Bool) -> String { count.formatted(.number.notation(.compactName).locale(Locale(identifier: en ? "en_US" : "pt_BR"))) + " tokens" }
-    static func money(_ value: Decimal) -> String { value > 0 && value < Decimal(string: "0.01")! ? "< " + Money.text(Decimal(string: "0.01")!, cents: true) : Money.text(value, cents: true) }
+    /// O projeto guarda em real, no câmbio do dia; aqui sai na moeda escolhida em Ajustes.
+    static func money(_ value: Decimal) -> String { DisplayUnits().money(value, from: .brl) }
     static func time(_ seconds: Double) -> String { seconds < 60 ? "\(Int(seconds)) s" : "\(Int(seconds) / 60) min \(Int(seconds) % 60) s" }
 }

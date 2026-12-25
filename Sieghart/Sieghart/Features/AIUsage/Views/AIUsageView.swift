@@ -490,7 +490,7 @@ struct AIUsageOverview: View {
                     KPITile(label: "Tokens", symbol: "number", value: total > 0 ? Double(total) : nil, decimals: 0, loading: loading, emptyText: en ? "No use yet" : "Sem uso ainda", minHeight: 150, compact: true) {
                         AreaSpark(values: bars.map { Double($0.1) }, height: 40)
                     }.cascade(1)
-                    KPITile(label: en ? "Estimated cost" : "Custo estimado", symbol: "dollarsign", value: summary.costUSD, decimals: 2, unit: "US$", loading: loading, emptyText: en ? "No estimate yet" : "Sem estimativa", minHeight: 150) {
+                    KPITile(label: en ? "Estimated cost" : "Custo estimado", symbol: "dollarsign", value: summary.costUSD.map { NSDecimalNumber(decimal: DisplayUnits().convert(Decimal($0), from: .usd)).doubleValue }, decimals: 2, unit: DisplayUnits().shown(from: .usd).symbol, loading: loading, emptyText: en ? "No estimate yet" : "Sem estimativa", minHeight: 150) {
                         AreaSpark(values: summary.costByDay, height: 40).opacity(days > 1 ? 1 : 0)
                     }.cascade(2)
                     KPITile(label: en ? "Working now" : "Trabalhando agora", symbol: "terminal", value: Double(working.count), loading: loading, minHeight: 150) {

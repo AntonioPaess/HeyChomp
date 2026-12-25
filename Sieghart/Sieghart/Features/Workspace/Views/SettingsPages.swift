@@ -5,6 +5,8 @@ struct GeneralSettingsPage: View {
     @ObservedObject var notch: NotchWidgetViewModel
     let en: Bool
     @EnvironmentObject private var preferences: CompanionPreferences
+    @AppStorage(DisplayUnits.currencyKey) private var currency = DisplayUnits().currency
+    @AppStorage(DisplayUnits.measureKey) private var measure = DisplayUnits().measure
     @Environment(\.pageHeight) private var pageHeight
     var body: some View {
         let room = PageGrid.body(pageHeight, below: 50) - PageGrid.gap
@@ -15,6 +17,13 @@ struct GeneralSettingsPage: View {
                     PageToggle(title: en ? "Open on the screen with the pointer" : "Abrir na tela onde está o cursor", isOn: Binding(get: { notch.followsPointerScreen }, set: { notch.followsPointerScreen = $0 })).pageLine(first: true)
                     PageToggle(title: en ? "Launch greeting" : "Saudação ao abrir", isOn: $preferences.launchGreeting).pageLine()
                     PageToggle(title: en ? "Chomp beside the pointer" : "Chomp ao lado do cursor", isOn: $preferences.cursorCompanion).pageLine()
+                    PageSetting(title: en ? "Currency and units" : "Moeda e medidas") {
+                        HStack(spacing: 8) {
+                            Picker(en ? "Currency" : "Moeda", selection: $currency) { ForEach(DisplayCurrency.allCases) { Text(verbatim: $0.title(en)).tag($0) } }.labelsHidden().frame(width: 118)
+                                .onChange(of: currency) { Task { await ProjectsViewModel.shared.refreshUsage() } }
+                            Picker(en ? "Units" : "Medidas", selection: $measure) { ForEach(DisplayMeasure.allCases) { Text(verbatim: $0.title(en)).tag($0) } }.labelsHidden().frame(width: 118)
+                        }
+                    }.pageLine()
                     PageSetting(title: en ? "Introduction" : "Apresentação") {
                         HStack(spacing: 8) {
                             Picker(en ? "Language" : "Idioma", selection: $preferences.introductionLanguage) { ForEach(CompanionIntroductionLanguage.allCases) { Text($0.name).tag($0) } }.labelsHidden().frame(width: 118)

@@ -110,7 +110,8 @@ struct ExchangeQuote: Codable, Sendable {
     let base: String
     let quote: String
     let rate: Decimal
-    var valid: Bool { base.uppercased() == "USD" && quote.uppercased() == "BRL" && rate > 0 && rate < 100 && AIActivityParser.parseDate(date + "T00:00:00Z") != nil }
+    var valid: Bool { valid(for: "BRL") }
+    func valid(for currency: String) -> Bool { base.uppercased() == "USD" && quote.uppercased() == currency && rate > 0 && rate < 100 && AIActivityParser.parseDate(date + "T00:00:00Z") != nil }
 }
 
 enum PricingSource {
@@ -130,10 +131,10 @@ enum PricingSource {
         guard prices.count >= 5 else { throw CodexUsageError.invalidResponse }
         return prices
     }
-    static func exchange() async throws -> ExchangeQuote {
-        let data = try await download(URL(string: "https://api.frankfurter.dev/v2/rate/usd/brl")!, limit: 16384)
+    static func exchange(_ currency: String = "BRL") async throws -> ExchangeQuote {
+        let data = try await download(URL(string: "https://api.frankfurter.dev/v2/rate/usd/\(currency.lowercased())")!, limit: 16384)
         let quote = try JSONDecoder().decode(ExchangeQuote.self, from: data)
-        guard quote.valid else { throw CodexUsageError.invalidResponse }
+        guard quote.valid(for: currency) else { throw CodexUsageError.invalidResponse }
         return quote
     }
     private static func download(_ url: URL, limit: Int) async throws -> Data {

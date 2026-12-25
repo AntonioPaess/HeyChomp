@@ -151,6 +151,14 @@ struct IslandClosedView: View {
     private var cutout: CGFloat { notch.geometry.cutoutWidth }
 
     var body: some View {
+        form.overlay(alignment: .topTrailing) {
+            if notch.placement.floats, notch.isNotice {
+                Button { notch.dismissNotice() } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(CompanionStyle.muted).frame(width: 22, height: 22).background(Color.white.opacity(0.1), in: Circle()).contentShape(Circle()) }
+                    .buttonStyle(PressScale()).padding(8).help(en ? "Close" : "Fechar").accessibilityLabel(en ? "Close" : "Fechar")
+            }
+        }
+    }
+    @ViewBuilder private var form: some View {
         switch notch.islandForm {
         case .rest: Button { notch.clickIsland() } label: { rest }.buttonStyle(.plain).accessibilityLabel("Open HeyChomp")
         case .working: Button { notch.clickIsland() } label: { strip }.buttonStyle(.plain).accessibilityLabel(stripLabel)

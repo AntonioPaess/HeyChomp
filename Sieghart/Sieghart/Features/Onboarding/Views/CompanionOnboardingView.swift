@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A apresentação: doze passos, uma ideia por tela (boards MacOnboarding 1 a 3 e MacPermissoes).
+/// A apresentação: treze passos, uma ideia por tela (boards MacOnboarding 1 a 3 e MacPermissoes).
 /// Tudo o que ela mostra acontece de verdade, menos o pedido de permissão, que diz ser um exemplo.
 struct CompanionOnboardingView: View {
     @StateObject private var model: OnboardingViewModel
@@ -17,6 +17,7 @@ struct CompanionOnboardingView: View {
     private let activation: ActivationController?
     private let access: MacAccessService
     private let onFinish: () -> Void
+    @StateObject private var lesson: VoiceLesson
     @State private var met: LocalChatPersona?
     @State private var answered = false
     @State private var decision: Bool?
@@ -28,6 +29,11 @@ struct CompanionOnboardingView: View {
          providers: @autoclosure @escaping () -> ProvidersViewModel = .production(), onFinish: @escaping () -> Void = {}) {
         _model = StateObject(wrappedValue: OnboardingViewModel(defaults: defaults, initialStep: initialStep))
         _providers = StateObject(wrappedValue: providers())
+        _lesson = StateObject(wrappedValue: {
+            let lesson = VoiceLesson(defaults: defaults)
+            lesson.busy = { [weak activation] in activation?.isVoiceBusy == true || DictationController.shared.phase != .idle }
+            return lesson
+        }())
         self.projects = projects; self.clipboard = clipboard; self.calendar = calendar; self.chat = chat; self.activation = activation
         self.access = access; self.onFinish = onFinish
     }
@@ -55,6 +61,9 @@ struct CompanionOnboardingView: View {
         .task { if !preview { await providers.load() } }
         // Os níveis guardados chegam depois da busca; sem isto, "Continuar" passaria por cima deles.
         .onChange(of: providers.accessLevels) { _, saved in model.readLevel(saved) }
+        // Sair da etapa, por qualquer caminho, fecha o microfone.
+        .onChange(of: model.step) { lesson.stop() }
+        .onDisappear { lesson.stop() }
         .onAppear { model.loadTools(usage: usage, clipboard: clipboard); model.readLevel(providers.accessLevels); calendar?.prepare() }
     }
 
@@ -83,7 +92,7 @@ struct CompanionOnboardingView: View {
                 // Em "Fale comigo", Return envia a mensagem.
                 .keyboardShortcut(model.step == .talk ? nil : .defaultAction)
             if canSkip {
-                HStack { Spacer(); Button(en ? "Skip" : "Pular", action: skip).buttonStyle(.plain).font(.system(size: 14)).foregroundStyle(CompanionStyle.muted) }.frame(maxWidth: 720)
+                HStack { Spacer(); Button(model.step == .voice ? (en ? "Set up later" : "Configurar depois") : (en ? "Skip" : "Pular"), action: skip).buttonStyle(.plain).font(.system(size: 14)).foregroundStyle(CompanionStyle.muted) }.frame(maxWidth: 720)
             }
         }.frame(maxWidth: .infinity).padding(.horizontal, 40).padding(.top, 14).padding(.bottom, 44)
     }
@@ -92,18 +101,20 @@ struct CompanionOnboardingView: View {
         switch model.step {
         case .welcome: en ? "Start" : "Começar"
         case .connect where !connected: en ? "Continue without an AI" : "Continuar sem IA"
+        case .voice where lesson.phase == .intro: lesson.learned.isEmpty ? (en ? "Start" : "Começar") : (en ? "Teach again" : "Ensinar de novo")
         case .talk where answered: en ? "Nice, next" : "Legal, próximo"
         case .project where model.createdProject == nil && !model.cleanProject.isEmpty: en ? "Create \(model.cleanProject)" : "Criar \(model.cleanProject)"
         case .ready: en ? "Open HeyChomp" : "Abrir o HeyChomp"
         default: en ? "Continue" : "Continuar"
         }
     }
-    private var blocked: Bool { model.step == .name && name.isEmpty || providers.signingIn != nil && model.step == .connect }
+    private var blocked: Bool { model.step == .name && name.isEmpty || providers.signingIn != nil && model.step == .connect || model.step == .voice && lesson.phase != .intro && lesson.phase != .done }
     private var canSkip: Bool {
         switch model.step {
         // Quem abriu "Rever" em Ajustes já conhece o app.
         case .welcome: !name.isEmpty
         case .name: name.isEmpty
+        case .voice: lesson.phase != .done
         case .project: model.createdProject == nil && !model.cleanProject.isEmpty
         default: false
         }
@@ -123,6 +134,7 @@ struct CompanionOnboardingView: View {
             Task { await model.applyLevel(providers) }
             model.next()
         case .project: model.createProject(in: projects, en: en); model.next()
+        case .voice where lesson.phase == .intro: lesson.begin(name: name, en: en)
         case .ready: finish()
         default: model.next()
         }
@@ -143,6 +155,7 @@ struct CompanionOnboardingView: View {
         case .likes: likes
         case .connect: connecting
         case .access: OnboardingAccess(service: access, en: en, clipboard: $model.allowClipboard)
+        case .voice: OnboardingVoice(lesson: lesson, en: en, animates: moves)
         case .talk:
             if let chat, let activation { OnboardingTalk(chat: chat, activation: activation, connected: connected, en: en, answered: $answered) { model.go(.connect) } }
         case .approval: approval

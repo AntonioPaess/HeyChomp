@@ -80,6 +80,7 @@ import Foundation
         claudeEnabled = defaults.bool(forKey: "integrations.claudeUsage")
         antigravityEnabled = defaults.bool(forKey: "integrations.antigravityUsage")
         ledger = defaults.data(forKey: "integrations.usageLedger").flatMap { try? JSONDecoder().decode(AIUsageLedger.self, from: $0) } ?? AIUsageLedger()
+        shareRate()
         claudeReport = defaults.data(forKey: "integrations.claudeReport").flatMap { try? JSONDecoder().decode(ClaudeLimitsReport.self, from: $0) }
         antigravityReport = defaults.data(forKey: "integrations.antigravityReport").flatMap { try? JSONDecoder().decode(ClaudeLimitsReport.self, from: $0) }
     }
@@ -266,8 +267,9 @@ import Foundation
         let now = Date()
         let due = providers.filter { force || (now.timeIntervalSince(priceCatalog.fetched[$0] ?? .distantPast) >= 86400 && now.timeIntervalSince(priceAttempts[$0] ?? .distantPast) >= 3600) }
         let exchangeDue = ledger.customExchangeRate != true && (force || now.timeIntervalSince(exchangeAttempt) >= 86400)
-        guard !due.isEmpty || exchangeDue else { return }
+        guard !due.isEmpty || exchangeDue || force else { return }
         pricingRefreshing = true; defer { pricingRefreshing = false }
+        if exchangeDue || force { await readChosenRate() }
         for provider in due {
             priceAttempts[provider] = now
             if let entries = try? await PricingSource.fetch(provider) {
@@ -279,7 +281,7 @@ import Foundation
         if exchangeDue {
             exchangeAttempt = now
             if let quote = try? await PricingSource.exchange() {
-                exchangeQuote = quote
+                exchangeQuote = quote; shareRate()
                 if let data = try? JSONEncoder().encode(quote) { defaults.set(data, forKey: "integrations.exchangeQuote") }
             }
         }
@@ -309,5 +311,12 @@ import Foundation
         defaults.set(try JSONEncoder().encode(report), forKey: "integrations.claudeReport")
     }
     func clearClaudeReport() { claudeReport = nil; defaults.removeObject(forKey: "integrations.claudeReport") }
-    private func persist() { if let data = try? JSONEncoder().encode(ledger) { defaults.set(data, forKey: "integrations.usageLedger") } }
+    /// Euro e libra só são buscados quando a pessoa escolhe uma delas.
+    private func readChosenRate() async {
+        let units = DisplayUnits(defaults: defaults), currency = units.currency
+        guard currency == .eur || currency == .gbp, let quote = try? await PricingSource.exchange(currency.rawValue) else { return }
+        units.setRate(quote.rate, currency)
+    }
+    private func shareRate() { DisplayUnits(defaults: defaults).setRate(conversionRate, .brl) }
+    private func persist() { shareRate(); if let data = try? JSONEncoder().encode(ledger) { defaults.set(data, forKey: "integrations.usageLedger") } }
 }

@@ -32,10 +32,10 @@ struct CompanionWeatherCard: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(observation.location).font(.callout.weight(.semibold)).lineLimit(1)
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text("\(Int(observation.temperature.rounded()))°").font(.system(size: 37, weight: .light)).monospacedDigit()
+                    Text("\(DisplayUnits().degrees(observation.temperature))°").font(.system(size: 37, weight: .light)).monospacedDigit()
                     VStack(alignment: .leading, spacing: 3) {
                         Text(observation.condition(language: language)).font(.callout)
-                        Text(english ? "Feels like \(Int(observation.feelsLike.rounded()))°C" : "Sensação de \(Int(observation.feelsLike.rounded()))°C")
+                        Text(english ? "Feels like \(DisplayUnits().degrees(observation.feelsLike))\(DisplayUnits().degreeSymbol)" : "Sensação de \(DisplayUnits().degrees(observation.feelsLike))\(DisplayUnits().degreeSymbol)")
                             .font(.caption).foregroundStyle(CompanionStyle.muted)
                     }
                 }
@@ -47,7 +47,7 @@ struct CompanionWeatherCard: View {
                     .buttonStyle(.plain).foregroundStyle(CompanionStyle.muted)
                     .accessibilityLabel(english ? "Dismiss weather" : "Fechar clima")
                 Spacer(minLength: 0)
-                Text("°C").font(.caption.weight(.medium)).foregroundStyle(CompanionStyle.muted)
+                Text(verbatim: DisplayUnits().degreeSymbol).font(.caption.weight(.medium)).foregroundStyle(CompanionStyle.muted)
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 14)

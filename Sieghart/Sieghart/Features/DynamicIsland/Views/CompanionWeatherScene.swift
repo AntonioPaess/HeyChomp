@@ -107,9 +107,9 @@ struct CompanionWeatherScene: View {
                         character.frame(width: 154, height: 156)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(observation.location).font(.system(size: 13, weight: .medium)).lineLimit(2).padding(.trailing, 60)
-                            Text("\(Int(observation.temperature.rounded()))°").font(.system(size: 60, weight: .light)).monospacedDigit()
+                            Text("\(DisplayUnits().degrees(observation.temperature))°").font(.system(size: 60, weight: .light)).monospacedDigit()
                             Text(condition).font(.callout)
-                            Text(en ? "Feels like \(Int(observation.feelsLike.rounded()))°C" : "Sensação de \(Int(observation.feelsLike.rounded()))°C")
+                            Text(en ? "Feels like \(DisplayUnits().degrees(observation.feelsLike))\(DisplayUnits().degreeSymbol)" : "Sensação de \(DisplayUnits().degrees(observation.feelsLike))\(DisplayUnits().degreeSymbol)")
                                 .font(.caption).foregroundStyle(.secondary)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -119,7 +119,7 @@ struct CompanionWeatherScene: View {
                         Spacer()
                         Text(timestamp)
                             .font(.system(size: 10)).monospacedDigit()
-                        Text(en ? "local · °C" : "local · °C").font(.system(size: 10))
+                        Text(verbatim: "local · \(DisplayUnits().degreeSymbol)").font(.system(size: 10))
                     }.foregroundStyle(.secondary)
                 }.padding(20)
                 atmosphere(time: time, foreground: true).allowsHitTesting(false)

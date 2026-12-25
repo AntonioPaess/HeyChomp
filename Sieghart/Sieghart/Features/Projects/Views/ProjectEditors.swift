@@ -49,6 +49,9 @@ struct ProjectEditor: View {
     let save: (Project) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var limit = ""
+    /// A moeda do campo; o limite é guardado em real. Sem mexer no campo, o valor guardado não muda.
+    @State private var currency = DisplayUnits().shown(from: .brl)
+    @State private var untouched = ""
     @State var template = ProjectTemplate.blank
     private var name: String { project.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -71,7 +74,7 @@ struct ProjectEditor: View {
                         HStack { Text(verbatim: project.folder.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? (en ? "Choose…" : "Escolher…")).lineLimit(1).truncationMode(.middle); Spacer(minLength: 4); Image(systemName: "folder").foregroundStyle(CompanionStyle.muted) }.contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
-                FormField(title: en ? "Monthly limit (R$)" : "Limite por mês (R$)") { TextField(en ? "No limit" : "Sem limite", text: $limit).textFieldStyle(.plain).monospacedDigit() }
+                FormField(title: (en ? "Monthly limit" : "Limite por mês") + " (\(currency.symbol))") { TextField(en ? "No limit" : "Sem limite", text: $limit).textFieldStyle(.plain).monospacedDigit() }
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text(en ? "Access of new bots" : "Acesso dos bots novos").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
@@ -82,14 +85,20 @@ struct ProjectEditor: View {
                 Spacer()
                 Button(en ? "Cancel" : "Cancelar") { dismiss() }.buttonStyle(IslandActionStyle(height: 36)).keyboardShortcut(.cancelAction)
                 Button(isNew ? (en ? "Create project" : "Criar projeto") : (en ? "Save" : "Salvar")) {
-                    project.name = name; project.monthlyLimit = Self.amount(limit)
+                    project.name = name; if limit != untouched { project.monthlyLimit = Self.amount(limit).map { DisplayUnits().convert($0, from: currency, to: .brl) } }
                     if isNew { project.bots = template.bots(en, access: project.access) }
                     save(project); dismiss()
                 }.buttonStyle(IslandActionStyle(primary: true, height: 36)).disabled(name.isEmpty || (!limit.trimmingCharacters(in: .whitespaces).isEmpty && Self.amount(limit) == nil)).keyboardShortcut(.defaultAction)
             }
         }
         .padding(26).frame(width: 540).background(Color(white: 0.055)).foregroundStyle(CompanionStyle.ink)
-        .onAppear { limit = project.monthlyLimit.map { "\($0)".replacingOccurrences(of: ".", with: ",") } ?? "" }
+        .onAppear {
+            limit = project.monthlyLimit.map { value in
+                var exact = DisplayUnits().convert(value, from: .brl, to: currency), cents = Decimal(); NSDecimalRound(&cents, &exact, 2, .plain)
+                return "\(cents)".replacingOccurrences(of: ".", with: ",")
+            } ?? ""
+            untouched = limit
+        }
     }
     /// A equipe do modelo escolhido, antes de criar.
     @ViewBuilder private var team: some View {
