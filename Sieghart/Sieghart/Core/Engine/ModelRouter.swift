@@ -131,14 +131,15 @@ struct ModelRouter: Sendable {
 
   /// `"default"` de API paga só vale com modelo padrão escolhido; o de modelo local vira o modelo padrão do usuário ou o primeiro da
   /// lista; com a lista consultada e vazia, o candidato sai. Lista não consultada (`nil`)
-  /// mantém `"default"`. CLIs e Apple seguem com `"default"`.
+  /// mantém `"default"`. CLIs e Apple seguem com `"default"` se não houver modelo escolhido.
   private func resolve(_ ref: ModelRef) -> ModelRef? {
-    guard ref.model == "default", Self.needsConcreteModel.contains(ref.provider) else { return ref }
+    guard ref.model == "default" else { return ref }
     if let chosen = settings.defaultModel[ref.provider] {
       var resolved = ref
       resolved.model = chosen
       return resolved
     }
+    guard Self.needsConcreteModel.contains(ref.provider) else { return ref }
     guard !Self.needsChosenModel.contains(ref.provider) else { return nil }
     guard let known = models[ref.provider] else { return ref }
     guard let model = known.first else { return nil }

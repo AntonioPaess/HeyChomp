@@ -26,6 +26,8 @@ struct LocalChatMessageFocus: Equatable {
     /// Modelo escolhido por conversa no motor de agentes; sem entrada, o motor escolhe ("Automático").
     @Published private(set) var engineChoice: [String: ModelRef] = [:]
     @Published private(set) var engineModels: [ModelRef] = []
+    @Published private(set) var unavailableModels: [UnavailableModel] = []
+    static let engineChoiceKey = "engine.chatModels"
     @Published var notice: String? { didSet { noticeDetail = nil } }
     @Published private(set) var noticeDetail: String?
     @Published private(set) var messageFocus: LocalChatMessageFocus?
@@ -65,6 +67,9 @@ struct LocalChatMessageFocus: Equatable {
         let selection = AppleChatConfiguration(mode: mode, reasoning: reasoning)
         self.configuration = selection
         generator.configure(selection); modelName = generator.modelName
+        if let saved = defaults?.data(forKey: Self.engineChoiceKey) {
+            engineChoice = (try? JSONDecoder().decode([String: ModelRef].self, from: saved)) ?? [:]
+        }
         connectEngine()
         guard makeGenerator != nil, let defaults else { return }
         engineEnabled = defaults.bool(forKey: CompanionPreferences.useAgentEngineKey)
@@ -88,14 +93,23 @@ struct LocalChatMessageFocus: Equatable {
         await engine.refreshProviders()
         guard engine === generator else { return }
         readiness = engine.readiness
+        // A primeira lista leva segundos: já fica pronta para quando o menu abrir.
+        unavailableModels = engine.unavailableModels()
+        engineModels = await engine.modelOptions()
     }
     var usesEngine: Bool { generator is EngineChatGenerator }
     private func connectEngine() {
         (generator as? EngineChatGenerator)?.userChoice = { [weak self] chatID in self?.engineChoice[chatID] }
     }
-    func chooseEngineModel(_ model: ModelRef?, for id: String) { engineChoice[id] = model }
+    func chooseEngineModel(_ model: ModelRef?, for id: String) { engineChoice[id] = model; saveEngineChoice() }
+    private func saveEngineChoice() {
+        defaults?.set(try? JSONEncoder().encode(engineChoice), forKey: Self.engineChoiceKey)
+    }
     func loadEngineModels() async {
         guard let engine = generator as? EngineChatGenerator else { return }
+        // Detecta de novo: a pessoa pode ter aberto o Ollama ou entrado numa conta.
+        await engine.refreshProviders()
+        unavailableModels = engine.unavailableModels()
         engineModels = await engine.modelOptions()
     }
     static func production(defaults: UserDefaults = .standard) -> LocalChatViewModel {
@@ -226,6 +240,7 @@ struct LocalChatMessageFocus: Equatable {
             drafts[id] = nil; attachments[id] = nil; submitted[id] = nil; failures[id] = nil; states[id] = nil
             screenSelections[id] = nil; engineChoice[id] = nil
         }
+        saveEngineChoice()
         if let selectedID, ids.contains(selectedID) { self.selectedID = matchingConversations().first?.id }
         await persist()
     }

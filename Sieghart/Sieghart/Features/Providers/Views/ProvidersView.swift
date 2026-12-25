@@ -112,6 +112,12 @@ private struct ProviderRowView: View {
   @State private var key = ""
   @State private var message: String?
 
+  /// Ferramentas com assinatura têm um padrão próprio, escolhido na conta.
+  private var accountDefault: Bool { ProviderCost.of(row.id) == .subscription }
+  private func name(_ model: String) -> String {
+    ModelName.title(ModelRef(provider: row.id, model: model, account: nil))
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 12) {
@@ -126,17 +132,18 @@ private struct ProviderRowView: View {
         Spacer(minLength: 8)
         if !row.models.isEmpty {
           Picker("Modelo padrão", selection: Binding(
-            get: { row.defaultModel ?? (row.needsKey ? "" : row.models[0]) },
+            get: { row.defaultModel ?? (row.needsKey || accountDefault ? "" : row.models[0]) },
             set: { value in
-              guard !value.isEmpty else { return }
+              guard !value.isEmpty || accountDefault else { return }
               Task { await model.setDefaultModel(row.id, value) }
             })
           ) {
             // API paga: nenhum modelo é escolhido pelo app.
+            if accountDefault { Text(verbatim: "Padrão da conta").tag("") }
             if row.needsKey, row.defaultModel == nil { Text(verbatim: "Escolher").tag("") }
             // O modelo salvo pode ter saído da lista do provedor: continua visível.
-            if let saved = row.defaultModel, !row.models.contains(saved) { Text(verbatim: saved).tag(saved) }
-            ForEach(row.models, id: \.self) { Text(verbatim: $0).tag($0) }
+            if let saved = row.defaultModel, !row.models.contains(saved) { Text(verbatim: name(saved)).tag(saved) }
+            ForEach(row.models, id: \.self) { Text(verbatim: name($0)).tag($0) }
           }
           .labelsHidden().frame(maxWidth: 220, alignment: .trailing)
         }

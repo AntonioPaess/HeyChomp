@@ -9,6 +9,8 @@ import Foundation
   func respond(_ key: String, allow: Bool, always: Bool) async
   /// Modelos que o usuário pode escolher na conversa.
   func modelOptions() async -> [ModelRef]
+  /// Os que não podem ser escolhidos agora, com o motivo.
+  func unavailableModels() -> [UnavailableModel]
   /// Algum provedor pode responder agora.
   var hasReadyProvider: Bool { get }
   func refreshProviders() async
@@ -18,6 +20,13 @@ extension EngineChatHosting {
   var hasReadyProvider: Bool { true }
   func refreshProviders() async {}
   func modelOptions() async -> [ModelRef] { [] }
+  func unavailableModels() -> [UnavailableModel] { [] }
+}
+
+struct UnavailableModel: Equatable, Sendable {
+  enum Reason: Equatable, Sendable { case off, login, missing, other(String) }
+  var provider: ProviderID
+  var reason: Reason
 }
 
 /// Gerador de chat sobre o motor de agentes (preferência `useAgentEngine`).
@@ -63,6 +72,7 @@ extension EngineChatHosting {
   func refreshProviders() async { await host.refreshProviders() }
   var modelName: String { "Motor de agentes" }
   func modelOptions() async -> [ModelRef] { await host.modelOptions() }
+  func unavailableModels() -> [UnavailableModel] { host.unavailableModels() }
 
   func generate(
     history: [LocalChatMessage], persona: LocalChatPersona,

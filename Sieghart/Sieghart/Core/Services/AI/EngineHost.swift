@@ -89,7 +89,7 @@ import Foundation
     mcpServer = mcp.map { LocalMCPServer(endpoint: $0) }
     let settings = EngineSettings.load(from: stateDirectory)
     self.settings = settings
-    catalog = ModelCatalog(http: http, secrets: secrets)
+    catalog = ModelCatalog(http: http, secrets: secrets, process: process)
     self.environment = environment
     self.process = process
     self.http = http
@@ -228,6 +228,22 @@ import Foundation
     let known = await models()
     return providers.filter { !settings.disabledProviders.contains($0.id) }.flatMap { provider in
       (known[provider.id] ?? []).map { ModelRef(provider: provider.id, model: $0, account: nil) }
+    }
+  }
+
+  /// O que o seletor mostra apagado, com o motivo. APIs sem chave ficam só em Ajustes.
+  func unavailableModels() -> [UnavailableModel] {
+    let apis: Set<ProviderID> = [.openAI, .xai, .openRouter]
+    return detected.filter { !apis.contains($0.id) }.compactMap { provider in
+      let reason: UnavailableModel.Reason
+      switch provider.availability {
+      case .ready where !settings.disabledProviders.contains(provider.id): return nil
+      case .ready: reason = .off
+      case .needsLogin, .needsKey: reason = .login
+      case .notInstalled: reason = .missing
+      case .unavailable(let message): reason = .other(message)
+      }
+      return UnavailableModel(provider: provider.id, reason: reason)
     }
   }
 

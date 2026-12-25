@@ -646,6 +646,10 @@
 		C5D916A7DCD1DE0BEBD33573 /* ProviderSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = C149AA9DB835696A56B1DD43 /* ProviderSignIn.swift */; };
 		C02D0B197B43E20277313A22 /* EngineAntigravityDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBE9EF5971081BB509B60D32 /* EngineAntigravityDriverTests.swift */; };
 		C63C088C0E337E047636A90B /* TmpLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD34EEE02BD7EF4752E017F /* TmpLive.swift */; };
+		C97C2495AE7EE36550441E4C /* CLIModelList.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9421BA19EE5F00DB6486108 /* CLIModelList.swift */; };
+		CE36189BA500F560ABB73533 /* CLIModelList.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9421BA19EE5F00DB6486108 /* CLIModelList.swift */; };
+		CAA1C17FDE4700C9FB65A76B /* EngineModelChoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB20901C3961CADB67D59063 /* EngineModelChoiceTests.swift */; };
+		C387DB09F479DAF1EC076A61 /* TmpLiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06A2008FB2E21E57728181E /* TmpLiveTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1041,6 +1045,9 @@
 		C149AA9DB835696A56B1DD43 /* ProviderSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderSignIn.swift; sourceTree = "<group>"; };
 		CBE9EF5971081BB509B60D32 /* EngineAntigravityDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineAntigravityDriverTests.swift; sourceTree = "<group>"; };
 		CAD34EEE02BD7EF4752E017F /* TmpLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLive.swift; sourceTree = "<group>"; };
+		C9421BA19EE5F00DB6486108 /* CLIModelList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIModelList.swift; sourceTree = "<group>"; };
+		CB20901C3961CADB67D59063 /* EngineModelChoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineModelChoiceTests.swift; sourceTree = "<group>"; };
+		C06A2008FB2E21E57728181E /* TmpLiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLiveTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -2027,6 +2034,7 @@
 				C4CAD200FF784027760539F8 /* EngineMCPTests.swift */,
 				C1C03AB50A42E3D563065E70 /* EngineMacToolsTests.swift */,
 				C6464C3B92AA1100497E6005 /* EngineModelCatalogTests.swift */,
+				CB20901C3961CADB67D59063 /* EngineModelChoiceTests.swift */,
 				C64FAFD8F264C6AF85E99C4A /* EngineOpenAIDriverTests.swift */,
 				CBB233BCD7E1537145071572 /* EnginePermissionTests.swift */,
 				C9222284E417AE30DD344CD5 /* EngineProvidersScreenTests.swift */,
@@ -2235,6 +2243,7 @@
 			children = (
 				C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */,
 				C882A4B19260CD964538D5D9 /* AntigravityDriver.swift */,
+				C9421BA19EE5F00DB6486108 /* CLIModelList.swift */,
 				CD651833321A79DFFFDA3324 /* ChildEnvironment.swift */,
 				C76A5D779EDCADE229DDD535 /* ClaudeCodeDriver.swift */,
 				CBBF4EEC92382CBB8E209266 /* CodexDriver.swift */,
@@ -2447,6 +2456,7 @@
 				BC7BA7E6E5AB19E606D24FCF /* ResidentAppDelegate.swift in Sources */,
 				C81AFB156CE433AF6B51F497 /* ActionGate.swift in Sources */,
 				C18974C7F834947079ED0AB5 /* AntigravityDriver.swift in Sources */,
+				C97C2495AE7EE36550441E4C /* CLIModelList.swift in Sources */,
 				C2496F89AC68667492FE1C08 /* ChildEnvironment.swift in Sources */,
 				CF047A5266A6D3F61B597728 /* ClaudeCodeDriver.swift in Sources */,
 				C5768CEC487D273F1F7ED24D /* CodexDriver.swift in Sources */,
@@ -2707,6 +2717,7 @@
 			files = (
 				CCAA544C3B192CBABE7EFA73 /* ActionGate.swift in Sources */,
 				CED752A21B2287EC83EBC0E2 /* AntigravityDriver.swift in Sources */,
+				CE36189BA500F560ABB73533 /* CLIModelList.swift in Sources */,
 				C9F71B581EA54B30E4A7B941 /* ChildEnvironment.swift in Sources */,
 				CCAA6D7A3752835FD40159B4 /* ClaudeCodeDriver.swift in Sources */,
 				CE1615EF2ECCE70E0D354EAC /* CodexDriver.swift in Sources */,
@@ -3018,6 +3029,7 @@
 				C425E6B120D14567BA9E22A8 /* EngineMCPTests.swift in Sources */,
 				C3D3EC149E8F21CA837E04C1 /* EngineMacToolsTests.swift in Sources */,
 				CADD0B2EADDB4930D7A7CE30 /* EngineModelCatalogTests.swift in Sources */,
+				CAA1C17FDE4700C9FB65A76B /* EngineModelChoiceTests.swift in Sources */,
 				C6865632A188F6FA3807D06A /* EngineOpenAIDriverTests.swift in Sources */,
 				C728E473222AD81E87FFA458 /* EnginePermissionTests.swift in Sources */,
 				C35DA4F2C06A1D4985908EB9 /* EngineProvidersScreenTests.swift in Sources */,

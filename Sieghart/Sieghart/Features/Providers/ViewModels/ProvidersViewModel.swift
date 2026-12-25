@@ -154,7 +154,8 @@ struct ProviderRow: Identifiable, Equatable {
 
   func setDefaultModel(_ id: ProviderID, _ model: String) async {
     var settings = host.settings
-    settings.defaultModel[id] = model
+    // Vazio volta ao padrão da conta.
+    settings.defaultModel[id] = model.isEmpty ? nil : model
     await apply(settings)
   }
 
@@ -177,7 +178,7 @@ struct ProviderRow: Identifiable, Equatable {
     accessLevels = settings.accessLevels
     grants = await host.standingGrants()
     rows = host.detected.map { provider in
-      // "default" é o padrão da própria CLI ou da Apple: não há o que escolher.
+      // "default" é o padrão da conta: a tela o mostra como opção vazia.
       let choices = (models[provider.id] ?? []).filter { $0 != "default" }
       return ProviderRow(
         id: provider.id, title: TurnRunner.providerName(provider.id),

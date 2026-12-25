@@ -1,22 +1,45 @@
 import Foundation
 
 /// Lista os modelos que cada provedor oferece agora. Locais: o que está instalado
-/// (Ollama, LM Studio). APIs: `GET <base>/models` com a chave. CLIs e Apple: `["default"]`
-/// (o padrão da própria ferramenta). Falha de rede ou de leitura: `[]`.
+/// (Ollama, LM Studio). APIs: `GET <base>/models` com a chave. CLIs: `"default"` (o padrão
+/// da conta) e os modelos que a ferramenta lista. Apple: `["default"]`. Falha: `[]`.
 struct ModelCatalog: Sendable {
   static let fetchTimeout: TimeInterval = 5
 
   private let http: any EngineHTTP
   private let secrets: any EngineSecrets
+  private let process: (any EngineProcess)?
+  private let memory = CLIMemory()
 
-  init(http: any EngineHTTP, secrets: any EngineSecrets) {
+  init(http: any EngineHTTP, secrets: any EngineSecrets, process: (any EngineProcess)? = nil) {
     self.http = http
     self.secrets = secrets
+    self.process = process
+  }
+
+  /// Perguntar às CLIs leva segundos e a lista quase não muda: vale uma hora.
+  private final class CLIMemory: @unchecked Sendable {
+    private let lock = NSLock()
+    private var known: [String: (models: [String], at: Date)] = [:]
+    func value(_ key: String) -> [String]? {
+      lock.withLock { known[key].flatMap { Date().timeIntervalSince($0.at) < 3600 ? $0.models : nil } }
+    }
+    func set(_ key: String, _ models: [String]) { lock.withLock { known[key] = (models, Date()) } }
+  }
+
+  private func cliModels(_ provider: DetectedProvider) async -> [String] {
+    guard let process, let executable = provider.executable else { return ["default"] }
+    if let known = memory.value(executable) { return known }
+    let listed = await CLIModelList(process: process).models(provider.id, executable: executable)
+    if !listed.isEmpty { memory.set(executable, ["default"] + listed) }
+    return ["default"] + listed
   }
 
   func models(for provider: DetectedProvider) async -> [String] {
     switch provider.id {
-    case .codex, .claudeCode, .antigravity, .appleOnDevice, .applePCC:
+    case .codex, .claudeCode, .antigravity:
+      return await cliModels(provider)
+    case .appleOnDevice, .applePCC:
       return ["default"]
     case .ollama:
       guard let url = URL(string: "http://127.0.0.1:11434/api/tags") else { return [] }

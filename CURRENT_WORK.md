@@ -31,6 +31,10 @@ Mesma branch, **sem commit, sem push, sem `main`.**
 - **Widget do design (25/12):** direção aprovada pelo usuário ("Está, pode seguir"). Commit ainda não autorizado.
 - **Ensaio da junção com o design (só cópia, nada aplicado):** mesma base `da1114e`; 82 arquivos aqui, 61 lá, 12 em comum. Conflitos de código em três: `AgentRoomView` (manter a seleção em lote daqui e os grupos de lá), `WorkspaceViewModel` (vale a lista de lá, sem Keep Awake separado), `WorkspaceView` (vale `TodayPage` e o layout de Ajustes de lá; conferir que clima e cartões diretos seguem). `project.pbxproj`: gerar de novo pelo script. O design ainda está editando: repetir o ensaio quando ele parar.
 
+- **Escolha de modelo (25/12, build 135 instalada, 795 testes):** o seletor da conversa lista os modelos da conta: Codex (`model/list`), Antigravity (`agy models`, nível médio de cada um) e Claude Code (Opus, Sonnet, Haiku; o Fable pede crédito pago e ficou fora). Responderam pelo motor: Astra 6.3, Sol 6.2, Terra 6.1, Opus, Sonnet, Haiku, Neon e Carbon.
+- **Apple, Private Cloud, Ollama e LM Studio** aparecem sempre; fora do ar, apagados com o motivo. O modelo da Apple ainda responde `modelNotReady` neste Mac. Ollama e LM Studio não estão instalados: o menu leva ao site oficial. A escolha fica guardada por conversa. **Não visto na janela real:** o controle de tela não encontra o app.
+- **Commit e push autorizados pelo usuário em 25/12** ("pode commitar o que foi feito e dar push"). `main` intocada.
+
 **Próximo passo:** decidir o padrão dos personagens; pedir autorização de commit; juntar o trabalho do chat de design; seguir a fase 1.
 
 ## Lote: ditado, conversas em lote, Uso de IA leve e menos ferramentas, 24/12/2026 (tarde)

@@ -643,7 +643,7 @@ actor TurnRunner {
 
   /// Nome para o usuário: provedor e modelo, por exemplo "Codex (gpt-5)".
   static func name(_ model: ModelRef) -> String {
-    model.model == "default" ? providerName(model.provider) : "\(providerName(model.provider)) (\(model.model))"
+    model.model == "default" ? providerName(model.provider) : "\(providerName(model.provider)) (\(ModelName.title(model)))"
   }
 
   static func providerName(_ provider: ProviderID) -> String {
