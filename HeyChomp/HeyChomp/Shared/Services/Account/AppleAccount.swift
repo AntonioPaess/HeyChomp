@@ -12,6 +12,9 @@ struct AppleAccount: Codable, Equatable, Sendable {
 
     var hidesEmail: Bool { email?.lowercased().hasSuffix("@privaterelay.appleid.com") ?? false }
 
+    /// First name, to call the person by.
+    var givenName: String { name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? "" }
+
     func summary(english: Bool) -> String {
         let base = english ? "Signed in with Apple" : "Entrou com a Apple"
         guard let email else { return base }

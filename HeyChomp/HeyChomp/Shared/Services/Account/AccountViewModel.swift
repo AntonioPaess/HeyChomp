@@ -43,6 +43,8 @@ final class AccountViewModel {
     private(set) var isDeleting = false
     private(set) var deletion: Deletion?
     var issue: Issue?
+    /// The person closed Apple's sheet. Not an error: nothing changed.
+    private(set) var signInCancelled = false
     /// False until sign-in and its deletion both work for real; the screens then offer no account.
     let isAvailable: Bool
 
@@ -72,12 +74,14 @@ final class AccountViewModel {
     /// Result of Apple's own button. Returns true when the person is signed in.
     @discardableResult
     func finishSignIn(_ result: Result<ASAuthorization, any Error>) -> Bool {
+        signInCancelled = false
         switch result {
         case .success(let authorization):
             guard let authorization = AppleAuthorization(authorization) else { issue = .signIn; return false }
             return signIn(authorization)
         case .failure(let error):
-            if (error as? ASAuthorizationError)?.code != .canceled { issue = .signIn }
+            signInCancelled = (error as? ASAuthorizationError)?.code == .canceled
+            issue = signInCancelled ? nil : .signIn
             return false
         }
     }
@@ -89,8 +93,15 @@ final class AccountViewModel {
         let next = AppleAccount(userID: authorization.userID, name: authorization.name ?? known?.name ?? "",
                                 email: authorization.email ?? known?.email)
         do { try store.save(next) } catch { issue = .storage; return false }
-        account = next; issue = nil; deletion = nil
+        account = next; issue = nil; deletion = nil; signInCancelled = false
         return true
+    }
+
+    /// The line under Apple's button on the first screen: what is asked, or what just happened.
+    func signInNote(english: Bool) -> String {
+        if let issue { return issue.message(english: english) }
+        if signInCancelled { return english ? "Sign-in cancelled. Try again or go on without an account." : "Login cancelado. Tente de novo ou siga sem conta." }
+        return english ? "Optional. We ask only for your name and e-mail, and you can hide the e-mail." : "Opcional. Pedimos só nome e e-mail, e você pode ocultar o e-mail."
     }
 
     /// Leaves what is saved on the device where it is.

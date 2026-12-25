@@ -16,7 +16,7 @@ struct HeyChompMobileApp: App {
         LaunchOptions.apply(to: app, router: router)
         if let state = LaunchOptions.reviewAccount { account = ReviewAccount.viewModel(state) }
         #endif
-        if app.userName.isEmpty, let name = account.account?.name, !name.isEmpty { app.userName = name }
+        if app.userName.isEmpty, let name = account.account?.givenName, !name.isEmpty { app.userName = name }
         notifications = NotificationHandler(app: app, router: router)
         UNUserNotificationCenter.current().delegate = notifications
         _app = State(initialValue: app)

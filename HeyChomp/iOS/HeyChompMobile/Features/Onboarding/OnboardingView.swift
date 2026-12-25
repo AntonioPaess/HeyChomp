@@ -63,7 +63,8 @@ struct OnboardingView: View {
             Spacer()
             if account.isAvailable, account.account == nil {
                 AppleButton(onSignIn: next)
-                Button("Usar sem conta", action: next).foregroundStyle(Palette.muted).padding(.top, 4)
+                Text(account.signInNote(english: false)).font(.footnote).foregroundStyle(account.issue == nil ? Palette.muted : Palette.destructive).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Button("Usar sem conta", action: next).foregroundStyle(Palette.ink).padding(.vertical, 4)
             } else { Button("Começar", action: next).buttonStyle(.chompLarge) }
             HStack(spacing: 18) {
                 ForEach(LegalDocument.allCases.filter { $0.url != nil }) { item in Button(item.title(english: false)) { document = item } }
@@ -100,6 +101,10 @@ struct OnboardingView: View {
         }
     }
 
+    private var nameNote: String {
+        !app.userName.isEmpty && app.userName == account.account?.givenName ? "É o nome que a Apple informou. Mude se quiser." : "É assim que a equipe vai falar com você. Dá para mudar em Ajustes."
+    }
+
     private func heading(_ title: String, _ text: String? = nil) -> some View {
         VStack(spacing: 10) {
             Text(title).font(.title.weight(.light)).accessibilityAddTraits(.isHeader)
@@ -113,10 +118,14 @@ struct OnboardingView: View {
         switch step {
         case .name:
             Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 130)
-            Text("Oi! Eu sou o Chomp. Vou coordenar sua equipe. Como prefere que eu te chame?").font(.title3).multilineTextAlignment(.center).card(padding: 18)
-            TextField("Seu nome", text: $app.userName).textContentType(.givenName).font(.title3).focused($isTyping).submitLabel(.continue).onSubmit(next)
-                .padding(18).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.card))
-            Text("Você pode mudar depois em Ajustes.").font(.footnote).foregroundStyle(Palette.muted)
+            heading("Como você quer ser chamado?")
+            VStack(spacing: 6) {
+                TextField("Seu nome", text: $app.userName).textContentType(.givenName).font(.largeTitle.weight(.light)).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+                    .focused($isTyping).submitLabel(.continue).onSubmit(next)
+                Capsule().fill(isTyping ? Palette.accent : Palette.track).frame(width: 240, height: 2)
+            }
+            .padding(.top, 14)
+            Text(nameNote).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         case .team:
             heading(app.userName.isEmpty ? "Prazer!" : "Prazer, \(app.userName).", "Esta é a sua equipe. Toque em alguém para conhecer.")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {

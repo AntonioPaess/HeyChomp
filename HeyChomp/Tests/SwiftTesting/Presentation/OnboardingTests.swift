@@ -49,6 +49,19 @@ extension LogicTests {
       model.choose(.allowed); model.readLevel([:]); #expect(model.level == .allowed, "A escolha da pessoa vale")
     }
 
+    @Test("G33.122 o nome vem da Apple ou do Mac, e nunca passa por cima do que a pessoa escreveu")
+    func suggestedName() throws {
+      let fixture = try TestDefaults(); defer { fixture.cleanup() }
+      let model = OnboardingViewModel(defaults: fixture.value)
+      model.suggestName(apple: "", mac: ""); #expect(model.about.name.isEmpty && model.nameOrigin == nil)
+      model.suggestName(apple: "", mac: "Ana"); #expect(model.about.name == "Ana" && model.nameOrigin == .mac)
+      model.suggestName(apple: "Alex", mac: "Ana"); #expect(model.about.name == "Alex" && model.nameOrigin == .apple)
+      model.about.name = "Lelê"; model.suggestName(apple: "Alex", mac: "Ana")
+      #expect(model.about.name == "Lelê" && model.nameOrigin == nil)
+      model.next(); let again = OnboardingViewModel(defaults: fixture.value); again.suggestName(apple: "Alex", mac: "Ana")
+      #expect(again.about.name == "Lelê" && again.nameOrigin == nil)
+    }
+
     @Test("G33.121 o projeto da apresentação é criado uma vez, com os bots deixados e o acesso escolhido")
     func project() throws {
       let fixture = try TestDefaults(), file = FileManager.default.temporaryDirectory.appendingPathComponent("onb-\(UUID()).json")

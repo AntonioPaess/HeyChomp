@@ -791,6 +791,8 @@
 		C7A5324C8FE9B8F5707AFDB4 /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5252299502F22F506D4D121 /* HealthModels.swift */; };
 		C617F53FC514B1C76E5859A5 /* HealthFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97E6E3D2C878D76935CA84D /* HealthFixture.swift */; };
 		CF56CEA7A74001D6E65B99DE /* HealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */; };
+		C09C2DB51F4FA923501724E8 /* AppleSignInButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30C1564D02A50137FE74645 /* AppleSignInButton.swift */; };
+		C689EDD2AEAD56CF56CB8600 /* AppleSignInButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30C1564D02A50137FE74645 /* AppleSignInButton.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1270,6 +1272,7 @@
 		C5252299502F22F506D4D121 /* HealthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModels.swift; sourceTree = "<group>"; };
 		CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTests.swift; sourceTree = "<group>"; };
 		C97E6E3D2C878D76935CA84D /* HealthFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthFixture.swift; sourceTree = "<group>"; };
+		C30C1564D02A50137FE74645 /* AppleSignInButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignInButton.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -2585,6 +2588,7 @@
 			sourceTree = "<group>";
 			children = (
 				C054270B6CE666CA4005DA7B /* AccountSettingsView.swift */,
+				C30C1564D02A50137FE74645 /* AppleSignInButton.swift */,
 				C83EBBDAE2F036CA5A2C74DD /* DeleteAccountSheet.swift */,
 				CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */,
 			);
@@ -2936,6 +2940,7 @@
 				BB1E6D85E6447B49CA5A9D10 /* AIUsageView.swift in Sources */,
 				BDC7275C10AA24B5FA24089A /* CodexUsageView.swift in Sources */,
 				CF14C420771EA262DA5D8002 /* AccountSettingsView.swift in Sources */,
+				C09C2DB51F4FA923501724E8 /* AppleSignInButton.swift in Sources */,
 				C45A468C6D144F0F75547E34 /* DeleteAccountSheet.swift in Sources */,
 				C71AEA4FB0EA05430BCF5BAA /* PersonBadge.swift in Sources */,
 				C3FA45B881781A3D120D1611 /* AdaRoomDesignSystem.swift in Sources */,
@@ -3253,6 +3258,7 @@
 				CEF49DA610FC38913AE67699 /* AIUsageView.swift in Sources */,
 				C68F95F4407E27C504384276 /* CodexUsageView.swift in Sources */,
 				C7867EC191A9E67FCAC53CCC /* AccountSettingsView.swift in Sources */,
+				C689EDD2AEAD56CF56CB8600 /* AppleSignInButton.swift in Sources */,
 				C77905CCA11FD73297C2F7AB /* DeleteAccountSheet.swift in Sources */,
 				C4CCBAF27DA38030EF3CD6DC /* PersonBadge.swift in Sources */,
 				C8DFFB169CC8FA096B5277AA /* AdaRoomDesignSystem.swift in Sources */,
