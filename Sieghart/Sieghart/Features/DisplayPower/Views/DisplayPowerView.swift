@@ -10,7 +10,9 @@ struct DisplayPowerView: View {
             if stacked {
                 // On the workspace page both parts are shown together, as two groups.
                 ToolGroup(title: "Displays") { displaysSection }
-                ToolGroup(title: "Sleep & playback") { sleepSection }
+                if showsSleep { ToolGroup(title: "Sleep & playback") { sleepSection } }
+            } else if !showsSleep {
+                displaysSection
             } else {
                 UtilityTabs(choices: [0, 1], selection: $page, title: { $0 == 0 ? "Displays" : "Sleep & playback" })
                 if page == 0 { displaysSection } else { sleepSection }
@@ -18,6 +20,7 @@ struct DisplayPowerView: View {
             if let error = controller.error { Text(error).font(.caption).foregroundStyle(.orange) }
         }.onAppear { if !preview { controller.refresh() } }
     }
+    private var showsSleep: Bool { ParkedFeatures.visible || controller.disconnectBluetoothOnSleep || controller.blockMusicAfterPlayKey }
     @ViewBuilder private var displaysSection: some View {
                 ForEach(controller.displays) { display in
                     VStack(alignment: .leading, spacing: 12) {

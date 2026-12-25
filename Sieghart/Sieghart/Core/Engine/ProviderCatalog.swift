@@ -3,12 +3,27 @@ import Foundation
 protocol EngineEnvironment: Sendable {
   func isExecutable(_ path: String) -> Bool
   func fileExists(_ path: String) -> Bool
+  /// Pergunta à própria CLI se há login; `nil` quando ela não sabe dizer (vale o arquivo).
+  func confirmsLogin(_ provider: ProviderID, executable: String) async -> Bool?
+  /// Esquece a resposta guardada (a pessoa acabou de entrar na conta).
+  func forgetLogin(executable: String)
   var homeDirectory: String { get }
   var searchPath: [String] { get }
   func localEndpointResponds(_ url: URL) async -> Bool
   func hasStoredAPIKey(_ provider: ProviderID) -> Bool
   var macOSSupportsFoundationModels: Bool { get }
   var pccEntitled: Bool { get }
+  /// Por que o modelo do aparelho não responde agora; `nil` quando está pronto.
+  var appleModelProblem: String? { get }
+  /// O mesmo para o Private Cloud Compute.
+  var pccProblem: String? { get }
+}
+
+extension EngineEnvironment {
+  func confirmsLogin(_ provider: ProviderID, executable: String) async -> Bool? { nil }
+  func forgetLogin(executable: String) {}
+  var appleModelProblem: String? { nil }
+  var pccProblem: String? { nil }
 }
 
 enum ProviderAvailability: Codable, Sendable, Equatable {
@@ -50,6 +65,9 @@ struct ProviderCatalog: Sendable {
       id: .claudeCode, binary: "claude",
       loginFiles: [".claude/.credentials.json", ".claude.json"],
       contextWindowTokens: 200_000, vision: true),
+    // Sem arquivo que prove o login: vale só a resposta da própria ferramenta.
+    CLISpec(
+      id: .antigravity, binary: "agy", loginFiles: [], contextWindowTokens: 1_000_000, vision: true),
     CLISpec(
       id: .gemini, binary: "gemini", loginFiles: [".gemini/oauth_creds.json"],
       contextWindowTokens: 1_000_000, vision: true),
@@ -90,15 +108,25 @@ struct ProviderCatalog: Sendable {
   func detect() async -> [DetectedProvider] {
     var result: [DetectedProvider] = []
 
+    // Perguntar o login leva segundos: todas ao mesmo tempo.
+    var confirmed: [ProviderID: Bool] = [:]
+    await withTaskGroup(of: (ProviderID, Bool?).self) { [environment] group in
+      for spec in Self.cliSpecs {
+        guard let executable = locate(spec.binary) else { continue }
+        group.addTask { (spec.id, await environment.confirmsLogin(spec.id, executable: executable)) }
+      }
+      for await (id, logged) in group { if let logged { confirmed[id] = logged } }
+    }
+
     for spec in Self.cliSpecs {
       let executable = locate(spec.binary)
       let availability: ProviderAvailability
-      if executable == nil {
-        availability = .notInstalled
-      } else if spec.loginFiles.contains(where: { environment.fileExists(home($0)) }) {
-        availability = .ready
+      if executable != nil {
+        let logged =
+          confirmed[spec.id] ?? spec.loginFiles.contains(where: { environment.fileExists(home($0)) })
+        availability = logged ? .ready : .needsLogin
       } else {
-        availability = .needsLogin
+        availability = .notInstalled
       }
       result.append(
         DetectedProvider(
@@ -139,7 +167,8 @@ struct ProviderCatalog: Sendable {
       DetectedProvider(
         id: .appleOnDevice,
         availability: environment.macOSSupportsFoundationModels
-          ? .ready : .unavailable("Requer um macOS com Apple Intelligence (Foundation Models)."),
+          ? environment.appleModelProblem.map(ProviderAvailability.unavailable) ?? .ready
+          : .unavailable("Requer um macOS com Apple Intelligence (Foundation Models)."),
         executable: nil,
         capabilities: ProviderCapabilities(
           tools: true, streaming: true, vision: false, realtimeVoice: false,
@@ -148,7 +177,8 @@ struct ProviderCatalog: Sendable {
       DetectedProvider(
         id: .applePCC,
         availability: environment.pccEntitled
-          ? .ready : .unavailable("Acesso ao Private Cloud Compute não concedido a este app."),
+          ? environment.pccProblem.map(ProviderAvailability.unavailable) ?? .ready
+          : .unavailable("Acesso ao Private Cloud Compute não concedido a este app."),
         executable: nil,
         capabilities: ProviderCapabilities(
           tools: true, streaming: true, vision: false, realtimeVoice: false,
@@ -170,12 +200,88 @@ struct ProviderCatalog: Sendable {
   }
 }
 
+/// Perguntas sobre os modelos da Apple, respondidas pelo app: este arquivo só usa Foundation.
+struct AppleModelProbe: Sendable {
+  var pccEntitled: @Sendable () -> Bool = { false }
+  var modelProblem: @Sendable () -> String? = { nil }
+  var pccProblem: @Sendable () -> String? = { nil }
+}
+
 /// Ambiente real. Só sonda 127.0.0.1, com prazo de 0,5 s; nunca contata a rede externa.
 struct SystemEngineEnvironment: EngineEnvironment {
   private let hasKey: @Sendable (ProviderID) -> Bool
+  private let apple: AppleModelProbe
+  private let process: any EngineProcess
+  private let clock: @Sendable () -> Date
+  private let logins = LoginMemory()
+  static let loginTimeout: Duration = .seconds(10)
 
-  init(hasKey: @Sendable @escaping (ProviderID) -> Bool = { _ in false }) {
+  private final class Expired: @unchecked Sendable {
+    private let lock = NSLock()
+    private var marked = false
+    func mark() { lock.withLock { marked = true } }
+    var value: Bool { lock.withLock { marked } }
+  }
+
+  /// A pergunta leva segundos e a detecção roda antes dos turnos: a resposta fica guardada.
+  /// "Sem login" vale pouco, para o app perceber logo quando a pessoa entra. Quem sai da
+  /// conta por fora é percebido no turno (falha de autenticação) ou em "Procurar de novo".
+  private final class LoginMemory: @unchecked Sendable {
+    private let lock = NSLock()
+    private var known: [String: (logged: Bool, at: Date)] = [:]
+    func value(_ key: String, now: Date) -> Bool? {
+      lock.withLock {
+        guard let entry = known[key] else { return nil }
+        return now.timeIntervalSince(entry.at) < (entry.logged ? 43_200 : 60) ? entry.logged : nil
+      }
+    }
+    func set(_ key: String, _ logged: Bool, now: Date) { lock.withLock { known[key] = (logged, now) } }
+    func forget(_ key: String) { lock.withLock { known[key] = nil } }
+  }
+
+  init(
+    hasKey: @Sendable @escaping (ProviderID) -> Bool = { _ in false },
+    apple: AppleModelProbe = AppleModelProbe(), process: any EngineProcess = SystemEngineProcess(),
+    clock: @Sendable @escaping () -> Date = Date.init
+  ) {
     self.hasKey = hasKey
+    self.apple = apple
+    self.process = process
+    self.clock = clock
+  }
+
+  func forgetLogin(executable: String) { logins.forget(executable) }
+
+  /// `~/.claude.json` continua lá depois de sair da conta: só `claude auth status` sabe.
+  /// No Antigravity, `agy models` só lista modelos com a conta aberta.
+  func confirmsLogin(_ provider: ProviderID, executable: String) async -> Bool? {
+    guard provider == .claudeCode || provider == .antigravity else { return nil }
+    if let known = logins.value(executable, now: clock()) { return known }
+    guard
+      let handle = try? process.start(
+        executable: executable, arguments: provider == .claudeCode ? ["auth", "status"] : ["models"],
+        environment: ClaudeCodeDriver.environment(parent: ProcessInfo.processInfo.environment),
+        workingDirectory: nil)
+    else { return nil }
+    await handle.closeInput()
+    let expired = Expired()
+    let timer = Task {
+      try? await Task.sleep(for: Self.loginTimeout)
+      guard !Task.isCancelled else { return }
+      expired.mark()
+      await handle.terminate()
+    }
+    var lines: [String] = []
+    for await line in handle.lines { lines.append(line) }
+    timer.cancel()
+    await handle.terminate()
+    // Sem rede ou sem tempo não é "sem login": não guarda a resposta.
+    let logged =
+      provider == .claudeCode
+      ? ClaudeCodeDriver.loggedIn(status: lines)
+      : (expired.value ? nil : lines.contains { $0.contains("\t") })
+    if let logged { logins.set(executable, logged, now: clock()) }
+    return logged
   }
 
   var homeDirectory: String { NSHomeDirectory() }
@@ -185,13 +291,31 @@ struct SystemEngineEnvironment: EngineEnvironment {
   var searchPath: [String] {
     Self.mergedSearchPath(
       environmentPATH: ProcessInfo.processInfo.environment["PATH"] ?? "",
-      home: homeDirectory)
+      home: homeDirectory) + Self.bundledClaude(home: homeDirectory)
+  }
+
+  /// O app Claude traz o Claude Code em `claude-code/<versão>/<hash>/claude.app`. Vale só se
+  /// não houver um instalado à parte; a versão mais nova vem primeiro.
+  static func bundledClaude(home: String) -> [String] {
+    let root = home + "/Library/Application Support/Claude/claude-code"
+    let manager = FileManager.default
+    let versions = ((try? manager.contentsOfDirectory(atPath: root)) ?? [])
+      .filter { $0.first?.isNumber == true }
+      .sorted { $0.compare($1, options: .numeric) == .orderedDescending }
+    return versions.flatMap { version in
+      ((try? manager.contentsOfDirectory(atPath: "\(root)/\(version)")) ?? []).sorted()
+        .map { "\(root)/\(version)/\($0)/claude.app/Contents/MacOS" }
+        .filter { manager.isExecutableFile(atPath: $0 + "/claude") }
+    }
   }
 
   static func mergedSearchPath(environmentPATH: String, home: String) -> [String] {
     let extras = [
       "/opt/homebrew/bin", "/usr/local/bin", home + "/.local/bin",
       home + "/.bun/bin", home + "/.npm-global/bin", "/Applications/Codex.app/Contents/Resources",
+      // O Codex também vem dentro do app do ChatGPT.
+      "/Applications/Codex.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS",
+      "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS",
     ]
     var result: [String] = []
     for entry in environmentPATH.split(separator: ":").map(String.init) + extras
@@ -235,5 +359,7 @@ struct SystemEngineEnvironment: EngineEnvironment {
     return false
   }
 
-  var pccEntitled: Bool { false }
+  var pccEntitled: Bool { apple.pccEntitled() }
+  var appleModelProblem: String? { apple.modelProblem() }
+  var pccProblem: String? { apple.pccProblem() }
 }

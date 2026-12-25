@@ -104,7 +104,7 @@ extension LogicTests {
       // init, linha que não é json e tipo desconhecido: sinais de vida.
       #expect(events == [.activity, .activity, .activity, .text("Oi"), .finished("Oi")])
       let args = try #require(process.args.first)
-      for expected in ["-p", "--output-format", "stream-json", "--permission-mode", "plan"] {
+      for expected in ["-p", "--output-format", "stream-json", "--permission-mode", "dontAsk", "--restricted", "--strict-mcp-config", "Read,Glob,Grep,WebSearch"] {
         #expect(args.contains(expected))
       }
       #expect(args.contains("--model") && args.contains("sonnet"))
@@ -124,7 +124,8 @@ extension LogicTests {
       let driver = ClaudeCodeDriver(executable: "claude", process: process)
       _ = await collect(driver, input(model: "default"))
       #expect(process.args.first?.contains("--model") == false)
-      #expect(process.args.first?.contains("plan") == true)
+      // Sem pasta de trabalho, a CLI não lê arquivos do Mac.
+      #expect(process.args.first?.contains { $0.contains("Read") } == false)
     }
 
     @Test("G32.18 resultado de erro de limite vira usageLimit com horário")
@@ -156,6 +157,48 @@ extension LogicTests {
       let second = await collect(ClaudeCodeDriver(executable: "claude", process: maxTurns), input())
       #expect(second.count == 1)
       if case .failed? = second.first {} else { Issue.record("esperava falha") }
+    }
+
+    @Test("G33.78 aviso de login da CLI não aparece como resposta")
+    func loginNoticeIsNotAnswer() async {
+      let process = RecordingProcess(lines: [
+        initLine,
+        #"{"type":"assistant","message":{"content":[{"type":"text","text":"Not logged in · Please run /login"}]},"error":"authentication_failed"}"#,
+        #"{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}"#,
+      ])
+      let events = await collect(ClaudeCodeDriver(executable: "claude", process: process), input())
+      #expect(events.prefix(2) == [.activity, .activity] && events.count == 3)
+      if case .failed(let failure)? = events.last { #expect(failure.cause == .authentication) }
+      else { Issue.record("esperava falha de autenticação") }
+    }
+
+    @Test("G33.82 texto em pedaços não se repete quando chega inteiro")
+    func partialText() async {
+      func delta(_ text: String) -> String { #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"\#(text)"}}}"# }
+      let process = RecordingProcess(lines: [
+        delta("O"), delta("i"), assistantOi, #"{"type":"result","subtype":"success","result":"Oi"}"#,
+      ])
+      let events = await collect(ClaudeCodeDriver(executable: "claude", process: process), input())
+      #expect(events == [.text("O"), .text("i"), .activity, .finished("Oi")])
+    }
+
+    @Test("G33.79 login do Claude Code vem da própria CLI")
+    func loginStatus() async {
+      let out = RecordingProcess(lines: ["{", #""loggedIn": false,"#, #""authMethod": "none""#, "}"])
+      #expect(await SystemEngineEnvironment(process: out).confirmsLogin(.claudeCode, executable: "c") == false)
+      #expect(out.args.first == ["auth", "status"])
+      let logged = RecordingProcess(lines: [#"{"loggedIn":true}"#])
+      let environment = SystemEngineEnvironment(process: logged)
+      // Segunda pergunta logo em seguida: responde de memória, sem outro processo.
+      for _ in 0..<2 { #expect(await environment.confirmsLogin(.claudeCode, executable: "c") == true) }
+      #expect(logged.args.count == 1)
+      let odd = RecordingProcess(lines: ["unknown command"])
+      #expect(await SystemEngineEnvironment(process: odd).confirmsLogin(.claudeCode, executable: "c") == nil)
+      let models = RecordingProcess(lines: ["gemini-low\tGemini (Low)"])
+      #expect(await SystemEngineEnvironment(process: models).confirmsLogin(.antigravity, executable: "a") == true)
+      let signedOut = RecordingProcess(lines: ["Fetching available models..."])
+      #expect(await SystemEngineEnvironment(process: signedOut).confirmsLogin(.antigravity, executable: "a") == false)
+      #expect(await SystemEngineEnvironment(process: out).confirmsLogin(.codex, executable: "c") == nil)
     }
 
     @Test("G32.19 ambiente sem tokens herdados")

@@ -10,7 +10,11 @@ private struct FakeEnvironment: EngineEnvironment {
   var searchPath: [String] = ["/opt/homebrew/bin", "/usr/local/bin"]
   var macOSSupportsFoundationModels = true
   var pccEntitled = false
+  var appleModelProblem: String?
+  var pccProblem: String?
 
+  var logins: [ProviderID: Bool] = [:]
+  func confirmsLogin(_ provider: ProviderID, executable: String) async -> Bool? { logins[provider] }
   func isExecutable(_ path: String) -> Bool { executables.contains(path) }
   func fileExists(_ path: String) -> Bool { files.contains(path) }
   func localEndpointResponds(_ url: URL) async -> Bool { endpoints.contains(url.absoluteString) }
@@ -46,9 +50,35 @@ extension LogicTests {
       #expect(merged.contains("/Users/t/.bun/bin"))
       #expect(merged.contains("/Users/t/.npm-global/bin"))
       #expect(merged.contains("/Applications/Codex.app/Contents/Resources"))
+      #expect(merged.last == "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS")
       #expect(find(.codex, in: list)?.capabilities.contextWindowTokens == 272_000)
       #expect(find(.claudeCode, in: list)?.capabilities.contextWindowTokens == 200_000)
       #expect(find(.gemini, in: list)?.capabilities.contextWindowTokens == 1_000_000)
+    }
+
+    @Test("G33.80 a resposta da CLI vale mais que o arquivo, e o Claude do app é achado")
+    func cliLoginWins() async throws {
+      var env = FakeEnvironment()
+      env.executables = ["/usr/local/bin/claude"]
+      env.files = ["/Users/t/.claude.json"]
+      env.logins = [.claudeCode: false]
+      var list = await ProviderCatalog(environment: env).detect()
+      #expect(find(.claudeCode, in: list)?.availability == .needsLogin)
+      env.files = []
+      env.logins = [.claudeCode: true]
+      list = await ProviderCatalog(environment: env).detect()
+      #expect(find(.claudeCode, in: list)?.availability == .ready)
+
+      let home = FileManager.default.temporaryDirectory.appendingPathComponent("claude-\(UUID().uuidString)")
+      defer { try? FileManager.default.removeItem(at: home) }
+      let root = home.path + "/Library/Application Support/Claude/claude-code/"
+      for version in ["2.1.9", "2.1.10"] {
+        let directory = root + version + "/abc/claude.app/Contents/MacOS"
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        #expect(FileManager.default.createFile(atPath: directory + "/claude", contents: Data(), attributes: [.posixPermissions: 0o755]))
+      }
+      let found = SystemEngineEnvironment.bundledClaude(home: home.path)
+      #expect(found.map { $0.contains("2.1.10") } == [true, false])
     }
 
     @Test("G31.05 detecta Ollama e LM Studio pelos endpoints locais")
@@ -92,6 +122,17 @@ extension LogicTests {
       #expect(find(.appleOnDevice, in: list)?.capabilities.contextWindowTokens == 4_096)
       #expect(find(.applePCC, in: list)?.availability == .ready)
       #expect(find(.applePCC, in: list)?.capabilities.needsNetwork == true)
+    }
+
+    @Test("G33.68 modelo da Apple que ainda não está pronto não entra na rota")
+    func appleNotReady() async {
+      var env = FakeEnvironment()
+      env.appleModelProblem = "Preparando."
+      env.pccEntitled = true
+      env.pccProblem = "Sem rede."
+      let list = await ProviderCatalog(environment: env).detect()
+      #expect(find(.appleOnDevice, in: list)?.availability == .unavailable("Preparando."))
+      #expect(find(.applePCC, in: list)?.availability == .unavailable("Sem rede."))
     }
   }
 }

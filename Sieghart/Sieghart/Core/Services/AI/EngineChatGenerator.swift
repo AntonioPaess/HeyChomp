@@ -31,6 +31,8 @@ extension EngineChatHosting {
   /// Modelo escolhido para a conversa (id do chat); `nil` deixa o motor rotear.
   var userChoice: (@MainActor (String) -> ModelRef?)?
   private let instructions: @MainActor (LocalChatPersona) async -> String
+  /// Quem escreveu a última resposta entregue.
+  private(set) var answeredBy: String?
 
   init(
     host: any EngineChatHosting, center: EnginePermissionCenter = .shared,
@@ -79,6 +81,8 @@ extension EngineChatHosting {
       instructions: await instructions(persona), conversationID: history.first?.id, userChoice: choice)
 
     var text = ""
+    answeredBy = nil
+    var current: ModelRef?
     var notes: [String] = []
     var final: String?
     // Turno encerrado ou cancelado: cartões que ficaram abertos somem.
@@ -90,13 +94,14 @@ extension EngineChatHosting {
     defer { for key in Array(asked.keys) { close(key) } }
     for await event in stream {
       switch event {
-      case .started:
+      case .started(let model):
         text = ""
+        current = model
       case .text(let delta):
         text += delta
         onSnapshot(text)
-      case .switched(_, let to, let cause):
-        notes.append("trocou para \(TurnRunner.name(to)): \(Self.causeText(cause))")
+      case .switched(let from, let to, let cause):
+        notes.append("\(TurnRunner.name(from)) não respondeu (\(Self.causeText(cause))). Quem respondeu foi \(TurnRunner.name(to)).")
       case .waiting(let reason, _):
         onSnapshot(reason)
       case .permission(let request):
@@ -122,6 +127,7 @@ extension EngineChatHosting {
     guard let final else {
       throw LocalChatError.generationFailed("O motor encerrou sem resposta.")
     }
+    answeredBy = current.map(TurnRunner.name)
     if final.utf8.count > Self.maxAnswerBytes { notes.append(Self.cutNotice) }
     let answer = Self.clip(final)
     return notes.isEmpty ? answer : answer + "\n\n" + notes.joined(separator: "\n")
@@ -162,6 +168,7 @@ extension EngineChatHosting {
     case .refusal: "recusa"
     case .outputLimit: "limite de saída"
     case .contextLimit: "conversa grande demais"
+    case .notReady: "ainda não está pronto neste Mac"
     case .unknown: "falha desconhecida"
     }
   }

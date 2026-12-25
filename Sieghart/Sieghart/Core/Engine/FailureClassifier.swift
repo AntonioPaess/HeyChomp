@@ -5,6 +5,8 @@ enum FailureCause: String, Codable, Sendable, CaseIterable {
   case startFailure, refusal, outputLimit, unknown
   /// O pedido não coube na janela do modelo: outro modelo pode servir, e este não descansa.
   case contextLimit
+  /// O modelo existe, mas o sistema ainda não consegue usá-lo (por exemplo, falta um arquivo da Apple).
+  case notReady
 
   /// Recusa e limite de saída não melhoram trocando de modelo.
   var switchesModel: Bool { self != .refusal && self != .outputLimit }
@@ -66,7 +68,9 @@ enum FailureClassifier {
     return .unknown
   }
 
-  private static let usageKeys = ["usage limit", "limite de uso", "quota exceeded"]
+  private static let usageKeys = [
+    "usage limit", "limite de uso", "quota exceeded", "resource_exhausted", "exhausted your capacity",
+  ]
   private static let creditKeys = [
     "credit balance", "insufficient credit", "insufficient_quota", "out of credit",
     "billing", "sem crédito", "sem credito",

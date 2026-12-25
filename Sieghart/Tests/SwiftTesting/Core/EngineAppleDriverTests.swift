@@ -72,11 +72,11 @@ extension LogicTests {
       #expect(events == [.text("Ol"), .text("á"), .finished("Olá")])
     }
 
-    @Test("G32.27 indisponível vira startFailure")
+    @Test("G32.27 indisponível vira notReady")
     func unavailable() async {
       let events = await collectApple(FakeApple(failure: AppleEngineError.unavailable("sem modelo")))
       guard case .failed(let failure)? = events.last else { Issue.record("sem falha"); return }
-      #expect(failure.cause == .startFailure)
+      #expect(failure.cause == .notReady && failure.message == "sem modelo")
     }
 
     @Test("G33.21b driver passa a sessão ao gerador")
@@ -155,6 +155,18 @@ extension LogicTests {
       var ledger = RestLedger()
       ledger.record(failure, for: input.model, now: .now)
       #expect(ledger.restingUntil(input.model, now: .now) == nil)
+    }
+
+    @Test("G33.70 limite do Private Cloud guarda a hora da volta e troca de modelo")
+    func cloudLimit() async {
+      let back = Date(timeIntervalSince1970: 1_800_000_000)
+      let driver = AppleEngineDriver(
+        generator: FakeApple(failure: AppleEngineError.usageLimit(resetsAt: back)), provider: .applePCC)
+      #expect(driver.provider == .applePCC)
+      var last: DriverEvent?
+      for await event in driver.run(appleInput()) { last = event }
+      guard case .failed(let failure)? = last else { Issue.record("sem falha"); return }
+      #expect(failure.cause == .usageLimit && failure.resetsAt == back && failure.cause.switchesModel)
     }
   }
 }

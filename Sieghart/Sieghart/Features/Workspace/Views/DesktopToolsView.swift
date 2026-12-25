@@ -77,7 +77,7 @@ struct DesktopToolsView: View {
                 ToolToggleRow(title: "Snap windows at screen edges", status: LocalizedStringKey(model.snapStatus), isOn: $model.edgeSnapping)
                 if model.edgeSnapping { Button("Retry edge snapping") { model.retrySnapping() }.buttonStyle(CompanionButtonStyle(compact: true)) }
             }
-            ToolGroup(title: "Dock, Maximize & Desktop Order") { DockSpacesSection(dockSpaces: model.dockSpaces, apps: model.apps) }
+            if ParkedFeatures.visible || model.dockSpaces.isInUse { ToolGroup(title: "Dock, Maximize & Desktop Order") { DockSpacesSection(dockSpaces: model.dockSpaces, apps: model.apps) } }
         }
         .onChange(of: query) { _, _ in
             if !matchingWindows.contains(where: { $0.id == model.selectedID }) { model.selectedID = nil }

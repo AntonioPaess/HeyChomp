@@ -13,6 +13,7 @@ struct ProviderID: RawRepresentable, Hashable, Codable, Sendable {
 
   static let codex = ProviderID(rawValue: "codex")
   static let claudeCode = ProviderID(rawValue: "claudeCode")
+  static let antigravity = ProviderID(rawValue: "antigravity")
   static let gemini = ProviderID(rawValue: "gemini")
   static let grok = ProviderID(rawValue: "grok")
   static let cursor = ProviderID(rawValue: "cursor")

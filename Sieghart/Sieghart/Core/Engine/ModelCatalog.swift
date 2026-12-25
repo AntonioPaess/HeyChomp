@@ -16,7 +16,7 @@ struct ModelCatalog: Sendable {
 
   func models(for provider: DetectedProvider) async -> [String] {
     switch provider.id {
-    case .codex, .claudeCode, .appleOnDevice, .applePCC:
+    case .codex, .claudeCode, .antigravity, .appleOnDevice, .applePCC:
       return ["default"]
     case .ollama:
       guard let url = URL(string: "http://127.0.0.1:11434/api/tags") else { return [] }

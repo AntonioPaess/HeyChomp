@@ -629,6 +629,23 @@
 		C7688B2C3D432F672A6E8B06 /* FinanceSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = C828F1BD29D53514AECD31B7 /* FinanceSummary.swift */; };
 		CFDEFC211AC97B83263F01EF /* StatementImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6AAF9FB97F87292861A1C64 /* StatementImport.swift */; };
 		CFB9A881D81A4004384E88D0 /* FinanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6860C5AE136C9BD6E3E923C /* FinanceTests.swift */; };
+		C7A00650D61FB1799026AE8D /* ParkedFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B19E1A9BD6209C4F33815F /* ParkedFeatures.swift */; };
+		CCA785D7AE766748B030D8D0 /* ParkedFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B19E1A9BD6209C4F33815F /* ParkedFeatures.swift */; };
+		C1CACBF38C1F2478950729DD /* TeamRolesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0E1843208AADAF1F246F2E /* TeamRolesTests.swift */; };
+		CFD698CDFF6E469824DDD858 /* DictationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD5A5A95604F1BF21FCB6ADB /* DictationController.swift */; };
+		C729D438DBC2AEE2E44D2692 /* DictationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD5A5A95604F1BF21FCB6ADB /* DictationController.swift */; };
+		C6BC2D4EE0DC62F776CD36EC /* PrivateChoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5D2E979D7032603F35D35EA /* PrivateChoiceTests.swift */; };
+		C2E846717EB7B61C90C01B5E /* ConversationToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1AA3B739D514CACAC71C2E4 /* ConversationToolsTests.swift */; };
+		C8453B04C144A773360A9500 /* UsageSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6DCBE71D3F167BE06BFE27F /* UsageSummaryTests.swift */; };
+		C8EF701C9DFC530E768C750B /* TmpRender.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9BD8D109A29FE15CE50CE9C /* TmpRender.swift */; };
+		C6F621980C0757F0A3B88314 /* AgendaPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7126950C36EDEC4023E9488 /* AgendaPage.swift */; };
+		C60B35654FF62A9661CF1B51 /* AgendaPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7126950C36EDEC4023E9488 /* AgendaPage.swift */; };
+		C18974C7F834947079ED0AB5 /* AntigravityDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C882A4B19260CD964538D5D9 /* AntigravityDriver.swift */; };
+		C2B799D9C5EABD42212838F5 /* ProviderSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = C149AA9DB835696A56B1DD43 /* ProviderSignIn.swift */; };
+		CED752A21B2287EC83EBC0E2 /* AntigravityDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C882A4B19260CD964538D5D9 /* AntigravityDriver.swift */; };
+		C5D916A7DCD1DE0BEBD33573 /* ProviderSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = C149AA9DB835696A56B1DD43 /* ProviderSignIn.swift */; };
+		C02D0B197B43E20277313A22 /* EngineAntigravityDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBE9EF5971081BB509B60D32 /* EngineAntigravityDriverTests.swift */; };
+		C63C088C0E337E047636A90B /* TmpLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD34EEE02BD7EF4752E017F /* TmpLive.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1012,6 +1029,18 @@
 		C828F1BD29D53514AECD31B7 /* FinanceSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceSummary.swift; sourceTree = "<group>"; };
 		C6AAF9FB97F87292861A1C64 /* StatementImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatementImport.swift; sourceTree = "<group>"; };
 		C6860C5AE136C9BD6E3E923C /* FinanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceTests.swift; sourceTree = "<group>"; };
+		C9B19E1A9BD6209C4F33815F /* ParkedFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParkedFeatures.swift; sourceTree = "<group>"; };
+		CB0E1843208AADAF1F246F2E /* TeamRolesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamRolesTests.swift; sourceTree = "<group>"; };
+		CD5A5A95604F1BF21FCB6ADB /* DictationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationController.swift; sourceTree = "<group>"; };
+		C5D2E979D7032603F35D35EA /* PrivateChoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateChoiceTests.swift; sourceTree = "<group>"; };
+		C1AA3B739D514CACAC71C2E4 /* ConversationToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationToolsTests.swift; sourceTree = "<group>"; };
+		C6DCBE71D3F167BE06BFE27F /* UsageSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageSummaryTests.swift; sourceTree = "<group>"; };
+		C9BD8D109A29FE15CE50CE9C /* TmpRender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpRender.swift; sourceTree = "<group>"; };
+		C7126950C36EDEC4023E9488 /* AgendaPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaPage.swift; sourceTree = "<group>"; };
+		C882A4B19260CD964538D5D9 /* AntigravityDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityDriver.swift; sourceTree = "<group>"; };
+		C149AA9DB835696A56B1DD43 /* ProviderSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderSignIn.swift; sourceTree = "<group>"; };
+		CBE9EF5971081BB509B60D32 /* EngineAntigravityDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineAntigravityDriverTests.swift; sourceTree = "<group>"; };
+		CAD34EEE02BD7EF4752E017F /* TmpLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLive.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1406,11 +1435,12 @@
 			sourceTree = "<group>";
 		};
 		B3B757B5A0015E9B39E8666D /* Views */ = {
+			path = Views;
 			isa = PBXGroup;
 			children = (
+				C7126950C36EDEC4023E9488 /* AgendaPage.swift */,
 				A50000000000000000000002 /* CalendarView.swift */,
 			);
-			path = Views;
 			sourceTree = "<group>";
 		};
 		B2D73DC4402D9F903EBB1ACC /* Capture */ = {
@@ -1899,11 +1929,12 @@
 			sourceTree = "<group>";
 		};
 		B3618C2E1323682DFE6CDD67 /* Preferences */ = {
+			path = Preferences;
 			isa = PBXGroup;
 			children = (
 				B28015B60E268AB36D331CA5 /* CompanionPreferences.swift */,
+				C9B19E1A9BD6209C4F33815F /* ParkedFeatures.swift */,
 			);
-			path = Preferences;
 			sourceTree = "<group>";
 		};
 		B1AC879FA12B51577AD5BFFA /* Tasks */ = {
@@ -1980,6 +2011,7 @@
 				C25711004E8B4C99B6A5E53A /* DesktopTests.swift */,
 				C2655714E19D279684A8337D /* DisplayPowerTests.swift */,
 				C9D9A73A5B7552244F484AB0 /* DockSpacesTests.swift */,
+				CBE9EF5971081BB509B60D32 /* EngineAntigravityDriverTests.swift */,
 				C6558CA5011E345C4F40C75F /* EngineAppleDriverTests.swift */,
 				C58DC788998CA2C2944DEB8B /* EngineCatalogTests.swift */,
 				C8F60BC7283601B11A7C4F90 /* EngineClaudeDriverTests.swift */,
@@ -2019,6 +2051,7 @@
 				C61E9265EBA2A6DC741FBDAE /* PlaybackGateTests.swift */,
 				C7865AC399966697FF9E84E8 /* PriceCatalogParserTests.swift */,
 				CA266A775E5EC4E55994456B /* PriceCatalogTests.swift */,
+				C5D2E979D7032603F35D35EA /* PrivateChoiceTests.swift */,
 				C20E0B6FB5EB2B560AE1D4BA /* ScrollInputTests.swift */,
 				C2502634AAA62123DAC74165 /* SpeechAuthorizationTests.swift */,
 				CCA5A9B1F04881001B01F4EF /* SpeechPCMTests.swift */,
@@ -2054,6 +2087,7 @@
 			children = (
 				C3678879BD36E5DA0E4B52CD /* CompanionLogicTests.swift */,
 				C38B8F321FCEB2413228290C /* CompanionNativeTests.swift */,
+				C1AA3B739D514CACAC71C2E4 /* ConversationToolsTests.swift */,
 				CA2C6C11D658867F3902D38C /* GeneratedCanvasTests.swift */,
 				C51F5991E96658D30E5E6119 /* IntegratedExperienceTests.swift */,
 				C8C6BCAC55BDC38616DCCC4A /* InteractionStateTests.swift */,
@@ -2062,6 +2096,8 @@
 				CEDA5A962B72F0AB843DE9A4 /* ProductPolishTests.swift */,
 				C9134C92A13D353AAD2568BB /* ProductRecoveryTests.swift */,
 				C4BAED0D4D0A28E265C752BC /* SpatialAssistantTests.swift */,
+				CB0E1843208AADAF1F246F2E /* TeamRolesTests.swift */,
+				C6DCBE71D3F167BE06BFE27F /* UsageSummaryTests.swift */,
 				C2457EFB67081C5E96BAB955 /* VoiceExperienceTests.swift */,
 				CA71D26F5B633DB852130927 /* VoiceFlowTests.swift */,
 				C5B0D88E9B0BCC9866796A37 /* VoiceIntentTests.swift */,
@@ -2136,6 +2172,7 @@
 			isa = PBXGroup;
 			sourceTree = "<group>";
 			children = (
+				CD5A5A95604F1BF21FCB6ADB /* DictationController.swift */,
 				CECFA8D3D2F9713108C06437 /* EdgeNeuralSpeechService.swift */,
 				C70580A0D5C52DCB26D2D765 /* EdgeSpeechToken.swift */,
 				C0A8227707E80CED5598E52E /* SigSpeechStream.swift */,
@@ -2197,6 +2234,7 @@
 			sourceTree = "<group>";
 			children = (
 				C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */,
+				C882A4B19260CD964538D5D9 /* AntigravityDriver.swift */,
 				CD651833321A79DFFFDA3324 /* ChildEnvironment.swift */,
 				C76A5D779EDCADE229DDD535 /* ClaudeCodeDriver.swift */,
 				CBBF4EEC92382CBB8E209266 /* CodexDriver.swift */,
@@ -2213,6 +2251,7 @@
 				C6D44AD97C888ED78968DFFA /* OpenAICompatibleDriver.swift */,
 				CB45AE3435510C60D4950551 /* ProviderCatalog.swift */,
 				CA3CD51F78AC6B075105F759 /* ProviderDriver.swift */,
+				C149AA9DB835696A56B1DD43 /* ProviderSignIn.swift */,
 				C607A3B7675FF283DA3AF982 /* RestLedger.swift */,
 				C8300A8C8BF4F285649D1282 /* ToolCatalog.swift */,
 				CDCC1E878132305E887AE345 /* TurnRunner.swift */,
@@ -2407,6 +2446,7 @@
 				B68545C9A2840F9920432C94 /* HeyChompApp.swift in Sources */,
 				BC7BA7E6E5AB19E606D24FCF /* ResidentAppDelegate.swift in Sources */,
 				C81AFB156CE433AF6B51F497 /* ActionGate.swift in Sources */,
+				C18974C7F834947079ED0AB5 /* AntigravityDriver.swift in Sources */,
 				C2496F89AC68667492FE1C08 /* ChildEnvironment.swift in Sources */,
 				CF047A5266A6D3F61B597728 /* ClaudeCodeDriver.swift in Sources */,
 				C5768CEC487D273F1F7ED24D /* CodexDriver.swift in Sources */,
@@ -2423,6 +2463,7 @@
 				CD4DC64671BEECB9A5BF1FB5 /* OpenAICompatibleDriver.swift in Sources */,
 				CEEEF32E7A7DBF456FDEB4A6 /* ProviderCatalog.swift in Sources */,
 				CE90329FFAB23E307B39A58F /* ProviderDriver.swift in Sources */,
+				C2B799D9C5EABD42212838F5 /* ProviderSignIn.swift in Sources */,
 				CEDE346FAF621E5B7E6577A7 /* RestLedger.swift in Sources */,
 				CCF57889EFC6F59D59CB8D25 /* ToolCatalog.swift in Sources */,
 				C6C2E98CB053FE452536396C /* TurnRunner.swift in Sources */,
@@ -2495,6 +2536,7 @@
 				B48C32D1F0884396FDC0E8E0 /* ToolProcess.swift in Sources */,
 				B57EB2F7331C80C8DD1C601F /* SensorEngine.swift in Sources */,
 				B63EAE812A5766456A8DA25A /* MacAwakeBackend.swift in Sources */,
+				CFD698CDFF6E469824DDD858 /* DictationController.swift in Sources */,
 				C0BB1D5E1332E628C37B0D39 /* EdgeNeuralSpeechService.swift in Sources */,
 				C1470FB66D99B88F3CA76A77 /* EdgeSpeechToken.swift in Sources */,
 				C01138891BF721473B2DF5B4 /* SigSpeechStream.swift in Sources */,
@@ -2535,6 +2577,7 @@
 				BD25A8FA7997DA9E2E7706F4 /* AudioControlsView.swift in Sources */,
 				B34788CF9DC2F098FD22A23A /* CalendarViewModel.swift in Sources */,
 				C5D1DEB94D065D1479D49CEB /* JournalViewModel.swift in Sources */,
+				C6F621980C0757F0A3B88314 /* AgendaPage.swift in Sources */,
 				A50000000000000000000001 /* CalendarView.swift in Sources */,
 				B6B38C8DCECEA94924FE2861 /* CaptureViewModel.swift in Sources */,
 				BD5A33F65EBC95DC251E7968 /* CaptureToolsView.swift in Sources */,
@@ -2653,6 +2696,7 @@
 				C603B8CEC2DA866CD31218CC /* MouseButtonController.swift in Sources */,
 				C43B6AFB5A6BBA1D84920DC3 /* ScrollInput.swift in Sources */,
 				B613ED7141CABBA26E731D53 /* CompanionPreferences.swift in Sources */,
+				C7A00650D61FB1799026AE8D /* ParkedFeatures.swift in Sources */,
 				B420C9E2B13BA4B91B7F05A7 /* CompanionEventCenter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2662,6 +2706,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CCAA544C3B192CBABE7EFA73 /* ActionGate.swift in Sources */,
+				CED752A21B2287EC83EBC0E2 /* AntigravityDriver.swift in Sources */,
 				C9F71B581EA54B30E4A7B941 /* ChildEnvironment.swift in Sources */,
 				CCAA6D7A3752835FD40159B4 /* ClaudeCodeDriver.swift in Sources */,
 				CE1615EF2ECCE70E0D354EAC /* CodexDriver.swift in Sources */,
@@ -2678,6 +2723,7 @@
 				CB59F034B3E1049C8357D251 /* OpenAICompatibleDriver.swift in Sources */,
 				CA4E7628B0EA86B65AA04E6A /* ProviderCatalog.swift in Sources */,
 				C863EC78B93120AD0639AEF3 /* ProviderDriver.swift in Sources */,
+				C5D916A7DCD1DE0BEBD33573 /* ProviderSignIn.swift in Sources */,
 				C2335BE901D2F8CE07099698 /* RestLedger.swift in Sources */,
 				CC3B1F0396951E80230AA897 /* ToolCatalog.swift in Sources */,
 				C42809E5F1DE2BD12B0DA282 /* TurnRunner.swift in Sources */,
@@ -2750,6 +2796,7 @@
 				C9BD8BEF95BC0777648DA953 /* ToolProcess.swift in Sources */,
 				CEBC4CC6DC5441E4F0258437 /* SensorEngine.swift in Sources */,
 				C9A1347B4371E79822AF25B2 /* MacAwakeBackend.swift in Sources */,
+				C729D438DBC2AEE2E44D2692 /* DictationController.swift in Sources */,
 				C33AAFED343D280BAC1B2F9D /* EdgeNeuralSpeechService.swift in Sources */,
 				C4B82B63A343BB6BBDE7AAA3 /* EdgeSpeechToken.swift in Sources */,
 				C698732C3BA88EACBBB7942A /* SigSpeechStream.swift in Sources */,
@@ -2790,6 +2837,7 @@
 				C39ABF82063F390118DD9689 /* AudioControlsView.swift in Sources */,
 				C77B4027A1D6D22C1E3B1AA5 /* CalendarViewModel.swift in Sources */,
 				C2338B9ECF1B69DE752E0D92 /* JournalViewModel.swift in Sources */,
+				C60B35654FF62A9661CF1B51 /* AgendaPage.swift in Sources */,
 				CFAF59470E023CBBA71D0E68 /* CalendarView.swift in Sources */,
 				C1B83F2A5993358B332E6BC8 /* CaptureViewModel.swift in Sources */,
 				C00C904E05DFBB8F60141D89 /* CaptureToolsView.swift in Sources */,
@@ -2908,6 +2956,7 @@
 				CDBC83951B4CEB5D689E54D6 /* MouseButtonController.swift in Sources */,
 				CB2CD01C1008A76B2B993938 /* ScrollInput.swift in Sources */,
 				C121FB6B972C156C376AB0BC /* CompanionPreferences.swift in Sources */,
+				CCA785D7AE766748B030D8D0 /* ParkedFeatures.swift in Sources */,
 				CC0C63D093F2ABE388F90CDA /* CompanionEventCenter.swift in Sources */,
 				C5CE05D51F5CCF5802B83864 /* AudioFixtures.swift in Sources */,
 				C3957D4F335BD1A914368562 /* CalendarFixtures.swift in Sources */,
@@ -2953,6 +3002,7 @@
 				C32D9D27B429D23C98803B41 /* DesktopTests.swift in Sources */,
 				C0850788EF690C00BB05259D /* DisplayPowerTests.swift in Sources */,
 				C2C7414855B5A1BCA1ED2FBE /* DockSpacesTests.swift in Sources */,
+				C02D0B197B43E20277313A22 /* EngineAntigravityDriverTests.swift in Sources */,
 				C0E85918E5122BF13A30F8CB /* EngineAppleDriverTests.swift in Sources */,
 				CF6EDFDD60E479AC595F360A /* EngineCatalogTests.swift in Sources */,
 				C738B92286C74609C0D624F1 /* EngineClaudeDriverTests.swift in Sources */,
@@ -2992,6 +3042,7 @@
 				CF0F52363ACF385FFED413DA /* PlaybackGateTests.swift in Sources */,
 				CCDF077056AE4B64F09D62C5 /* PriceCatalogParserTests.swift in Sources */,
 				C31DBFC11BC687A539831E36 /* PriceCatalogTests.swift in Sources */,
+				C6BC2D4EE0DC62F776CD36EC /* PrivateChoiceTests.swift in Sources */,
 				CCD76D6AA70AF3B4483DADD3 /* ScrollInputTests.swift in Sources */,
 				C0F00BB505BC508A454EA29D /* SpeechAuthorizationTests.swift in Sources */,
 				C5C918FBD230F3A8F0154BD5 /* SpeechPCMTests.swift in Sources */,
@@ -3013,6 +3064,7 @@
 				C301B0681A52D57E7A8AD34F /* LocalChatTests.swift in Sources */,
 				C973BAFFDCA8D4B07B7D4397 /* CompanionLogicTests.swift in Sources */,
 				C5A7B7807B61A74AAAC736AE /* CompanionNativeTests.swift in Sources */,
+				C2E846717EB7B61C90C01B5E /* ConversationToolsTests.swift in Sources */,
 				C3F27B318F35E50FD9FCCD3D /* GeneratedCanvasTests.swift in Sources */,
 				C5EB01896281EDBC32889F9E /* IntegratedExperienceTests.swift in Sources */,
 				C06520F2EDDF039FC180F36B /* InteractionStateTests.swift in Sources */,
@@ -3021,6 +3073,8 @@
 				CAD8A96B5E0E50459269B6E8 /* ProductPolishTests.swift in Sources */,
 				CDB6766B4E4A046388B41294 /* ProductRecoveryTests.swift in Sources */,
 				CCB1D7BBD760648BEBE7D31D /* SpatialAssistantTests.swift in Sources */,
+				C1CACBF38C1F2478950729DD /* TeamRolesTests.swift in Sources */,
+				C8453B04C144A773360A9500 /* UsageSummaryTests.swift in Sources */,
 				C36E48081BB205B5F85AB7F0 /* VoiceExperienceTests.swift in Sources */,
 				C8CBA6499659447BE82221F6 /* VoiceFlowTests.swift in Sources */,
 				C72EBE6A671A2DAE21E3842C /* VoiceIntentTests.swift in Sources */,

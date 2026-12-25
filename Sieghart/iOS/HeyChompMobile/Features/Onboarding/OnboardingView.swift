@@ -135,7 +135,7 @@ struct OnboardingView: View {
         case .access:
             heading("Você decide o acesso.", "Libere o que quiser agora. Dá para mudar depois.")
             VStack(spacing: 2) { AccessRows(includesAlerts: true) }.card()
-            Text("Calendário, Saúde e finanças ficam neste iPhone. As conversas usam o modelo da Apple, no próprio aparelho.").font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            Text("Calendário, Saúde e finanças ficam guardados neste iPhone. Para responder, a equipe usa o modelo da Apple: no aparelho ou no Private Cloud Compute, a nuvem privada dela, com os dados que o pedido precisa.").font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         case .likes:
             HStack(alignment: .top, spacing: 12) {
                 Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 56)

@@ -246,12 +246,16 @@ struct WorkspaceConversations: View {
     @ObservedObject var chat: LocalChatViewModel
     @State private var query = ""
     @State private var hovered: String?
+    /// Conversas marcadas; `nil` fora do modo de seleção.
+    @State private var picked: Set<String>?
+    @State private var archived = false
+    @State private var doomed: Set<String> = []
     @State private var settings = false
     @Environment(\.locale) private var locale
     @Environment(\.islandPreview) private var preview
     private var en: Bool { locale.language.languageCode?.identifier == "en" }
     private var items: [LocalChatConversation] {
-        chat.matchingConversations(query, archived: false).sorted {
+        chat.matchingConversations(query, archived: archived).sorted {
             ($0.pinned == true ? 1 : 0, $0.updatedAt) > ($1.pinned == true ? 1 : 0, $1.updatedAt)
         }
     }
@@ -266,18 +270,50 @@ struct WorkspaceConversations: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .task { if !preview { await chat.prepare() } }
         .sheet(isPresented: $settings) { AdaChatSettingsView(chat: chat) }
+        .confirmationDialog(doomed.count == 1 ? (en ? "Delete this conversation?" : "Apagar esta conversa?")
+                                : (en ? "Delete \(doomed.count) conversations?" : "Apagar \(doomed.count) conversas?"),
+                            isPresented: Binding(get: { !doomed.isEmpty }, set: { if !$0 { doomed = [] } })) {
+            Button(en ? "Delete" : "Apagar", role: .destructive) {
+                let ids = doomed
+                doomed = []; picked = nil
+                Task { await chat.delete(ids) }
+            }
+            Button(en ? "Cancel" : "Cancelar", role: .cancel) { doomed = [] }
+        } message: { Text(en ? "This cannot be undone. Results saved to the library stay." : "Não dá para desfazer. O que foi salvo na biblioteca continua lá.") }
+    }
+
+    private var selectionBar: some View {
+        let marked = picked ?? [], shown = Set(items.map(\.id)), all = !shown.isEmpty && shown.isSubset(of: marked)
+        return HStack(spacing: 12) {
+            Button(all ? (en ? "Clear" : "Limpar") : (en ? "Select all" : "Selecionar tudo")) { picked = all ? marked.subtracting(shown) : marked.union(shown) }
+                .disabled(shown.isEmpty)
+            Spacer(minLength: 0)
+            Button(archived ? (en ? "Unarchive" : "Desarquivar") : (en ? "Archive" : "Arquivar")) {
+                picked = nil
+                Task { for id in marked { await chat.setArchived(id, !archived) } }
+            }.disabled(marked.isEmpty)
+            Button(marked.isEmpty ? (en ? "Delete" : "Apagar") : (en ? "Delete \(marked.count)" : "Apagar \(marked.count)")) { doomed = marked }
+                .foregroundStyle(marked.isEmpty ? CompanionStyle.muted : Color.red).disabled(marked.isEmpty)
+        }
+        .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).frame(height: 24)
     }
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(en ? "Conversations" : "Conversas").font(.system(size: 20, weight: .light))
+                Text(archived ? (en ? "Archived" : "Arquivadas") : (en ? "Conversations" : "Conversas")).font(.system(size: 20, weight: .light))
                 Spacer()
+                if picked != nil || !items.isEmpty {
+                    Button(picked == nil ? (en ? "Select" : "Selecionar") : (en ? "Done" : "Concluir")) { picked = picked == nil ? [] : nil }
+                        .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.ink)
+                        .help(en ? "Select several conversations" : "Selecionar várias conversas")
+                }
                 Menu {
                     ForEach([LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni], id: \.self) { persona in
                         Button(en ? "New with \(persona.title)" : "Nova com \(persona.title)") { Task { _ = await chat.create(persona); room.page = .chat } }
                     }
                     Divider()
+                    Button(archived ? (en ? "Show conversations" : "Ver conversas") : (en ? "Show archived" : "Ver arquivadas")) { archived.toggle(); picked = nil }
                     Button(en ? "Model and GitHub…" : "Modelo e GitHub…") { settings = true }
                 } label: {
                     Image(systemName: "square.and.pencil").font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.ink)
@@ -293,11 +329,12 @@ struct WorkspaceConversations: View {
             }
             .padding(.horizontal, 12).frame(height: 32)
             .background(Color.white.opacity(0.06), in: SoftRect())
+            if picked != nil { selectionBar }
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(item).cascade(min(index, 8)) }
                     if items.isEmpty {
-                        Text(query.isEmpty
+                        Text(archived && query.isEmpty ? (en ? "Nothing archived." : "Nada arquivado.") : query.isEmpty
                              ? (en ? "No conversations yet. Start one with the pencil above." : "Nenhuma conversa ainda. Comece uma no lápis acima.")
                              : (en ? "Nothing matches that search." : "Nada combina com essa busca."))
                             .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).padding(.top, 12)
@@ -313,8 +350,16 @@ struct WorkspaceConversations: View {
     private func row(_ item: LocalChatConversation) -> some View {
         let isOn = chat.selected?.id == item.id
         let working = chat.generatingID == item.id
-        return Button { chat.select(item.id); room.page = .chat } label: {
+        let marked = picked?.contains(item.id) == true
+        return Button {
+            if picked == nil { chat.select(item.id); room.page = .chat }
+            else if marked { picked?.remove(item.id) } else { picked?.insert(item.id) }
+        } label: {
             HStack(alignment: .center, spacing: 10) {
+                if picked != nil {
+                    Image(systemName: marked ? "checkmark.circle.fill" : "circle").font(.system(size: 16))
+                        .foregroundStyle(marked ? CompanionStyle.accent : CompanionStyle.muted)
+                }
                 AgentRingAvatar(persona: item.persona, size: 34, working: working ? true : nil)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -336,9 +381,13 @@ struct WorkspaceConversations: View {
         }
         .buttonStyle(PressScale()).focusEffectDisabled()
         .onHover { hovered = $0 ? item.id : nil }
+        .accessibilityAddTraits(marked ? .isSelected : [])
         .contextMenu {
             Button(item.pinned == true ? (en ? "Unpin" : "Desafixar") : (en ? "Pin" : "Fixar")) { Task { await chat.setPinned(item.id, item.pinned != true) } }
-            Button(en ? "Archive" : "Arquivar") { Task { await chat.setArchived(item.id, true) } }.disabled(chat.generatingID == item.id)
+            Button(archived ? (en ? "Unarchive" : "Desarquivar") : (en ? "Archive" : "Arquivar")) { Task { await chat.setArchived(item.id, !archived) } }.disabled(working)
+            Button(en ? "Select" : "Selecionar") { picked = (picked ?? []).union([item.id]) }
+            Divider()
+            Button(en ? "Delete…" : "Apagar…", role: .destructive) { doomed = [item.id] }
         }
     }
 

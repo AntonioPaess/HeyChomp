@@ -19,6 +19,7 @@ enum EngineEvent: Codable, Sendable, Equatable {
 /// descansam, passa ferramentas pela tomada e confere a conclusão.
 actor TurnRunner {
   static let maxContinuations = 2
+  static let stayedPrivate = "O pedido não foi para outro modelo."
   /// Esperas seguidas sem modelo pronto antes de desistir (protege contra um `sleep`
   /// que volta cedo e um relógio parado).
   static let maxWaits = 8
@@ -148,9 +149,14 @@ actor TurnRunner {
     var current: ModelRef
     // Uso lido só na fronteira do turno; as trocas dentro do turno seguem o registro.
     let snapshot = await readUsage(plan.order)
-    switch await pickModel(plan, usage: snapshot, emit: emit) {
-    case .model(let model): current = model
-    case .stop(let message): return .failed(message)
+    if plan.exclusive {
+      // Escolha privada: tenta mesmo em descanso, em vez de esperar calado ou trocar.
+      current = plan.primary
+    } else {
+      switch await pickModel(plan, usage: snapshot, emit: emit) {
+      case .model(let model): current = model
+      case .stop(let message): return .failed(message)
+      }
     }
     emit(.started(current))
 
@@ -225,6 +231,9 @@ actor TurnRunner {
           return .failed("\(Self.name(current)) parou (\(failure.cause.rawValue)): \(failure.message)")
         }
         ledger.record(failure, for: current, now: clock())
+        if plan.exclusive {
+          return .failed("\(Self.name(current)) não respondeu. \(failure.message) \(Self.stayedPrivate)")
+        }
         guard switches < maxSwitches else {
           return .failed("Muitas trocas de modelo neste turno. Tente de novo mais tarde.")
         }
@@ -634,13 +643,14 @@ actor TurnRunner {
 
   /// Nome para o usuário: provedor e modelo, por exemplo "Codex (gpt-5)".
   static func name(_ model: ModelRef) -> String {
-    "\(providerName(model.provider)) (\(model.model))"
+    model.model == "default" ? providerName(model.provider) : "\(providerName(model.provider)) (\(model.model))"
   }
 
   static func providerName(_ provider: ProviderID) -> String {
     switch provider {
     case .codex: "Codex"
     case .claudeCode: "Claude Code"
+    case .antigravity: "Antigravity"
     case .gemini: "Gemini"
     case .grok: "Grok"
     case .cursor: "Cursor"

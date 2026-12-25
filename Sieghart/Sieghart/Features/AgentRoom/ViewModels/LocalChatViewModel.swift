@@ -163,7 +163,7 @@ struct LocalChatMessageFocus: Equatable {
     }
     @discardableResult func create(_ persona: LocalChatPersona = .sig) async -> String? {
         await prepare()
-        guard conversations.count < 20 else { notice = "You have 20 local chats. Delete a chat before creating another."; return nil }
+        guard conversations.count < JSONLocalChatStore.maximumConversations else { notice = "You have too many local chats. Delete a chat before creating another."; return nil }
         let chat = LocalChatConversation(persona: persona, title: "Chat with " + persona.title)
         conversations.insert(chat, at: 0); selectedID = chat.id; states[chat.id] = .ready
         await persist(); return chat.id
@@ -216,11 +216,17 @@ struct LocalChatMessageFocus: Equatable {
         if let chat = matchingConversations(persona: persona).first { select(chat.id); return chat.id }
         return await create(persona)
     }
-    func delete(_ id: String) async {
-        if generatingID == id { stop() }
-        conversations.removeAll { $0.id == id }; drafts[id] = nil; attachments[id] = nil; submitted[id] = nil; failures[id] = nil; states[id] = nil
-        screenSelections[id] = nil
-        if selectedID == id { selectedID = conversations.first?.id }
+    func delete(_ id: String) async { await delete([id]) }
+    /// Apaga várias de uma vez, com uma só gravação.
+    func delete(_ ids: Set<String>) async {
+        guard !ids.isEmpty else { return }
+        if let generatingID, ids.contains(generatingID) { stop() }
+        conversations.removeAll { ids.contains($0.id) }
+        for id in ids {
+            drafts[id] = nil; attachments[id] = nil; submitted[id] = nil; failures[id] = nil; states[id] = nil
+            screenSelections[id] = nil; engineChoice[id] = nil
+        }
+        if let selectedID, ids.contains(selectedID) { self.selectedID = matchingConversations().first?.id }
         await persist()
     }
     func attach(_ url: URL, to id: String) async {
@@ -324,6 +330,10 @@ struct LocalChatMessageFocus: Equatable {
                 if screenRetry == nil { attachments[id] = nil }
                 guard !final.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, final.utf8.count <= 16_384 else { throw LocalChatError.emptyResponse }
                 flush(); replace(reply.id, in: id, text: final); states[id] = .completed
+                if documents.isEmpty, screenRetry == nil, let author = (generator as? EngineChatGenerator)?.answeredBy,
+                   let chatIndex = conversations.firstIndex(where: { $0.id == id }), let messageIndex = conversations[chatIndex].messages.firstIndex(where: { $0.id == reply.id }) {
+                    conversations[chatIndex].messages[messageIndex].answeredBy = author
+                }
                 if case .appAction(.keepAwake) = FocusVoiceParser.parse(VoiceAppCommand.resolvedChatRequest(text, history: Array(history.dropLast()))), let awake = awakeStatusProvider?(), awake.enabled,
                    let chatIndex = conversations.firstIndex(where: { $0.id == id }), let messageIndex = conversations[chatIndex].messages.firstIndex(where: { $0.id == reply.id }) {
                     conversations[chatIndex].messages[messageIndex].utilityReceipt = .init(kind: .keepAwake, startedAt: .now, deadline: awake.request.end)
@@ -353,7 +363,7 @@ struct LocalChatMessageFocus: Equatable {
         guard let source = conversations.firstIndex(where: { $0.id == sourceID }) else { return }
         var destination = conversations.first { $0.persona == persona && $0.sourceConversationID == sourceID && $0.archived != true }
         if destination == nil {
-            if conversations.count >= 20 { destination = matchingConversations(persona: persona).first }
+            if conversations.count >= JSONLocalChatStore.maximumConversations { destination = matchingConversations(persona: persona).first }
             else {
                 var chat = LocalChatConversation(persona: persona, title: String(text.prefix(70)))
                 chat.sourceConversationID = sourceID; conversations.append(chat); destination = chat

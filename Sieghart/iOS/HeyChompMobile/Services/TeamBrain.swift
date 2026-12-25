@@ -4,8 +4,8 @@ import OSLog
 import FoundationModels
 #endif
 
-/// Quem responde no iPhone: o modelo da Apple, no próprio aparelho. Sem ele, o app diz o
-/// motivo e não inventa resposta.
+/// Quem responde no iPhone: o modelo da Apple, no Private Cloud Compute quando ele está pronto e
+/// no próprio aparelho no resto. Sem nenhum, o app diz o motivo e não inventa resposta.
 @MainActor
 struct TeamBrain {
     struct Answer: Sendable {
@@ -17,8 +17,15 @@ struct TeamBrain {
         var errorDescription: String?
     }
 
-    /// `nil` quando está pronto.
+    /// `nil` quando algum dos dois está pronto.
     static var problem: String? {
+        #if canImport(FoundationModels)
+        if #available(iOS 27.0, *), CloudModel.isReady { return nil }
+        #endif
+        return deviceProblem
+    }
+
+    private static var deviceProblem: String? {
         #if canImport(FoundationModels)
         guard #available(iOS 26.0, *) else { return "As conversas usam o modelo da Apple, que precisa do iOS 26 ou mais novo." }
         switch SystemLanguageModel.default.availability {
@@ -38,7 +45,9 @@ struct TeamBrain {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             let guide = Agent.allCases.map { "\($0.rawValue): \(Self.job($0))" }.joined(separator: "\n")
-            let session = LanguageModelSession(instructions: "Você distribui pedidos entre especialistas. Escolha quem entende do assunto principal do pedido, no máximo \(limit). Use chomp só para conversa geral.\n\(guide)")
+            let instructions = "Você distribui pedidos entre especialistas. Escolha quem entende do assunto principal do pedido, no máximo \(limit). Use chomp só para conversa geral.\n\(guide)"
+            var session = LanguageModelSession(instructions: instructions)
+            if #available(iOS 27.0, *), deviceProblem != nil, CloudModel.isReady { session = CloudModel.session(instructions: instructions) }
             do {
                 let picked = try await session.respond(to: request, generating: RoutedAgents.self).content.agents.compactMap(Agent.init)
                 var seen = Set<Agent>()
@@ -53,11 +62,26 @@ struct TeamBrain {
     static func answer(_ request: String, as speaker: String, instructions: String, history: [ChatMessage], names: (ChatMessage) -> String, tools agent: Agent?) async throws -> Answer {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
+            func compose(last: Int, length: Int) -> String {
+                let recent = history.suffix(last).map { "\(names($0)): \($0.text.prefix(length))" }.joined(separator: "\n")
+                return recent.isEmpty ? request : "Conversa até aqui:\n\(recent)\n\nPedido agora: \(request)"
+            }
+            // Os dados de saúde da Rita ficam no aparelho sempre que ele consegue responder.
+            if #available(iOS 27.0, *), CloudModel.isReady, agent != .rita || deviceProblem != nil {
+                let tray = ActionTray()
+                do {
+                    let session = CloudModel.session(tools: agent.map { AgentTools.all(for: $0, tray: tray) } ?? [], instructions: instructions)
+                    let text = try await session.respond(to: compose(last: 20, length: 1_500)).content.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return Answer(text: text, actions: tray.actions)
+                } catch {
+                    // Limite de uso, rede ou serviço fora: o modelo do aparelho assume, se puder.
+                    guard CloudModel.canRetryOnDevice(error), deviceProblem == nil else { throw explain(error) }
+                }
+            }
             let tray = ActionTray()
             let session = LanguageModelSession(tools: agent.map { AgentTools.all(for: $0, tray: tray) } ?? [], instructions: instructions)
             // O modelo do aparelho tem pouca memória: vão só as últimas trocas, cortadas.
-            let recent = history.suffix(6).map { "\(names($0)): \($0.text.prefix(280))" }.joined(separator: "\n")
-            let prompt = recent.isEmpty ? request : "Conversa até aqui:\n\(recent)\n\nPedido agora: \(request)"
+            let prompt = compose(last: 6, length: 280)
             do {
                 let text = try await session.respond(to: prompt).content.trimmingCharacters(in: .whitespacesAndNewlines)
                 return Answer(text: text, actions: tray.actions)
@@ -87,6 +111,7 @@ struct TeamBrain {
         #if DEBUG
         print("modelo:", error)
         #endif
+        if #available(iOS 27.0, *), let text = CloudModel.explain(error) { return Failure(errorDescription: text) }
         if let error = error as? LanguageModelSession.GenerationError {
             switch error {
             case .guardrailViolation, .refusal: return Failure(errorDescription: "O modelo da Apple não respondeu a este pedido. Tente escrever de outro jeito.")

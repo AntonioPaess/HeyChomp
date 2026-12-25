@@ -64,16 +64,27 @@ extension LogicTests {
       let available = [
         provider(.gemini), provider(.claudeCode), provider(.codex), provider(.ollama, network: false),
       ]
-      let chosen = await router().plan(for: request(choice: ref(.ollama)), available: available)
-      #expect(chosen?.primary == ref(.ollama))
+      let chosen = await router().plan(for: request(choice: ref(.codex)), available: available)
+      #expect(chosen?.primary == ref(.codex))
       // Depois da rota do tipo vem a geral.
-      #expect(chosen?.backups == [ref(.gemini), ref(.claudeCode), ref(.codex)])
+      #expect(chosen?.backups == [ref(.gemini), ref(.claudeCode), ref(.ollama)])
 
       let overridden = await router(overrides: [.ada: [ref(.codex), ref(.claudeCode)]])
         .plan(
           for: request("corrige esse bug", role: .ada), available: available)
       #expect(overridden?.primary == ref(.codex))
       #expect(overridden?.backups == [ref(.claudeCode), ref(.ollama)])
+    }
+
+    @Test("G33.74 modelo privado escolhido à mão responde sozinho ou não responde")
+    func privateChoiceStays() async {
+      let available = [provider(.codex), provider(.claudeCode), provider(.applePCC), provider(.ollama, network: false)]
+      for id in [ProviderID.applePCC, .ollama] {
+        let plan = await router().plan(for: request(choice: ref(id)), available: available)
+        #expect(plan == FallbackPlan(primary: ref(id), backups: [], exclusive: true))
+      }
+      // Fora do ar: sem plano, em vez de ir para o Codex.
+      #expect(await router().plan(for: request(choice: ref(.appleOnDevice)), available: available) == nil)
     }
 
     @Test("G33.48 pedido especial usa a rota geral quando a dele não tem provedor pronto",

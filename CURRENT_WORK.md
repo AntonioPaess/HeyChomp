@@ -2,6 +2,72 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: crítica do build 131 e referências, 24/12/2026 (noite)
+
+Mesma branch, **sem commit, sem push, sem `main`.**
+
+- **Barra lateral:** saiu o buraco antes de Ajustes.
+- **Uso de IA:** refeita em grade única, com filtro por IA e período, barras por hora em "Hoje", limites em barras. Rótulos do gráfico desenhados à mão no meio da barra.
+- **Agenda:** página nova (`AgendaPage.swift`), Semana e Mês, sete dias, dia escolhido e lembretes; junta eventos repetidos de duas contas.
+- **Sistema:** rede que o macOS não informa aparece como "Indisponível"; memória, watts e bateria corrigidos.
+- **Testes instáveis:** G32.24 e o motor do host usavam relógio que não espera, e o limite de 90 s disputava corrida com a resposta; agora a espera é real. G06.03 dá até 2 s para o sistema recolher o processo encerrado.
+- **Referências do usuário** (quatro vídeos e FounderOS): critérios em `docs/criterios-de-design-2026-12-24.md`, enviados ao chat de design. Nenhuma skill de terceiros instalada.
+- **Personagens em símbolos (ASCII):** estudo em `Sieghart/Design/Concepts/ascii-2026-12-24/estudo.html`. O usuário rejeitou e logo depois gostou; quer talvez como padrão, com troca para a arte atual. **Não decidido, não implementado.** Grande funciona; a 64 pt ou menos perde o rosto.
+- **Controle do iPhone pelo Mac:** só no Congelado do roadmap.
+- **Hoje:** o cartão do resumo leva direto à página; saiu a ampliação com o X em cima do ícone.
+- **Clima na barra de cima:** tocar ou parar o mouse abre a cena animada do Chomp. A cena usava o modelo 3D antigo; agora usa a pintura aprovada (cachecol no frio). O modelo 3D do clima ficou sem uso na tela, só nos testes: remover depois.
+- **Críticas do usuário repassadas ao design:** widget sem a aba Equipe e personagens menores, sem corte; telas vazias (Timers, Keep Awake, Conta, Áudio, Conversas) são prioridade.
+- **Pedido ainda não feito:** resumo do dia escrito pela IA.
+- **Build 132 instalada:** 780 de 781 testes na rodada final; G16.08 (OCR da Apple) falhou com erro do sistema e passou repetido. Ainda tem o Chomp 3D no clima. Reversão: `HeyChomp-131.zip` e `dados-antes-132.zip`.
+- **Build 133 (Chomp pintado no clima):** **instalada e aberta**, 781 testes passando. Não conferido na janela real: abrir o clima, tocar nos cartões de Hoje, Agenda e Uso de IA com dados reais.
+
+- **Claude Code e Antigravity no motor (25/12):** ensaio com o motor real: resposta, memória ("meu número é 42"), ferramenta do app, permissão aceita e negada. Claude em 2 a 3 s; Antigravity em 10 a 15 s, já no modelo rápido.
+- **Claude Code:** achado dentro do app Claude; login conferido por `claude auth status`; texto em pedaços; sem ajustes, plugins nem MCP pessoais; só busca na web e ferramentas do app.
+- **Antigravity (`AntigravityDriver`, `agy acp` 1.5.22):** os ajustes pessoais dele liberam ler a pasta do usuário sem perguntar, e `--settings` não segura. Por isso roda em `sandbox-exec`, sem acesso a arquivos pessoais; comandos próprios são negados. Um processo por turno: manter vivo entre turnos economizaria uns 4 s.
+- **Entrar na conta pelo app:** botão "Entrar" em Ajustes, Modelos de IA (Codex, Claude Code, Antigravity). A ferramenta abre o navegador; o app não vê senha nem token. Provado que as três abrem a página sem terminal; **o ciclo completo pelo botão não foi feito**, porque as contas já estão abertas.
+- **Vídeo de painéis (25/12):** critérios em `docs/criterios-de-design-2026-12-24.md`. As skills oferecidas no vídeo não foram instaladas.
+- **Build 134 instalada e aberta:** 789 testes. Reversão: `HeyChomp-133.zip` e `dados-antes-134.zip`.
+
+- **Widget do design (25/12):** direção aprovada pelo usuário ("Está, pode seguir"). Commit ainda não autorizado.
+- **Ensaio da junção com o design (só cópia, nada aplicado):** mesma base `da1114e`; 82 arquivos aqui, 61 lá, 12 em comum. Conflitos de código em três: `AgentRoomView` (manter a seleção em lote daqui e os grupos de lá), `WorkspaceViewModel` (vale a lista de lá, sem Keep Awake separado), `WorkspaceView` (vale `TodayPage` e o layout de Ajustes de lá; conferir que clima e cartões diretos seguem). `project.pbxproj`: gerar de novo pelo script. O design ainda está editando: repetir o ensaio quando ele parar.
+
+**Próximo passo:** decidir o padrão dos personagens; pedir autorização de commit; juntar o trabalho do chat de design; seguir a fase 1.
+
+## Lote: ditado, conversas em lote, Uso de IA leve e menos ferramentas, 24/12/2026 (tarde)
+
+Pedidos do usuário por texto e por voz. Mesma branch, **sem commit, sem push, sem `main`.**
+
+- **Private Cloud:** a resposta que o usuário viu foi do Codex. O PCC já aparece disponível, mas toda pergunta falha: o filtro de segurança da Apple roda no Mac e depende do modelo local, que ainda não está pronto. Não contornar o filtro. O usuário vai reiniciar o Mac depois.
+- **Escolha privada é exclusiva:** Private Cloud, modelo da Apple no aparelho, Ollama e LM Studio, escolhidos à mão, respondem sozinhos ou dizem o motivo. Nada segue para outro modelo. A resposta mostra "Respondido por".
+- **Ditado:** microfone na caixa de texto, com `SpeechTranscriber` da Apple, no aparelho. Escreve no rascunho e nunca envia. O caminho antigo derrubaria o app (áudio no formato errado) e perdia frases: corrigido. Whisper não foi testado.
+- **Conversas:** sem o limite de 20 (teto de segurança de 500), selecionar várias, selecionar tudo, apagar e arquivar em lote, ver arquivadas.
+- **Uso de IA:** a tela refazia as contas de todos os registros dezenas de vezes por quadro, no fio principal. Agora calcula uma vez e guarda. Totais e limites a cada 10 minutos ou no botão; checagem leve a cada 15 s para a ilha saber quem trabalha.
+- **App instalado passa a ser Release (otimizado);** até o 130 era Debug.
+- **Ferramentas:** ficaram Uso de IA, Agenda, Timers, Keep Awake, Sistema e Áudio. Janelas, Tela e energia, Biblioteca, Captura e Área de transferência saíram do menu e da busca (`AppSection.parked`); o código fica.
+- **Hoje:** o cartão de tarefa só aparece com tarefa rodando agora. A tarefa pausada do CarPlay continua no quadro do Chomp.
+- **Testes novos:** G33.74 a G33.77, G37.01 a G37.06, G38.01 a G38.05. 777 testes no Mac e 28 no iPhone, todos passando (na primeira rodada, com a máquina muito carregada, G06.03 e G33.28 falharam; passaram na repetição completa). **Instalado:** build **131**. Reversão: `HeyChomp-130.zip` e `dados-antes-131.zip`. **Não verificado:** microfone real, telas novas na janela real, ganho de fluidez sentido no uso.
+- **Design:** cobrado pela segunda vez (widgets e telas novas dos boards), com tabela board por board.
+
+**Próximo passo:** seguir a fase 1 do `ROADMAP.md` (escopo congelado pelo usuário). O roadmap antigo virou `ROADMAP-arquivo-2026-10-19.md`.
+
+## Lote: motor com IA real, Private Cloud Compute e recursos guardados, 24/12/2026
+
+Autorizado pelo usuário ("Pode começar" e, sobre o PCC, "eu posso logar no apple developer e você coloca o Private Cloud no app também, iphone, mac e watch"). Branch local `integracao/design-e-motor`, sobre `da1114e`. **Sem commit, sem push, sem `main`.**
+
+- **Motor com IA real:** o app acha o Codex que vem no ChatGPT.app. Ensaio com o host de verdade (codex-cli 0.179): resposta, memória ("meu número é 42"), ferramenta do app por MCP, e arquivo criado só quando permitido. **Corrigido:** o Codex pergunta antes de chamar ferramenta MCP (`mcpServer/elicitation/request`) e o motor recusava; agora autoriza só o servidor `heychomp`, e a permissão real segue na `ToolSession`.
+- **Private Cloud Compute no portal (equipe JZ8TU3BZ38):** registrados `com.heychomp.mac`, `com.heychomp.ios` e `com.heychomp.ios.watchkitapp` com a capacidade. O Xcode criou os perfis e, ao assinar o iPhone, o identificador dos widgets (`com.heychomp.ios.widgets`).
+- **PCC no código:** Mac, provedor `applePCC` com driver próprio, limite de uso e grupo "Na nuvem privada da Apple"; iPhone, PCC primeiro e aparelho como reserva (a Rita fica no aparelho quando ele responde); Watch, `WatchBrain` responde sozinho sem o iPhone por perto, só conversa. Exige sistema 27.
+- **Assinar o Mac com PCC:** `CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates CODE_SIGN_ENTITLEMENTS=Sieghart/Sieghart.PrivateCloud.entitlements`. Sem o perfil, o macOS mata o app ao abrir; por isso a chave não está no arquivo padrão.
+- **PCC ainda não respondeu:** um programa provisório com o mesmo perfil abriu e leu a janela de 32.768 tokens, mas este Mac devolve `systemNotReady` (e `modelNotReady` no modelo local). Suspeitos, não confirmados: Siri em `fr-FR` com o sistema em pt-BR, e 11 GB livres no disco.
+- **Corrigido:** modelo da Apple não pronto aparecia como "Pronto" e atrasava a primeira resposta.
+- **Papéis novos** nas instruções e no contexto: Elinor lê as finanças salvas com os totais calculados; Gantt tem diário e arquivos; Rita, foco da semana; Toni, assistente pessoal; Chomp, as ferramentas do Mac.
+- **Recursos guardados** (`ParkedFeatures.visible = false`): gestos de impacto, ajuste fino de mouse e rolagem, clique de três dedos, Dock/maximizar/encerrar/Spaces, Bluetooth e Música, rotinas e trabalho em etapas. O código fica; o que estiver ligado continua visível. Nenhum estava ligado neste Mac e não havia valor do macOS para devolver.
+- **Verificado:** 762 testes no Mac (novos G33.68 a G33.73) e 28 no iPhone; iPhone e Watch assinam para aparelho real com PCC.
+- **Instalado:** build **130**, motor ligado (`engine.useAgentEngine`). Reversão: `HeyChomp-129.zip` e `dados-antes-130.zip`. A sessão antiga de Keep Awake estava salva como ativa, mas sem proteger nada (não religa ao abrir); o app a encerrou ao fechar. **O Keep Awake está desligado.**
+- **Não verificado:** conversa na janela real, PCC respondendo, iPhone e Watch físicos, voz.
+- **Falta:** cartão de permissão na ilha com "Ler tudo"; "Modelos de IA" em inglês; trocar a voz online antes de publicar; estúdio de animação e barra lateral antiga continuam no código.
+- **Próximo passo:** deixar o Apple Intelligence pronto, testar o PCC, pitacos do usuário, commit e `main`.
+
 ## Lote: design e motor juntos, 23/12/2026
 
 Autorizado pelo usuário ("Pode juntar"): branch local `integracao/design-e-motor`, com `feature/motor-ferramentas` e `claude/distracted-payne-03e60e` (`f9d668d`). **Sem push e sem tocar na `main`.** O merge na `main` só depois da crítica do usuário.

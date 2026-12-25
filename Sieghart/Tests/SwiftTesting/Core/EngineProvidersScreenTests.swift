@@ -11,6 +11,11 @@ import Testing
   func update(_ settings: EngineSettings) async { self.settings = settings }
   private(set) var changedKeys: [ProviderID] = []
   func keyChanged(_ provider: ProviderID) async { changedKeys.append(provider) }
+  var signInWorks = true
+  func signIn(_ provider: ProviderID) async -> Bool {
+    if signInWorks, let index = detected.firstIndex(where: { $0.id == provider }) { detected[index].availability = .ready }
+    return signInWorks
+  }
   var grants = ["rita": ["codex.commandExecution"]]
   func standingGrants() async -> [String: [String]] { grants }
   func revokeGrants(_ agentID: String) async { grants[agentID] = nil }
@@ -60,6 +65,20 @@ extension LogicTests {
       await model.setEnabled(.ollama, false)
       #expect(host.settings.disabledProviders == [.ollama])
       #expect(model.rows.first?.enabled == false)
+    }
+
+    @Test("G33.81 entrar na conta pela tela", arguments: [true, false])
+    func signIn(works: Bool) async {
+      let host = FakeControl([provider(.claudeCode, .needsLogin), provider(.gemini, .needsLogin)])
+      host.signInWorks = works
+      let model = ProvidersViewModel(host: host, secrets: keys, defaults: defaults)
+      await model.load()
+      // Só quem tem login pelo navegador ganha o botão.
+      #expect(model.rows.map(\.canSignIn) == [true, false])
+      await model.signIn(.claudeCode)
+      #expect(model.signingIn == nil)
+      #expect(model.rows.first?.state == (works ? "Pronto" : "Falta entrar na conta"))
+      #expect(model.signInMessage[.claudeCode] == (works ? nil : ProvidersViewModel.signInFailed))
     }
 
     @Test("G33.40 chave vazia não é salva")

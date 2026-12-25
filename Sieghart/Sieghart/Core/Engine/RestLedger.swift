@@ -106,6 +106,8 @@ struct RestLedger: Codable, Sendable {
 struct FallbackPlan: Codable, Sendable, Equatable {
   var primary: ModelRef
   var backups: [ModelRef]
+  /// Só o principal responde: falhou, o turno para e diz por quê. Nada segue para outro modelo.
+  var exclusive = false
 
   var order: [ModelRef] { [primary] + backups }
 

@@ -53,6 +53,8 @@ extension MacContractsTests {
       let rawPID = try String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(
         in: .whitespacesAndNewlines)
       let pid = try #require(Int32(rawPID))
+      // O sistema recolhe o processo logo depois do sinal; dá até 2 s com a máquina carregada.
+      for _ in 0..<40 where kill(pid, 0) == 0 { usleep(50_000) }
       #expect(kill(pid, 0) == -1, "The timed-out fixture process must be reaped")
     }
 

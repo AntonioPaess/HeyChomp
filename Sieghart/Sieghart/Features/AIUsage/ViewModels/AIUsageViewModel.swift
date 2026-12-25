@@ -10,6 +10,12 @@ import Foundation
     }
     @Published var automaticDetection: Bool { didSet { defaults.set(automaticDetection, forKey: "integrations.autoDetect") } }
     @Published private(set) var analytics = AIAnalytics()
+    /// Uma atualização completa está em andamento (automática ou pelo botão).
+    @Published private(set) var isReadingAll = false
+    private var lastFullRead = Date.distantPast
+    private var lastProviders: [AIProvider]?
+    /// Muda quando os registros, os preços ou o câmbio mudam: chave do resumo guardado pelas telas.
+    private(set) var dataRevision = 0
     @Published private(set) var accountActivity: CodexAccountActivity?
     @Published private(set) var activityUpdatedAt: Date?
     @Published private(set) var accountUpdatedAt: Date?
@@ -17,9 +23,9 @@ import Foundation
     @Published private(set) var tokens: [AIProvider: LocalTokenUsage] = [:]
     @Published private(set) var updatedAt: Date?
     @Published private(set) var isRefreshing = false
-    @Published private(set) var ledger: AIUsageLedger
-    @Published private(set) var priceCatalog: PriceCatalog
-    @Published private(set) var exchangeQuote: ExchangeQuote?
+    @Published private(set) var ledger: AIUsageLedger { didSet { dataRevision &+= 1 } }
+    @Published private(set) var priceCatalog: PriceCatalog { didSet { dataRevision &+= 1 } }
+    @Published private(set) var exchangeQuote: ExchangeQuote? { didSet { dataRevision &+= 1 } }
     @Published private(set) var pricingRefreshing = false
     private var priceAttempts: [AIProvider: Date] = [:]
     private var exchangeAttempt = Date.distantPast
@@ -86,7 +92,7 @@ import Foundation
         }
     }
 
-    var hasPendingRead: Bool { isRefreshing || pricingRefreshing || historyIsReading }
+    var hasPendingRead: Bool { isReadingAll || isRefreshing || pricingRefreshing || historyIsReading }
     func hasCurrentWork(at now: Date) -> Bool { analytics.work.contains { $0.isCurrent(at: now) } }
 
     func refresh(codexEnabled: Bool) async {
@@ -118,8 +124,8 @@ import Foundation
 
     func startMonitoring(codex: CodexUsageViewModel) {
         guard monitorTask == nil else { return }
-        monitorTask = Task { @MainActor [weak self, weak codex] in
-            var lastCounters = Date.distantPast, lastAccount = Date.distantPast, lastDetection = Date.distantPast
+        monitorTask = Task(priority: .utility) { @MainActor [weak self, weak codex] in
+            var lastDetection = Date.distantPast
             while !Task.isCancelled {
                 guard let self, let codex else { return }
                 if self.automaticDetection && Date().timeIntervalSince(lastDetection) >= 60 {
@@ -129,42 +135,49 @@ import Foundation
                     if detected.contains(.antigravity) && !self.antigravityEnabled { self.antigravityEnabled = true }
                     lastDetection = .now
                 }
-                let providers = AIProvider.allCases.filter { self.isEnabled($0, codexEnabled: codex.enabled) }
-                let result = await self.analyticsReader.read(providers: providers)
-                let allowed = AIProvider.allCases.filter { self.isEnabled($0, codexEnabled: codex.enabled) }
-                // A ilha observa este objeto: cada atribuição a um @Published a redesenha.
-                // O ciclo roda a cada 5 s, então só publica o que mudou de fato.
-                let fresh = AIAnalytics(points: result.points.filter { allowed.contains($0.provider) }, work: result.work.filter { allowed.contains($0.provider) }, scannedFiles: result.scannedFiles)
-                let changed = fresh != self.analytics
-                if changed { self.analytics = fresh }
-                // "Atualizado às HH:mm": basta mudar quando a leitura ou o minuto mudam.
-                let now = Date()
-                if changed || !(self.activityUpdatedAt.map { Calendar.current.isDate($0, equalTo: now, toGranularity: .minute) } ?? false) {
-                    self.activityUpdatedAt = now
+                let providers = self.monitored(codex)
+                if providers != self.lastProviders || Date().timeIntervalSince(self.lastFullRead) >= Self.refreshInterval {
+                    await self.refreshNow(codex: codex)
+                } else {
+                    // A ilha só precisa saber quem está trabalhando; os totais esperam a próxima atualização.
+                    let work = await self.analyticsReader.readWork(providers: providers).filter { self.monitored(codex).contains($0.provider) }
+                    if work != self.analytics.work { self.analytics.work = work }
                 }
-                if !codex.enabled {
-                    if self.tokens[.codex] != nil { self.tokens[.codex] = nil }
-                    if self.accountActivity != nil { self.accountActivity = nil }
-                    if self.accountUpdatedAt != nil { self.accountUpdatedAt = nil }
-                    if self.accountRefreshFailed { self.accountRefreshFailed = false }
-                }
-                if Date().timeIntervalSince(lastCounters) >= 60 {
-                    await self.refresh(codexEnabled: codex.enabled)
-                    await self.refreshPricing(providers: allowed)
-                    await codex.refresh()
-                    lastCounters = .now
-                }
-                if codex.enabled && Date().timeIntervalSince(lastAccount) >= 300 {
-                    let activity = await Task.detached(priority: .utility) { try? LocalCodexUsage.fetchActivity() }.value
-                    if codex.enabled {
-                        if let activity { self.accountActivity = activity; self.accountUpdatedAt = .now; self.accountRefreshFailed = false }
-                        else { self.accountRefreshFailed = true }
-                    }
-                    lastAccount = .now
-                }
-                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
             }
         }
+    }
+
+    /// Totais, limites e conta: a cada 10 minutos, ou na hora pelo botão.
+    static let refreshInterval: TimeInterval = 600
+    private func monitored(_ codex: CodexUsageViewModel) -> [AIProvider] {
+        AIProvider.allCases.filter { isEnabled($0, codexEnabled: codex.enabled) }
+    }
+    func refreshNow(codex: CodexUsageViewModel) async {
+        guard !isReadingAll else { return }
+        isReadingAll = true; defer { isReadingAll = false }
+        let providers = monitored(codex)
+        lastProviders = providers; lastFullRead = .now
+        let result = await analyticsReader.read(providers: providers)
+        guard !Task.isCancelled else { return }
+        let allowed = monitored(codex)
+        let fresh = AIAnalytics(points: result.points.filter { allowed.contains($0.provider) }, work: result.work.filter { allowed.contains($0.provider) }, scannedFiles: result.scannedFiles)
+        if fresh != analytics { analytics = fresh; dataRevision &+= 1 }
+        activityUpdatedAt = .now
+        if !codex.enabled {
+            if tokens[.codex] != nil { tokens[.codex] = nil }
+            if accountActivity != nil { accountActivity = nil }
+            if accountUpdatedAt != nil { accountUpdatedAt = nil }
+            if accountRefreshFailed { accountRefreshFailed = false }
+        }
+        await refresh(codexEnabled: codex.enabled)
+        await refreshPricing(providers: allowed)
+        await codex.refresh()
+        guard codex.enabled else { return }
+        let activity = await Task.detached(priority: .utility) { try? LocalCodexUsage.fetchActivity() }.value
+        guard codex.enabled else { return }
+        if let activity { accountActivity = activity; accountUpdatedAt = .now; accountRefreshFailed = false }
+        else { accountRefreshFailed = true }
     }
     func stopMonitoring() { monitorTask?.cancel(); monitorTask = nil; historyTask?.cancel(); historyTask = nil }
     func expandHistory(codexEnabled: Bool) {
@@ -176,7 +189,7 @@ import Foundation
             let result = await self.analyticsReader.readFullHistory(providers: providers)
             defer { self.historyIsReading = false; self.historyTask = nil }
             guard !Task.isCancelled, revision == self.readRevision else { return }
-            self.analytics = result
+            self.analytics = result; self.dataRevision &+= 1
             self.activityUpdatedAt = .now
             self.historyStatus = "Up to 1 year · \(result.scannedFiles) local files · \(result.points.count.formatted()) records · Partial local history"
         }
@@ -192,7 +205,7 @@ import Foundation
         case .antigravity:
             antigravityEnabled = false
         }
-        analytics.points.removeAll { $0.provider == provider }; analytics.work.removeAll { $0.provider == provider }
+        analytics.points.removeAll { $0.provider == provider }; analytics.work.removeAll { $0.provider == provider }; dataRevision &+= 1
     }
 
     func savePrices(_ prices: TokenPrices, provider: AIProvider, exchangeRate: Decimal?) {
@@ -222,11 +235,14 @@ import Foundation
     var conversionRate: Decimal? { ledger.customExchangeRate == true ? ledger.usdToBRL : exchangeQuote?.rate }
     var conversionDate: Date? { ledger.customExchangeRate == true ? ledger.exchangeRateDate : exchangeQuote.flatMap { AIActivityParser.parseDate($0.date + "T00:00:00Z") } }
     func estimate(_ points: [AIUsagePoint], provider: AIProvider) -> TokenEstimate {
-        var result = TokenEstimate()
+        var result = TokenEstimate(), prices: [String: ModelPrice?] = [:]
         for point in points where point.provider == provider {
             let usage = LocalTokenUsage(input: point.input, cachedInput: point.cached, cacheCreation: point.cacheCreation, output: point.output, sessions: 0)
             let custom = usesCustomPrices(provider) ? ledger.prices[provider] : nil
-            let price = priceCatalog.price(model: point.model, provider: provider, tier: point.serviceTier)
+            let priceKey = point.model + "|" + (point.serviceTier ?? "")
+            let price: ModelPrice?
+            if let known = prices[priceKey] { price = known }
+            else { price = priceCatalog.price(model: point.model, provider: provider, tier: point.serviceTier); prices[priceKey] = .some(price) }
             let rates = custom ?? price?.rates(long: point.perRequest && point.input > (price?.longContextThreshold ?? 272000))
             if var usd = rates?.estimate(usage) {
                 if custom == nil, let price, point.cacheCreationLong > 0,

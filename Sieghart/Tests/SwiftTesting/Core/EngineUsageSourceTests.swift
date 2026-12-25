@@ -50,7 +50,7 @@ extension LogicTests {
         gate: ActionGate(
           policy: SimpleActionPolicy(),
           state: GateState(levels: [:], standingGrants: [], completedKeys: []), now: { Self.t0 }),
-        judge: nil, clock: { Self.t0 }, sleep: { _ in },
+        judge: nil, clock: { Self.t0 }, sleep: { try? await Task.sleep(for: $0) },
         usage: GatedUsage(source: Runner.FixedUsage([:], error: ReadFailed()), clock: { Self.t0 }))
       var events: [EngineEvent] = []
       let request = RouteRequest(

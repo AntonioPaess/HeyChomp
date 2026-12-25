@@ -46,7 +46,7 @@ struct ProvidersView: View {
       }
       HStack {
         Spacer()
-        Button("Procurar de novo") { Task { await model.load() } }
+        Button("Procurar de novo") { Task { await model.load(again: true) } }
           .buttonStyle(CompanionButtonStyle(compact: true)).disabled(model.loading)
       }
     }
@@ -56,6 +56,7 @@ struct ProvidersView: View {
     switch cost {
     case .subscription: "Com a sua assinatura"
     case .apiKey: "Com chave de API, cobrados à parte"
+    case .appleCloud: "Na nuvem privada da Apple, sem custo"
     case .onDevice: "No seu Mac, sem custo"
     }
   }
@@ -139,10 +140,24 @@ private struct ProviderRowView: View {
           }
           .labelsHidden().frame(maxWidth: 220, alignment: .trailing)
         }
+        if model.signingIn == row.id {
+          ProgressView().controlSize(.small).accessibilityLabel("Aguardando o navegador")
+          Button("Cancelar") { model.cancelSignIn() }.buttonStyle(CompanionButtonStyle(compact: true))
+        } else if row.canSignIn {
+          Button("Entrar") { Task { await model.signIn(row.id) } }
+            .buttonStyle(CompanionButtonStyle(compact: true)).disabled(model.signingIn != nil)
+            .accessibilityLabel("Entrar em \(row.title)")
+        }
         Toggle("Ativar", isOn: Binding(
           get: { row.enabled }, set: { on in Task { await model.setEnabled(row.id, on) } }))
           .labelsHidden().toggleStyle(WorkspaceSwitchStyle())
           .accessibilityLabel("Ativar \(row.title)")
+      }
+      if model.signingIn == row.id {
+        Text(verbatim: "Termine de entrar no navegador. O app não vê a sua senha.")
+          .font(.caption).foregroundStyle(CompanionStyle.muted)
+      } else if let notice = model.signInMessage[row.id] {
+        Text(verbatim: notice).font(.caption).foregroundStyle(CompanionStyle.muted)
       }
       if row.needsKey {
         HStack(spacing: 8) {

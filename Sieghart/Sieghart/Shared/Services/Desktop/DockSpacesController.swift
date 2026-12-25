@@ -238,6 +238,10 @@ struct GreenZoomTarget: Equatable, Sendable {
 
 @MainActor final class DockSpacesController: ObservableObject {
     nonisolated static let protectedBundles: Set<String> = ["com.apple.finder", "com.apple.systempreferences", "com.heychomp.mac"]
+    /// Algo daqui está ligado ou ainda guarda um valor do macOS para devolver.
+    var isInUse: Bool {
+        dockPreviewEnabled || dockClickBehavior != .systemDefault || greenButtonMaximizes || autoQuitEnabled || keepSpacesOrderFixed || savedOriginalMruSpaces != nil
+    }
     nonisolated static let autoQuitDelayRange: ClosedRange<Int> = 1...15
 
     @Published var dockPreviewEnabled: Bool {

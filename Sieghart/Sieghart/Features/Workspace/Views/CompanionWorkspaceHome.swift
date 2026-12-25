@@ -13,7 +13,6 @@ struct CompanionWorkspaceHome: View {
     let settings: () -> Void
     var openCalendar: () -> Void = {}
     var openUsage: () -> Void = {}
-    var onZoom: (Bool) -> Void = { _ in }
     @State private var hoveredConversation: String?
     @EnvironmentObject private var notch: NotchWidgetViewModel
     @EnvironmentObject private var assistant: AssistantViewModel
@@ -27,14 +26,11 @@ struct CompanionWorkspaceHome: View {
     private var locale: Locale { Locale(identifier: language) }
 
     @EnvironmentObject private var codex: CodexUsageViewModel
-    @Namespace private var zoom
-    @State private var opened: String?
     @State private var prepared = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Hoje (01/12, reference "Pinea" Season Overview): a thin title, the day's summary as a
     /// 2×2 glass panel of numbers, the work in progress and the latest messages. Only real data;
-    /// an empty source shows "—" inside the same structure. A tile opens in place.
+    /// an empty source shows "—" inside the same structure. A tile goes straight to its page.
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 2) {
@@ -45,20 +41,15 @@ struct CompanionWorkspaceHome: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 16) {
                     summaryPanel.frame(minWidth: 560, maxWidth: .infinity)
-                    VStack(spacing: 16) { inProgress.cascade(5); recentMessages.cascade(6) }.frame(width: 360)
+                    VStack(spacing: 16) { runningTask.map { inProgress($0).cascade(5) }; recentMessages.cascade(6) }.frame(width: 360)
                 }
-                VStack(spacing: 16) { summaryPanel; inProgress.cascade(5); recentMessages.cascade(6) }
+                VStack(spacing: 16) { summaryPanel; runningTask.map { inProgress($0).cascade(5) }; recentMessages.cascade(6) }
             }
         }
-        .overlay { if let opened { openedTile(opened) } }
-        .onChange(of: opened) { _, value in onZoom(value != nil) }
         .task { await chat.prepare(); withAnimation(.smooth) { prepared = true } }
         .sheet(isPresented: $workflow) { CompanionWorkflowComposer(runner: coordinator.workflows, language: language) }
         .sheet(isPresented: $tutorial) { CompanionVoiceTutorial(language: language) }
     }
-
-    // Exaggeration + follow-through: the tile overshoots a little and settles.
-    private var zoomAnimation: Animation { reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.48, bounce: 0.24) }
 
     // MARK: Day summary (2×2)
 
@@ -71,11 +62,9 @@ struct CompanionWorkspaceHome: View {
             }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
                 ForEach(Array(["messages", "agents", "next", "quota"].enumerated()), id: \.element) { index, id in
-                    // Anticipation: the press squashes the tile, then it grows from its own place.
-                    Button { withAnimation(zoomAnimation) { opened = id } } label: { tile(id).frame(height: 214) }
+                    // O toque leva direto à página: ampliar só repetia o mesmo número maior.
+                    Button { go(id) } label: { tile(id).frame(height: 214) }
                         .buttonStyle(PressScale()).focusEffectDisabled()
-                        .matchedGeometryEffect(id: id, in: zoom, isSource: opened != id)
-                        .opacity(opened == id ? 0 : 1)
                         .cascade(index + 1)
                 }
             }
@@ -84,14 +73,14 @@ struct CompanionWorkspaceHome: View {
         .glassPanel(radius: 28, live: true)
     }
 
-    @ViewBuilder private func tile(_ id: String, large: Bool = false) -> some View {
+    @ViewBuilder private func tile(_ id: String) -> some View {
         switch id {
         case "messages":
             let hours = messagesByHour
             let total = hours.reduce(0) { $0 + $1.count }
             KPITile(label: en ? "Messages today" : "Mensagens hoje", symbol: "bubble.left", value: Double(total),
                     chip: total > 0 ? (en ? "Active" : "Ativo") : (en ? "Quiet" : "Calmo"), chipOn: total > 0, loading: !prepared && chat.conversations.isEmpty) {
-                AreaSpark(values: hours.map { Double($0.count) }, height: large ? 200 : 70)
+                AreaSpark(values: hours.map { Double($0.count) }, height: 70)
             }
         case "agents":
             let counts = agentLoad
@@ -99,7 +88,7 @@ struct CompanionWorkspaceHome: View {
             KPITile(label: en ? "Agents working" : "Agentes trabalhando", symbol: "person.2", value: Double(working),
                     chip: working > 0 ? (en ? "Now" : "Agora") : (en ? "Free" : "Livres"), chipOn: working > 0, loading: !prepared && chat.conversations.isEmpty) {
                 Lollipops(values: counts.map { Double($0.1) }, faces: counts.map(\.0), highlight: counts.firstIndex { isWorking($0.0) },
-                          height: large ? 200 : 76)
+                          height: 76)
             }
         case "next":
             let next = notch.calendar.nextEvent
@@ -111,7 +100,7 @@ struct CompanionWorkspaceHome: View {
                     chip: minutes.map { $0 <= 0 ? (en ? "Now" : "Agora") : $0 < 60 ? (en ? "in \($0) min" : "em \($0) min") : (en ? "in \($0 / 60)h\(String(format: "%02d", $0 % 60))" : "em \($0 / 60)h\(String(format: "%02d", $0 % 60))") },
                     chipOn: next != nil, emptyText: en ? "Nothing today" : "Sem eventos hoje") {
                 if today {
-                    DayDots(events: todayEvents, height: large ? 120 : 60)
+                    DayDots(events: todayEvents, height: 60)
                     if let title = next?.title { Text(title).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1) }
                 } else if let later {
                     // Empty today: say when the next day with something is.
@@ -132,36 +121,10 @@ struct CompanionWorkspaceHome: View {
         default:
             let weekly = codex.bucket?.secondary?.usedPercent ?? codex.bucket?.primary?.usedPercent
             KPITile(label: en ? "AI quota" : "Cota de IA", symbol: "gauge.with.dots.needle.33percent", value: nil, text: "", loading: codex.isRefreshing && codex.bucket == nil) {
-                HStack { Spacer(); ArcGauge(fraction: weekly.map { $0 / 100 }, caption: en ? "WEEKLY QUOTA" : "COTA SEMANAL", size: large ? 220 : 130,
+                HStack { Spacer(); ArcGauge(fraction: weekly.map { $0 / 100 }, caption: en ? "WEEKLY QUOTA" : "COTA SEMANAL", size: 130,
                                             emptyText: en ? "Connect Codex\nin AI usage" : "Conecte o Codex\nem Uso de IA"); Spacer() }
             }
         }
-    }
-
-    /// A tile opened in place: it grows from its own position and closes back into it.
-    private func openedTile(_ id: String) -> some View {
-        ZStack(alignment: .topTrailing) {
-            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture { withAnimation(zoomAnimation) { opened = nil } }
-            VStack(alignment: .leading, spacing: 14) {
-                tile(id, large: true)
-                HStack {
-                    Spacer()
-                    Button(en ? "Open" : "Abrir") { let target = id; withAnimation(zoomAnimation) { opened = nil }; go(target) }
-                        .buttonStyle(CapsuleActionStyle())
-                }
-            }
-            .padding(18)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(white: 0.07)))
-            .glassPanel(radius: 28)
-            .shadow(color: .black.opacity(0.7), radius: 40, y: 20)
-            .matchedGeometryEffect(id: id, in: zoom)
-            .frame(maxWidth: 720, maxHeight: 520)
-            .overlay(alignment: .topTrailing) {
-                GlassIconButton(symbol: "xmark", label: en ? "Close" : "Fechar") { withAnimation(zoomAnimation) { opened = nil } }.padding(14)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .onExitCommand { withAnimation(zoomAnimation) { opened = nil } }
     }
 
     private func go(_ id: String) {
@@ -174,52 +137,34 @@ struct CompanionWorkspaceHome: View {
 
     // MARK: Work in progress (reference "Work order")
 
-    private var inProgress: some View {
-        let task = coordinator.taskJournal.tasks.first { $0.state == .running } ?? coordinator.taskJournal.tasks.first { $0.state == .paused }
-        let steps = task?.workflow
+    /// Só trabalho acontecendo agora. O que ficou pausado se retoma no quadro do Chomp.
+    private var runningTask: CompanionTaskRecord? { coordinator.taskJournal.tasks.first { $0.state == .running } }
+    private func inProgress(_ task: CompanionTaskRecord) -> some View {
+        let steps = task.workflow
         let done = steps?.filter { $0.result != nil }.count ?? 0
         let total = max(steps?.count ?? 1, 1)
         let owner = steps?.first { $0.result == nil }?.persona ?? .sig
         return VStack(alignment: .leading, spacing: 14) {
-            if let task {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(task.stateTitle(english: en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
-                        Text(task.request).font(.system(size: 18, weight: .light)).foregroundStyle(CompanionStyle.ink).lineLimit(2)
-                    }
-                    Spacer(minLength: 8)
-                    HStack(spacing: 8) {
-                        AgentRingAvatar(persona: owner, size: 30)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(owner.title).font(.system(size: 12, weight: .medium))
-                            Text(CompanionTeamCopy.short(owner, en: en)).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
-                        }
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(task.stateTitle(english: en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                    Text(task.request).font(.system(size: 18, weight: .light)).foregroundStyle(CompanionStyle.ink).lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                HStack(spacing: 8) {
+                    AgentRingAvatar(persona: owner, size: 30)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(owner.title).font(.system(size: 12, weight: .medium))
+                        Text(CompanionTeamCopy.short(owner, en: en)).font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                     }
                 }
-                HStack {
-                    Text(en ? "Steps \(done)/\(total)" : "Passos \(done)/\(total)").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
-                    Spacer()
-                    Text("\(Int(Double(done) / Double(total) * 100))%").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).monospacedDigit()
-                }
-                SegmentedProgress(total: total, done: done)
-            } else {
-                // Empty: the team is free, and the next step is one click away.
-                HStack(spacing: 12) {
-                    HStack(spacing: -8) {
-                        ForEach([LocalChatPersona.sig, .ada, .rita], id: \.self) { AgentRingAvatar(persona: $0, size: 30) }
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(en ? "No agent working" : "Nenhum agente trabalhando").font(.system(size: 17, weight: .light))
-                        Text(en ? "Give the team something to do." : "Dê algo para a equipe fazer.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
-                    }
-                }
-                Button { open(.sig) } label: {
-                    Label(en ? "Ask Chomp" : "Pedir algo ao Chomp", systemImage: "sparkles").font(.system(size: 13, weight: .medium))
-                        .frame(maxWidth: .infinity).frame(height: 38)
-                        .foregroundStyle(CompanionStyle.accentOnFill)
-                        .background(CompanionStyle.accent, in: SoftRect())
-                }.buttonStyle(PressScale()).focusEffectDisabled()
             }
+            HStack {
+                Text(en ? "Steps \(done)/\(total)" : "Passos \(done)/\(total)").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                Spacer()
+                Text("\(Int(Double(done) / Double(total) * 100))%").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).monospacedDigit()
+            }
+            SegmentedProgress(total: total, done: done)
         }
         .padding(18)
         .glassPanel(radius: 24)
@@ -304,7 +249,7 @@ struct CompanionWorkspaceHome: View {
             CompanionTaskShelf(journal: coordinator.taskJournal, language: language,
                 resume: { coordinator.resumeTask($0) }, pause: { coordinator.pauseTask($0) })
         }
-        CompanionRoutineShelf(routines: coordinator.routines, language: language)
+        if ParkedFeatures.visible || !coordinator.routines.items.isEmpty { CompanionRoutineShelf(routines: coordinator.routines, language: language) }
     }
 
     /// "Equipe trabalhando": small tiles, each with its owner peeking, like the iPhone app.
@@ -408,7 +353,7 @@ struct CompanionWorkspaceHome: View {
 
     private var footer: some View {
         HStack(spacing: 16) {
-            Button(en ? "Work in stages" : "Trabalho em etapas") { workflow = true }
+            if ParkedFeatures.visible { Button(en ? "Work in stages" : "Trabalho em etapas") { workflow = true } }
             Button(en ? "Learn the gestures" : "Aprender os gestos") { tutorial = true }
             Spacer()
             Button(en ? "Inputs and permissions" : "Ativação e permissões", action: settings)

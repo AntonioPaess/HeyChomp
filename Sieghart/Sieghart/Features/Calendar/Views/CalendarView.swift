@@ -6,6 +6,8 @@ struct CalendarView: View {
     @Environment(\.islandPreview) private var preview
     var compact = false
     var island = false
+    /// Só os ajustes (calendários e avisos), para o botão da página Agenda.
+    var settingsOnly = false
     @State private var agendaDay: Date?
     @State private var reminderTitle = ""
     @State private var reminderDate = Date().addingTimeInterval(3600)
@@ -15,7 +17,10 @@ struct CalendarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 18 : 22) {
-            if model.accessState != .fullAccess {
+            if settingsOnly {
+                calendarSelection
+                notificationPreferences
+            } else if model.accessState != .fullAccess {
                 permissionCard
             } else {
                 // On the workspace page the agent header already introduces Gantt.
@@ -91,7 +96,7 @@ struct CalendarView: View {
             } else {
                 Picker("Period", selection: $model.span) {
                     ForEach(CalendarViewModel.Span.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
-                }.pickerStyle(.segmented).frame(maxWidth: 230)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 230)
             }
             Spacer(minLength: 0)
             Button { model.shift(-1); agendaDay = nil } label: { Image(systemName: "chevron.left") }
@@ -211,7 +216,7 @@ struct CalendarView: View {
 
     private func eventRow(_ event: CalendarEventSummary) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Text(event.isAllDay ? "All day" : event.startDate.formatted(date: .omitted, time: .shortened))
+            Text(event.isAllDay ? String(localized: "All day") : event.startDate.formatted(date: .omitted, time: .shortened))
                 .font(.system(size: 10, weight: .medium)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
                 .frame(width: compact ? 48 : 58, alignment: .leading).padding(.top, 3)
             RoundedRectangle(cornerRadius: 2).fill(eventColor(event)).frame(width: 2, height: 34)
@@ -329,11 +334,6 @@ struct CalendarView: View {
         let denied = model.accessState == .denied || model.accessState == .restricted
         return VStack(spacing: 17) {
             gantt(size: compact ? 112 : 136)
-                .background {
-                    Ellipse().fill(RadialGradient(colors: [CompanionAvatar.gantt.tint.opacity(0.16), .clear],
-                                                  center: .center, startRadius: 0, endRadius: 90))
-                        .frame(width: 200, height: 150)
-                }
             VStack(spacing: 8) {
                 Text("Gantt · Calendar & routine").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(CompanionStyle.muted)

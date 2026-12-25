@@ -48,9 +48,11 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
     /// The four places that always stay in the sidebar (⌘1 to ⌘4).
     static let places: [Self] = [.overview, .agentRoom, .team, .files]
-    /// Everything else lives under a collapsed "Ferramentas" group. Settings pages
-    /// will merge into a single "Ajustes" page in a later step.
-    static let tools: [Self] = [.calendar, .focus, .capture, .clipboard, .desktop, .displayPower, .keepAwake, .audio, .aiLimits, .system, .settings]
+    /// O menu "Ferramentas": só o que o dono do app escolheu manter (24/12/2026).
+    static let tools: [Self] = [.aiLimits, .calendar, .focus, .keepAwake, .system, .audio] + (ParkedFeatures.visible ? parked : [])
+    /// Guardadas: as páginas continuam no código, fora do menu e da busca.
+    static let parked: [Self] = [.desktop, .displayPower, .files, .capture, .clipboard]
+    static var reachable: [Self] { allCases.filter { ParkedFeatures.visible || !parked.contains($0) } }
     func subtitle(english: Bool) -> String {
         if let person = boardPersona { return CompanionTeamCopy.long(person, en: english) }
         return switch self {

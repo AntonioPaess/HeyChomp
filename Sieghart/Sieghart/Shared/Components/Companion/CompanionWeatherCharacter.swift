@@ -44,24 +44,46 @@ struct CompanionWeatherCharacter: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            if moves {
-                WeatherCharacterScene(mood: mood, freezing: freezing, intensity:intensity, clock:animationClock)
+        // A mesma pintura do resto do app. O modelo 3D daqui era de antes da arte aprovada.
+        Group {
+            if preview, let pixels = CompanionArtwork.fullResolutionPixels(in: WeatherPortrait.image(cold: cold)) {
+                Image(decorative: pixels, scale: 2).resizable().interpolation(.high).scaledToFit()
             } else {
-                // ImageRenderer cannot draw SCNView. Render the same geometry,
-                // at the destination's backing size, once per cached still.
-                Image(nsImage: Self.snapshot(mood: mood, time: previewTime ?? (freezing ? 5.5 : 0), size: proxy.size, freezing: freezing, intensity:intensity))
-                    .resizable().interpolation(.high).scaledToFit()
+                CompanionPortrait(image: WeatherPortrait.image(cold: cold), animates: moves)
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true) // The parent supplies the localized caption.
     }
 
+    private var cold: Bool { freezing || [.frozen, .cold, .snow].contains(mood) }
+
     /// `size` is in points; the returned image carries a 2× alpha bitmap.
     /// Explicit preview times are deterministic and never start a display clock.
     @MainActor static func snapshot(mood: CompanionWeatherMood, time: Double, size: CGSize, freezing: Bool? = nil, intensity:CompanionWeatherIntensity?=nil) -> NSImage {
         WeatherCharacterSnapshots.image(mood: mood, time: time, size: size, freezing: freezing ?? (mood == .frozen), intensity:intensity ?? CompanionWeatherIntensity(mood:mood))
+    }
+}
+
+/// Chomp pintado; no frio, o corpo com cachecol recebe os olhos e a estrela do retrato.
+@MainActor private enum WeatherPortrait {
+    private static var winter: NSImage?
+    static func image(cold: Bool) -> NSImage {
+        let portrait = CompanionArtwork.portrait(for: .sig)
+        guard cold else { return portrait }
+        if let winter { return winter }
+        guard let body = NSImage(named: "Companion-sig-winter") else { return portrait }
+        let size = CGSize(width: 512, height: 512)
+        let image = NSImage(size: size, flipped: true) { rect in
+            body.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            let parts = NSBezierPath(roundedRect: CGRect(x: 248, y: 222, width: 142, height: 86), xRadius: 40, yRadius: 40)
+            parts.append(NSBezierPath(rect: CGRect(x: 345, y: 30, width: 125, height: 130)))
+            parts.addClip()
+            portrait.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            return true
+        }
+        winter = image
+        return image
     }
 }
 

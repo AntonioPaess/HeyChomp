@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct LocalChatPrompt: View {
     @ObservedObject var chat: LocalChatViewModel
     @ObservedObject private var permissions = EnginePermissionCenter.shared
+    @ObservedObject private var dictation = DictationController.shared
     let conversation: LocalChatConversation
     var compact: Bool
     var active: Bool
@@ -192,6 +193,10 @@ struct LocalChatPrompt: View {
                 }
                 AgentChatBubble(message: CodingMessage(id: message.id, role: message.role == .user ? .user : .assistant, text: message.text + (message.attachedFiles.map { "\n\n📎 " + $0.joined(separator: " · ") } ?? "")),
                     isStreaming: working && message.id == conversation.messages.last?.id)
+                if let author = message.answeredBy {
+                    Text(en ? "Answered by \(author)" : "Respondido por \(author)")
+                        .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
+                }
                 if chat.canSaveReply(message.id, in: conversation.id) {
                     if preview {
                         Label(en ? "Save" : "Salvar", systemImage: "bookmark")
@@ -323,6 +328,24 @@ struct LocalChatPrompt: View {
             .overlay { Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75) }
             .help(en ? "Conversations and options" : "Conversas e opções")
     }
+    private var dictationButton: some View {
+        let on = dictation.isActive(conversation.id), id = conversation.id
+        let title = !on ? (en ? "Dictate" : "Ditar") : dictation.phase == .listening ? (en ? "Listening. Click to stop." : "Ouvindo. Clique para parar.") : (en ? "One moment…" : "Um momento…")
+        return Button {
+            dictation.toggle(id, language: SpatialAssistantCoordinator.activeInstance?.responseLanguage ?? "pt-BR",
+                             read: { chat.drafts[id] ?? "" }, write: { chat.drafts[id] = $0 }, fail: { chat.notice = $0 })
+        } label: {
+            Image(systemName: on ? "waveform" : "mic").font(.system(size: 13, weight: .semibold))
+                .symbolEffect(.variableColor.iterative, isActive: dictation.phase == .listening && on && !reduceMotion)
+                .foregroundStyle(on ? CompanionStyle.accentOnFill : CompanionStyle.ink)
+                .frame(width: 30, height: 30)
+                .background(on ? CompanionStyle.accent : Color.white.opacity(0.07), in: Circle())
+        }
+        .buttonStyle(PressScale()).disabled(working || dictation.phase == .finishing).help(title).accessibilityLabel(title)
+        .onDisappear { if dictation.isActive(id) { dictation.cancel() } }
+        .onChange(of: working) { _, now in if now, dictation.isActive(id) { dictation.cancel() } }
+        .onChange(of: id) { old, _ in if dictation.isActive(old) { dictation.cancel() } }
+    }
     private var composer: some View {
         // Like the reference chat apps: a rounded glass box, the text on top and the controls under it.
         VStack(alignment: .leading, spacing: 8) {
@@ -351,6 +374,7 @@ struct LocalChatPrompt: View {
                         .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                     Spacer(minLength: 8)
                 }
+                if !preview { dictationButton }
                 if working {
                     Button { chat.stop() } label: { Image(systemName: "stop.fill").font(.system(size: 11)) }
                         .buttonStyle(AgentChatSendStyle()).help(en ? "Stop reply" : "Interromper resposta").accessibilityLabel(en ? "Stop reply" : "Interromper resposta")

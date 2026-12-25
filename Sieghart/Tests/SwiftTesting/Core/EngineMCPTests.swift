@@ -368,7 +368,7 @@ extension LogicTests {
 
       let args = try #require(process.args.first)
       let seen = try #require(process.seen.first)
-      #expect(args.contains("--allowedTools") && args.contains("mcp__heychomp"))
+      #expect(args.contains("--allowedTools") && args.contains { $0.hasSuffix("WebSearch,mcp__heychomp") })
       #expect(!args.contains { $0.contains(token) })
       #expect(seen.path.hasPrefix(state.appendingPathComponent("tmp").path))
       #expect((seen.path as NSString).lastPathComponent.hasPrefix("mcp-"))
@@ -419,7 +419,7 @@ extension LogicTests {
       let noMCP = ClaudeCodeDriver(executable: "/bin/claude", process: plain)
       for await _ in noMCP.run(mcpInput(.claudeCode, tools: nil)) {}
       #expect(plain.args.first?.contains("--mcp-config") == false)
-      #expect(plain.args.first?.contains("--allowedTools") == false)
+      #expect(plain.args.first?.contains { $0.contains("mcp__") } == false)
     }
 
     @Test("G33.29 servidor real escuta só em localhost")

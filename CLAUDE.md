@@ -1,6 +1,8 @@
 # Continuidade do Sieghart
 
-Leia nesta ordem: `AGENTS.md`, `HANDOFF.md`, `CURRENT_WORK.md`, `KNOWN_ISSUES.md` e `RESEARCH_INDEX.md`.
+Leia o `ROADMAP.md` antes de toda tarefa: o escopo está congelado desde 24/12/2026, e pedido fora da fase atual deve ser recusado ou ir para "Congelado", dito com franqueza ao usuário.
+
+Depois, leia nesta ordem: `AGENTS.md`, `HANDOFF.md`, `CURRENT_WORK.md`, `KNOWN_ISSUES.md` e `RESEARCH_INDEX.md`.
 
 O histórico deste chat não é necessário para retomar. O código e os relatórios datados do repositório conservam decisões e evidências. Atualize `CURRENT_WORK.md` antes de trocar de tarefa/contexto e depois de cada lote de trabalho; registre falhas e o próximo passo mesmo sem commit.
 

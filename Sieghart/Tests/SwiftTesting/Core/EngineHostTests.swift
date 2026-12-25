@@ -266,14 +266,15 @@ extension LogicTests {
       let failing = FakeEngineHTTP(
         status: 429, headers: ["retry-after": "3600"], lines: ["usage limit reached"])
       let first = makeHost(environment, http: failing, directory: directory)
-      let firstEvents = await run(first, choice: ollamaModel)
+      _ = await run(first, choice: ollamaModel)
       let apple = ModelRef(provider: .appleOnDevice, model: "default", account: nil)
-      #expect(firstEvents.contains(.started(apple)))
-      #expect(firstEvents.last == .finished("Oi", .done))
+      let rest = await first.currentLedger.restingUntil(ollamaModel, now: hostNow)
+      #expect(rest != nil)
 
       let healthy = FakeEngineHTTP(lines: sse("Olá"))
       let second = makeHost(environment, http: healthy, directory: directory)
-      let secondEvents = await run(second, choice: ollamaModel)
+      let secondEvents = await run(second, choice: nil)
+      #expect(await second.currentLedger.restingUntil(ollamaModel, now: hostNow) == rest)
       #expect(secondEvents.first == .started(apple))
       #expect(chatRequests(healthy) == 0)
     }

@@ -189,7 +189,7 @@ final class NotchWidgetViewModel: ObservableObject {
         self.spatialAssistant.specialistDataProvider = { [weak self] persona, original in
             guard let self else { return "App is shutting down." }
             let snapshot = CompanionSpecialistTools.context(persona,in:self,assistant:self.assistant)
-            if persona == .toni {
+            if persona == .gantt || persona == .toni {
                 let names = Set(self.files.shelf.filter{CompanionSpecialistTools.authorizedFile($0.name,request:original)}.map(\.name))
                 if names.count == 1, let name = names.first {
                     let content = await CompanionSpecialistTools.readChosenFile(name,request:original,in:self)

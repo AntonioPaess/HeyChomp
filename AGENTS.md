@@ -7,6 +7,7 @@
 
 ## Checkpoint obrigatório de continuidade
 
+- Antes de toda tarefa, ler `ROADMAP.md`. Escopo congelado desde 24/12/2026: o que não move a fase atual vai para "Congelado".
 - Ao retomar, ler `HANDOFF.md`, `CURRENT_WORK.md`, `KNOWN_ISSUES.md` e `RESEARCH_INDEX.md`.
 - Antes de trocar de tarefa/contexto e depois de cada lote, atualizar `CURRENT_WORK.md` com objetivo, arquivos, resultado dos testes, falhas, limitações e próximo passo. Não esperar o fim da cota ou dos tokens.
 - Atualizar `KNOWN_ISSUES.md` quando um bug for reproduzido, corrigido ou validado; distinguir fixtures, app/modelo real e hardware físico.

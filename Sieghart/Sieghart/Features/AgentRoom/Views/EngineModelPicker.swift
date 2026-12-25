@@ -19,6 +19,7 @@ struct EngineModelPicker: View {
     switch ProviderCost.of(provider) {
     case .subscription: english ? "your subscription" : "sua assinatura"
     case .apiKey: english ? "API key, billed separately" : "chave de API, cobrado à parte"
+    case .appleCloud: english ? "Apple's private cloud, free" : "nuvem privada da Apple, sem custo"
     case .onDevice: english ? "on your Mac, free" : "no seu Mac, sem custo"
     }
   }

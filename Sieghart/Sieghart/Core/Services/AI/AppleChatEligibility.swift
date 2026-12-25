@@ -27,7 +27,7 @@ enum AppleChatEligibility {
                             hasPCCEntitlement: needsEntitlement && ownSignatureHasPCCEntitlement())
     }
 
-    private static func ownSignatureHasPCCEntitlement() -> Bool {
+    static func ownSignatureHasPCCEntitlement() -> Bool {
         let flags = SecCSFlags(rawValue: 0)
         var runningCode: SecCode?
         guard SecCodeCopySelf(flags, &runningCode) == errSecSuccess,

@@ -21,7 +21,7 @@ struct SpeechTranscriptSnapshot: Sendable, Equatable {
     }
 }
 
-/// Pure state reducer that reconciles volatile and finalized `DictationTranscriber` segments
+/// Pure state reducer that reconciles volatile and finalized transcriber segments
 /// alongside native `SpeechDetector` (VAD) state.
 struct SpeechTranscriptAccumulator: Sendable, Equatable {
     private(set) var finalizedSegments: [String] = []
@@ -146,7 +146,7 @@ final class SpeechAnalyzerAudioFeed: @unchecked Sendable {
 }
 
 /// Native macOS 26+ continuous speech pipeline powered by `SpeechAnalyzer`,
-/// `DictationTranscriber` (with volatile real-time streaming) and `SpeechDetector` (native VAD).
+/// `SpeechTranscriber` (long-form, on this Mac, with volatile real-time streaming).
 @available(macOS 26.0, *)
 @MainActor
 final class SpeechAnalyzerPipeline: VoiceCapturing {
@@ -155,7 +155,8 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
     private var feed: SpeechAnalyzerAudioFeed?
     private var analyzer: SpeechAnalyzer?
     private var transcriberTask: Task<Void, Never>?
-    private var detectorTask: Task<Void, Never>?
+    /// `SpeechAnalyzer` stops the process when it receives audio in any other format.
+    private var targetFormat: AVAudioFormat?
     private var analyzerStartTask: Task<Void, Never>?
     private var hasTap = false
     private var generation = 0
@@ -177,7 +178,18 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
         }
     }
 
+    private static func transcriber(_ locale: Locale) -> SpeechTranscriber {
+        SpeechTranscriber(
+            locale: locale,
+            transcriptionOptions: [],
+            reportingOptions: [.volatileResults],
+            attributeOptions: [.audioTimeRange]
+        )
+    }
+
     func prepareAccess() async throws {
+        targetFormat = await SpeechAnalyzer.bestAvailableAudioFormat(
+            compatibleWith: [Self.transcriber(Locale(identifier: "pt-BR"))])
         let speechStatus = SFSpeechRecognizer.authorizationStatus()
         if speechStatus == .notDetermined {
             guard try await SpeechAuthorizationBridge.request() == .authorized else {
@@ -213,18 +225,12 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
             throw VoiceCaptureFailure.inputUnavailable
         }
 
-        let transcriber = DictationTranscriber(
-            locale: requestedLocale,
-            contentHints: [.shortForm],
-            transcriptionOptions: [.punctuation],
-            reportingOptions: [.volatileResults, .frequentFinalization],
-            attributeOptions: [.audioTimeRange]
-        )
-        let detector = SpeechDetector(
-            detectionOptions: .init(sensitivityLevel: .medium),
-            reportResults: true
-        )
-        let modules: [any SpeechModule] = [transcriber, detector]
+        guard let targetFormat else {
+            cancel()
+            throw VoiceCaptureFailure.unavailable
+        }
+        let transcriber = Self.transcriber(requestedLocale)
+        let modules: [any SpeechModule] = [transcriber]
         let analyzer = SpeechAnalyzer(modules: modules)
         self.analyzer = analyzer
         self.accumulator.reset()
@@ -233,7 +239,7 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
         let feed = SpeechAnalyzerAudioFeed(
             continuation: inputContinuation,
             inputFormat: naturalFormat,
-            targetFormat: nil
+            targetFormat: targetFormat
         ) { @Sendable [weak self] level in
             Task { @MainActor [weak self] in
                 guard self?.generation == token else { return }
@@ -271,53 +277,38 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
                 for try await result in transcriber.results {
                     guard let self, self.generation == token, !Task.isCancelled else { return }
                     let rawText = String(result.text.characters)
-                    let isVolatile = CMTimeCompare(result.range.end, result.resultsFinalizationTime) > 0
                     let now = ProcessInfo.processInfo.systemUptime
                     let snapshot = self.accumulator.ingestTranscriberSegment(
                         text: rawText,
-                        isVolatile: isVolatile,
+                        isVolatile: !result.isFinal,
                         at: now
                     )
                     self.latestSnapshot = snapshot
                     self.streamContinuation?.yield(snapshot)
                     let combined = snapshot.combinedText
                     if !combined.isEmpty {
-                        receive(.recognition(text: combined, final: snapshot.isFinal))
+                        receive(.recognition(text: combined, final: false))
                     }
                 }
+                // The stream ends only after `finish()`: this is the complete transcript.
+                guard let self, self.generation == token, !Task.isCancelled else { return }
+                receive(.recognition(text: self.latestSnapshot.combinedText, final: true))
             } catch {
                 guard let self, self.generation == token, !Task.isCancelled else { return }
                 receive(.failure(error.localizedDescription))
             }
         }
 
-        detectorTask = Task { @MainActor [weak self] in
-            do {
-                for try await vadResult in detector.results {
-                    guard let self, self.generation == token, !Task.isCancelled else { return }
-                    let now = ProcessInfo.processInfo.systemUptime
-                    let snapshot = self.accumulator.ingestVAD(
-                        speechDetected: vadResult.speechDetected,
-                        at: now
-                    )
-                    self.latestSnapshot = snapshot
-                    self.streamContinuation?.yield(snapshot)
-                }
-            } catch {
-                // VAD stream termination does not fail recognition.
-            }
-        }
-
         analyzerStartTask = Task { @MainActor [weak self] in
             do {
-                if let resolvedLocale = await DictationTranscriber.supportedLocale(equivalentTo: requestedLocale) {
-                    _ = try? await AssetInventory.reserve(locale: resolvedLocale)
+                let locale = await SpeechTranscriber.supportedLocale(equivalentTo: requestedLocale)
+                guard let locale else { throw VoiceCaptureFailure.unavailable }
+                let installed = await SpeechTranscriber.installedLocales
+                if !installed.contains(where: { $0.identifier(.bcp47) == locale.identifier(.bcp47) }),
+                   let request = try await AssetInventory.assetInstallationRequest(supporting: modules) {
+                    try await request.downloadAndInstall()
                 }
-                let compatibleFormat = await SpeechAnalyzer.bestAvailableAudioFormat(
-                    compatibleWith: modules,
-                    considering: naturalFormat
-                )
-                try await analyzer.prepareToAnalyze(in: compatibleFormat ?? naturalFormat)
+                try await analyzer.prepareToAnalyze(in: targetFormat)
                 try await analyzer.start(inputSequence: inputStream)
             } catch {
                 guard let self, self.generation == token, !Task.isCancelled else { return }
@@ -361,8 +352,6 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
         feed = nil
         transcriberTask?.cancel()
         transcriberTask = nil
-        detectorTask?.cancel()
-        detectorTask = nil
         analyzerStartTask?.cancel()
         analyzerStartTask = nil
         let currentAnalyzer = analyzer

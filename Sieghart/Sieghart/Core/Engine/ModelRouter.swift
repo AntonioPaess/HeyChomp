@@ -48,12 +48,12 @@ struct RoutingTable: Codable, Sendable, Equatable {
         .triage: route([.appleOnDevice, .ollama]),
         // APIs e modelos locais ficam no fim: só entram com chave ou servidor pronto.
         .chat: route([
-          .appleOnDevice, .applePCC, .claudeCode, .codex, .ollama, .lmStudio, .openAI, .xai,
+          .appleOnDevice, .applePCC, .claudeCode, .codex, .antigravity, .ollama, .lmStudio, .openAI, .xai,
           .openRouter,
         ]),
-        .code: route([.codex, .claudeCode, .gemini]),
+        .code: route([.codex, .claudeCode, .antigravity, .gemini]),
         .script: route([.gemini, .claudeCode, .openAI]),
-        .research: route([.claudeCode, .gemini, .codex]),
+        .research: route([.claudeCode, .antigravity, .gemini, .codex]),
         .summary: route([.appleOnDevice, .applePCC, .ollama]),
         .screen: route([.appleOnDevice, .claudeCode, .openAI]),
         .voice: route([.appleOnDevice, .openAI, .claudeCode]),
@@ -85,6 +85,10 @@ struct ModelRouter: Sendable {
   /// diz nada sobre preço nem sobre o tipo do modelo).
   static let needsChosenModel: Set<ProviderID> = [.openAI, .xai, .openRouter]
 
+  /// Modelos que mantêm o pedido no Mac ou na nuvem privada da Apple. Escolhidos à mão, não
+  /// trocam sozinhos por outro: quem escolheu privacidade não pode ser mandado para fora.
+  static let privateProviders: Set<ProviderID> = [.applePCC, .appleOnDevice, .ollama, .lmStudio]
+
   init(
     table: RoutingTable, triage: any TaskTriage, overrides: [AgentRole: [ModelRef]],
     settings: EngineSettings = EngineSettings(), models: [ProviderID: [String]] = [:]
@@ -113,6 +117,10 @@ struct ModelRouter: Sendable {
       }
       .map { ($0.id, $0) },
       uniquingKeysWith: { first, _ in first })
+    if let choice = request.userChoice, Self.privateProviders.contains(choice.provider) {
+      guard usable[choice.provider] != nil, let model = resolve(choice) else { return nil }
+      return FallbackPlan(primary: model, backups: [], exclusive: true)
+    }
     var seen = Set<ModelRef>()
     let ordered = candidates.compactMap(resolve).filter {
       usable[$0.provider] != nil && seen.insert($0).inserted

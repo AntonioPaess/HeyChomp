@@ -13,7 +13,10 @@ final class ResidentAppDelegate: NSObject, NSApplicationDelegate, UNUserNotifica
     var onTerminate: (() -> Void)?
     private var finishedLaunching = false
     var activation: ActivationController? {
-        didSet { if finishedLaunching { activation?.startGlobalShortcuts() } }
+        didSet {
+            DictationController.shared.voiceBusy = { [weak activation] in activation?.isVoiceBusy == true }
+            if finishedLaunching { activation?.startGlobalShortcuts() }
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

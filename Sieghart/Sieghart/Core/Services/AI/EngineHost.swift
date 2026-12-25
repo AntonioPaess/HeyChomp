@@ -18,6 +18,7 @@ import Foundation
   private let http: any EngineHTTP
   private let secrets: KeychainEngineSecrets
   private let apple: any AppleTextGenerating
+  private let applePCC: any AppleTextGenerating
   private let usage: GatedUsage?
   private let stateDirectory: URL
   private let clock: @Sendable () -> Date
@@ -35,7 +36,8 @@ import Foundation
   private(set) var detected: [DetectedProvider] = []
   /// Provedores com driver neste app; os outros chegam no plano 4 e não aparecem na tela.
   static let supported: Set<ProviderID> = [
-    .codex, .claudeCode, .openAI, .xai, .openRouter, .ollama, .lmStudio, .appleOnDevice,
+    .codex, .claudeCode, .antigravity, .openAI, .xai, .openRouter, .ollama, .lmStudio, .appleOnDevice,
+    .applePCC,
   ]
   /// Drivers vivos entre detecções, por provedor; `key` muda quando o executável muda.
   private var drivers: [ProviderID: (key: String, driver: any ProviderDriver)] = [:]
@@ -77,8 +79,10 @@ import Foundation
     secrets: KeychainEngineSecrets, apple: any AppleTextGenerating, usage: (any UsageSource)?,
     stateDirectory: URL, clock: @Sendable @escaping () -> Date = Date.init,
     sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)? = nil,
-    mcp: MCPToolEndpoint? = nil, keyPresence: EngineKeyPresence? = nil
+    mcp: MCPToolEndpoint? = nil, keyPresence: EngineKeyPresence? = nil,
+    applePCC: any AppleTextGenerating = SystemAppleTextGenerator(cloud: true)
   ) {
+    self.applePCC = applePCC
     self.keyPresence = keyPresence
     self.tools = tools
     mcpEndpoint = mcp
@@ -244,6 +248,22 @@ import Foundation
     await refresh()
   }
 
+  /// "Procurar de novo": pergunta outra vez às ferramentas se há login.
+  func recheck() async {
+    for provider in detected { provider.executable.map(environment.forgetLogin) }
+    await refresh()
+  }
+
+  /// Abre o login do provedor no navegador e confere, no fim, se valeu.
+  func signIn(_ provider: ProviderID) async -> Bool {
+    guard let executable = detected.first(where: { $0.id == provider })?.executable else { return false }
+    await ProviderSignIn(process: process).run(provider, executable: executable)
+    environment.forgetLogin(executable: executable)
+    newKeys.insert(provider)
+    await refresh()
+    return detected.contains { $0.id == provider && $0.availability == .ready }
+  }
+
   /// Permissões "Sempre para este bot", por agente.
   func standingGrants() async -> [String: [String]] { await gate.standingGrants() }
 
@@ -325,14 +345,19 @@ import Foundation
       return ClaudeCodeDriver(
         executable: executable, process: process, clock: clock, mcp: await makeMCPLink(),
         stateDirectory: stateDirectory)
+    case .antigravity:
+      guard let executable = provider.executable else { return nil }
+      return AntigravityDriver(executable: executable, process: process, mcp: await makeMCPLink())
     case .openAI, .xai, .openRouter, .ollama, .lmStudio:
       guard let base = OpenAICompatibleDriver.baseURL(for: provider.id) else { return nil }
       return OpenAICompatibleDriver(
         provider: provider.id, baseURL: base, http: http, secrets: secrets, clock: clock)
     case .appleOnDevice:
       return AppleEngineDriver(generator: apple)
+    case .applePCC:
+      return AppleEngineDriver(generator: applePCC, provider: .applePCC)
     default:
-      // Gemini, Grok, Cursor, OpenCode, Anthropic, Google e PCC chegam nos próximos planos.
+      // Gemini, Grok, Cursor, OpenCode, Anthropic e Google chegam nos próximos planos.
       return nil
     }
   }
@@ -357,7 +382,7 @@ import Foundation
     conversationID: String? = nil, userChoice: ModelRef?
   ) -> AsyncStream<EngineEvent> {
     let runner = runner
-    let available = providers
+    let available = providers, known = detected
     let request = RouteRequest(
       text: text, agent: agent, isVoice: false, online: true, userChoice: userChoice)
     var router = ModelRouter(
@@ -374,7 +399,7 @@ import Foundation
             continuation.yield(event)
           }
         } else {
-          continuation.yield(.failed(Self.noProviderMessage))
+          continuation.yield(.failed(Self.noPlanMessage(choice: userChoice, known: known)))
         }
         await self?.finishTurn(runner)
         continuation.finish()
@@ -383,8 +408,16 @@ import Foundation
     }
   }
 
+  /// Modelo privado escolhido à mão e fora do ar: diz o motivo dele, não o geral.
+  static func noPlanMessage(choice: ModelRef?, known: [DetectedProvider]) -> String {
+    guard let choice, ModelRouter.privateProviders.contains(choice.provider) else { return noProviderMessage }
+    var reason = "Ele não está pronto ou está desligado em Modelos de IA."
+    if case .unavailable(let message)? = known.first(where: { $0.id == choice.provider })?.availability { reason = message }
+    return "\(TurnRunner.name(choice)) não respondeu. \(reason) \(TurnRunner.stayedPrivate)"
+  }
+
   static let noProviderMessage =
-    "Nenhum provedor pronto para este pedido. Entre no Codex ou no Claude Code, inicie o Ollama ou ative o Apple Intelligence."
+    "Nenhum provedor pronto para este pedido. Entre em uma conta em Ajustes, Modelos de IA, inicie o Ollama ou ative o Apple Intelligence."
 
   private func finishTurn(_ finished: TurnRunner) async {
     activeTurns -= 1
@@ -463,7 +496,12 @@ extension EngineHost {
     let keyPresence = EngineKeyPresence { secrets.hasKey(for: $0) }
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     return EngineHost(
-      environment: SystemEngineEnvironment(hasKey: { keyPresence.hasKey($0) }),
+      environment: SystemEngineEnvironment(
+        hasKey: { keyPresence.hasKey($0) },
+        apple: AppleModelProbe(
+          pccEntitled: { AppleChatEligibility.ownSignatureHasPCCEntitlement() },
+          modelProblem: { AppleModelStatus.modelProblem() },
+          pccProblem: { AppleModelStatus.pccProblem() })),
       process: SystemEngineProcess(), http: SystemEngineHTTP(), secrets: secrets,
       apple: SystemAppleTextGenerator(),
       usage: CodexEngineUsage(timeout: usageFetchTimeout),

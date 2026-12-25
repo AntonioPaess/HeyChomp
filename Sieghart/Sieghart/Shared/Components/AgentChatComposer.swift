@@ -19,6 +19,11 @@ struct AgentChatComposer: NSViewRepresentable {
         field.setAccessibilityLabel(placeholder)
         field.update(text: text, focusID: focusID)
     }
+    /// Cresce com o texto (ditado longo) até um limite; depois rola dentro da caixa.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: AgentChatEditor, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        return CGSize(width: width, height: nsView.height(for: width, text: text))
+    }
 }
 final class AgentChatEditor: NSTextField, NSTextFieldDelegate {
     var changed: ((String) -> Void)?
@@ -30,14 +35,21 @@ final class AgentChatEditor: NSTextField, NSTextFieldDelegate {
         delegate = self; isEditable = true; isSelectable = true
         isBordered = false; drawsBackground = false; focusRingType = .none
         font = .systemFont(ofSize: 13); textColor = .labelColor
-        usesSingleLineMode = true; lineBreakMode = .byTruncatingTail
-        cell?.isScrollable = true
+        usesSingleLineMode = false; lineBreakMode = .byWordWrapping; maximumNumberOfLines = 0
+        cell?.wraps = true; cell?.isScrollable = false
         target = self; action = #selector(sendDraft)
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         setContentHuggingPriority(.defaultLow, for: .horizontal)
     }
     convenience init() { self.init(frame: .zero) }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    static let heights: ClosedRange<CGFloat> = 18...160
+    func height(for width: CGFloat, text: String) -> CGFloat {
+        let probe = NSTextFieldCell(textCell: text.isEmpty ? " " : text)
+        probe.font = font; probe.wraps = true; probe.isScrollable = false
+        let needed = probe.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height
+        return min(max(ceil(needed), Self.heights.lowerBound), Self.heights.upperBound)
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     func update(text: String, focusID: String?) {
         // The field editor owns uncommitted text while the panel is focused.

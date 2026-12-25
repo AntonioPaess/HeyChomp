@@ -232,7 +232,11 @@ enum AIActivityParser {
         let creation = count(fields[claude ? "cache_creation_input_tokens" : "cache_write_input_tokens"])
         return [input + (claude ? cache + creation : 0), output, claude ? cache : min(input, cache), claude ? creation : min(max(0, input - cache), creation)]
     }
+    private static let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true), plain = Date.ISO8601FormatStyle()
     static func parseDate(_ value: String) -> Date? {
+        // Uma data por linha lida: criar um formatador a cada vez custava mais que ler o JSON.
+        if let date = try? fractional.parse(value) { return date }
+        if let date = try? plain.parse(value) { return date }
         let parser = ISO8601DateFormatter(); parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = parser.date(from: value) { return date }
         parser.formatOptions = [.withInternetDateTime]
@@ -334,36 +338,55 @@ actor AIAnalyticsReader {
     init(home: URL = FileManager.default.homeDirectoryForCurrentUser, codexHome: URL? = ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(fileURLWithPath: $0) }) {
         self.home = home; self.codexHome = codexHome
     }
+    /// Só o que está rodando agora: olha as sessões mexidas nos últimos minutos e não soma nada.
+    func readWork(providers: [AIProvider], now: Date = .now) -> [AIWork] {
+        var work: [String: AIWork] = [:], scannedBytes = 0
+        for provider in providers {
+            for url in recentFiles(provider, now: now) {
+                guard let reading = reading(url, provider: provider, now: now, scannedBytes: &scannedBytes, onlyActive: true) else { continue }
+                for task in reading.work where task.isCurrent(at: now) { work[task.id] = task }
+            }
+        }
+        return work.values.sorted { $0.startedAt > $1.startedAt }
+    }
+    private func recentFiles(_ provider: AIProvider, now: Date) -> [URL] {
+        if discovered[provider].map({ now.timeIntervalSince($0) >= 60 }) ?? true {
+            let candidates = LocalTokenReader.discoverFiles(for: provider, home: home, codexHome: codexHome)
+            files[provider] = candidates.sorted { $0.1 > $1.1 }.prefix(80).map(\.0); discovered[provider] = now
+        }
+        return files[provider] ?? []
+    }
+    /// Leitura de um arquivo, refeita só quando ele mudou.
+    private func reading(_ url: URL, provider: AIProvider, now: Date, scannedBytes: inout Int, onlyActive: Bool = false) -> AIAnalytics? {
+        var freshURL = url
+        freshURL.removeAllCachedResourceValues()
+        guard let info = try? freshURL.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]) else { return nil }
+        let modified = info.contentModificationDate ?? .distantPast, size = info.fileSize ?? 0
+        if onlyActive, now.timeIntervalSince(modified) >= 300 { return nil }
+        if cache[url]?.modified != modified || cache[url]?.size != size {
+            let old = cache[url]
+            let initial = old == nil || size < (old?.size ?? 0)
+            let scanAll = initial && size <= 67_108_864 && scannedBytes + size <= 536_870_912
+            scannedBytes += scanAll ? size : min(size, 2_097_152)
+            var updated = AIActivityParser.parse(url, provider: provider, now: now, knownWork: old?.value.work.first, fullHistory: scanAll, usesResponseRecords: !initial && (old?.value.points.contains { $0.id.hasPrefix("codex:response:") } ?? false))
+            if !initial, let old {
+                var retained = Dictionary(old.value.points.filter { now.timeIntervalSince($0.date) <= 365 * 86400 }.map { ($0.id, $0) }, uniquingKeysWith: { a, b in a.total >= b.total ? a : b })
+                for point in updated.points {
+                    if let prior = retained[point.id], prior.total > point.total { continue }
+                    retained[point.id] = point
+                }
+                updated.points = Array(retained.values.prefix(30000))
+            }
+            cache[url] = Cached(modified: modified, size: size, value: updated)
+        }
+        return cache[url]?.value
+    }
     func read(providers: [AIProvider], now: Date = .now) -> AIAnalytics {
         var scannedBytes = 0
         var result = AIAnalytics(), unique = history.filter { providers.contains($0.value.provider) && now.timeIntervalSince($0.value.date) <= 365 * 86400 }, work: [String: AIWork] = [:]
         for provider in providers {
-            if discovered[provider].map({ now.timeIntervalSince($0) >= 60 }) ?? true {
-                let candidates = LocalTokenReader.discoverFiles(for: provider, home: home, codexHome: codexHome)
-                files[provider] = candidates.sorted { $0.1 > $1.1 }.prefix(80).map(\.0); discovered[provider] = now
-            }
-            for url in files[provider] ?? [] {
-                var freshURL = url
-                freshURL.removeAllCachedResourceValues()
-                guard let info = try? freshURL.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]) else { continue }
-                let modified = info.contentModificationDate ?? .distantPast, size = info.fileSize ?? 0
-                if cache[url]?.modified != modified || cache[url]?.size != size {
-                    let old = cache[url]
-                    let initial = old == nil || size < (old?.size ?? 0)
-                    let scanAll = initial && size <= 67_108_864 && scannedBytes + size <= 536_870_912
-                    scannedBytes += scanAll ? size : min(size, 2_097_152)
-                    var updated = AIActivityParser.parse(url, provider: provider, now: now, knownWork: old?.value.work.first, fullHistory: scanAll, usesResponseRecords: !initial && (old?.value.points.contains { $0.id.hasPrefix("codex:response:") } ?? false))
-                    if !initial, let old {
-                        var retained = Dictionary(old.value.points.filter { now.timeIntervalSince($0.date) <= 365 * 86400 }.map { ($0.id, $0) }, uniquingKeysWith: { a, b in a.total >= b.total ? a : b })
-                        for point in updated.points {
-                            if let prior = retained[point.id], prior.total > point.total { continue }
-                            retained[point.id] = point
-                        }
-                        updated.points = Array(retained.values.prefix(30000))
-                    }
-                    cache[url] = Cached(modified: modified, size: size, value: updated)
-                }
-                guard let reading = cache[url]?.value else { continue }
+            for url in recentFiles(provider, now: now) {
+                guard let reading = reading(url, provider: provider, now: now, scannedBytes: &scannedBytes) else { continue }
                 result.scannedFiles += 1
                 for point in reading.points {
                     if let existing = unique[point.id], existing.total > point.total || (existing.total == point.total && (existing.model != "Unknown model" || point.model == "Unknown model")) { continue }

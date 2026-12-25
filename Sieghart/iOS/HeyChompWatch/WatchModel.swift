@@ -67,7 +67,15 @@ final class WatchModel {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isBusy else { return }
         chats[agent, default: []].append(Line(text: text))
-        let reply = await send(.ask(agent: agent, text: text))
+        let earlier = Array((chats[agent] ?? []).dropLast())
+        let reply: WatchReply?
+        // Sem o iPhone por perto, ou sem modelo nele, o Watch responde sozinho.
+        if WatchBrain.isReady, !isReachable || !snapshot.canChat {
+            isBusy = true
+            reply = await WatchBrain.answer(text, as: agent, snapshot: snapshot, history: earlier)
+            isBusy = false
+            WKInterfaceDevice.current().play(reply?.failure == nil ? .success : .failure)
+        } else { reply = await send(.ask(agent: agent, text: text)) }
         problem = nil
         if let answer = reply?.text { chats[agent, default: []].append(Line(speaker: reply?.speaker ?? agent, text: answer)) }
         else { chats[agent, default: []].append(Line(speaker: agent, text: reply?.failure ?? "Não alcancei o iPhone. Deixe-o por perto e tente de novo.", isFailure: true)) }

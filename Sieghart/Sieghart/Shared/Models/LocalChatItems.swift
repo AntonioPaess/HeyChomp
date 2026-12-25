@@ -39,6 +39,8 @@ struct LocalChatMessage: Identifiable, Codable, Equatable, Sendable {
     var attachedFiles: [String]? = nil
     var handoff: LocalChatHandoff? = nil
     var utilityReceipt: LocalChatUtilityReceipt? = nil
+    /// Modelo que escreveu a resposta, quando o motor sabe.
+    var answeredBy: String? = nil
 
     init(id: String = UUID().uuidString, role: Role, text: String, date: Date = Date()) {
         self.id = id

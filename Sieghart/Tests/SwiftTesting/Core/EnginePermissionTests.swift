@@ -120,7 +120,7 @@ extension LogicTests {
     func providerCost() {
       #expect(ProviderCost.of(.codex) == .subscription && ProviderCost.of(.claudeCode) == .subscription)
       #expect(ProvidersViewModel.keyProviders.allSatisfy { ProviderCost.of($0) == .apiKey })
-      #expect(ProviderCost.of(.ollama) == .onDevice && ProviderCost.of(.appleOnDevice) == .onDevice)
+      #expect(ProviderCost.of(.ollama) == .onDevice && ProviderCost.of(.appleOnDevice) == .onDevice && ProviderCost.of(.applePCC) == .appleCloud)
     }
 
     @Test("G33.38 escolha de modelo vai como userChoice")

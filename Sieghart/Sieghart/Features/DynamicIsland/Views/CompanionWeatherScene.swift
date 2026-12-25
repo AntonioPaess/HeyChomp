@@ -113,7 +113,7 @@ struct CompanionWeatherScene: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    Text(observation.regionEstimate ? (en ? "Regional reference · conditions vary locally" : "Referência regional · varia conforme a cidade") : mood.caption(english: en)).font(.callout.weight(.medium)).lineLimit(2)
+                    Text(observation.regionEstimate ? (en ? "Regional reference · conditions vary locally" : "Referência regional · varia conforme a cidade") : mood == .hot && !observation.isDay ? (en ? "Warm night, even for me." : "Noite quente até para mim.") : mood.caption(english: en)).font(.callout.weight(.medium)).lineLimit(2)
                     HStack {
                         Text("Open-Meteo · \(en ? "Estimate" : "Estimativa")").font(.system(size: 10))
                         Spacer()

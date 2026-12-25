@@ -93,7 +93,7 @@ actor CodexDriver: ProviderDriver {
 
   /// Argumentos do app-server. Com MCP, o servidor local entra por `-c` (valores TOML); o
   /// token fica fora dos argumentos: o Codex o lê da variável de ambiente.
-  /// Formas das flags NÃO conferidas com um Codex real (Task 10).
+  /// Conferido com o codex-cli 0.179 do ChatGPT.app em 24/12/2026.
   static func arguments(mcp: MCPLink?) -> [String] {
     var args = ["app-server", "--listen", "stdio://"]
     if let mcp {
@@ -321,6 +321,11 @@ actor CodexDriver: ProviderDriver {
   ) {
     let wireID = packet["id"]
     guard let spec = Self.approvalMethods[method] else {
+      if method == "mcpServer/elicitation/request" {
+        let accept = mcp != nil && Self.isOwnToolApproval(packet["params"])
+        Task { await self.answerElicitation(wireID, accept: accept) }
+        return
+      }
       Task { await self.unsupported(wireID) }
       return
     }
@@ -365,6 +370,25 @@ actor CodexDriver: ProviderDriver {
       params["itemId"].string ?? params["approvalId"].string
       ?? "rpc-\(session)-\(Self.idText(wireID))"
     return "codex|\(threadID)|\(local)"
+  }
+
+  /// O Codex pergunta antes de chamar uma ferramenta MCP. Para o servidor do próprio
+  /// HeyChomp a resposta é sim: a permissão de verdade é pedida pela `ToolSession`, com o
+  /// cartão do app. Qualquer outro servidor ou formulário é recusado.
+  static func isOwnToolApproval(_ params: AgentJSON) -> Bool {
+    params["serverName"].string == MCPLink.serverName
+      && params["_meta"]["codex_approval_kind"].string == "mcp_tool_call"
+  }
+
+  private func answerElicitation(_ wireID: AgentJSON, accept: Bool) async {
+    try? await send(
+      .object([
+        "id": wireID,
+        "result": .object([
+          "action": .string(accept ? "accept" : "decline"),
+          "content": accept ? .object([:]) : .null,
+        ]),
+      ]))
   }
 
   private func unsupported(_ wireID: AgentJSON) async {

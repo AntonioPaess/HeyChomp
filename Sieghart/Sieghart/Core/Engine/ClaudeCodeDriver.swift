@@ -1,11 +1,10 @@
 import Foundation
 
 /// Driver do Claude Code pela CLI (`claude -p --output-format stream-json`). Um processo
-/// por turno, encerrado no fim do turno ou no cancelamento. Só leitura (`--permission-mode
-/// plan`): as aprovações da CLI ficam para a ponte MCP.
+/// por turno, encerrado no fim do turno ou no cancelamento. Nada que mude o Mac roda pela
+/// CLI: as ações passam pelas ferramentas do app, com o cartão de permissão.
 ///
-/// Opções da CLI conforme o brief; NÃO conferidas com `claude --help` (a CLI não está
-/// instalada nesta máquina).
+/// Conferido com o Claude Code 2.1.358 em 25/12/2026: resposta, ferramenta do app e recusa.
 struct ClaudeCodeDriver: ProviderDriver {
   let provider: ProviderID = .claudeCode
 
@@ -58,15 +57,33 @@ struct ClaudeCodeDriver: ProviderDriver {
 
   /// Com `mcpConfig`, o servidor local entra pelo arquivo (o token só existe dentro dele) e
   /// as ferramentas dele ficam liberadas na CLI: a permissão é a tomada do app.
-  /// Formas das flags NÃO conferidas com um Claude Code real (Task 10).
+  ///
+  /// `--restricted` e `--strict-mcp-config` deixam de fora os ajustes, plugins e servidores
+  /// MCP pessoais, que agiriam sem passar pela permissão do app. `dontAsk` nega tudo o que
+  /// não está em `--allowedTools`. Ler arquivos pela CLI, só com uma pasta de trabalho dada.
   static func arguments(for input: DriverTurnInput, mcpConfig: String? = nil) -> [String] {
-    var args = ["-p", "--output-format", "stream-json", "--verbose"]
+    var args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
     if input.model.model != "default" { args += ["--model", input.model.model] }
-    args += ["--permission-mode", "plan"]
-    if let mcpConfig {
-      args += ["--mcp-config", mcpConfig, "--allowedTools", "mcp__\(MCPLink.serverName)"]
-    }
+    let builtIn = (input.workingDirectory == nil ? [] : ["Read", "Glob", "Grep"]) + ["WebSearch"]
+    let allowed = builtIn + (mcpConfig == nil ? [] : ["mcp__\(MCPLink.serverName)"])
+    args += [
+      "--system-prompt", systemPrompt, "--restricted", "--strict-mcp-config",
+      "--no-session-persistence", "--permission-mode", "dontAsk",
+      "--tools", builtIn.joined(separator: ","), "--allowedTools", allowed.joined(separator: ","),
+    ]
+    if let mcpConfig { args += ["--mcp-config", mcpConfig] }
     return args
+  }
+
+  /// Texto fixo: o papel do agente e a conversa vão pelo stdin, fora da lista de processos.
+  static let systemPrompt =
+    "Você é um agente do app HeyChomp, no Mac do usuário. Siga o papel e as regras descritos no começo da mensagem e responda no idioma do usuário."
+
+  /// Resposta de `claude auth status`: há login? `nil` se não deu para entender.
+  static func loggedIn(status lines: [String]) -> Bool? {
+    guard let data = try? JSONDecoder().decode(AgentJSON.self, from: Data(lines.joined(separator: "\n").utf8))
+    else { return nil }
+    return data["loggedIn"].bool
   }
 
   func toolResult(_ key: String, allowed: Bool) async {}
@@ -186,6 +203,8 @@ struct ClaudeCodeDriver: ProviderDriver {
       return .failed(failure("Falha de rede ao escrever no Claude Code."))
     }
     var emitted = ""
+    // O texto chega em pedaços e depois inteiro: o inteiro só vale se não veio em pedaços.
+    var streamed = false
     for await line in handle.lines {
       if Task.isCancelled { break }
       guard let packet = try? JSONDecoder().decode(AgentJSON.self, from: Data(line.utf8)),
@@ -196,10 +215,33 @@ struct ClaudeCodeDriver: ProviderDriver {
         continue
       }
       switch type {
+      case "stream_event":
+        let event = packet["event"]
+        if event["type"].string == "content_block_start",
+          event["content_block"]["type"].string == "text", !emitted.isEmpty
+        {
+          emitted += "\n\n"
+          emit(.text("\n\n"))
+        } else if let piece = event["delta"]["text"].string, !piece.isEmpty {
+          emitted += piece
+          streamed = true
+          emit(.text(piece))
+        } else {
+          emit(.activity)
+        }
       case "assistant":
+        // Aviso da própria CLI ("Not logged in"): o `result` a seguir traz a falha.
+        if packet["error"].string != nil {
+          emit(.activity)
+          continue
+        }
         var spoke = false
         for block in packet["message"]["content"].array where block["type"].string == "text" {
           if let text = block["text"].string, !text.isEmpty {
+            if streamed {
+              streamed = false
+              continue
+            }
             emitted += text
             spoke = true
             emit(.text(text))

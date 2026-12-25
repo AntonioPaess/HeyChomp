@@ -128,7 +128,7 @@ struct AgentView: View {
                     }
                     ForEach(lines) { bubble($0) }
                     if model.isBusy { ProgressView().frame(maxWidth: .infinity) }
-                    if model.hasSnapshot, !model.snapshot.canChat {
+                    if model.hasSnapshot, !model.snapshot.canChat, !WatchBrain.isReady {
                         Text("Conversar depende do Apple Intelligence no iPhone.").font(.caption2).foregroundStyle(Palette.muted)
                     } else { composer }
                     Color.clear.frame(height: 1).id("fim")

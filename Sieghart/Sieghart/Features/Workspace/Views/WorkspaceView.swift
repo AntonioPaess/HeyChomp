@@ -8,7 +8,6 @@ struct ContentView: View {
     @State private var sidebarQuery = ""
     @AppStorage("workspace.sidebarExpanded") private var sidebarExpanded = true
     @State private var paletteOpen = false
-    @State private var homeZoomed = false
     @AppStorage("settings.tab") private var settingsTab = "general"
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @AppStorage("workspace.toolsExpanded") private var toolsExpanded = false
@@ -52,12 +51,12 @@ struct ContentView: View {
                 DashSidebar(section: $viewModel.section, expanded: $sidebarExpanded, en: en,
                             animates: preferences.characterMotion && !preferences.usesReducedMotion)
                 VStack(spacing: 14) {
-                    DashTopBar(en: en, search: $sidebarQuery, submit: runSearch, tasks: notch.spatialAssistant.taskJournal, profile: { viewModel.section = .settings }, openPalette: { paletteOpen = true })
+                    DashTopBar(en: en, animates: preferences.characterMotion && !preferences.usesReducedMotion, search: $sidebarQuery, submit: runSearch, tasks: notch.spatialAssistant.taskJournal, profile: { viewModel.section = .settings }, openPalette: { paletteOpen = true })
                     pageContent
                 }
             }
             .padding(16).padding(.top, preview ? 0 : 20)
-            if viewModel.section == .overview && !homeZoomed {
+            if viewModel.section == .overview {
                 DashAskBar(en: en, type: { paletteOpen = true }, speak: { activation.toggleListening() })
                     .padding(.bottom, 22).padding(.leading, sidebarExpanded ? 224 : 80)
             }
@@ -169,7 +168,7 @@ struct ContentView: View {
         let query = sidebarQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
         sidebarQuery = ""
-        if let page = AppSection.allCases.first(where: { $0.title(english: en).localizedCaseInsensitiveContains(query) }) { viewModel.section = page; return }
+        if let page = AppSection.reachable.first(where: { $0.title(english: en).localizedCaseInsensitiveContains(query) }) { viewModel.section = page; return }
         let room = notch.agentRoom
         Task { if await room.localChat.openPersona(.sig) != nil { room.localChat.draft = query; room.page = .chat; viewModel.section = .agentRoom } }
     }
@@ -241,11 +240,10 @@ struct ContentView: View {
                 CompanionWorkspaceHome(room: notch.agentRoom, chat: notch.agentRoom.localChat, coordinator: notch.spatialAssistant,
                     language: activation.voiceLanguage, animates: preferences.characterMotion && !preferences.usesReducedMotion,
                     openChat: { viewModel.section = .agentRoom }, speak: { activation.toggleListening() }, settings: { viewModel.section = .settings },
-                    openCalendar: { viewModel.section = .calendar }, openUsage: { viewModel.section = .aiLimits },
-                    onZoom: { zoomed in withAnimation(.spring(duration: 0.3)) { homeZoomed = zoomed } })
+                    openCalendar: { viewModel.section = .calendar }, openUsage: { viewModel.section = .aiLimits })
             case .calendar:
 
-                CalendarView(model: notch.calendar, events: notch.events).companionCard()
+                AgendaPage(model: notch.calendar, events: notch.events, en: en)
             case .files:
                 LibraryPage(files: notch.files, artifacts: notch.spatialAssistant.artifacts, language: activation.voiceLanguage) { item in
                     if notch.agentRoom.localChat.revealSource(of: item) { notch.agentRoom.page = .chat; viewModel.section = .agentRoom; return true }
@@ -538,10 +536,12 @@ struct ContentView: View {
 
     /// Mouse, trackpad and keyboard helpers (Vorssaint-style controls).
     @ViewBuilder private var inputSettings: some View {
-        ScrollInputSettings(controller: notch.scrollInput).companionCard()
-        MouseButtonsSettingsView(controller: notch.mouseButtons).companionCard()
+        if ParkedFeatures.visible || notch.scrollInput.options.enabled || notch.scrollInput.pointerAcceleration.enabled || notch.scrollInput.savedOriginalScaling != nil {
+            ScrollInputSettings(controller: notch.scrollInput).companionCard()
+        }
+        if ParkedFeatures.visible || notch.mouseButtons.options.navigation || notch.mouseButtons.options.custom { MouseButtonsSettingsView(controller: notch.mouseButtons).companionCard() }
         InputGuardsSettingsView(controller: notch.inputGuards).companionCard()
-        MiddleClickSettings(controller: notch.middleClick).companionCard()
+        if ParkedFeatures.visible || notch.middleClick.isEnabled { MiddleClickSettings(controller: notch.middleClick).companionCard() }
         VStack(alignment: .leading, spacing: 18) {
             Label("Finder file shortcuts", systemImage: "folder").font(.headline)
             Text("Optional, off by default. Active only while Finder is in front. Moves and renames still need your review and confirmation.").font(.caption).foregroundStyle(CompanionStyle.muted)
@@ -550,7 +550,7 @@ struct ContentView: View {
                 Text(LocalizedStringKey(activation.fileShortcutStatuses[action] ?? "Shortcut off")).font(.caption).foregroundStyle(CompanionStyle.muted)
             }
         }.companionCard()
-        VStack(alignment: .leading, spacing: 18) {
+        if ParkedFeatures.visible || preferences.impactsEnabled { VStack(alignment: .leading, spacing: 18) {
             Label("Impact gestures", systemImage: "hand.tap").font(.headline)
             PreferenceRow("Impact gestures", detail: "An optional physical way to open or control focus.") {
                 Toggle("Impact gestures", isOn: $preferences.impactsEnabled).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
@@ -562,7 +562,7 @@ struct ContentView: View {
                 Text(sensor.isRunning ? "Impact gestures are active" : "Impact gestures are unavailable on this Mac")
                     .font(.caption).foregroundStyle(CompanionStyle.muted)
             }
-        }.companionCard()
+        }.companionCard() }
     }
 
     @ViewBuilder private var islandHoverSettings: some View {
@@ -945,7 +945,7 @@ private struct SettingsSectionBar: View {
          ("voice", en ? "Chomp and voice" : "Chomp e voz", "waveform"),
          ("appearance", en ? "Appearance" : "Aparência", "paintbrush"),
          ("widget", en ? "Widget" : "Widget", "rectangle.topthird.inset.filled"),
-         ("input", en ? "Mouse and keyboard" : "Mouse e teclado", "computermouse"),
+         ("input", en ? "Keyboard" : "Teclado", "keyboard"),
          ("models", en ? "AI models" : "Modelos de IA", "cpu"),
          ("alerts", en ? "Alerts" : "Avisos", "bell"),
          ("account", en ? "Account" : "Conta", "person.crop.circle")]
@@ -988,7 +988,7 @@ struct DashSidebar: View {
     @Namespace private var pill
     @State private var toolsOpen = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private static let toolPages: [AppSection] = [.aiLimits, .calendar, .focus, .desktop, .displayPower, .keepAwake, .system, .files, .capture, .clipboard, .audio]
+    private static let toolPages: [AppSection] = AppSection.tools
     private var motion: Animation { reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.42, bounce: 0.18) }
     private var selectedPlace: String {
         switch section {
@@ -1015,7 +1015,8 @@ struct DashSidebar: View {
             }
             // The tools open inside the column, under their item: nothing covers the page.
             if toolsOpen && expanded {
-                ScrollView { toolsMenu }.scrollIndicators(.hidden).frame(maxHeight: 360)
+                // Só o tamanho dos itens: uma altura máxima sozinha deixava um buraco antes de Ajustes.
+                ScrollView { toolsMenu }.scrollIndicators(.hidden).frame(height: min(CGFloat(Self.toolPages.count) * 31, 360))
                     .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
             }
             row("settings", title: en ? "Settings" : "Ajustes", symbol: "gearshape", shortcut: "⌘4") { section = .settings }
@@ -1098,6 +1099,7 @@ struct DashSidebar: View {
 /// The floating top bar: search on the left; weather and time, the bell and the person on the right.
 struct DashTopBar: View {
     let en: Bool
+    var animates = true
     @Binding var search: String
     let submit: () -> Void
     @ObservedObject var tasks: CompanionTaskJournal
@@ -1111,6 +1113,8 @@ struct DashTopBar: View {
     @AppStorage("companion.userRole") private var userRole = ""
     @Environment(\.islandPreview) private var preview
     @State private var weather: VoiceWeatherObservation?
+    @State private var weatherOpen = false
+    @State private var weatherHover: Task<Void, Never>?
     private var city: String {
         TimeZone.current.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? ""
     }
@@ -1131,7 +1135,7 @@ struct DashTopBar: View {
             .padding(.horizontal, 16).frame(height: 44).frame(maxWidth: 460)
             .glassPanel(radius: 14, live: true)
             Spacer(minLength: 12)
-            TimelineView(.everyMinute) { context in
+            Button { weatherHover?.cancel(); weatherOpen.toggle() } label: { TimelineView(.everyMinute) { context in
                 HStack(spacing: 6) {
                     let temperature = weather?.temperature ?? savedTemperature
                     if !temperature.isNaN {
@@ -1142,8 +1146,17 @@ struct DashTopBar: View {
                     Text("· " + context.date.formatted(.dateTime.hour().minute())).foregroundStyle(CompanionStyle.muted).monospacedDigit()
                 }
                 .font(.system(size: 13)).foregroundStyle(CompanionStyle.ink)
-                .padding(.horizontal, 14).frame(height: 44).glassPanel(radius: 14, live: true)
+                .padding(.horizontal, 14).frame(height: 44).glassPanel(radius: 14, live: true).contentShape(SoftRect())
+            } }
+            .buttonStyle(PressScale()).focusEffectDisabled()
+            .accessibilityHint(en ? "Shows the weather" : "Mostra o clima")
+            // Parar o mouse em cima também abre; passar por cima não.
+            .onHover { inside in
+                weatherHover?.cancel()
+                guard inside, !weatherOpen else { return }
+                weatherHover = Task { try? await Task.sleep(for: .milliseconds(700)); if !Task.isCancelled { weatherOpen = true } }
             }
+            .popover(isPresented: $weatherOpen, arrowEdge: .bottom) { weatherPanel }
             GlassIconButton(symbol: tasks.tasks.contains { $0.state == .running || $0.state == .failed } ? "bell.badge" : "bell", label: en ? "Activity" : "Atividade", size: 44) { activityOpen.toggle() }
                 .popover(isPresented: $activityOpen, arrowEdge: .bottom) { activity }
             Button(action: profile) { HStack(spacing: 10) {
@@ -1160,14 +1173,32 @@ struct DashTopBar: View {
             .contentShape(SoftRect())
             }.buttonStyle(PressScale()).focusEffectDisabled().help(en ? "Settings  ⌘4" : "Ajustes  ⌘4")
         }
-        .task {
-            guard !preview, weather == nil, !city.isEmpty else { return }
-            let report = try? await VoiceWeatherService().report(to: VoiceWeatherQuery(city: city, future: false), language: en ? "en" : "pt-BR")
-            if let observation = report?.observation {
-                withAnimation(.smooth) { weather = observation }
-                savedTemperature = observation.temperature; savedSymbol = observation.symbol
+        .task { await loadWeather() }
+    }
+
+    private func loadWeather() async {
+        guard !preview, !city.isEmpty else { return }
+        if let weather, Date.now.timeIntervalSince(weather.date) < 1_800 { return }
+        let report = try? await VoiceWeatherService().report(to: VoiceWeatherQuery(city: city, future: false), language: en ? "en" : "pt-BR")
+        if let observation = report?.observation {
+            withAnimation(.smooth) { weather = observation }
+            savedTemperature = observation.temperature; savedSymbol = observation.symbol
+        }
+    }
+
+    /// A mesma cena animada que o widget usa na resposta por voz.
+    private var weatherPanel: some View {
+        Group {
+            if let weather {
+                CompanionWeatherScene(observation: weather, language: en ? "en" : "pt-BR", animates: animates)
+                    .frame(width: 440)
+            } else {
+                Text(en ? "Couldn't read the weather. Check your connection." : "Não consegui ler o clima. Confira a conexão.")
+                    .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).padding(20)
             }
         }
+        .background(.black).preferredColorScheme(.dark)
+        .task { await loadWeather() }
     }
 
     /// The bell: what the team did lately (tasks), newest first.

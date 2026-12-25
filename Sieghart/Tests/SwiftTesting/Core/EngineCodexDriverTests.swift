@@ -503,5 +503,33 @@ extension LogicTests {
       #expect(keys.allSatisfy { $0.hasPrefix("codex|t1|rpc-") })
       #expect(Set(keys).count == 2)
     }
+
+    @Test("G33.69 autoriza só ferramenta do servidor do HeyChomp; o resto é recusado")
+    func ownToolApproval() async {
+      func params(_ server: String, _ kind: AgentJSON) -> AgentJSON {
+        .object([
+          "threadId": .string("t1"), "serverName": .string(server), "mode": .string("form"),
+          "_meta": .object(["codex_approval_kind": kind]),
+        ])
+      }
+      #expect(CodexDriver.isOwnToolApproval(params("heychomp", .string("mcp_tool_call"))))
+      #expect(!CodexDriver.isOwnToolApproval(params("outro", .string("mcp_tool_call"))))
+      #expect(!CodexDriver.isOwnToolApproval(params("heychomp", .null)))
+
+      // Sem o nosso servidor ligado, nem o nome certo vale.
+      let request = json(
+        .object([
+          "id": .string("mcp-1"), "method": .string("mcpServer/elicitation/request"),
+          "params": params("heychomp", .string("mcp_tool_call")),
+        ]))
+      let process = ScriptedCodexProcess(
+        script: codexScript(
+          afterTurn: [request],
+          onReply: { packet in
+            packet["id"] == .string("mcp-1") && packet["result"]["action"].string == "decline" ? [completed] : []
+          }))
+      let events = await collect(CodexDriver(executable: codexPath, process: process), input())
+      #expect(events.last == .finished(""))
+    }
   }
 }

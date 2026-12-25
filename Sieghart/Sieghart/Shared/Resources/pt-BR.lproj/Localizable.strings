@@ -713,7 +713,11 @@
 "This chat is available in memory, but local history could not be saved." = "A conversa continua aberta, mas não consegui salvar o histórico local.";
 "This document could not be read. Try a different file." = "Não consegui ler esse documento. Tente outro arquivo.";
 "Stop the current reply before changing Ada's model." = "Interrompa a resposta atual antes de trocar o modelo da Ada.";
-"You have 20 local chats. Delete a chat before creating another." = "Você tem 20 conversas locais. Remova uma antes de criar outra.";
+"You have too many local chats. Delete a chat before creating another." = "Você tem conversas demais. Apague algumas antes de criar outra.";
+"All day" = "Dia todo";
+"Going into the battery" = "Entrando na bateria";
+"Refresh now" = "Atualizar agora";
+"Finish the voice conversation before dictating." = "Termine a conversa por voz antes de ditar.";
 "This chat has reached its local history limit. Start a new chat to continue." = "Esta conversa atingiu o limite do histórico local. Abra outra para continuar.";
 "Reply stopped. Your request has been preserved." = "Resposta interrompida. Seu pedido foi preservado.";
 "The reply took too long. Your request has been preserved; you can try again." = "A resposta demorou além do limite. Seu pedido foi preservado; você pode tentar novamente.";

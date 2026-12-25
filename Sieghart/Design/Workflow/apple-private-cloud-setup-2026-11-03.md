@@ -1,5 +1,7 @@
 # Estado do Apple Private Cloud Compute — 03/11/2026
 
+> **Atualizado em 24/12/2026:** capacidade ligada no portal para Mac, iPhone e Watch, e incluída no build 130. Estado atual em `CURRENT_WORK.md`.
+
 **O build 115 instalado não inclui o entitlement de PCC.** A integração com PrivateCloudComputeLanguageModel existe no AppleLocalChatEngine, mas o modo Apple Thinking é bloqueado por AppleChatEligibility quando a assinatura não contém a autorização. O modelo local continua sujeito à disponibilidade do Apple Intelligence.
 
 ## Evidência local

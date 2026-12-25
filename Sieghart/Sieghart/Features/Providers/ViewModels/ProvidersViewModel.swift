@@ -10,6 +10,9 @@ import Foundation
   func models() async -> [ProviderID: [String]]
   func update(_ settings: EngineSettings) async
   func keyChanged(_ provider: ProviderID) async
+  func signIn(_ provider: ProviderID) async -> Bool
+  /// Detecta de novo sem usar respostas guardadas.
+  func recheck() async
   /// Ferramentas liberadas para sempre, por agente.
   func standingGrants() async -> [String: [String]]
   func revokeGrants(_ agentID: String) async
@@ -22,17 +25,22 @@ protocol EngineSecretsWriting: Sendable {
   func remove(for provider: ProviderID) throws
 }
 
+extension EngineHostControlling {
+  func recheck() async { await refresh() }
+}
+
 extension KeychainEngineSecrets: EngineSecretsWriting {}
 extension EngineHost: EngineHostControlling {}
 
 /// Quem paga pelo uso; agrupa a lista de provedores e o menu de modelos.
 enum ProviderCost: CaseIterable {
-  case subscription, apiKey, onDevice
+  case subscription, apiKey, appleCloud, onDevice
 
   static func of(_ id: ProviderID) -> Self {
     switch id {
     case .openAI, .anthropic, .google, .xai, .openRouter: .apiKey
-    case .ollama, .lmStudio, .appleOnDevice, .applePCC: .onDevice
+    case .applePCC: .appleCloud
+    case .ollama, .lmStudio, .appleOnDevice: .onDevice
     default: .subscription
     }
   }
@@ -47,6 +55,7 @@ struct ProviderRow: Identifiable, Equatable {
   let hasKey: Bool
   let models: [String]
   let defaultModel: String?
+  var canSignIn = false
 }
 
 @MainActor final class ProvidersViewModel: ObservableObject {
@@ -59,6 +68,11 @@ struct ProviderRow: Identifiable, Equatable {
   @Published private(set) var accessLevels: [String: AccessLevel] = [:]
   @Published private(set) var grants: [String: [String]] = [:]
   @Published private(set) var loading = false
+  /// Provedor com a página de login aberta no navegador.
+  @Published private(set) var signingIn: ProviderID?
+  @Published private(set) var signInMessage: [ProviderID: String] = [:]
+  private var signInTask: Task<Bool, Never>?
+  static let signInFailed = "Não deu para confirmar a entrada. Tente de novo."
   @Published var engineOn: Bool {
     didSet { defaults.set(engineOn, forKey: CompanionPreferences.useAgentEngineKey) }
   }
@@ -80,12 +94,28 @@ struct ProviderRow: Identifiable, Equatable {
   }
 
   /// Detecta de novo e remonta a lista.
-  func load() async {
+  func load(again: Bool = false) async {
     loading = true
-    await host.refresh()
+    if again { await host.recheck() } else { await host.refresh() }
     await rebuild()
     loading = false
   }
+
+  /// Um login por vez; cancelar fecha a espera sem mensagem de erro.
+  func signIn(_ id: ProviderID) async {
+    guard signingIn == nil else { return }
+    signingIn = id
+    signInMessage[id] = nil
+    let task = Task { [host] in await host.signIn(id) }
+    signInTask = task
+    let entered = await task.value
+    if !entered, !task.isCancelled { signInMessage[id] = Self.signInFailed }
+    signInTask = nil
+    signingIn = nil
+    await rebuild()
+  }
+
+  func cancelSignIn() { signInTask?.cancel() }
 
   func setEnabled(_ id: ProviderID, _ on: Bool) async {
     var settings = host.settings
@@ -157,14 +187,16 @@ struct ProviderRow: Identifiable, Equatable {
         enabled: !settings.disabledProviders.contains(provider.id),
         needsKey: Self.keyProviders.contains(provider.id),
         hasKey: Self.keyProviders.contains(provider.id) && secrets.hasKey(for: provider.id),
-        models: choices, defaultModel: settings.defaultModel[provider.id])
+        models: choices, defaultModel: settings.defaultModel[provider.id],
+        canSignIn: provider.availability == .needsLogin
+          && ProviderSignIn.supported.contains(provider.id))
     }
   }
 
   static func state(_ availability: ProviderAvailability) -> String {
     switch availability {
     case .ready: "Pronto"
-    case .needsLogin: "Faça login na CLI"
+    case .needsLogin: "Falta entrar na conta"
     case .needsKey: "Falta a chave"
     case .notInstalled: "Não instalado"
     case .unavailable(let message): message

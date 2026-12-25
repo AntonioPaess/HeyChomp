@@ -13,7 +13,9 @@ actor MemoryLocalChatStore: LocalChatStoring {
 }
 
 actor JSONLocalChatStore: LocalChatStoring {
-    static let maximumBytes = 1_048_576
+    static let maximumBytes = 33_554_432
+    /// Teto de segurança do arquivo, não um limite de uso.
+    static let maximumConversations = 500
     private struct File: Codable { var version: Int; var conversations: [LocalChatConversation] }
     let url: URL
     private var validated = false
@@ -39,7 +41,7 @@ actor JSONLocalChatStore: LocalChatStoring {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
     private static func valid(_ values: [LocalChatConversation]) -> Bool {
-        values.count <= 20 && Set(values.map(\.id)).count == values.count && values.allSatisfy {
+        values.count <= maximumConversations && Set(values.map(\.id)).count == values.count && values.allSatisfy {
             !$0.id.isEmpty && $0.title.utf8.count <= 512 && $0.messages.count <= 60 &&
             Set($0.messages.map(\.id)).count == $0.messages.count && $0.messages.allSatisfy { !$0.id.isEmpty && $0.text.utf8.count <= 16_384 }
         }

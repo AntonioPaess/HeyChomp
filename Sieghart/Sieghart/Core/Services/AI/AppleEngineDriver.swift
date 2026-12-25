@@ -5,6 +5,45 @@ import FoundationModels
 enum AppleEngineError: Error, Equatable {
   case unavailable(String)
   case contextWindowExceeded
+  /// Limite de uso do Private Cloud Compute, com a hora em que volta (se a Apple disser).
+  case usageLimit(resetsAt: Date?)
+  case network
+  case rateLimited(resetsAt: Date?)
+  case timeout
+  case refused
+  /// Erro que a Apple não explica: guarda domínio e código para dar para investigar.
+  case other(String)
+
+  /// Lê o erro do FoundationModels, inclusive a causa escondida dentro dele.
+  static func from(_ error: any Error) -> AppleEngineError {
+    if let known = error as? AppleEngineError { return known }
+    if #available(macOS 27.0, *), let model = error as? LanguageModelError {
+      switch model {
+      case .contextSizeExceeded: return .contextWindowExceeded
+      case .rateLimited(let limit): return .rateLimited(resetsAt: limit.resetDate)
+      case .guardrailViolation, .refusal: return .refused
+      case .timeout: return .timeout
+      case .unsupportedLanguageOrLocale: return .unavailable("O modelo da Apple não aceita este idioma.")
+      default: break
+      }
+    }
+    return from(chain: chain(error as NSError))
+  }
+
+  /// O filtro de segurança da Apple roda no Mac antes de cada resposta, até no Private Cloud.
+  static func from(chain: [String]) -> AppleEngineError {
+    if chain.contains(where: { $0.contains("SensitiveContentAnalysisML") }) {
+      return .unavailable(
+        "O filtro de segurança da Apple não conseguiu rodar neste Mac. O Apple Intelligence ainda está sendo preparado.")
+    }
+    return .other(chain.last ?? "sem detalhe")
+  }
+
+  /// "domínio código" de cada nível, de fora para dentro.
+  static func chain(_ error: NSError, depth: Int = 0) -> [String] {
+    let inner = depth < 8 ? error.underlyingErrors.flatMap { chain($0 as NSError, depth: depth + 1) } : []
+    return ["\(error.domain) \(error.code)"] + inner
+  }
 }
 
 /// Gera texto no modelo da Apple. Cada item do stream é o texto completo até agora.
@@ -58,9 +97,21 @@ private struct HeyChompModelTool: Tool {
   }
 }
 
-/// Modelo no dispositivo (`SystemLanguageModel.default`). Private Cloud Compute fica desligado.
+/// Modelo no dispositivo ou, com `cloud`, o modelo da Apple no Private Cloud Compute.
 struct SystemAppleTextGenerator: AppleTextGenerating {
-  init() {}
+  private let cloud: Bool
+  init(cloud: Bool = false) { self.cloud = cloud }
+
+  @available(macOS 27.0, *)
+  private static func session(
+    _ model: some LanguageModel, instructions: String, tools: ToolSession?
+  ) -> LanguageModelSession {
+    if let tools, !tools.specs.isEmpty {
+      return LanguageModelSession(
+        model: model, tools: [HeyChompModelTool(session: tools)], instructions: instructions)
+    }
+    return LanguageModelSession(model: model, instructions: instructions)
+  }
 
   func stream(instructions: String, prompt: String, tools: ToolSession?)
     -> AsyncThrowingStream<String, Error>
@@ -72,34 +123,31 @@ struct SystemAppleTextGenerator: AppleTextGenerating {
         return
       }
       let task = Task {
-        let model = SystemLanguageModel.default
-        guard case .available = model.availability else {
-          continuation.finish(
-            throwing: AppleEngineError.unavailable(
-              "O modelo da Apple no dispositivo não está disponível. Confira o Apple Intelligence."))
+        if let problem = cloud ? AppleModelStatus.pccProblem() : AppleModelStatus.modelProblem() {
+          continuation.finish(throwing: AppleEngineError.unavailable(problem))
           return
         }
         do {
-          let session: LanguageModelSession
-          if let tools, !tools.specs.isEmpty {
-            session = LanguageModelSession(
-              model: model, tools: [HeyChompModelTool(session: tools)], instructions: instructions)
-          } else {
-            session = LanguageModelSession(model: model, instructions: instructions)
-          }
+          let session =
+            cloud
+            ? Self.session(PrivateCloudComputeLanguageModel(), instructions: instructions, tools: tools)
+            : Self.session(SystemLanguageModel.default, instructions: instructions, tools: tools)
           for try await snapshot in session.streamResponse(to: prompt) {
             try Task.checkCancellation()
             continuation.yield(snapshot.content)
           }
           continuation.finish()
-        } catch let error as LanguageModelError {
-          if case .contextSizeExceeded = error {
-            continuation.finish(throwing: AppleEngineError.contextWindowExceeded)
-          } else {
-            continuation.finish(throwing: error)
+        } catch let error as PrivateCloudComputeLanguageModel.Error {
+          switch error {
+          case .quotaLimitReached(let limit):
+            continuation.finish(throwing: AppleEngineError.usageLimit(resetsAt: limit.resetDate))
+          case .networkFailure: continuation.finish(throwing: AppleEngineError.network)
+          default:
+            continuation.finish(
+              throwing: AppleEngineError.unavailable("O Private Cloud Compute não respondeu agora."))
           }
         } catch {
-          continuation.finish(throwing: error)
+          continuation.finish(throwing: error is CancellationError ? error : AppleEngineError.from(error))
         }
       }
       continuation.onTermination = { _ in task.cancel() }
@@ -107,12 +155,15 @@ struct SystemAppleTextGenerator: AppleTextGenerating {
   }
 }
 
-/// Driver do modelo da Apple no dispositivo: converte snapshots em deltas de texto.
+/// Driver do modelo da Apple (aparelho ou Private Cloud): converte snapshots em deltas de texto.
 struct AppleEngineDriver: ProviderDriver {
-  let provider: ProviderID = .appleOnDevice
+  let provider: ProviderID
   private let generator: any AppleTextGenerating
 
-  init(generator: any AppleTextGenerating) { self.generator = generator }
+  init(generator: any AppleTextGenerating, provider: ProviderID = .appleOnDevice) {
+    self.generator = generator
+    self.provider = provider
+  }
 
   func toolResult(_ key: String, allowed: Bool) async {}
 
@@ -187,13 +238,37 @@ struct AppleEngineDriver: ProviderDriver {
       case .contextWindowExceeded:
         return .overflow(started: !full.isEmpty)
       case .unavailable(let message):
-        return .done(.failed(ProviderFailure(cause: .startFailure, message: message, resetsAt: nil)))
+        return .done(.failed(ProviderFailure(cause: .notReady, message: message, resetsAt: nil)))
+      case .usageLimit(let date):
+        return .done(
+          .failed(
+            ProviderFailure(
+              cause: .usageLimit, message: "O limite de uso do Private Cloud Compute acabou por agora.",
+              resetsAt: date)))
+      case .network:
+        return .done(
+          .failed(
+            ProviderFailure(
+              cause: .network, message: "Sem conexão com o Private Cloud Compute.", resetsAt: nil)))
+      case .rateLimited(let date):
+        return .done(
+          .failed(
+            ProviderFailure(cause: .rateLimit, message: "Muitos pedidos seguidos ao modelo da Apple.", resetsAt: date)))
+      case .timeout:
+        return .done(
+          .failed(ProviderFailure(cause: .timeout, message: "O modelo da Apple demorou demais.", resetsAt: nil)))
+      case .refused:
+        return .done(
+          .failed(ProviderFailure(cause: .refusal, message: "O modelo da Apple recusou este pedido.", resetsAt: nil)))
+      case .other(let detail):
+        return .done(
+          .failed(ProviderFailure(cause: .unknown, message: "Falha no modelo da Apple (\(detail)).", resetsAt: nil)))
       }
     } catch {
       return .done(
         .failed(
           ProviderFailure(
-            cause: .unknown, message: "Falha no modelo da Apple no dispositivo.", resetsAt: nil)))
+            cause: .unknown, message: "Falha no modelo da Apple.", resetsAt: nil)))
     }
     if full.isEmpty {
       return .done(
@@ -202,5 +277,32 @@ struct AppleEngineDriver: ProviderDriver {
             cause: .startFailure, message: "O modelo da Apple não devolveu resposta.", resetsAt: nil)))
     }
     return .done(.finished(full))
+  }
+}
+
+/// Estado real dos modelos da Apple neste Mac, em palavras para a tela.
+enum AppleModelStatus {
+  static func modelProblem() -> String? {
+    guard #available(macOS 27.0, *) else { return "O modelo da Apple exige o macOS 27 ou mais novo." }
+    switch SystemLanguageModel.default.availability {
+    case .available: return nil
+    case .unavailable(.appleIntelligenceNotEnabled): return "Ligue o Apple Intelligence nos Ajustes do Sistema."
+    case .unavailable(.modelNotReady): return "O Mac ainda está preparando o modelo da Apple."
+    case .unavailable(.deviceNotEligible): return "Este Mac não tem o Apple Intelligence."
+    case .unavailable: return "O modelo da Apple não está disponível agora."
+    }
+  }
+
+  static func pccProblem() -> String? {
+    guard #available(macOS 27.0, *) else { return "O Private Cloud Compute exige o macOS 27 ou mais novo." }
+    let model = PrivateCloudComputeLanguageModel()
+    switch model.availability {
+    case .available: break
+    case .unavailable(.deviceNotEligible): return "Este Mac ou região não tem o Private Cloud Compute."
+    case .unavailable(.systemNotReady): return "O Private Cloud Compute ainda não está pronto. Confira o Apple Intelligence e a rede."
+    case .unavailable: return "O Private Cloud Compute não está disponível agora."
+    }
+    if case .limitReached = model.quotaUsage.status { return "O limite de uso do Private Cloud Compute acabou por agora." }
+    return nil
   }
 }
