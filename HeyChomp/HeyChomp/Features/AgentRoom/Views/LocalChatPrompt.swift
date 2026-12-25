@@ -52,6 +52,7 @@ struct LocalChatPrompt: View {
                     }.frame(height: 36)
                 }
                 if !preview, chat.usesEngine { EngineScreenNotice(host: .shared) }
+                if !preview, !compact, chat.usesEngine { LimitNotice(chat: chat, host: .shared, conversation: conversation, en: en) }
                 if !preview, let request = permissions.pending.first {
                     EnginePermissionCard(request: request) { choice in
                         permissions.answer(request.idempotencyKey, allow: choice != .deny, always: choice == .always)

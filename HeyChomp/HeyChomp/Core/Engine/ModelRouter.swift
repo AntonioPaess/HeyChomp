@@ -132,7 +132,15 @@ struct ModelRouter: Sendable {
       usable[$0.provider] != nil && seen.insert($0).inserted
     }
     guard let primary = ordered.first else { return nil }
-    return FallbackPlan(primary: primary, backups: Array(ordered.dropFirst()))
+    var backups = Array(ordered.dropFirst())
+    // O reserva que a pessoa escolheu para quando esta conta acabar vem antes dos outros.
+    if let next = settings.afterLimit?[primary.provider].flatMap(resolve), next.provider != primary.provider,
+      usable[next.provider] != nil
+    {
+      backups.removeAll { $0 == next }
+      backups.insert(next, at: 0)
+    }
+    return FallbackPlan(primary: primary, backups: backups)
   }
 
   /// `"default"` de API paga só vale com modelo padrão escolhido; o de modelo local vira o modelo padrão do usuário ou o primeiro da

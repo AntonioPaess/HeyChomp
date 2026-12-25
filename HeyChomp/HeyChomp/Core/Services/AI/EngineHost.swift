@@ -68,7 +68,7 @@ import Foundation
   private let mcpServer: LocalMCPServer?
   private let mcpEndpoint: MCPToolEndpoint?
   /// Ajustes do usuário (provedores desligados, modelos, níveis de acesso), em disco.
-  private(set) var settings: EngineSettings
+  @Published private(set) var settings: EngineSettings
   private let catalog: ModelCatalog
   private var modelCache: (at: Date, models: [ProviderID: [String]], duration: TimeInterval)?
   /// Validade da lista de modelos de cada provedor.
@@ -275,6 +275,15 @@ import Foundation
     save(await gate.snapshot(), to: Self.gateFile)
     modelCache = nil
     await refresh()
+  }
+
+  /// Para qual modelo ir quando a conta de `provider` acabar; `nil` volta ao automático.
+  func setAfterLimit(_ model: ModelRef?, for provider: ProviderID) async {
+    var next = settings
+    var chosen = next.afterLimit ?? [:]
+    chosen[provider] = model
+    next.afterLimit = chosen.isEmpty ? nil : chosen
+    await update(next)
   }
 
   /// Chave de API salva ou removida: vale já, mesmo que a anterior tenha sido recusada.

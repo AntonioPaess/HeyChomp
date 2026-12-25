@@ -211,7 +211,9 @@ struct ClaudeLimitsReport: Codable, Sendable {
     func isCurrentAntigravity(at now: Date = .now) -> Bool {
         let age = now.timeIntervalSince(capturedAt)
         let windows = (scoped ?? []) + [primary, secondary].compactMap { $0 }
-        return source == "antigravity-local-v2" && isValid(now: now) && age >= -30 && age <= 300 &&
+        // A leitura da CLI vem a cada 10 minutos; a do servidor local, só com o Antigravity aberto.
+        let longest: TimeInterval? = source == LiveLimits.antigravitySource ? 1800 : source == "antigravity-local-v2" ? 300 : nil
+        return longest.map { age <= $0 } == true && isValid(now: now) && age >= -30 &&
             windows.allSatisfy { $0.resetsAt.map { $0 > now.timeIntervalSince1970 } ?? true }
     }
     func isValid(now: Date = .now) -> Bool {

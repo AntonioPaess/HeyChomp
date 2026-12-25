@@ -173,7 +173,7 @@ struct AIUsageDetailsView: View {
                             ForEach(Array((report.scoped ?? [report.primary, report.secondary].compactMap { $0 }).enumerated()), id: \.offset) { _, window in
                                 AntigravityAllowanceView(window: window, now: context.date)
                             }
-                            Text("Antigravity local server · " + report.capturedAt.formatted(date: .abbreviated, time: .shortened))
+                            Text("Antigravity · " + report.capturedAt.formatted(date: .abbreviated, time: .shortened))
                                 .font(.caption2).foregroundStyle(CompanionStyle.muted)
                         }
                     } else {

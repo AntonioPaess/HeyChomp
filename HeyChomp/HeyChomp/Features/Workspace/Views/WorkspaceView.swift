@@ -692,9 +692,9 @@ private struct WorkspaceNavigationStyle: ButtonStyle {
     }
 }
 
-/// Biblioteca: one native tab bar (results, shelf, downloads, file helpers) over a calm,
-/// Finder-like content area. Toni's character appears only in the empty state.
-private struct LibraryPage: View {
+/// Biblioteca: one tab row (results, shelf, downloads, file helpers) over a calm,
+/// Finder-like content area. Gantt's character appears only in the empty state.
+struct LibraryPage: View {
     enum Tab: Hashable { case results, shelf, downloads, helpers }
     @ObservedObject var files: FilesViewModel
     @ObservedObject var artifacts: CompanionArtifactLibrary
@@ -720,11 +720,8 @@ private struct LibraryPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Picker(en ? "Library section" : "Seção da biblioteca", selection: Binding(get: { tab }, set: { select($0) })) {
-                ForEach([Tab.results, .shelf, .downloads, .helpers], id: \.self) { Text(title($0)).tag($0) }
-            }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .frame(maxWidth: .infinity, alignment: .center)
+            PageChoices(values: [Tab.results, .shelf, .downloads, .helpers], selection: Binding(get: { tab }, set: { select($0) }), columns: 4, title: title)
+                .frame(maxWidth: 560).accessibilityElement(children: .contain).accessibilityLabel(en ? "Library section" : "Seção da biblioteca")
             switch tab {
             case .results:
                 CompanionArtifactShelf(library: artifacts, language: language, openSource: openSource, showsHeader: false)
@@ -748,7 +745,7 @@ private struct LibraryPage: View {
 
 /// Tool page header: a quiet card with the page's title, and the teammate who looks after
 /// the tool peeking over its edge (the same signature as the island and the Today page).
-private struct ToolPageHeading: View {
+struct ToolPageHeading: View {
     let title: String
     let subtitle: String
     let owner: LocalChatPersona

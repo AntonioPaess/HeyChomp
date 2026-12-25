@@ -2,6 +2,16 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: aviso de limite, limites ao vivo, Biblioteca, build 153, 25/12/2026
+
+- **Aviso de limite na conversa** (pedido do Antônio): em 80% da janela curta ou 90% da semanal, mostra a IA, a porcentagem e quando renova. O botão escolhe qual IA assume quando acabar (`EngineSettings.afterLimit`); ela entra na frente das outras reservas e a original volta quando renova. Fechar vale para aquela janela, com mais um aviso em 95%. Aparece na conversa da janela, não no widget nem no grupo.
+- **Limite do Claude e do Antigravity ao vivo** (`LiveLimits`): os dois respondem `/usage` sem abrir turno nem gastar tokens. Antes, o do Claude dependia de abrir o menu de uso do app Claude, e o do Antigravity, do app aberto. As fontes antigas ficaram de reserva. O texto do Claude pode mudar de formato: sem reconhecer, mostra sem leitura.
+- **Biblioteca:** abas no padrão do app, alinhadas ao título, e o Gantt no lugar do Toni.
+- **Verificado:** 917 testes no Mac; iPhone compila; as duas leituras feitas de verdade nesta máquina; aviso e Biblioteca vistos em imagem; instalada, sem relatório de falha. **Não conferido:** o aviso aparecendo na janela com um limite real, e a troca com o limite real no fim.
+- **Tempo:** o Open-Meteo grátis proíbe uso comercial. Ver a fase 4 do ROADMAP.
+- **Próximo:** cinco tarefas reais do Antônio e a revisão do Astra (`docs/revisao-astra-2026-12-25.md`).
+- **Reversão:** `HeyChomp-152.zip` e `dados-antes-153.zip`.
+
 ## Lote: onboarding com o login da Apple, chat de design, 25/12/2026
 
 Pedido do Antônio de 25/12, pelo chat do motor. Base `d3d6f72` (151).

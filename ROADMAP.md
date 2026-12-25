@@ -80,6 +80,7 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 - [ ] Saúde do iPhone para o Mac por ligação direta entre os aparelhos, **nunca por iCloud**: a regra 5.1.3 (ii) da App Store proíbe. Depende do pareamento por QR da fase 5. O lado do Mac está pronto: a ligação só precisa chamar `HealthViewModel.receive`. Antes de a Rita usar saúde na conversa, pedir permissão própria: no Mac a resposta pode vir de uma IA de fora
 - [ ] **Entrar com a Apple no onboarding** (pedido em 25/12): ligado na 150, opcional, no passo do nome do Mac e do iPhone; capacidade registrada na Apple para os dois. Falta o Antônio entrar uma vez de verdade. **Antes de outra pessoa usar o app** (alfa, TestFlight), publicar a função que revoga o login: Vercel com o login renovado e a chave `.p8` criada por ele no portal. O login só passa a servir quando houver iCloud. A versão em DMG não pode ter esse login
 - [ ] Watch testado no aparelho físico, junto com o iPhone
+- [ ] **Previsão do tempo com licença para vender** (pergunta de 25/12): o Open-Meteo grátis só vale para uso não comercial. Trocar pelo WeatherKit da Apple (500 mil consultas por mês incluídas na conta de desenvolvedor, com a marca Apple Weather à vista) antes de cobrar pelo app. Conferir se funciona na versão em DMG
 - [ ] TestFlight
 - [ ] Download do Mac pelo Homebrew (pedido em 25/12): depois da alfa, com o mesmo DMG
 - [ ] Moeda e medidas também no iPhone (no Mac entrou na 144)

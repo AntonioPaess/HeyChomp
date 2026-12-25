@@ -793,6 +793,14 @@
 		CF56CEA7A74001D6E65B99DE /* HealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */; };
 		C09C2DB51F4FA923501724E8 /* AppleSignInButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30C1564D02A50137FE74645 /* AppleSignInButton.swift */; };
 		C689EDD2AEAD56CF56CB8600 /* AppleSignInButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30C1564D02A50137FE74645 /* AppleSignInButton.swift */; };
+		C4B2BC7C5470E0A28AB9443D /* LimitNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADB17E94F3AE90C050FA23F /* LimitNotice.swift */; };
+		C2B83631F37E5ED25EC1592F /* LimitWarning.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE43D02746B97EDC22360C9B /* LimitWarning.swift */; };
+		CBBE17869404459522959BFC /* LimitNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADB17E94F3AE90C050FA23F /* LimitNotice.swift */; };
+		CEB1521D7E607A898A14F0FB /* LimitWarning.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE43D02746B97EDC22360C9B /* LimitWarning.swift */; };
+		CCBF242FDA982B65832A9374 /* LimitWarningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF6838B91C25D6ECE961698 /* LimitWarningTests.swift */; };
+		CA18E0012066EF4374738A21 /* LiveLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = C349E3DB0289ACEB1388CF90 /* LiveLimits.swift */; };
+		CF25FF427816DBB3C6BC7DA0 /* LiveLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = C349E3DB0289ACEB1388CF90 /* LiveLimits.swift */; };
+		C3B9E48FD7CE9E7427538BE7 /* LiveLimitsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B55C472FF0E7D8164A2E0D /* LiveLimitsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1273,6 +1281,11 @@
 		CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTests.swift; sourceTree = "<group>"; };
 		C97E6E3D2C878D76935CA84D /* HealthFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthFixture.swift; sourceTree = "<group>"; };
 		C30C1564D02A50137FE74645 /* AppleSignInButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignInButton.swift; sourceTree = "<group>"; };
+		CADB17E94F3AE90C050FA23F /* LimitNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimitNotice.swift; sourceTree = "<group>"; };
+		CE43D02746B97EDC22360C9B /* LimitWarning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimitWarning.swift; sourceTree = "<group>"; };
+		CEF6838B91C25D6ECE961698 /* LimitWarningTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimitWarningTests.swift; sourceTree = "<group>"; };
+		C349E3DB0289ACEB1388CF90 /* LiveLimits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveLimits.swift; sourceTree = "<group>"; };
+		C5B55C472FF0E7D8164A2E0D /* LiveLimitsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveLimitsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1409,6 +1422,7 @@
 				C14F39B841BDEE64865DA851 /* GitHubAccount.swift */,
 				CEE99F40864FB3E39AFC57C8 /* GroupWorker.swift */,
 				C006EA4DB04476ED86E5B4D9 /* KeychainEngineSecrets.swift */,
+				C349E3DB0289ACEB1388CF90 /* LiveLimits.swift */,
 				BECB6D4A8B3E7B57E6C41308 /* LocalChatStore.swift */,
 				C363792EA848B00AE3F3B32C /* LocalMCPServer.swift */,
 				CF274E40021D938A1951FDB7 /* MacToolCatalog.swift */,
@@ -1634,6 +1648,7 @@
 				C4258DE2A155D6D7A7920479 /* EngineScreenNotice.swift */,
 				CB2967400AEA2FA95C8ED5A4 /* GroupConversation.swift */,
 				C08525C9E15DB5E325EBCCCF /* KeepAwakeInlineCard.swift */,
+				CADB17E94F3AE90C050FA23F /* LimitNotice.swift */,
 				B72D90FBF273503FB47EBBE0 /* LocalChatPrompt.swift */,
 			);
 			sourceTree = "<group>";
@@ -2145,6 +2160,7 @@
 				BCB1BC4A29A4245F1AED8329 /* FileItems.swift */,
 				C98BDAEC83B6143F10375F31 /* GeneratedCanvas.swift */,
 				C39D10C6BE21F08DB5499F5D /* LegalDocument.swift */,
+				CE43D02746B97EDC22360C9B /* LimitWarning.swift */,
 				B5C30B8585BAFD476E09D205 /* LocalChatItems.swift */,
 				C578B998C5001BFC7C2704A6 /* ProjectBook.swift */,
 				CE31D872AAB7C2425F42E477 /* ProjectTemplate.swift */,
@@ -2324,6 +2340,8 @@
 				C7A9BAB1160F7CF84EA4985F /* IslandHapticsTests.swift */,
 				C6143E0FB048B8B97C75C390 /* IslandToolPreferenceTests.swift */,
 				CB44E38BAEB77237A2B5F04E /* KeepAwakeTests.swift */,
+				CEF6838B91C25D6ECE961698 /* LimitWarningTests.swift */,
+				C5B55C472FF0E7D8164A2E0D /* LiveLimitsTests.swift */,
 				CC9F0D6FD98EA480D192CF2C /* LocalTokenReaderTests.swift */,
 				CE9AFF34134F8426290F5FCC /* MiddleClickStateTests.swift */,
 				CB192B3DBA9C92298D3F07DD /* MonitorReadingTests.swift */,
@@ -2878,6 +2896,7 @@
 				CF14EF984FDE4FE18461EB47 /* GitHubAccount.swift in Sources */,
 				C366A866EE5707B12A32B857 /* GroupWorker.swift in Sources */,
 				CD448AE9FAE963EEAA2F2288 /* KeychainEngineSecrets.swift in Sources */,
+				CA18E0012066EF4374738A21 /* LiveLimits.swift in Sources */,
 				B1148C0945F231503DAD00C3 /* LocalChatStore.swift in Sources */,
 				C1353C66EE4070F2F16A51F7 /* LocalMCPServer.swift in Sources */,
 				CB8F180DEF536DD661E47733 /* MacToolCatalog.swift in Sources */,
@@ -2959,6 +2978,7 @@
 				C9609C66A7FE9B692D38149C /* EngineScreenNotice.swift in Sources */,
 				C853CCC3E8714068AF0BEF47 /* GroupConversation.swift in Sources */,
 				C5E1FFEC47015462D809F6C7 /* KeepAwakeInlineCard.swift in Sources */,
+				C4B2BC7C5470E0A28AB9443D /* LimitNotice.swift in Sources */,
 				BA905D26E45549CEC1A59433 /* LocalChatPrompt.swift in Sources */,
 				B292879B7DCF83172A593694 /* AudioViewModel.swift in Sources */,
 				BD25A8FA7997DA9E2E7706F4 /* AudioControlsView.swift in Sources */,
@@ -3094,6 +3114,7 @@
 				BFA1B0B8A8CF21F409E1AAC4 /* FileItems.swift in Sources */,
 				CE5747B15D3D792ECE07B70B /* GeneratedCanvas.swift in Sources */,
 				C46A379C89715228815BC670 /* LegalDocument.swift in Sources */,
+				C2B83631F37E5ED25EC1592F /* LimitWarning.swift in Sources */,
 				B71FDDBB7C3CC0C12B16A060 /* LocalChatItems.swift in Sources */,
 				C657F15FEF4779AC12177BAF /* ProjectBook.swift in Sources */,
 				C814645215BFBD0165D79F59 /* ProjectTemplate.swift in Sources */,
@@ -3196,6 +3217,7 @@
 				C6B38519154EC26172C84B05 /* GitHubAccount.swift in Sources */,
 				C90BCE6D7AD001293613F30C /* GroupWorker.swift in Sources */,
 				CFA5DA57AAAED1221DE8572D /* KeychainEngineSecrets.swift in Sources */,
+				CF25FF427816DBB3C6BC7DA0 /* LiveLimits.swift in Sources */,
 				CB800B50AEB43A80B887EF7A /* LocalChatStore.swift in Sources */,
 				CB888229FE4D65D36A923E5E /* LocalMCPServer.swift in Sources */,
 				C335DB48736A3C28E68D19D1 /* MacToolCatalog.swift in Sources */,
@@ -3277,6 +3299,7 @@
 				C36608AD24E8595CFDAAF257 /* EngineScreenNotice.swift in Sources */,
 				C6E9B00C6CB53CEFC6C2E71A /* GroupConversation.swift in Sources */,
 				C60C68E2833D82DA5D7367E2 /* KeepAwakeInlineCard.swift in Sources */,
+				CBBE17869404459522959BFC /* LimitNotice.swift in Sources */,
 				CF4366E22E007C8F4370B0D4 /* LocalChatPrompt.swift in Sources */,
 				CCC88DE7477AE2580DA178E4 /* AudioViewModel.swift in Sources */,
 				C39ABF82063F390118DD9689 /* AudioControlsView.swift in Sources */,
@@ -3412,6 +3435,7 @@
 				C5CFC6B49A73525A9CA76612 /* FileItems.swift in Sources */,
 				CBA8B893F55919DAE62D6C52 /* GeneratedCanvas.swift in Sources */,
 				CB70E7A049DAC860522864A1 /* LegalDocument.swift in Sources */,
+				CEB1521D7E607A898A14F0FB /* LimitWarning.swift in Sources */,
 				C638319199987BA934F63959 /* LocalChatItems.swift in Sources */,
 				C93C01095060A2763C973D66 /* ProjectBook.swift in Sources */,
 				C96E3BD5BDB1AA385A88F9A8 /* ProjectTemplate.swift in Sources */,
@@ -3523,6 +3547,8 @@
 				CF79E5922485A8E612509913 /* IslandHapticsTests.swift in Sources */,
 				C7688BBC764F807187F5964C /* IslandToolPreferenceTests.swift in Sources */,
 				C7CD8AA7883D520551315188 /* KeepAwakeTests.swift in Sources */,
+				CCBF242FDA982B65832A9374 /* LimitWarningTests.swift in Sources */,
+				C3B9E48FD7CE9E7427538BE7 /* LiveLimitsTests.swift in Sources */,
 				CBBD202FEC1C235CF503BF3C /* LocalTokenReaderTests.swift in Sources */,
 				C43326B4FDF8454DB9393225 /* MiddleClickStateTests.swift in Sources */,
 				CAEE0A6C2240F3C201E78665 /* MonitorReadingTests.swift in Sources */,

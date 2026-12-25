@@ -11,6 +11,9 @@ struct EngineSettings: Codable, Sendable, Equatable {
   var defaultModel: [ProviderID: String] = [:]
   /// Modelo escolhido para cada agente (id do agente), usado quando o pedido não traz escolha.
   var agentModel: [String: ModelRef] = [:]
+  /// Para qual modelo ir quando a conta de um provedor acabar. Opcional: arquivo antigo não tem o
+  /// campo, e sem isso a leitura falharia e apagaria os outros ajustes.
+  var afterLimit: [ProviderID: ModelRef]?
   /// Nível de acesso de cada agente; copiado para `GateState.levels`.
   var accessLevels: [String: AccessLevel] = [:]
 
