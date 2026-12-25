@@ -81,6 +81,8 @@ struct BotRun: Identifiable, Codable, Equatable, Sendable {
     var seconds: Double
     var failed = false
     var uses: [Use] = []
+    /// Quem passou o trabalho; vazio quando a pessoa pediu direto.
+    var from: String? = nil
     var brl: Decimal { uses.compactMap(\.brl).reduce(0, +) }
     var tokens: Int { uses.compactMap(\.tokens).reduce(0, +) }
 }
@@ -161,6 +163,8 @@ struct ProjectBook: Codable, Equatable, Sendable {
     var projects: [Project] = []
     /// Por grupo: `board` ou o id do projeto.
     var messages: [String: [GroupMessage]] = [:]
+    /// O que a equipe fixa fez, do mais novo para o mais antigo. Ausente antes da 145.
+    var team: [BotRun]?
 }
 
 /// Quem foi chamado com @ em um texto. Nomes compostos ("@Dev Bot") valem inteiros.

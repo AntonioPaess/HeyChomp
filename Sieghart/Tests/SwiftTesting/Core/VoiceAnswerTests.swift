@@ -39,11 +39,12 @@ extension LogicTests {
       #expect(reply == "A equipe ajuda." && spoken == [reply] && host.turns == 1)
     }
 
-    @Test("G33.123 com o modelo da Apple pronto a pergunta falada não sai do Mac")
+    @Test("G33.123 com uma IA conectada, ela responde a voz mesmo com o modelo da Apple pronto; sem ela, o modelo do Mac")
     func local() async throws {
-      let host = TeamHost(ready: true, [])
-      let reply = try await engine(host, local: true).generateVoice(history: ask, language: "pt-BR") { _ in }
-      #expect(reply == "local" && host.turns == 0)
+      let host = TeamHost(ready: true, [.finished("equipe", .done)]), nobody = TeamHost(ready: false, [])
+      #expect(try await engine(host, local: true).generateVoice(history: ask, language: "pt-BR") { _ in } == "equipe")
+      #expect(try await engine(nobody, local: true).generateVoice(history: ask, language: "pt-BR") { _ in } == "local")
+      #expect(host.turns == 1 && nobody.turns == 0)
     }
 
     @Test("G33.124 sem nenhuma IA, ou com o motor desligado, diz o que falta e nada é enviado", arguments: [true, false])

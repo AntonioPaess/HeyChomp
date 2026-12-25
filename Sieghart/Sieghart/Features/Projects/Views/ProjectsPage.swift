@@ -156,7 +156,7 @@ struct ProjectsPage: View {
                     }
                     PageRow(height: max(250, area.size.height - 92 - grid.total - PageGrid.gap)) {
                         activity(project)
-                        ProjectUsageCard(model: model, usage: model.usage(project), bots: project.bots, limit: project.monthlyLimit, en: en) { sheet = .project(project) }.frame(width: max(290, min(440, area.size.width * 0.5)))
+                        ProjectUsageCard(model: model, usage: model.usage(project), names: Dictionary(project.bots.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }), limit: project.monthlyLimit, en: en) { sheet = .project(project) }.frame(width: max(290, min(440, area.size.width * 0.5)))
                     }
                 }
             }.scrollIndicators(.hidden)

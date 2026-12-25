@@ -34,6 +34,10 @@ struct HeyChompApp: App {
         notch.aiUsage = aiUsage
         aiUsage.startMonitoring(codex: codexUsage)
         ProjectsViewModel.shared.price = { aiUsage.price($0, $1) }
+        Connection.start()
+        EngineChatGenerator.record = { use, persona, request, answer, failed, from in
+            ProjectsViewModel.shared.record(use, bot: persona.rawValue, request: request, answer: answer, failed: failed, in: ProjectBook.board, from: from)
+        }
         ProjectsViewModel.shared.refreshPrices = { await aiUsage.refreshPricing(providers: [.codex, .claude], force: true) }
         notch.observeAIActivity()
         notch.restoreSessionPresence()

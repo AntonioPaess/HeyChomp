@@ -84,6 +84,15 @@ struct CompanionTaskRecord: Identifiable, Codable, Equatable, Sendable {
         if let result { tasks[index].result = Self.bounded(result, bytes: 30_000) }
         tasks[index].updatedAt = Date(); persist()
     }
+    /// Tira da lista um pedido que a pessoa não quer retomar.
+    func discard(_ id: UUID) {
+        guard tasks.contains(where: { $0.id == id && $0.state != .running }) else { return }
+        tasks.removeAll { $0.id == id }; persist()
+    }
+    /// O que está vivo: rodando, ou parado há menos de um dia. Um desenho de semanas atrás não está em andamento.
+    func current(now: Date = .now) -> [CompanionTaskRecord] {
+        tasks.filter { $0.state == .running || ($0.state == .paused && now.timeIntervalSince($0.createdAt) < 86_400) }
+    }
     func pauseRunning() {
         for index in tasks.indices where tasks[index].state == .running { tasks[index].state = .paused; tasks[index].updatedAt = Date() }
         persist()

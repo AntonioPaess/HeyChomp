@@ -753,6 +753,13 @@
 		C49C2B397E5E78425972533A /* DisplayUnits.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C362FB20948D727ED4CE55 /* DisplayUnits.swift */; };
 		C7D914DB4F5B2FC8C7D8C40D /* DisplayUnits.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C362FB20948D727ED4CE55 /* DisplayUnits.swift */; };
 		C9312E21B19A9C625B9155AF /* DisplayUnitsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE6260BC6D91A2223B48ED9A /* DisplayUnitsTests.swift */; };
+		CEC2F84181F78A0F95DBEC12 /* FolderTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */; };
+		CCA28F94CF07C26D72C32EF8 /* FolderTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */; };
+		C7E9DF22B82A835135316C3A /* FolderToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD064F321C303D51CB31871D /* FolderToolsTests.swift */; };
+		C63C088C0E337E047636A90B /* TmpLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD34EEE02BD7EF4752E017F /* TmpLive.swift */; };
+		C5B0AA1FD401AED0DD298446 /* CalendarTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34BE1B8959C412150C647AF /* CalendarTools.swift */; };
+		CFC1EA9C0A45C34989EFBFE6 /* CalendarTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34BE1B8959C412150C647AF /* CalendarTools.swift */; };
+		CC117C72D07A4CD40EFA556A /* CalendarToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9D1D485C1AC50C3B320DEF /* CalendarToolsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1210,6 +1217,11 @@
 		CDFE91F69EAD5E30CFA46283 /* VoiceLessonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceLessonTests.swift; sourceTree = "<group>"; };
 		C9C362FB20948D727ED4CE55 /* DisplayUnits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayUnits.swift; sourceTree = "<group>"; };
 		CE6260BC6D91A2223B48ED9A /* DisplayUnitsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayUnitsTests.swift; sourceTree = "<group>"; };
+		CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderTools.swift; sourceTree = "<group>"; };
+		CD064F321C303D51CB31871D /* FolderToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderToolsTests.swift; sourceTree = "<group>"; };
+		CAD34EEE02BD7EF4752E017F /* TmpLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLive.swift; sourceTree = "<group>"; };
+		C34BE1B8959C412150C647AF /* CalendarTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarTools.swift; sourceTree = "<group>"; };
+		CB9D1D485C1AC50C3B320DEF /* CalendarToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarToolsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -2196,6 +2208,7 @@
 				CEDCA5A11BBA0680E2FD787C /* AudioPermissionStateTests.swift */,
 				CCA7FB7CD1E0308890F80EE6 /* AudioRoutingTests.swift */,
 				C9386CAC4506A5B6560ABB3D /* CalendarTests.swift */,
+				CB9D1D485C1AC50C3B320DEF /* CalendarToolsTests.swift */,
 				C6FD3C5347E6DC256CAFC37B /* ChargeFileTests.swift */,
 				CCCFD7E818A561986B8557B1 /* ChargeImportTests.swift */,
 				C1E3162287B60208EF617B4A /* ChargeLedgerTests.swift */,
@@ -2247,6 +2260,7 @@
 				C0AFF1937B327B57C51A0E00 /* ExchangeQuoteTests.swift */,
 				C5900A79D34BC416D118C6FF /* ExpandedHistoryTests.swift */,
 				C6860C5AE136C9BD6E3E923C /* FinanceTests.swift */,
+				CD064F321C303D51CB31871D /* FolderToolsTests.swift */,
 				CD2CFDB872B4C1FCF8058E1B /* GroupWorkerTests.swift */,
 				C92BFCD6ABB32D2C76943FE6 /* InputGuardsTests.swift */,
 				C7A9BAB1160F7CF84EA4985F /* IslandHapticsTests.swift */,
@@ -2452,6 +2466,7 @@
 				C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */,
 				C882A4B19260CD964538D5D9 /* AntigravityDriver.swift */,
 				C9421BA19EE5F00DB6486108 /* CLIModelList.swift */,
+				C34BE1B8959C412150C647AF /* CalendarTools.swift */,
 				CD651833321A79DFFFDA3324 /* ChildEnvironment.swift */,
 				C76A5D779EDCADE229DDD535 /* ClaudeCodeDriver.swift */,
 				CBBF4EEC92382CBB8E209266 /* CodexDriver.swift */,
@@ -2461,6 +2476,7 @@
 				C2A8BE92A2E5056AF29AC276 /* EngineTypes.swift */,
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
 				C0E16D6E0221A336E40096E5 /* FinishCheck.swift */,
+				CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */,
 				CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */,
 				CF1E86773DF807CAA4D8F55E /* MCPToolEndpoint.swift */,
 				CC641AAED114A289B365E4F0 /* ModelCatalog.swift */,
@@ -2697,6 +2713,7 @@
 				C81AFB156CE433AF6B51F497 /* ActionGate.swift in Sources */,
 				C18974C7F834947079ED0AB5 /* AntigravityDriver.swift in Sources */,
 				C97C2495AE7EE36550441E4C /* CLIModelList.swift in Sources */,
+				C5B0AA1FD401AED0DD298446 /* CalendarTools.swift in Sources */,
 				C2496F89AC68667492FE1C08 /* ChildEnvironment.swift in Sources */,
 				CF047A5266A6D3F61B597728 /* ClaudeCodeDriver.swift in Sources */,
 				C5768CEC487D273F1F7ED24D /* CodexDriver.swift in Sources */,
@@ -2706,6 +2723,7 @@
 				C0C8F32CEA402DD26D5C6BBD /* EngineTypes.swift in Sources */,
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
 				CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */,
+				CEC2F84181F78A0F95DBEC12 /* FolderTools.swift in Sources */,
 				C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */,
 				C538765EA3C3A5F193E3ADCA /* MCPToolEndpoint.swift in Sources */,
 				C8F76DB9299405E789254E03 /* ModelCatalog.swift in Sources */,
@@ -3001,6 +3019,7 @@
 				CCAA544C3B192CBABE7EFA73 /* ActionGate.swift in Sources */,
 				CED752A21B2287EC83EBC0E2 /* AntigravityDriver.swift in Sources */,
 				CE36189BA500F560ABB73533 /* CLIModelList.swift in Sources */,
+				CFC1EA9C0A45C34989EFBFE6 /* CalendarTools.swift in Sources */,
 				C9F71B581EA54B30E4A7B941 /* ChildEnvironment.swift in Sources */,
 				CCAA6D7A3752835FD40159B4 /* ClaudeCodeDriver.swift in Sources */,
 				CE1615EF2ECCE70E0D354EAC /* CodexDriver.swift in Sources */,
@@ -3010,6 +3029,7 @@
 				C39A6C3DC7A16D43309B8124 /* EngineTypes.swift in Sources */,
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
 				C195B60436366D3914CED242 /* FinishCheck.swift in Sources */,
+				CCA28F94CF07C26D72C32EF8 /* FolderTools.swift in Sources */,
 				C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */,
 				C41922596B36C47E158EA187 /* MCPToolEndpoint.swift in Sources */,
 				CA8E193E9C85DA8FDD428161 /* ModelCatalog.swift in Sources */,
@@ -3320,6 +3340,7 @@
 				CA1F089523EC2A978D0163CA /* AudioPermissionStateTests.swift in Sources */,
 				CBFF7365D875618D31E1FD23 /* AudioRoutingTests.swift in Sources */,
 				CC7721C1F8095EADE843ADEE /* CalendarTests.swift in Sources */,
+				CC117C72D07A4CD40EFA556A /* CalendarToolsTests.swift in Sources */,
 				C917BCE903248DDFF850EEE2 /* ChargeFileTests.swift in Sources */,
 				CE41A09FB5F9F46E46FD4F6A /* ChargeImportTests.swift in Sources */,
 				CEE7434DD8F79B2812CAC737 /* ChargeLedgerTests.swift in Sources */,
@@ -3371,6 +3392,7 @@
 				C35C6B4F0EDD93FC3350E679 /* ExchangeQuoteTests.swift in Sources */,
 				CDA1F3AB8921F5B7394ED52F /* ExpandedHistoryTests.swift in Sources */,
 				CFB9A881D81A4004384E88D0 /* FinanceTests.swift in Sources */,
+				C7E9DF22B82A835135316C3A /* FolderToolsTests.swift in Sources */,
 				C85D406D553D265499C16498 /* GroupWorkerTests.swift in Sources */,
 				C40310182DE403BB832EBDF9 /* InputGuardsTests.swift in Sources */,
 				CF79E5922485A8E612509913 /* IslandHapticsTests.swift in Sources */,

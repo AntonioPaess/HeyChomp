@@ -14,7 +14,7 @@ struct OnboardingTalk: View {
     @State private var writes = false
     @FocusState private var typing: Bool
 
-    private var sample: String { en ? "What can the team do for me?" : "O que a equipe pode fazer por mim?" }
+    private var sample: String { en ? "How much free space does my Mac have?" : "Quanto espaço livre tem no meu Mac?" }
     private var keys: [String] {
         guard let chord = activation.voiceShortcut else { return [] }
         let modifiers = chord.label.filter { "⌃⌥⇧⌘".contains($0) }.map(String.init)

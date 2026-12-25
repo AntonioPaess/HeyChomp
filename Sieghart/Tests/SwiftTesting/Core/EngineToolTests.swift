@@ -77,7 +77,7 @@ extension LogicTests {
       #expect(executor.calls.isEmpty)
     }
 
-    @Test("G33.03 décima terceira chamada atinge o limite")
+    @Test("G33.03 a chamada depois da última atinge o limite")
     func callLimit() async {
       let executor = FakeExecutor()
       let tools = session(specs: [Self.spec("note.read", effect: nil)], executor: executor)
@@ -87,7 +87,7 @@ extension LogicTests {
       #expect(
         await tools.call("note.read", argumentsJSON: "{}")
           == "Limite de ferramentas deste turno atingido.")
-      #expect(executor.calls.count == 12)
+      #expect(executor.calls.count == ToolSession.maxCalls)
     }
 
     @Test("G33.04 chave de idempotência não depende da tentativa")

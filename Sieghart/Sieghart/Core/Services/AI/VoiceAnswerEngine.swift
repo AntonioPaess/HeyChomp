@@ -1,7 +1,9 @@
 import Foundation
+import Network
 
-/// Quem responde ao que foi falado: o modelo da Apple quando está pronto neste Mac; senão, a IA
-/// conectada, a mesma do chat. Sem nenhuma das duas, diz o que falta em vez de "tente de novo".
+/// Quem responde ao que foi falado: a IA conectada, a mesma do chat, que usa as ferramentas e passa
+/// trabalho aos especialistas. O modelo da Apple neste Mac só entra sem ela (nada conectado ou sem
+/// internet): ele conversa, mas não sabe coordenar a equipe. Sem nenhum dos dois, diz o que falta.
 @MainActor final class VoiceAnswerEngine: LocalChatGenerating {
   struct NoAI: LocalizedError { let message: String; var errorDescription: String? { message } }
 
@@ -23,15 +25,17 @@ import Foundation
   }
 
   static func production() -> VoiceAnswerEngine {
-    VoiceAnswerEngine(
+    let team = EngineChatGenerator(host: EngineHost.shared) { persona in
+      await EngineChatGenerator.productionInstructions(persona) + Self.spoken
+    }
+    team.reports = ""
+    return VoiceAnswerEngine(
       apple: AppleLocalChatEngine(configuration: .init(mode: .onDevice), forVoice: true),
-      team: EngineChatGenerator(host: EngineHost.shared) { persona in
-        await EngineChatGenerator.productionInstructions(persona) + Self.spoken
-      },
-      teamOn: { UserDefaults.standard.bool(forKey: CompanionPreferences.useAgentEngineKey) })
+      team: team,
+      teamOn: { UserDefaults.standard.bool(forKey: CompanionPreferences.useAgentEngineKey) && Connection.online })
   }
 
-  static let spoken = "\nEsta resposta será lida em voz alta: responda em até três frases curtas, sem listas, tabelas, links, código ou símbolos."
+  static let spoken = "\nEsta resposta será lida em voz alta: responda em até três frases curtas, sem listas, tabelas, links, código ou símbolos. O que você fala é o resultado: faça o que foi pedido antes de responder, com as ferramentas, e não descreva o que cada especialista faz no lugar de chamá-lo."
 
   var appleReady: Bool { localReady() }
   var readiness: LocalChatReadiness { localReady() ? .available : team.readiness }
@@ -45,19 +49,41 @@ import Foundation
   func generateVoice(
     history: [LocalChatMessage], language: String, onSnapshot: @escaping @MainActor (String) -> Void
   ) async throws -> String {
-    if localReady() { return try await local.generateVoice(history: history, language: language, onSnapshot: onSnapshot) }
-    let english = language.hasPrefix("en")
-    guard teamOn() else { throw Self.noAI(english) }
-    if !team.readiness.available { await team.refreshProviders() }
-    guard team.readiness.available else { throw Self.noAI(english) }
+    guard await usesTeam() else {
+      guard localReady() else { throw Self.noAI(language.hasPrefix("en")) }
+      return try await local.generateVoice(history: history, language: language, onSnapshot: onSnapshot)
+    }
     // Só o texto final vai para a voz: avisos de espera e trechos refeitos não podem ser falados.
-    let reply = try await team.generateVoice(history: history, language: language) { _ in }
+    let reply = try await ask(.sig, history: history)
     try Task.checkCancellation()
     onSnapshot(reply)
     return reply
   }
 
+  /// A equipe conectada pode responder agora.
+  func usesTeam() async -> Bool {
+    guard teamOn() else { return false }
+    if !team.readiness.available { await team.refreshProviders() }
+    return team.readiness.available
+  }
+
+  /// O pedido falado direto para alguém da equipe.
+  func ask(_ persona: LocalChatPersona, history: [LocalChatMessage]) async throws -> String {
+    try await team.generate(history: history, persona: persona) { _ in }
+  }
+
   private static func noAI(_ english: Bool) -> NoAI {
     NoAI(message: english ? "I heard you, but I have no AI to answer with yet. Connect one in Settings." : "Ouvi você, mas ainda não tenho uma IA para responder. Conecte uma em Ajustes.")
   }
+}
+
+/// Há internet para falar com a IA conectada.
+enum Connection {
+  static func start() { _ = monitor }
+  private static let monitor: NWPathMonitor = {
+    let monitor = NWPathMonitor()
+    monitor.start(queue: .global(qos: .utility))
+    return monitor
+  }()
+  static var online: Bool { monitor.currentPath.status == .satisfied }
 }

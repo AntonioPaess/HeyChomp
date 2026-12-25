@@ -54,7 +54,7 @@ struct EnginePermissionCard: View {
     case "codex.fileChange": english ? "file changes" : "mudanças em arquivos"
     case "codex.permissions": english ? "extra Codex access" : "acesso extra do Codex"
     case "shell": english ? "commands in Terminal" : "comandos no Terminal"
-    case "calendar": english ? "the calendar" : "agenda"
+    case "calendar", "list_events", "create_event", "update_event", "delete_event": english ? "the calendar" : "agenda"
     case "mail": "e-mail"
     case "specialist_context": english ? "app data" : "dados do app"
     case "project_folder": english ? "the project folder" : "pasta do projeto"
@@ -62,6 +62,7 @@ struct EnginePermissionCard: View {
     case "read_screen", "screen_controls": english ? "screen reading" : "leitura da tela"
     case "screen_action": english ? "screen control" : "controle da tela"
     case "read_file": english ? "files you chose" : "arquivos que você escolheu"
+    case "write_file", "edit_file", "open_file": english ? "project files" : "arquivos do projeto"
     case "keep_awake", "stop_keep_awake": "Keep Awake"
     case "start_break": english ? "breaks" : "pausas"
     case "add_reminder": english ? "reminders" : "lembretes"
@@ -74,7 +75,7 @@ struct EnginePermissionCard: View {
     let place = switch request.tool {
     case "codex.commandExecution", "codex.permissions", "shell": english ? "in Terminal" : "no Terminal"
     case "codex.fileChange": english ? "in files" : "nos arquivos"
-    case "calendar": english ? "on the calendar" : "na agenda"
+    case "calendar", "list_events", "create_event", "update_event", "delete_event": english ? "on the calendar" : "na agenda"
     case "mail": english ? "by e-mail" : "por e-mail"
     case "read_screen", "screen_controls", "screen_action": english ? "on your screen" : "na sua tela"
     default: toolTitle(request.tool, english: english)

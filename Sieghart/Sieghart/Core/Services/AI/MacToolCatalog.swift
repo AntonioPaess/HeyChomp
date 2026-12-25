@@ -78,6 +78,18 @@ struct MacToolCatalog: ToolProvider {
     return delegated || isSpecialist ? Self.all.filter { $0.name != "ask_agent" } : Self.all
   }
 
+  /// Hora local sem fuso, como o modelo a escreve; com fuso, vale o fuso.
+  static func date(_ text: String) -> Date? {
+    if let zoned = try? Date(text, strategy: .iso8601) { return zoned }
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    for format in ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"] {
+      formatter.dateFormat = format
+      if let date = formatter.date(from: text) { return date }
+    }
+    return nil
+  }
+
   private static func tool(
     _ name: String, _ description: String, _ effect: ActionKind?,
     _ properties: [(String, String, String)] = [], required: [String] = []
@@ -103,7 +115,7 @@ struct MacToolCatalog: ToolProvider {
       [("query", "string", "Agente.")], required: ["query"]),
     // Sem permissão própria: o especialista pede a dele para cada dado que ler.
     tool("ask_agent",
-      "Passa um trabalho a um especialista e devolve a resposta dele: gantt (agenda, lembretes, diário, arquivos), rita (foco, pausas, saúde), elinor (dinheiro), toni (mensagens, ligações, lugares), ada (código). Ele não vê esta conversa. Pode ser chamada mais de uma vez.",
+      "Passa um trabalho a um especialista e devolve a resposta dele: gantt (agenda: ver, criar, mudar e apagar eventos; lembretes, diário, arquivos), rita (foco, pausas, saúde), elinor (dinheiro), toni (mensagens, ligações, lugares), ada (código). Ele não vê esta conversa. Pode ser chamada mais de uma vez.",
       nil,
       [("agent", "string", "ada, rita, gantt, elinor ou toni."),
        ("query", "string", "Pedido completo, com nomes, datas e o que devolver."),
@@ -157,24 +169,12 @@ private struct MacToolExecutor: ToolExecutor {
   var act: MacToolCatalog.Act?
   var consult: (@Sendable (String, String, WorkKind?) async -> String)?
 
-  /// Hora local sem fuso, como o modelo a escreve; com fuso, vale o fuso.
-  static func date(_ text: String) -> Date? {
-    if let zoned = try? Date(text, strategy: .iso8601) { return zoned }
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    for format in ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm"] {
-      formatter.dateFormat = format
-      if let date = formatter.date(from: text) { return date }
-    }
-    return nil
-  }
-
   private func structured(_ name: String, _ arguments: [String: JSONValue], minutes: Int) async -> String? {
     guard let act else { return nil }
     switch name {
     case "add_reminder":
       let title = String((arguments["query"]?.plainText ?? "").prefix(MacToolCatalog.maxQuery))
-      guard let due = Self.date(arguments["when"]?.plainText ?? ""), due > Date() else {
+      guard let due = MacToolCatalog.date(arguments["when"]?.plainText ?? ""), due > Date() else {
         return "Nada foi criado: falta uma data futura em when. Agora é \(Date().formatted(.iso8601.timeZone(separator: .colon))), fuso \(TimeZone.current.identifier)."
       }
       return await act(.addReminder(title: title, due: due))

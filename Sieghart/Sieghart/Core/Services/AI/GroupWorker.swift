@@ -162,7 +162,7 @@ enum GroupHandoff {
           }
         }
         if !said.isEmpty { say(said, by: author, delegated ? .summary : .said, in: group) }
-        if case .bot(let id) = author { model.record(use, bot: id, request: job.text, answer: said, failed: false, in: group) }
+        model.record(use, bot: job.member.ref.id, request: job.text, answer: said, failed: false, in: group)
         for pass in next {
           guard passes < Self.maxPasses else {
             say("Parei aqui: este pedido já passou por \(Self.maxPasses) bots. Me diga se continuo.", by: author, .failed, in: group)
@@ -175,9 +175,7 @@ enum GroupHandoff {
         }
       } catch {
         // Parado pela pessoa não é falha.
-        if case .bot(let id) = author {
-          model.record(use, bot: id, request: job.text, answer: Task.isCancelled ? "Parado por você." : error.localizedDescription, failed: true, in: group)
-        }
+        model.record(use, bot: job.member.ref.id, request: job.text, answer: Task.isCancelled ? "Parado por você." : error.localizedDescription, failed: true, in: group)
         if !Task.isCancelled { say(error.localizedDescription, by: author, .failed, in: group) }
       }
       model.setState(.free, for: job.member.ref.id)
@@ -220,7 +218,7 @@ enum GroupHandoff {
       "O que você faz, nas palavras do usuário: \(bot.brief.isEmpty ? "não descrito; siga a sua função" : bot.brief)",
     ]
     if !project.about.isEmpty { lines.append("Sobre o projeto: \(project.about)") }
-    lines.append(project.folder.map { "Pasta do projeto: \($0). Trabalhe só nela." }
+    lines.append(project.folder.map { "Pasta do projeto: \($0). Trabalhe só nela. Para criar, editar ou abrir arquivos use write_file, edit_file e open_file, com o caminho dentro da pasta: o app mostra o pedido e a pessoa permite. Faça em vez de mandar colar comandos no Terminal, mesmo que antes na conversa alguém tenha dito que não dava. Só diga que não conseguiu depois de tentar." }
       ?? "O projeto não tem pasta escolhida: você não enxerga arquivos. Se precisar, peça ao usuário para escolher uma em Projetos.")
     if !others.isEmpty {
       lines.append("Colegas no grupo: " + others.map { "\($0.name) (\($0.job.title(false))\($0.brief.isEmpty ? "" : ": \($0.brief)"))" }.joined(separator: "; ") + ".")

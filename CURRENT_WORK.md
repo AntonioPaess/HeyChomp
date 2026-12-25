@@ -2,6 +2,20 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: arquivos, agenda, voz que faz, página do Chomp, build 145, 25/12/2026
+
+Pedidos do Antônio de 25/12, testando a 144.
+
+- **Bots criam, editam e abrem arquivos** (`FolderTools`): não havia ferramenta de escrita. Só dentro da pasta do projeto (nem `..`, nem atalho, nem `.git`), com cartão de permissão; trocar um arquivo manda o antigo para o Lixo; não abre o que executa. Limite de ações por pedido subiu de 12 para 40. Comandos do Terminal pelo Claude continuam fora.
+- **Gantt cria, muda e apaga eventos** (`CalendarTools`): o cartão mostra nome e horário, e o app confere com o evento real antes de mexer. Apagar pergunta mesmo em "Liberado"; mudar evento com convidados vale como envio. Só mexe nos calendários marcados na Agenda.
+- **Agenda lida até o fim:** o Gantt recebia só 12 eventos contados do domingo, e dependia da semana aberta na Agenda. Agora são 14 dias a partir de hoje, e o texto diz até onde a lista vai.
+- **Voz faz em vez de explicar:** com o modelo da Apple pronto, a voz ia para ele, que não repassa de verdade. Agora a IA conectada responde primeiro; o modelo do Mac fica para quando não há IA ou internet.
+- **"Sieg"** saiu das instruções dos modelos e do histórico de voz salvo. O exemplo da apresentação virou uma pergunta rápida.
+- **Página do Chomp:** uso do mês, quem cuidou do quê com custo, atividade, repasses reais (`BotRun.from`, `ProjectBook.team`). O cartão antigo de Repasses listava conversas abertas direto com o especialista. Conversas de antes da 145 entram uma vez, sem valor, ao abrir a página. "Em andamento" mostra só o que roda ou parou há menos de um dia.
+- **Shift+Enter** quebra a linha em todos os campos de conversa; o campo do widget cresce.
+- **Verificado:** 882 testes; app do iPhone compila; com IA real: arquivo criado e editado (Sonnet 11 s, Neon 30 s), pedido da voz com Gantt e Rita (30 s, sem áudio), três mudanças na agenda (20 s, calendário de teste). **Não conferido:** microfone, calendário real do Antônio, evento que se repete ou com convidados no EventKit de verdade. Reversão: `HeyChomp-144.zip` e `dados-antes-145.zip`.
+- **Próximo:** Antônio retestar; revisão do código pelo Astra (só leitura); dez tarefas reais.
+
 ## Lote: aviso no canto, atualizar, etapa de voz, moeda e medidas, build 144, 25/12/2026
 
 Pedidos do Antônio de 25/12.

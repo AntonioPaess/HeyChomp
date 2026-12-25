@@ -98,8 +98,8 @@ import Foundation
     func setDoing(_ request: String?, for bot: String) { doing[bot] = request.map { Self.short($0, 240) } }
     static let maxRuns = 1_000
     /// O que um bot acabou de fazer, com o consumo que a IA informou. Sem informação fica sem valor.
-    func record(_ use: GroupUse, bot: String, request: String, answer: String, failed: Bool, in id: String) {
-        guard project(id) != nil else { return }
+    func record(_ use: GroupUse, bot: String, request: String, answer: String, failed: Bool, in id: String, from: String? = nil) {
+        guard id == ProjectBook.board || project(id) != nil else { return }
         var uses = use.spent.map { part in
             let model = part.spend.model ?? part.model.model, value = price?(ModelRef(provider: part.model.provider, model: model, account: nil), part.spend)
             return BotRun.Use(provider: part.model.provider, model: model, tokens: part.spend.tokens, read: part.spend.input, cached: part.spend.cached, usd: value?.usd ?? part.spend.usd.map { Decimal($0) }, brl: value?.brl)
@@ -114,12 +114,32 @@ import Foundation
             list[at].brl = list[at].brl.flatMap { old in use.brl.map { old + $0 } }
         }
         if uses.isEmpty, !failed, let model = use.model { uses = [.init(provider: model.provider, model: model.model)] }
-        let run = BotRun(date: now(), bot: bot, request: Self.short(request, 240), answer: Self.short(answer, 400), seconds: use.seconds, failed: failed, uses: uses)
+        let run = BotRun(date: now(), bot: bot, request: Self.short(request, 240), answer: Self.short(answer, 400), seconds: use.seconds, failed: failed, uses: uses, from: from)
+        if id == ProjectBook.board { return change { $0.team = Array(([run] + ($0.team ?? [])).prefix(Self.maxRuns)) } }
         change { book in
             guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
             book.projects[at].runs = Array(([run] + book.projects[at].history).prefix(Self.maxRuns))
         }
         note((failed ? "não terminou: " : "respondeu: ") + "“\(Self.short(request, 80))”", bot: bot, in: id)
+    }
+    var team: [BotRun] { book.team ?? [] }
+    /// As conversas de antes da 145 não guardavam consumo. Entram uma vez, sem valor, com quem ajudou.
+    func seedTeam(_ conversations: [LocalChatConversation]) {
+        guard book.team?.contains(where: { $0.id.hasPrefix("chat-") }) != true, !conversations.isEmpty else { return }
+        let first = team.map(\.date).min() ?? now()
+        var old: [BotRun] = []
+        for chat in conversations {
+            for (ask, reply) in zip(chat.messages, chat.messages.dropFirst()) where ask.role == .user && reply.role == .assistant && reply.date < first {
+                func run(_ who: LocalChatPersona, from: String?) -> BotRun {
+                    BotRun(id: "chat-\(reply.id)-\(who.rawValue)", date: reply.date, bot: who.rawValue, request: Self.short(ask.text, 240), answer: from == nil ? Self.short(reply.text, 400) : "", seconds: 0, from: from)
+                }
+                let helped = reply.answeredBy?.components(separatedBy: ", com ").dropFirst().joined() ?? ""
+                for who in LocalChatPersona.allCases where who != chat.persona && helped.contains(who.title + " (") { old.append(run(who, from: chat.persona.rawValue)) }
+                old.append(run(chat.persona, from: nil))
+            }
+        }
+        guard !old.isEmpty else { return }
+        change { $0.team = Array((($0.team ?? []) + old).sorted { $0.date > $1.date }.prefix(Self.maxRuns)) }
     }
     private static func short(_ text: String, _ limit: Int) -> String {
         let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -131,15 +151,19 @@ import Foundation
         guard !refreshing else { return }
         refreshing = true; defer { refreshing = false }
         await refreshPrices?()
-        var projects = book.projects, changed = false
-        for p in projects.indices { for r in projects[p].history.indices { for u in projects[p].history[r].uses.indices {
-            let use = projects[p].history[r].uses[u]
-            guard use.brl == nil, let tokens = use.tokens, let read = use.read else { continue }
+        var changed = false
+        func priced(_ runs: [BotRun]?) -> [BotRun]? { runs.map { $0.map { run in var run = run; run.uses = run.uses.map(value); return run } } }
+        func value(_ use: BotRun.Use) -> BotRun.Use {
+            guard use.brl == nil, let tokens = use.tokens, let read = use.read else { return use }
             let spend = TurnSpend(model: use.model, input: read, cached: use.cached ?? 0, output: max(0, tokens - read), usd: use.usd.map { NSDecimalNumber(decimal: $0).doubleValue })
-            guard let value = price?(use.ref, spend), value.brl != nil || (value.usd != nil && use.usd == nil) else { continue }
-            projects[p].runs?[r].uses[u].usd = use.usd ?? value.usd; projects[p].runs?[r].uses[u].brl = value.brl; changed = true
-        } } }
-        if changed { change { $0.projects = projects } }
+            guard let value = price?(use.ref, spend), value.brl != nil || (value.usd != nil && use.usd == nil) else { return use }
+            var use = use; use.usd = use.usd ?? value.usd; use.brl = value.brl; changed = true
+            return use
+        }
+        var next = book
+        for at in next.projects.indices { next.projects[at].runs = priced(next.projects[at].runs) }
+        next.team = priced(next.team)
+        if changed { change { $0 = next } }
         refreshedAt = now()
     }
     func usage(_ project: Project) -> ProjectUsage { ProjectUsage(project.history, month: now()) }

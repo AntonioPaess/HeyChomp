@@ -258,7 +258,7 @@ struct WhoToTalkTo: View {
             } } }
             Spacer(minLength: 0)
             HStack(spacing: 10) {
-                TextField(en ? "Message Chomp…" : "Mensagem para o Chomp…", text: $text, axis: .vertical).textFieldStyle(.plain).font(.system(size: 14)).lineLimit(1...4).onSubmit(send)
+                AgentChatComposer(text: $text, placeholder: en ? "Message Chomp…" : "Mensagem para o Chomp…", submit: send).padding(.vertical, 12)
                 Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .medium)).foregroundStyle(ready ? CompanionStyle.accentOnFill : CompanionStyle.muted).frame(width: 32, height: 32).background(ready ? CompanionStyle.accent : Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
                     .buttonStyle(PressScale()).disabled(!ready).accessibilityLabel(en ? "Send" : "Enviar")
             }.padding(.leading, 16).padding(.trailing, 10).frame(minHeight: 52).dashCard(radius: 18)

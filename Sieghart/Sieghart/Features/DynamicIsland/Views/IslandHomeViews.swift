@@ -208,11 +208,11 @@ struct IslandAskField: View {
         HStack(spacing: 10) {
             AgentPortrait(persona: .sig, size: 24)
             if preview { Text(verbatim: placeholder).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading) }
-            else { AgentChatComposer(text: $text, focusID: focus, placeholder: placeholder, submit: send).frame(height: 20) }
+            else { AgentChatComposer(text: $text, focusID: focus, placeholder: placeholder, submit: send).frame(minHeight: 20, maxHeight: 52).fixedSize(horizontal: false, vertical: true) }
             if text.isEmpty { IslandIconButton(symbol: "mic", label: "Speak to your companion") { activation.toggleListening() } }
             else { Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).foregroundStyle(CompanionStyle.accentOnFill).frame(width: 26, height: 26).background(CompanionStyle.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous)) }.buttonStyle(.plain).accessibilityLabel(en ? "Send" : "Enviar") }
         }
-        .padding(.leading, 10).padding(.trailing, 6).frame(height: 40)
+        .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 7).frame(minHeight: 40)
         .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
     private func send() { let value = text; text = ""; notch.ask(value) }

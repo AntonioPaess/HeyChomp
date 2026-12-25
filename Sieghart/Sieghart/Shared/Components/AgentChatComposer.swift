@@ -108,7 +108,14 @@ final class AgentChatEditor: NSTextField, NSTextFieldDelegate {
         }
         return super.performKeyEquivalent(with: event)
     }
+    /// Shift segurado na tecla que está sendo tratada agora.
+    var shiftDown: () -> Bool = { NSApp.currentEvent.map { $0.type == .keyDown && $0.modifierFlags.contains(.shift) } ?? false }
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        // Shift+Enter quebra a linha, mesmo com a lista de menções aberta; só o Enter envia.
+        if commandSelector == #selector(NSResponder.insertNewline(_:)), !textView.hasMarkedText(), shiftDown() {
+            textView.insertNewlineIgnoringFieldEditor(nil)
+            return true
+        }
         let command: ComposerKey? = switch commandSelector {
         case #selector(NSResponder.moveUp(_:)): .up
         case #selector(NSResponder.moveDown(_:)): .down

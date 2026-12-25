@@ -19,22 +19,24 @@ struct UsageRefresh: View {
 struct ProjectUsageCard: View {
     @ObservedObject var model: ProjectsViewModel
     let usage: ProjectUsage
-    let bots: [ProjectBot]
+    /// Nome de cada um, pelo id.
+    let names: [String: String]
     let limit: Decimal?
     let en: Bool
-    let setLimit: () -> Void
+    /// A equipe fixa não tem limite.
+    var setLimit: (() -> Void)?
     @State private var byBot = false
     private var part: Double? { limit.flatMap { $0 > 0 ? NSDecimalNumber(decimal: usage.brl / $0).doubleValue : nil } }
 
     var body: some View {
         PageCard(title: en ? "Usage this month" : "Uso do mês") {
-            Button(limit == nil ? (en ? "Set a limit" : "Definir limite") : (en ? "Change limit" : "Mudar limite"), action: setLimit).buttonStyle(.plain)
+            if let setLimit { Button(limit == nil ? (en ? "Set a limit" : "Definir limite") : (en ? "Change limit" : "Mudar limite"), action: setLimit).buttonStyle(.plain) }
             UsageRefresh(model: model, en: en)
         } content: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(verbatim: UsageText.money(usage.brl)).font(.system(size: 30, weight: .thin)).monospacedDigit()
-                    Text(verbatim: limit.map { (en ? "of " : "de ") + DisplayUnits().round($0, from: .brl) } ?? (en ? "no limit" : "sem limite")).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+                    Text(verbatim: limit.map { (en ? "of " : "de ") + DisplayUnits().round($0, from: .brl) } ?? (setLimit == nil ? (en ? "by the team" : "pela equipe") : en ? "no limit" : "sem limite")).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                     Spacer(minLength: 0)
                     if let part { Text(verbatim: "\(Int(min(part, 9.99) * 100))%").font(.system(size: 13)).monospacedDigit().foregroundStyle(CompanionStyle.muted) }
                 }.lineLimit(1)
@@ -49,9 +51,9 @@ struct ProjectUsageCard: View {
                 Text(en ? "When a bot answers, the model and the usage show up here." : "Quando um bot responder, o modelo e o uso aparecem aqui.").foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 12) {
-                    if usage.brl > 0, usage.bots.count > 1 { PageChoices(values: [false, true], selection: $byBot, columns: 2, height: 28) { $0 ? (en ? "By bot" : "Por bot") : (en ? "By model" : "Por modelo") } }
+                    if usage.brl > 0, usage.bots.count > 1 { PageChoices(values: [false, true], selection: $byBot, columns: 2, height: 28) { $0 ? (setLimit == nil ? (en ? "By person" : "Por pessoa") : en ? "By bot" : "Por bot") : (en ? "By model" : "Por modelo") } }
                     if byBot, usage.brl > 0, usage.bots.count > 1 {
-                        ForEach(usage.bots) { share in entry(bots.first { $0.id == share.id }?.name ?? (en ? "Deleted bot" : "Bot apagado"), answers: share.answers, tokens: share.tokens, brl: share.brl) }
+                        ForEach(usage.bots) { share in entry(names[share.id] ?? (en ? "Deleted bot" : "Bot apagado"), answers: share.answers, tokens: share.tokens, brl: share.brl) }
                     } else { ForEach(usage.lines) { entry(UsageText.model($0.ref), answers: $0.answers, tokens: $0.tokens, brl: $0.brl) } }
                 }
             }

@@ -22,6 +22,30 @@ import Foundation
         CalendarSource(id: "two", title: "Home", color: .blue),
       ], fetchedAt: now)
   }
+  var defaultCalendarID: String? { "two" }
+  var writableIDs: Set<String> = ["one", "two"]
+  /// O calendário aceita a ordem e não grava: o app não pode dizer que deu certo.
+  var ignoresChanges = false
+  var following: [Bool] = []
+  private func make(_ id: String, _ title: String, _ start: Date, _ end: Date, _ whole: Bool, _ calendarID: String) -> CalendarEventSummary {
+    CalendarEventSummary(
+      id: id, title: title, startDate: start, endDate: end, calendarID: calendarID,
+      calendarTitle: calendarID == "one" ? "Work" : "Home", isAllDay: whole, url: nil)
+  }
+  func create(_ draft: CalendarDraft, calendarID: String) throws -> String {
+    let id = "new-\(events.count)"
+    if !ignoresChanges { events.append(make(id, draft.title, draft.start, draft.end, draft.isAllDay, calendarID)) }
+    return id
+  }
+  func update(_ event: CalendarEventSummary, _ change: CalendarChange, following: Bool) throws {
+    self.following.append(following)
+    guard !ignoresChanges, let at = events.firstIndex(where: { $0.id == event.id }) else { return }
+    events[at] = make(event.id, change.title ?? event.title, change.start ?? event.startDate, change.end ?? event.endDate, event.isAllDay, event.calendarID)
+  }
+  func delete(_ event: CalendarEventSummary, following: Bool) throws {
+    self.following.append(following)
+    if !ignoresChanges { events.removeAll { $0.id == event.id } }
+  }
 }
 
 @MainActor final class CoreReminderNotifier: ReminderNotifying {

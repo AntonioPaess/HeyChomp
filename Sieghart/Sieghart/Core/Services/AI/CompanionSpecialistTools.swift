@@ -12,9 +12,8 @@ import Foundation
         case .gantt:
             let calendar = app.calendar
             calendar.refresh()
-            let events = calendar.events.prefix(12).map { "\($0.title) | \($0.startDate.formatted(.iso8601)) – \($0.endDate.formatted(.iso8601)) | \($0.calendarTitle)" }.joined(separator: "\n")
             let reminders = calendar.visibleReminders.prefix(12).map { "\($0.title) | due \($0.effectiveDate.formatted(.iso8601))" }.joined(separator: "\n")
-            return header + "Calendar permission: \(calendar.accessState.title). Timezone: \(TimeZone.current.identifier). Last update: \(calendar.lastUpdated?.formatted(.iso8601) ?? "unavailable").\nEvents in selected view:\n\(events.isEmpty ? "No visible events returned." : events)\nLocal app reminders:\n\(reminders.isEmpty ? "None saved." : reminders)\nadd_reminder creates a local HeyChomp reminder; it does not write an external Calendar event. Notifications enabled: \(calendar.notificationsEnabled).\n" + journal(JournalViewModel.shared) + "\n" + files(app)
+            return header + "Calendar permission: \(calendar.accessState.title). Timezone: \(TimeZone.current.identifier). Last update: \(calendar.lastUpdated?.formatted(.iso8601) ?? "unavailable").\n\(calendar.accessState == .fullAccess ? calendar.agenda() : "Events can't be read without the permission.")\nLocal app reminders:\n\(reminders.isEmpty ? "None saved." : reminders)\nadd_reminder creates a local HeyChomp reminder; calendar events are written with create_event, update_event and delete_event. Notifications enabled: \(calendar.notificationsEnabled).\n" + journal(JournalViewModel.shared) + "\n" + files(app)
         case .elinor:
             let money = finance(FinanceViewModel.shared.book)
             guard let usage = app.aiUsage else { return header + money }

@@ -104,3 +104,18 @@ extension LogicTests {
     }
   }
 }
+
+extension MacContractsTests.CalendarTests {
+  @Test("G15.30 a equipe lê de hoje em diante, com qualquer semana aberta na Agenda, e sabe até onde a lista vai")
+  func agenda() throws {
+    let f = try CoreCalendarFixture()
+    defer { f.cleanup() }
+    let model = f.model()
+    model.prepare()
+    model.shift(-3)
+    let text = model.agenda()
+    #expect(text.contains("Meeting") && text.contains("Home") && text.contains("Complete list"))
+    #expect(model.agenda(limit: 1).contains("Only the first 1 of 2 events"))
+    #expect(!model.agenda(limit: 1).contains("Complete list"))
+  }
+}

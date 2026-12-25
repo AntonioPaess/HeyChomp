@@ -196,6 +196,25 @@ extension MacContractsTests {
             }
         }
 
+        @Test("G17.30 — Shift+Enter quebra a linha no cursor e não envia; Enter envia")
+        func lineBreak() throws {
+            let editor = AgentChatEditor(frame: NSRect(x: 0, y: 0, width: 300, height: 40)); var draft = "", sends = 0, shift = true
+            let panel = NSPanel(contentRect: NSRect(x: -5000, y: -5000, width: 300, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false; panel.contentView?.addSubview(editor)
+            defer { panel.close() }
+            editor.changed = { draft = $0 }; editor.submit = { sends += 1 }; editor.shiftDown = { shift }
+            editor.stringValue = "umdois"
+            #expect(panel.makeFirstResponder(editor))
+            let text = try #require(editor.currentEditor() as? NSTextView)
+            text.setSelectedRange(NSRange(location: 2, length: 0))
+            #expect(editor.control(editor, textView: text, doCommandBy: #selector(NSResponder.insertNewline(_:))))
+            #expect(text.string == "um\ndois" && draft == "um\ndois" && sends == 0)
+            #expect(editor.height(for: 300, text: draft) > editor.height(for: 300, text: "um"))
+            shift = false
+            #expect(editor.control(editor, textView: text, doCommandBy: #selector(NSResponder.insertNewline(_:))))
+            #expect(sends == 1 && draft == "um\ndois")
+        }
+
         @Test("G17.04 — texto alterado atualiza draft e envia uma vez, novo contexto limpa")
         func composer() {
             let editor = AgentChatEditor(); var draft = "", sends = 0

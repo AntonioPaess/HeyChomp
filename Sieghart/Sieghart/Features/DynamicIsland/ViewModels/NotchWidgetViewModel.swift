@@ -208,6 +208,7 @@ final class NotchWidgetViewModel: ObservableObject {
             guard let self else { return "App is shutting down." }
             return CompanionSpecialistTools.context(persona, in: self, assistant: self.assistant)
         }
+        if managesWindows { CalendarTools.live = self.calendar }
         self.spatialAssistant.specialistActionHandler = { [weak self] action in
             guard let self else { return ("App is shutting down.", false) }
             return CompanionSpecialistTools.execute(action, in: self, assistant: self.assistant, language: self.spatialAssistant.responseLanguage)

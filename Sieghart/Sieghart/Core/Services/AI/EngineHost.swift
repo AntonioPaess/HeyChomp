@@ -676,6 +676,7 @@ extension EngineHost {
       host: DelegatedTurn(host: self, runner: runner, choice: choice, work: work, project: request.agent.project,
         attached: agentAttachments[request.agent] ?? .none), center: center,
       instructions: { await instructions($0) + "\nO Chomp passou este pedido a você em nome do usuário. Devolva só o resultado, pronto para ele usar, e diga o que não conseguiu confirmar." })
+    generator.reports = request.agent.id
     let answer: String
     do {
       let text = try await generator.generate(
@@ -762,7 +763,9 @@ extension EngineHost: GroupTurnRunning {
     var folder = turn.folder
     if let path = folder, !(await mayRead(path, turn.agent, center: center, watch: watch)) { folder = nil }
     try Task.checkCancellation()
-    let (drivers, runner) = await makeDelegatedRunner(tools: turn.delegated ? nil : tools)
+    let base = turn.delegated ? delegatedTools : tools ?? delegatedTools
+    let (drivers, runner) = await makeDelegatedRunner(
+      tools: folder.map { FolderTools(base: base, root: URL(fileURLWithPath: $0, isDirectory: true)) } ?? base)
     let id = UUID()
     delegatedRunners[id] = runner
     sideDrivers[id] = drivers
@@ -772,7 +775,7 @@ extension EngineHost: GroupTurnRunning {
     let generator = EngineChatGenerator(
       host: GroupTurnHost(host: self, runner: runner, turn: turn, folder: folder, watch: watch), center: center,
       instructions: { _ in
-        turn.instructions + (turn.folder != nil && folder == nil ? "\nO usuário não liberou a pasta agora: você não enxerga os arquivos." : "")
+        turn.instructions + (turn.folder != nil && folder == nil ? "\nO usuário não liberou a pasta agora: você não enxerga os arquivos e as ferramentas de arquivo não estão disponíveis neste turno." : "")
       })
     let result: Result<String, any Error>
     do {
@@ -917,6 +920,7 @@ extension EngineHost {
     let secrets = KeychainEngineSecrets()
     let keyPresence = EngineKeyPresence { secrets.hasKey(for: $0) }
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    let agenda: CalendarTools.Agenda = { CalendarTools.live }
     return EngineHost(
       environment: SystemEngineEnvironment(
         hasKey: { keyPresence.hasKey($0) },
@@ -929,9 +933,9 @@ extension EngineHost {
       usage: CodexEngineUsage(timeout: usageFetchTimeout),
       stateDirectory: base.appendingPathComponent("Sieghart/Engine"),
       sleep: { try? await Task.sleep(for: $0) },
-      tools: MacToolCatalog.production(consult: { who, question, work, request in
+      tools: CalendarTools(base: MacToolCatalog.production(consult: { who, question, work, request in
         await EngineHost.shared.consult(who, question: question, work: work, from: request)
-      }), delegatedTools: MacToolCatalog.production(delegated: true),
+      }), agenda: agenda), delegatedTools: CalendarTools(base: MacToolCatalog.production(delegated: true), agenda: agenda),
       mcp: MCPToolEndpoint(), keyPresence: keyPresence)
   }
 }

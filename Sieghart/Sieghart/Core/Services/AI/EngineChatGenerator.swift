@@ -60,6 +60,10 @@ struct UnavailableModel: Equatable, Sendable {
   /// Quem escreveu a última resposta entregue.
   private(set) var answeredBy: String?
   private(set) var answeredModel: ModelRef?
+  /// Para onde vai o registro do que a equipe fez e consumiu; ligado pelo app.
+  static var record: (@MainActor (_ use: GroupUse, _ persona: LocalChatPersona, _ request: String, _ answer: String, _ failed: Bool, _ from: String?) -> Void)?
+  /// Vazio: não registra. `""`: pedido direto da pessoa. Um id: quem passou o trabalho.
+  var reports: String?
 
   init(
     host: any EngineChatHosting, center: EnginePermissionCenter = .shared, attachments: AttachmentStore = .shared,
@@ -72,7 +76,9 @@ struct UnavailableModel: Equatable, Sendable {
   }
 
   static func production() -> EngineChatGenerator {
-    EngineChatGenerator(host: EngineHost.shared, instructions: productionInstructions)
+    let generator = EngineChatGenerator(host: EngineHost.shared, instructions: productionInstructions)
+    generator.reports = ""
+    return generator
   }
 
   /// Mesma persona do chat da Apple (`AppleLocalChatEngine`), sem o contexto do app: o modelo
@@ -120,6 +126,14 @@ struct UnavailableModel: Equatable, Sendable {
     answeredModel = nil
     _ = host.takeHelpers()
     var current: ModelRef?
+    var use = GroupUse()
+    let since = Date()
+    func report(_ answer: String, failed: Bool) {
+      guard let reports else { return }
+      use.model = current
+      use.seconds = Date().timeIntervalSince(since)
+      Self.record?(use, persona, history[last].text, answer, failed, reports.isEmpty ? nil : reports)
+    }
     var notes: [String] = []
     var final: String?
     // Turno encerrado ou cancelado: cartões que ficaram abertos somem.
@@ -154,10 +168,11 @@ struct UnavailableModel: Equatable, Sendable {
       case .denied(let request, _):
         close(request.idempotencyKey)
         if !notes.contains(Self.expiredNotice) { notes.append(Self.expiredNotice) }
-      case .spent: break
+      case .spent(let model, let spend): use.spent.append(.init(model: model, spend: spend))
       case .finished(let answer, _):
         final = answer.isEmpty ? text : answer
       case .failed(let message):
+        if !Task.isCancelled { report(message, failed: true) }
         throw LocalChatError.generationFailed(message)
       }
     }
@@ -166,6 +181,7 @@ struct UnavailableModel: Equatable, Sendable {
       throw LocalChatError.generationFailed("O motor encerrou sem resposta.")
     }
     answeredModel = current
+    report(final, failed: false)
     let helpers = host.takeHelpers()
     answeredBy = current.map { TurnRunner.name($0) + (helpers.isEmpty ? "" : ", com \(helpers.formatted(.list(type: .and).locale(Locale(identifier: "pt_BR"))))") }
     if final.utf8.count > Self.maxAnswerBytes { notes.append(Self.cutNotice) }

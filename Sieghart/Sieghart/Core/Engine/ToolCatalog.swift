@@ -103,7 +103,7 @@ extension ToolProvider {
 /// Ferramentas de um turno: limite de chamadas, permissão, redação de segredos e registro
 /// dos passos. A mesma sessão serve a todas as tentativas e trocas de modelo do turno.
 actor ToolSession {
-  static let maxCalls = 12
+  static let maxCalls = 40
   static let limitReached = "Limite de ferramentas deste turno atingido."
   static let denied = "Negado pelo usuário."
   static let alreadyDone = "Ação já executada."
@@ -194,12 +194,13 @@ actor ToolSession {
 
     var key: String?
     defer { if let key { runningKeys.remove(key) } }
-    if let effect = spec.effect {
+    if let effect = CalendarTools.effect(name, arguments) ?? spec.effect {
       let canonical = JSONValue.object(arguments).canonical
-      let text = ActionRequest.describe(SecretRedactor.redact("\(name) \(canonical)"), limit: 200)
+      let text = ActionRequest.describe(
+        SecretRedactor.redact(FolderTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
       let request = ActionRequest(
         agent: agent, tool: name, kind: effect,
-        target: (arguments["target"] ?? arguments["query"])?.plainText ?? name,
+        target: (arguments["target"] ?? arguments["path"] ?? arguments["query"] ?? (CalendarTools.names.contains(name) ? arguments["title"] : nil))?.plainText ?? name,
         summary: text.summary,
         idempotencyKey: "tool|\(turnID)|\(name)|\(Self.stableHash(canonical))",
         userInitiated: userInitiated(spec, userText), background: false, requestedAt: Date(),

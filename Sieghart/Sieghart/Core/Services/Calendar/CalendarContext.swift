@@ -32,6 +32,10 @@ struct CalendarEventSummary: Identifiable, Equatable {
     let calendarTitle: String
     let isAllDay: Bool
     let url: URL?
+    var hasGuests = false
+    var repeats = false
+    /// Assinaturas, aniversários e calendários só de leitura não mudam.
+    var canChange = true
     var hasLink: Bool { url != nil }
     var relativeStart: String {
         let minutes = Int(ceil(startDate.timeIntervalSinceNow / 60))
@@ -49,11 +53,71 @@ struct CalendarSnapshot {
     let fetchedAt: Date
 }
 
+struct CalendarDraft: Equatable {
+    var title: String
+    var start: Date
+    var end: Date
+    var isAllDay = false
+    var location: String?
+    var notes: String?
+}
+/// Só o que muda; o resto do evento fica como está.
+struct CalendarChange: Equatable {
+    var title: String?
+    var start: Date?
+    var end: Date?
+    var location: String?
+    var notes: String?
+    var isEmpty: Bool { self == CalendarChange() }
+}
+/// O evento que a pessoa viu no cartão.
+struct CalendarTarget: Equatable {
+    var id: String
+    var title: String
+    var start: Date
+    var following = false
+    var notifiesGuests = false
+}
+enum CalendarProblem: LocalizedError, Equatable {
+    case access, date(String), title, order, missing, changed(String), readOnly(String), guests, nothing, exists, calendar([String]), unavailable, unconfirmed
+    var errorDescription: String? {
+        switch self {
+        case .access: "o HeyChomp não tem acesso ao calendário. A pessoa libera em Agenda › Conectar calendário."
+        case .date(let key): "falta uma data válida em \(key), como 2026-12-31T09:00."
+        case .title: "falta o nome do evento."
+        case .order: "o fim precisa vir depois do início."
+        case .missing: "não achei esse evento com esse id e esse início. Chame list_events de novo."
+        case .changed(let now): "o nome não bate com o evento, que é \(now). Chame list_events de novo."
+        case .readOnly(let name): "o calendário \(name) é só de leitura."
+        case .guests: "o evento tem convidados, que podem ser avisados. Se a pessoa quer mesmo, chame de novo com notify_guests true."
+        case .nothing: "nada para mudar foi informado."
+        case .exists: "já existe um evento com esse nome nesse horário."
+        case .calendar(let names): "não achei esse calendário. Os que aceitam eventos: \(names.joined(separator: ", "))."
+        case .unavailable: "este calendário não aceita mudanças."
+        case .unconfirmed: "o calendário não confirmou a mudança. Confira no app Calendário."
+        }
+    }
+}
+
 @MainActor
 protocol CalendarReading {
     var accessState: CalendarAccessState { get }
     func requestAccess() async throws -> Bool
     func load(from start: Date, to end: Date, selectedIDs: Set<String>?) -> CalendarSnapshot
+    /// Calendário padrão da pessoa para eventos novos.
+    var defaultCalendarID: String? { get }
+    /// Calendários que aceitam eventos.
+    var writableIDs: Set<String> { get }
+    func create(_ draft: CalendarDraft, calendarID: String) throws -> String
+    func update(_ event: CalendarEventSummary, _ change: CalendarChange, following: Bool) throws
+    func delete(_ event: CalendarEventSummary, following: Bool) throws
+}
+extension CalendarReading {
+    var defaultCalendarID: String? { nil }
+    var writableIDs: Set<String> { [] }
+    func create(_ draft: CalendarDraft, calendarID: String) throws -> String { throw CalendarProblem.unavailable }
+    func update(_ event: CalendarEventSummary, _ change: CalendarChange, following: Bool) throws { throw CalendarProblem.unavailable }
+    func delete(_ event: CalendarEventSummary, following: Bool) throws { throw CalendarProblem.unavailable }
 }
 
 @MainActor
@@ -80,9 +144,44 @@ final class EventKitCalendarReader: CalendarReading {
                 CalendarEventSummary(id: event.eventIdentifier ?? "\(event.calendar.calendarIdentifier)-\(event.startDate.timeIntervalSince1970)-\(event.title ?? "")",
                     title: event.title?.isEmpty == false ? event.title! : "Untitled event", startDate: event.startDate,
                     endDate: event.endDate, calendarID: event.calendar.calendarIdentifier, calendarTitle: event.calendar.title,
-                    isAllDay: event.isAllDay, url: Self.webURL(event.url) ?? Self.firstURL(event.location) ?? Self.firstURL(event.notes))
+                    isAllDay: event.isAllDay, url: Self.webURL(event.url) ?? Self.firstURL(event.location) ?? Self.firstURL(event.notes),
+                    hasGuests: event.hasAttendees, repeats: event.hasRecurrenceRules || event.isDetached, canChange: event.calendar.allowsContentModifications)
             }
         return CalendarSnapshot(events: events, calendars: sources.map { CalendarSource(id: $0.calendarIdentifier, title: $0.title, color: $0.color) }, fetchedAt: Date())
+    }
+    var defaultCalendarID: String? { store.defaultCalendarForNewEvents?.calendarIdentifier }
+    var writableIDs: Set<String> { Set(store.calendars(for: .event).filter(\.allowsContentModifications).map(\.calendarIdentifier)) }
+    func create(_ draft: CalendarDraft, calendarID: String) throws -> String {
+        guard let calendar = store.calendar(withIdentifier: calendarID) else { throw CalendarProblem.missing }
+        let event = EKEvent(eventStore: store)
+        event.calendar = calendar; event.title = draft.title; event.isAllDay = draft.isAllDay
+        event.startDate = draft.start; event.endDate = draft.end; event.location = draft.location; event.notes = draft.notes
+        try commit { try store.save(event, span: .thisEvent, commit: true) }
+        guard let id = event.eventIdentifier else { throw CalendarProblem.unconfirmed }
+        return id
+    }
+    func update(_ event: CalendarEventSummary, _ change: CalendarChange, following: Bool) throws {
+        let found = try occurrence(event)
+        if let title = change.title { found.title = title }
+        if let start = change.start { found.startDate = start }
+        if let end = change.end { found.endDate = end }
+        if let location = change.location { found.location = location }
+        if let notes = change.notes { found.notes = notes }
+        try commit { try store.save(found, span: following ? .futureEvents : .thisEvent, commit: true) }
+    }
+    func delete(_ event: CalendarEventSummary, following: Bool) throws {
+        let found = try occurrence(event)
+        try commit { try store.remove(found, span: following ? .futureEvents : .thisEvent, commit: true) }
+    }
+    /// Os dias de uma série têm o mesmo id: o início diz qual deles.
+    private func occurrence(_ event: CalendarEventSummary) throws -> EKEvent {
+        let near = store.predicateForEvents(withStart: event.startDate.addingTimeInterval(-60), end: event.endDate.addingTimeInterval(60), calendars: nil)
+        guard let found = store.events(matching: near).first(where: { $0.eventIdentifier == event.id && $0.startDate == event.startDate }) else { throw CalendarProblem.missing }
+        return found
+    }
+    /// Uma gravação recusada não pode ficar pendente e sair junto com a próxima.
+    private func commit(_ work: () throws -> Void) throws {
+        do { try work() } catch { store.reset(); throw error }
     }
     private static func webURL(_ url: URL?) -> URL? {
         guard let url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
