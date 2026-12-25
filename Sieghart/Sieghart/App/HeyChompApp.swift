@@ -33,6 +33,7 @@ struct HeyChompApp: App {
         notch.codexUsage = codexUsage
         notch.aiUsage = aiUsage
         aiUsage.startMonitoring(codex: codexUsage)
+        ProjectsViewModel.shared.price = { aiUsage.price($0, $1) }
         notch.observeAIActivity()
         notch.restoreSessionPresence()
         notch.clipboard.start()

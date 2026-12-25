@@ -59,6 +59,74 @@ struct ProjectBot: Identifiable, Codable, Equatable, Sendable {
     var access = AccessLevel.askAlways
 }
 
+/// Um pedido que um bot atendeu: o que foi pedido, quem respondeu e o que consumiu.
+struct BotRun: Identifiable, Codable, Equatable, Sendable {
+    /// O consumo em um modelo. `usd` é preço de tabela; `brl`, o mesmo valor no câmbio do dia.
+    struct Use: Codable, Equatable, Sendable {
+        var provider: ProviderID
+        var model: String
+        var tokens: Int?
+        /// Do total, o que o bot leu (pedido, conversa, memória, arquivos) e o que veio do cache.
+        var read: Int?
+        var cached: Int?
+        var usd: Decimal?
+        var brl: Decimal?
+        var ref: ModelRef { ModelRef(provider: provider, model: model, account: nil) }
+    }
+    var id = UUID().uuidString
+    var date: Date
+    var bot: String
+    var request: String
+    var answer: String
+    var seconds: Double
+    var failed = false
+    var uses: [Use] = []
+    var brl: Decimal { uses.compactMap(\.brl).reduce(0, +) }
+    var tokens: Int { uses.compactMap(\.tokens).reduce(0, +) }
+}
+
+/// O uso de um projeto em um mês, somado dos pedidos guardados.
+struct ProjectUsage: Equatable {
+    struct Line: Equatable, Identifiable { var ref: ModelRef; var answers = 0; var tokens = 0; var brl = Decimal(0); var unpriced = 0; var id: String { ref.provider.rawValue + "/" + ref.model } }
+    var brl = Decimal(0)
+    var answers = 0
+    /// Respostas sem preço informado: aparecem na conta, mas não no valor.
+    var unpriced = 0
+    var lines: [Line] = []
+    /// Por bot, do que mais usou para o que menos usou.
+    struct Share: Equatable, Identifiable { var id: String; var brl = Decimal(0); var tokens = 0; var answers = 0; var failures = 0; var average: Decimal { answers > 0 ? brl / Decimal(answers) : 0 } }
+    var bots: [Share] = []
+    var failures = 0
+    /// Do consumo informado, a parte que foi leitura.
+    var readPart: Double?
+    /// Valor por dia do mês, do dia 1 até hoje.
+    var days: [Decimal] = []
+
+    init(_ runs: [BotRun], month: Date, calendar: Calendar = .current) {
+        days = Array(repeating: 0, count: calendar.component(.day, from: month))
+        var byModel: [String: Line] = [:], byBot: [String: Share] = [:], read = 0, measured = 0
+        for run in runs where calendar.isDate(run.date, equalTo: month, toGranularity: .month) {
+            if run.failed { failures += 1 } else { answers += 1 }
+            var share = byBot[run.bot] ?? Share(id: run.bot)
+            if run.failed { share.failures += 1 } else { share.answers += 1 }
+            if run.uses.contains(where: { $0.brl == nil }) { unpriced += 1 }
+            let day = calendar.component(.day, from: run.date) - 1
+            for use in run.uses {
+                var line = Line(ref: use.ref); line = byModel[line.id] ?? line
+                line.answers += 1; line.tokens += use.tokens ?? 0
+                if let value = use.brl { line.brl += value; brl += value; if days.indices.contains(day) { days[day] += value } } else { line.unpriced += 1 }
+                byModel[line.id] = line
+                share.brl += use.brl ?? 0; share.tokens += use.tokens ?? 0
+                if let part = use.read { read += part; measured += use.tokens ?? 0 }
+            }
+            byBot[run.bot] = share
+        }
+        readPart = measured > 0 ? Double(read) / Double(measured) : nil
+        bots = byBot.values.sorted { ($0.brl, $0.tokens, $1.id) > ($1.brl, $1.tokens, $0.id) }
+        lines = byModel.values.sorted { ($0.brl, $0.tokens, $0.answers, $1.id) > ($1.brl, $1.tokens, $1.answers, $0.id) }
+    }
+}
+
 struct Project: Identifiable, Codable, Equatable, Sendable {
     struct Entry: Identifiable, Codable, Equatable, Sendable { var id = UUID().uuidString; var date: Date; var bot: String?; var text: String }
     var id = UUID().uuidString
@@ -70,6 +138,9 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
     var access = AccessLevel.askAlways
     var monthlyLimit: Decimal?
     var entries: [Entry] = []
+    /// Do mais novo para o mais antigo. Ausente nos projetos criados antes da 143.
+    var runs: [BotRun]?
+    var history: [BotRun] { runs ?? [] }
 }
 
 /// Uma fala dentro de um grupo.

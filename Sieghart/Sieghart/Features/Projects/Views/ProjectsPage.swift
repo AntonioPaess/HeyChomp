@@ -27,9 +27,11 @@ struct ProjectsPage: View {
     let openGroup: (String) -> Void
     @State private var sheet: Sheet?
     @State private var deleting: Project?
+    @State private var lostFolder: String?
+    @AppStorage("projects.listCompact") private var compact = false
     enum Sheet: Identifiable {
-        case project(Project), bot(ProjectBot, Project)
-        var id: String { switch self { case .project(let project): project.id; case .bot(let bot, _): bot.id } }
+        case project(Project), bot(ProjectBot, Project), history(ProjectBot, Project)
+        var id: String { switch self { case .project(let project): project.id; case .bot(let bot, _): bot.id; case .history(let bot, _): "history-" + bot.id } }
     }
 
     var body: some View {
@@ -37,7 +39,7 @@ struct ProjectsPage: View {
             if model.book.projects.isEmpty { empty }
             else {
                 HStack(alignment: .top, spacing: PageGrid.gap) {
-                    list.frame(width: 216)
+                    if compact { rail.frame(width: 64) } else { list.frame(width: 216) }
                     if let project = model.project { page(project) }
                 }
             }
@@ -46,6 +48,8 @@ struct ProjectsPage: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .project(let project): ProjectEditor(project: project, isNew: model.project(project.id) == nil, en: en) { model.save($0) }
+            case .history(let bot, let project):
+                BotHistory(model: model, bot: bot, project: project, en: en, animates: animates, edit: { self.sheet = .bot(bot, project) }, openGroup: { openGroup(project.id) }) { model.delete(bot, in: project.id) }
             case .bot(let bot, let project):
                 BotEditor(bot: bot, project: project, models: models, en: en, animates: animates) { saved in
                     let isNew = !project.bots.contains { $0.id == saved.id }
@@ -60,13 +64,37 @@ struct ProjectsPage: View {
 
     // MARK: Lista
 
+    private func square(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 13)).frame(width: 32, height: 32).background(Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
+            .buttonStyle(PressScale()).help(label).accessibilityLabel(label)
+    }
+
+    /// A lista recolhida: só a inicial de cada projeto, e o espaço fica para o projeto aberto.
+    private var rail: some View {
+        VStack(spacing: 10) {
+            square("sidebar.left", en ? "Show the project list" : "Mostrar a lista de projetos") { compact = false }
+            square("plus", en ? "New project" : "Novo projeto") { sheet = .project(Project()) }
+            ScrollView {
+                VStack(spacing: 8) {
+                    ForEach(model.book.projects) { project in
+                        let on = model.selected == project.id
+                        Button { model.selected = project.id } label: {
+                            Text(verbatim: String(project.name.prefix(1)).uppercased()).font(.system(size: 15, weight: .medium)).frame(width: 40, height: 40)
+                                .background(Color.white.opacity(on ? 0.16 : 0.05), in: SoftRect()).foregroundStyle(on ? CompanionStyle.ink : CompanionStyle.muted).contentShape(SoftRect())
+                        }.buttonStyle(PressScale()).focusEffectDisabled().help(project.name).accessibilityLabel(project.name).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    }
+                }
+            }.scrollIndicators(.hidden)
+        }.padding(.vertical, 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).dashCard()
+    }
+
     private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 PageTitle(en ? "Projects" : "Projetos")
                 Spacer()
-                Button { sheet = .project(Project()) } label: { Image(systemName: "plus").font(.system(size: 13)).frame(width: 32, height: 32).background(Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
-                    .buttonStyle(PressScale()).help(en ? "New project" : "Novo projeto").accessibilityLabel(en ? "New project" : "Novo projeto")
+                square("sidebar.left", en ? "Collapse the list" : "Recolher a lista") { compact = true }
+                square("plus", en ? "New project" : "Novo projeto") { sheet = .project(Project()) }
             }.padding(.leading, 6)
             ScrollView {
                 VStack(spacing: 4) { ForEach(model.book.projects) { row($0) } }
@@ -98,18 +126,20 @@ struct ProjectsPage: View {
 
     private func page(_ project: Project) -> some View {
         GeometryReader { area in
-            let slots = project.bots.count + 1, columns = area.size.width >= 720 || slots == 4 ? 4 : 3, rows = Int(ceil(Double(slots) / Double(columns)))
-            let figure = min(rows == 1 ? 168 : 116, (area.size.width / CGFloat(columns) - 14) * 0.72), card = figure * 0.9 + 118, below = area.size.height - 92 - CGFloat(rows) * (card + 14)
+            let grid = BotGrid(slots: project.bots.count + 1, width: area.size.width, height: area.size.height)
             ScrollView {
                 VStack(alignment: .leading, spacing: PageGrid.gap) {
                     HStack(alignment: .bottom, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: project.name).font(.system(size: 40, weight: .thin)).lineLimit(1).minimumScaleFactor(0.6)
-                            Text(verbatim: subtitle(project)).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(1).truncationMode(.middle)
+                            HStack(spacing: 10) {
+                                if !project.about.isEmpty { Text(verbatim: project.about).lineLimit(1).truncationMode(.tail) }
+                                folder(project)
+                            }.font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         Menu {
                             Button(en ? "Edit project…" : "Editar projeto…") { sheet = .project(project) }
-                            if let folder = project.folder { Button(en ? "Show folder in Finder" : "Mostrar pasta no Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder)]) } }
+                            if let folder = project.folder { Button(en ? "Show folder in Finder" : "Mostrar pasta no Finder") { open(folder) } }
                             Divider()
                             Button(en ? "Delete project…" : "Apagar projeto…", role: .destructive) { deleting = project }
                         } label: { Image(systemName: "ellipsis").font(.system(size: 13)).frame(width: 34, height: 34).background(Color.white.opacity(0.08), in: SoftRect()) }
@@ -117,41 +147,67 @@ struct ProjectsPage: View {
                         Button(en ? "Open group" : "Abrir o grupo") { openGroup(project.id) }.buttonStyle(IslandActionStyle(height: 34)).fixedSize()
                         Button(en ? "New bot" : "Novo bot") { sheet = .bot(fresh(project), project) }.buttonStyle(IslandActionStyle(primary: true, height: 34)).fixedSize()
                     }.frame(height: 78)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PageGrid.gap), count: columns), spacing: PageGrid.gap) {
-                        ForEach(project.bots) { bot($0, project, figure: figure).frame(height: card) }
-                        newBot(project).frame(height: card)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PageGrid.gap), count: grid.columns), spacing: PageGrid.gap) {
+                        ForEach(project.bots) { bot($0, project, grid: grid).frame(height: grid.card) }
+                        newBot(project, small: grid.small).frame(height: grid.card)
                     }
-                    PageRow(height: max(250, below)) { activity(project); limits(project).frame(width: max(250, min(420, area.size.width * 0.52))) }
+                    if !model.ready {
+                        Label(en ? "Turn on the agent engine in Settings, AI models, for the bots to answer." : "Para os bots responderem, ligue o motor de agentes em Ajustes, Modelos de IA.", systemImage: "info.circle").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                    }
+                    PageRow(height: max(250, area.size.height - 92 - grid.total - PageGrid.gap)) {
+                        activity(project)
+                        ProjectUsageCard(usage: model.usage(project), bots: project.bots, limit: project.monthlyLimit, en: en) { sheet = .project(project) }.frame(width: max(290, min(440, area.size.width * 0.5)))
+                    }
                 }
             }.scrollIndicators(.hidden)
         }.id(project.id)
     }
 
-    private func subtitle(_ project: Project) -> String {
-        [project.about, project.folder.map { (en ? "folder " : "pasta ") + ($0 as NSString).abbreviatingWithTildeInPath }].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+    /// A pasta abre no Finder com um clique; sem pasta, o mesmo lugar escolhe uma.
+    private func folder(_ project: Project) -> some View {
+        Button {
+            if let folder = project.folder { open(folder) }
+            else if let folder = ProjectEditor.pickFolder(en) { var copy = project; copy.folder = folder; model.save(copy) }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: project.folder == nil ? "folder.badge.plus" : "folder").font(.system(size: 12))
+                Text(verbatim: project.folder.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? (en ? "Choose folder" : "Escolher pasta")).lineLimit(1).truncationMode(.middle)
+            }.font(.system(size: 12)).padding(.horizontal, 9).frame(height: 26).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous)).contentShape(Rectangle())
+        }.buttonStyle(PressScale()).help(project.folder == nil ? (en ? "The bots work inside this folder" : "Os bots trabalham dentro desta pasta") : (en ? "Open in Finder" : "Abrir no Finder"))
+            .alert(en ? "Folder not found" : "Pasta não encontrada", isPresented: Binding(get: { lostFolder != nil }, set: { if !$0 { lostFolder = nil } })) { Button("OK") {} } message: {
+                Text(verbatim: (lostFolder ?? "") + (en ? "\nIt was moved or deleted. Choose another in Edit project." : "\nEla foi movida ou apagada. Escolha outra em Editar projeto."))
+            }
+    }
+    private func open(_ folder: String) {
+        if FileManager.default.fileExists(atPath: folder) { NSWorkspace.shared.open(URL(fileURLWithPath: folder, isDirectory: true)) } else { lostFolder = folder }
     }
 
-    private func bot(_ bot: ProjectBot, _ project: Project, figure: CGFloat) -> some View {
-        let state = model.state(bot)
-        return Button { sheet = .bot(bot, project) } label: {
+    private func bot(_ bot: ProjectBot, _ project: Project, grid: BotGrid) -> some View {
+        let state = model.state(bot), figure = grid.figure
+        return Button { sheet = .history(bot, project) } label: {
             VStack(spacing: 4) {
                 FollowingPointer(enabled: animates) { pointer in BotFigure(look: bot.look, size: figure, mood: state.mood, animates: animates, gaze: pointer) }.frame(height: figure * 0.9)
-                Text(verbatim: bot.name).font(.system(size: 16, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 6)
-                Text(verbatim: bot.job.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.85)
-                Spacer(minLength: 4)
-                Text(verbatim: state.text(en)).font(.system(size: 12)).foregroundStyle(state.active ? CompanionStyle.accent : state == .waiting ? CompanionStyle.ink : CompanionStyle.muted).lineLimit(1)
-                    .padding(.horizontal, 10).frame(height: 24).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            }.padding(14).frame(maxWidth: .infinity, maxHeight: .infinity).dashCard().contentShape(Rectangle())
+                Text(verbatim: bot.name).font(.system(size: grid.small ? 13 : 16, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).padding(.top, grid.small ? 2 : 6)
+                let mark = state.active ? CompanionStyle.accent : state == .waiting ? CompanionStyle.ink : CompanionStyle.muted
+                if grid.small {
+                    Text(verbatim: state == .free ? bot.job.title(en) : state.text(en)).font(.system(size: 11)).foregroundStyle(mark).lineLimit(1).minimumScaleFactor(0.85)
+                } else {
+                    Text(verbatim: bot.job.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.85)
+                    Spacer(minLength: 4)
+                    Text(verbatim: state.text(en)).font(.system(size: 12)).foregroundStyle(mark).lineLimit(1)
+                        .padding(.horizontal, 10).frame(height: 24).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+            }.padding(grid.small ? 10 : 14).frame(maxWidth: .infinity, maxHeight: .infinity).dashCard().contentShape(Rectangle())
         }.buttonStyle(PressScale()).focusEffectDisabled().accessibilityLabel("\(bot.name), \(bot.job.title(en)), \(state.text(en))")
-            .contextMenu { Button(en ? "Edit…" : "Editar…") { sheet = .bot(bot, project) }; Button(en ? "Remove bot" : "Remover bot", role: .destructive) { model.delete(bot, in: project.id) } }
+            .contextMenu { Button(en ? "What it has done" : "O que ele já fez") { sheet = .history(bot, project) }; Button(en ? "Edit…" : "Editar…") { sheet = .bot(bot, project) }; Button(en ? "Remove bot" : "Remover bot", role: .destructive) { model.delete(bot, in: project.id) } }
     }
 
     private func fresh(_ project: Project) -> ProjectBot { ProjectBot(look: .next(after: project.bots), access: project.access) }
-    private func newBot(_ project: Project) -> some View {
+    private func newBot(_ project: Project, small: Bool) -> some View {
         Button { sheet = .bot(fresh(project), project) } label: {
-            VStack(spacing: 10) {
-                Image(systemName: "plus").font(.system(size: 20, weight: .light)).frame(width: 48, height: 48).background(CompanionStyle.accent, in: SoftRect()).foregroundStyle(CompanionStyle.accentOnFill)
-                Text(en ? "New bot" : "Novo bot").font(.system(size: 14, weight: .medium))
+            VStack(spacing: small ? 6 : 10) {
+                Image(systemName: "plus").font(.system(size: small ? 15 : 20, weight: .light)).frame(width: small ? 34 : 48, height: small ? 34 : 48).background(CompanionStyle.accent, in: SoftRect()).foregroundStyle(CompanionStyle.accentOnFill)
+                Text(en ? "New bot" : "Novo bot").font(.system(size: small ? 12 : 14, weight: .medium))
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [5, 5])) }.contentShape(Rectangle())
         }.buttonStyle(PressScale()).focusEffectDisabled()
@@ -178,35 +234,7 @@ struct ProjectsPage: View {
     }
     static func when(_ date: Date, _ en: Bool) -> String {
         let locale = Locale(identifier: en ? "en_US" : "pt_BR")
-        return Calendar.current.isDateInToday(date) ? date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(locale)) : Calendar.current.isDateInYesterday(date) ? (en ? "yest." : "ontem") : date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
-    }
-
-    private func limits(_ project: Project) -> some View {
-        let spent = model.spent[project.id]
-        return PageCard(title: en ? "Project limits" : "Limites do projeto") {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack { Text(en ? "Spent this month" : "Gasto do mês").foregroundStyle(CompanionStyle.muted); Spacer(minLength: 6)
-                    Text(verbatim: spent.map { Money.text($0) + (project.monthlyLimit.map { (en ? " of " : " de ") + Money.text($0) } ?? "") } ?? project.monthlyLimit.map { (en ? "limit " : "limite ") + Money.text($0) } ?? (en ? "no limit" : "sem limite")).monospacedDigit() }
-                    .font(.system(size: 12)).lineLimit(1)
-                if let spent, let limit = project.monthlyLimit, limit > 0 {
-                    let part = min(1, max(0, NSDecimalNumber(decimal: spent / limit).doubleValue))
-                    GeometryReader { bar in RoundedRectangle(cornerRadius: 2.5).fill(Color.white.opacity(0.12)).overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2.5).fill(CompanionStyle.accent).frame(width: bar.size.width * part) } }.frame(height: 5)
-                }
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                Text(en ? "Access of new bots" : "Acesso dos bots novos").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
-                AccessPicker(level: Binding(get: { project.access }, set: { level in var copy = project; copy.access = level; model.save(copy) }), en: en)
-                Text(verbatim: project.access.explained(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
-            }
-            if project.monthlyLimit != nil {
-                Text(en ? "With a limit, bots skip models billed by API key: the app can't measure that spending yet." : "Com limite, os bots não usam modelos cobrados por chave de API: o app ainda não mede esse gasto.")
-                    .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            if !model.ready {
-                Label(en ? "Turn on the agent engine in Settings, AI models, for the bots to answer." : "Para os bots responderem, ligue o motor de agentes em Ajustes, Modelos de IA.", systemImage: "info.circle").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        return Calendar.current.isDateInToday(date) ? date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(locale)) : Calendar.current.isDateInYesterday(date) ? (en ? "yest." : "ontem") : date.formatted(.dateTime.day(.twoDigits).month(.twoDigits).locale(locale))
     }
 
     // MARK: Vazio
@@ -227,6 +255,28 @@ struct ProjectsPage: View {
             Button(en ? "Create project" : "Criar projeto") { sheet = .project(Project()) }.buttonStyle(IslandActionStyle(primary: true, height: 38))
             Spacer(minLength: 0)
         }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).dashCard()
+    }
+}
+
+/// Quantos bots couberem: os cartões encolhem para a equipe toda aparecer sem rolar, até o
+/// tamanho em que o personagem ainda se reconhece.
+struct BotGrid: Equatable {
+    var columns = 3, rows = 1, figure: CGFloat = 0, small = false
+    var card: CGFloat { figure * 0.9 + (small ? 72 : 118) }
+    var total: CGFloat { CGFloat(rows) * card + CGFloat(rows - 1) * PageGrid.gap }
+
+    init(slots: Int, width: CGFloat, height: CGFloat) {
+        let room = min(458, max(270, height * 0.52)), gap = PageGrid.gap
+        for columns in 3...8 {
+            let rows = Int(ceil(Double(max(1, slots)) / Double(columns))), wide = (width - gap * CGFloat(columns - 1)) / CGFloat(columns), tall = (room - gap * CGFloat(rows - 1)) / CGFloat(rows)
+            guard columns == 3 || wide >= 104 else { break }
+            let small = tall < 200 || wide < 140
+            let figure = max(52, min(rows == 1 ? 168 : 116, wide * 0.72, (tall - (small ? 72 : 118)) / 0.9))
+            // Uma fileira a menos vale mais que um personagem um pouco maior: sobra tela para os dados.
+            if columns == 3 || figure > self.figure + 0.5 || (rows < self.rows && figure > self.figure * 0.8) { (self.columns, self.rows, self.figure, self.small) = (columns, rows, figure, small) }
+            // Todos no tamanho mínimo: mais colunas deixam menos para rolar.
+            else if figure == 52, self.figure == 52, rows < self.rows { (self.columns, self.rows, self.small) = (columns, rows, small) }
+        }
     }
 }
 

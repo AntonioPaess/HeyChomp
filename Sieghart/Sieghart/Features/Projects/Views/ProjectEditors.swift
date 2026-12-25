@@ -49,12 +49,20 @@ struct ProjectEditor: View {
     let save: (Project) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var limit = ""
+    @State var template = ProjectTemplate.blank
     private var name: String { project.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             SheetHeading(title: isNew ? (en ? "New project" : "Novo projeto") : (en ? "Edit project" : "Editar projeto"),
                          detail: en ? "The bots you add later only see what is inside it." : "Os bots que você criar depois só enxergam o que está dentro dele.", en: en) { dismiss() }
+            if isNew {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(en ? "Start from" : "Começar de").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                    PageChoices(values: ProjectTemplate.allCases, selection: $template, columns: 3, height: 34) { $0.title(en) }
+                    team
+                }
+            }
             FormField(title: en ? "Name" : "Nome") { TextField(en ? "Company X" : "Empresa X", text: $project.name).textFieldStyle(.plain) }
             FormField(title: en ? "What it is" : "Sobre o que é") { TextField(en ? "Delivery app" : "App de entregas", text: $project.about).textFieldStyle(.plain) }
             HStack(alignment: .top, spacing: 14) {
@@ -74,12 +82,33 @@ struct ProjectEditor: View {
                 Spacer()
                 Button(en ? "Cancel" : "Cancelar") { dismiss() }.buttonStyle(IslandActionStyle(height: 36)).keyboardShortcut(.cancelAction)
                 Button(isNew ? (en ? "Create project" : "Criar projeto") : (en ? "Save" : "Salvar")) {
-                    project.name = name; project.monthlyLimit = Self.amount(limit); save(project); dismiss()
+                    project.name = name; project.monthlyLimit = Self.amount(limit)
+                    if isNew { project.bots = template.bots(en, access: project.access) }
+                    save(project); dismiss()
                 }.buttonStyle(IslandActionStyle(primary: true, height: 36)).disabled(name.isEmpty || (!limit.trimmingCharacters(in: .whitespaces).isEmpty && Self.amount(limit) == nil)).keyboardShortcut(.defaultAction)
             }
         }
         .padding(26).frame(width: 540).background(Color(white: 0.055)).foregroundStyle(CompanionStyle.ink)
         .onAppear { limit = project.monthlyLimit.map { "\($0)".replacingOccurrences(of: ".", with: ",") } ?? "" }
+    }
+    /// A equipe do modelo escolhido, antes de criar.
+    @ViewBuilder private var team: some View {
+        let bots = template.bots(en, access: project.access)
+        if bots.isEmpty {
+            Text(en ? "Starts without bots. You create each one." : "Começa sem bots. Você cria cada um.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(bots) { bot in
+                    HStack(alignment: .top, spacing: 10) {
+                        BotRingAvatar(look: bot.look, size: 32)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: bot.name).font(.system(size: 13, weight: .medium))
+                            Text(verbatim: bot.brief).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
     }
     /// "1.200,50" e "300" valem; letra, negativo e zero não.
     static func amount(_ text: String) -> Decimal? {
@@ -87,10 +116,11 @@ struct ProjectEditor: View {
         guard !clean.isEmpty, clean.allSatisfy({ $0.isASCII && $0.isNumber || $0 == "." }), clean.filter({ $0 == "." }).count <= 1, let value = Decimal(string: clean, locale: Locale(identifier: "en_US_POSIX")), value > 0 else { return nil }
         return value
     }
-    private func pick() {
+    private func pick() { if let folder = Self.pickFolder(en) { project.folder = folder } }
+    static func pickFolder(_ en: Bool) -> String? {
         let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true
         panel.prompt = en ? "Choose" : "Escolher"
-        if panel.runModal() == .OK { project.folder = panel.url?.path }
+        return panel.runModal() == .OK ? panel.url?.path : nil
     }
 }
 

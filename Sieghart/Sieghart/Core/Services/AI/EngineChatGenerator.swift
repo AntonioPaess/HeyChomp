@@ -154,6 +154,7 @@ struct UnavailableModel: Equatable, Sendable {
       case .denied(let request, _):
         close(request.idempotencyKey)
         if !notes.contains(Self.expiredNotice) { notes.append(Self.expiredNotice) }
+      case .spent: break
       case .finished(let answer, _):
         final = answer.isEmpty ? text : answer
       case .failed(let message):

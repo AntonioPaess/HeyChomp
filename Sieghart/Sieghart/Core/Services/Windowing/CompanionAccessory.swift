@@ -171,8 +171,10 @@ struct CompanionBubble: View {
         let person = state.finish?.persona ?? state.people.first ?? .sig
         ZStack {
             Circle().fill(Color.black.opacity(0.62)).background(.ultraThinMaterial, in: Circle())
-            AgentPortrait(persona: person, size: 40)
+            if let finish = state.finish, !finish.failed { BubbleArrival(persona: person, animates: notch.movesCharacters).id(finish.id) }
+            else { AgentPortrait(persona: person, size: 40) }
             Circle().strokeBorder(open || state.listening ? CompanionStyle.accent : Color.white.opacity(0.18), lineWidth: open || state.listening ? 1.5 : 1)
+            if state.finish != nil { Circle().strokeBorder(CompanionStyle.accent, lineWidth: 1.5) }
             if let progress = state.works.first?.progress {
                 Circle().trim(from: 0, to: progress).stroke(CompanionStyle.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90)).padding(1)
             }
@@ -187,7 +189,29 @@ struct CompanionBubble: View {
         }
         .opacity(state.isBusy || open || notch.isPointerHovering ? 1 : 0.78)
         .frame(width: BubbleSpot.size, height: BubbleSpot.size)
-        .accessibilityElement(children: .ignore).accessibilityLabel("HeyChomp").accessibilityAddTraits(.isButton)
+        .accessibilityElement(children: .ignore).accessibilityLabel(state.finish.map { "\($0.persona.title): \($0.text)" } ?? "HeyChomp").accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Quem terminou chega na bolha pulando, com um gesto só dele, e depois espera quieto.
+struct BubbleArrival: View {
+    let persona: LocalChatPersona
+    let animates: Bool
+    @State private var hops = 0
+    static func gesture(_ persona: LocalChatPersona) -> CompanionAnimation {
+        switch persona { case .sig: .completed; case .rita: .proud; case .ada: .wink; case .gantt: .happy; case .elinor: .love; case .toni: .dance }
+    }
+    var body: some View {
+        AgentPortrait(persona: persona, size: 40)
+            .opacity(0)
+            .overlay { IslandActor(persona: persona, animation: hops > 0 && hops < 4 ? Self.gesture(persona) : .idle, size: 44, animates: animates) }
+            .keyframeAnimator(initialValue: CGFloat(0), trigger: hops) { view, lift in view.offset(y: -lift) } keyframes: { _ in
+                KeyframeTrack { CubicKeyframe(9, duration: 0.16); CubicKeyframe(0, duration: 0.18); CubicKeyframe(5, duration: 0.13); SpringKeyframe(0, duration: 0.3, spring: .bouncy) }
+            }
+            .task {
+                guard animates else { return }
+                for hop in 1...4 { hops = hop; try? await Task.sleep(for: .seconds(1.4)); if Task.isCancelled { return } }
+            }
     }
 }
 

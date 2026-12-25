@@ -1076,10 +1076,13 @@ final class NotchWidgetViewModel: ObservableObject {
     var islandForm: IslandForm {
         if activation?.voicePresented == true { return .working }
         if let first = snapshot.approvals.first, !snoozedApprovals.contains(first.id) { return .approval }
-        if snapshot.finish != nil { return .finished }
+        if let finish = snapshot.finish, !staysInBubble(finish) { return .finished }
         if peeking && snapshot.previews { return .peek }
         return hasIslandActivity ? .working : .rest
     }
+    /// Com a bolha à vista, quem terminou aparece nela e pula; cartão só para o que pede resposta ou falhou.
+    func staysInBubble(_ finish: IslandFinish) -> Bool { placement == .bubble && !finish.failed }
+    var movesCharacters: Bool { preferences.characterMotion && !preferences.usesReducedMotion }
     var homeForm: IslandHomeForm {
         if fileReceptionPhase != .idle { return .files }
         if welcomeStartedAt != nil { return .welcome }
@@ -1117,7 +1120,8 @@ final class NotchWidgetViewModel: ObservableObject {
                              bodyHeight: drawer ? area.height - 16 : min(height * factor, area.height - 24), compact: false, floating: true)
     }
     private func floatingFrame(on screen: NSScreen) -> CGRect {
-        FloatingPlacement.frame(size: geometry.size, placement: placement, area: screen.visibleFrame, anchor: accessory.frame ?? floatingAnchor)
+        // O aviso aparece onde o Mac mostra os dele, no alto à direita; o painel abre junto da âncora.
+        FloatingPlacement.frame(size: geometry.size, placement: presentation == .island ? .menuBar : placement, area: screen.visibleFrame, anchor: accessory.frame ?? floatingAnchor)
     }
     private var hidesNow: Bool { coversNotch && preferences.hidesInFullScreen }
 
@@ -1197,7 +1201,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private func surface(_ next: IslandSnapshot, after previous: IslandSnapshot) {
         guard surfacesActivity, sessionIsActive, !isQuiet else { return }
         let asks = next.approvals.contains { approval in !previous.approvals.contains { $0.id == approval.id } }
-        if preferences.surfacesEvents, asks || (next.finish != nil && next.finish != previous.finish), !isVisible || presentation == .island {
+        if preferences.surfacesEvents, asks || next.finish.map({ $0 != previous.finish && !staysInBubble($0) }) == true, !isVisible || presentation == .island {
             presentation = .island; reveal(approachGrace: false)
             if asks { snoozeApprovals(after: .seconds(25)) }
         } else if !next.works.isEmpty, previous.works.isEmpty, !isVisible { showIsland() }
@@ -1233,7 +1237,8 @@ final class NotchWidgetViewModel: ObservableObject {
         finish = value
         finishTask?.cancel()
         finishTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(6))
+            // Na bolha não há texto para ler: fica até a pessoa olhar, sem pressa.
+            try? await Task.sleep(for: self?.staysInBubble(value) == true ? .seconds(60) : .seconds(6))
             guard !Task.isCancelled, let self else { return }
             self.finish = nil; self.updateSnapshot()
         }

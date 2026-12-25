@@ -44,6 +44,8 @@ actor CodexDriver: ProviderDriver {
   private var timers: [String: Task<Void, Never>] = [:]
   private var sinks: [String: AsyncStream<AgentJSON>.Continuation] = [:]
   private var approvals: [String: Approval] = [:]
+  /// Modelo e consumo já contado por thread: o total do Codex acumula entre turnos.
+  private var counted: [String: TurnSpend] = [:]
   /// Identifica o processo atual nas chaves de idempotência.
   private var session = UUID().uuidString
   /// Thread aberta por conversa (e o modelo dela), para reaproveitar entre turnos.
@@ -169,6 +171,7 @@ actor CodexDriver: ProviderDriver {
           return .failed(Self.failure("Resposta inválida do Codex ao abrir a conversa."))
         }
         threadID = id
+        counted[id] = TurnSpend(model: thread["model"].string)
         remember(conversation: input.conversationID, threadID: id, model: input.model)
       }
     } catch let error as Failure {
@@ -241,6 +244,8 @@ actor CodexDriver: ProviderDriver {
   }
 
   private struct TurnText {
+    /// Total da thread até agora, como o Codex informa.
+    var usage: AgentJSON?
     var full = ""
     var messages: [String: String] = [:]
     var lastItem: String?
@@ -299,7 +304,15 @@ actor CodexDriver: ProviderDriver {
         break
       }
       return .failed(turnFailure(params["error"]))
+    case "thread/tokenUsage/updated":
+      text.usage = params["tokenUsage"]["total"]
+      emit(.activity)
     case "turn/completed":
+      if let usage = text.usage {
+        let total = TurnSpend.codex(usage, model: counted[threadID]?.model), turn = total.since(counted[threadID])
+        counted[threadID] = total
+        if turn.tokens > 0 { emit(.spent(turn)) }
+      }
       let turn = params["turn"]
       switch turn["status"].string {
       case "completed":
@@ -446,6 +459,7 @@ actor CodexDriver: ProviderDriver {
 
   /// Esquece a thread de uma conversa (turno que não começou); só se ainda for a mesma.
   private func forget(conversation: String?, threadID: String) {
+    counted[threadID] = nil
     guard let conversation, conversations[conversation]?.threadID == threadID else { return }
     conversations.removeValue(forKey: conversation)
     conversationOrder.removeAll { $0 == conversation }

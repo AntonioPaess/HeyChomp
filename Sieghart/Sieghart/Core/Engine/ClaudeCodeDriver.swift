@@ -252,6 +252,7 @@ struct ClaudeCodeDriver: ProviderDriver {
         // Mensagem só com tool_use (ou raciocínio): sinal de vida sem texto.
         if !spoke { emit(.activity) }
       case "result":
+        if let spend = TurnSpend.claude(packet) { emit(.spent(spend)) }
         return result(packet, emitted: emitted)
       default:
         emit(.activity)

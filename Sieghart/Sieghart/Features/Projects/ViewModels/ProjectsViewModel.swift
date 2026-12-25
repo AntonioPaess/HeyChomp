@@ -20,9 +20,12 @@ import Foundation
     @Published var openGroup: String?
     /// Vindos do motor.
     @Published private(set) var states: [String: BotState] = [:]
-    @Published private(set) var spent: [String: Decimal] = [:]
+    /// Preço de tabela em dólar e em real de um consumo; ligado pelo app ao catálogo e ao câmbio.
+    var price: (@MainActor (ModelRef, TurnSpend) -> (usd: Decimal?, brl: Decimal?))?
     @Published private(set) var writing: [String: GroupMessage.Author] = [:]
     @Published private(set) var ready = false
+    /// O pedido em que cada bot está agora.
+    @Published private(set) var doing: [String: String] = [:]
     /// O que está sendo escrito e anexado em cada grupo; trocar de conversa não apaga.
     @Published var drafts: [String: String] = [:]
     @Published private(set) var attachments: [String: [CompanionDocument]] = [:]
@@ -87,7 +90,43 @@ import Foundation
     }
 
     func setState(_ state: BotState, for bot: String) { if states[bot] ?? .free != state { states[bot] = state } }
-    func setSpent(_ value: Decimal, in project: String) { spent[project] = value }
+
+    func setDoing(_ request: String?, for bot: String) { doing[bot] = request.map { Self.short($0, 240) } }
+    static let maxRuns = 1_000
+    /// O que um bot acabou de fazer, com o consumo que a IA informou. Sem informação fica sem valor.
+    func record(_ use: GroupUse, bot: String, request: String, answer: String, failed: Bool, in id: String) {
+        guard project(id) != nil else { return }
+        var uses = use.spent.map { part in
+            let model = part.spend.model ?? part.model.model, value = price?(ModelRef(provider: part.model.provider, model: model, account: nil), part.spend)
+            return BotRun.Use(provider: part.model.provider, model: model, tokens: part.spend.tokens, read: part.spend.input, cached: part.spend.cached, usd: value?.usd ?? part.spend.usd.map { Decimal($0) }, brl: value?.brl)
+        }
+        // Um turno pode pedir mais de uma volta ao mesmo modelo.
+        uses = uses.reduce(into: []) { list, use in
+            guard let at = list.firstIndex(where: { $0.ref == use.ref }) else { list.append(use); return }
+            list[at].tokens = (list[at].tokens ?? 0) + (use.tokens ?? 0)
+            list[at].read = (list[at].read ?? 0) + (use.read ?? 0)
+            list[at].cached = (list[at].cached ?? 0) + (use.cached ?? 0)
+            list[at].usd = list[at].usd.flatMap { old in use.usd.map { old + $0 } }
+            list[at].brl = list[at].brl.flatMap { old in use.brl.map { old + $0 } }
+        }
+        if uses.isEmpty, !failed, let model = use.model { uses = [.init(provider: model.provider, model: model.model)] }
+        let run = BotRun(date: now(), bot: bot, request: Self.short(request, 240), answer: Self.short(answer, 400), seconds: use.seconds, failed: failed, uses: uses)
+        change { book in
+            guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
+            book.projects[at].runs = Array(([run] + book.projects[at].history).prefix(Self.maxRuns))
+        }
+        note((failed ? "não terminou: " : "respondeu: ") + "“\(Self.short(request, 80))”", bot: bot, in: id)
+    }
+    private static func short(_ text: String, _ limit: Int) -> String {
+        let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return line.count > limit ? line.prefix(limit).trimmingCharacters(in: .whitespaces) + "…" : line
+    }
+    func usage(_ project: Project) -> ProjectUsage { ProjectUsage(project.history, month: now()) }
+    /// O limite é um freio: chegou nele, os bots param até a pessoa aumentar ou o mês virar.
+    func limitNotice(_ id: String) -> String? {
+        guard let project = project(id), let limit = project.monthlyLimit, usage(project).brl >= limit else { return nil }
+        return "O projeto chegou ao limite de \(Money.text(limit)) deste mês. Para continuar agora, aumente o limite em Editar projeto."
+    }
     func setWriting(_ author: GroupMessage.Author?, in group: String) { writing[group] = author }
 
     func messages(_ group: String) -> [GroupMessage] { book.messages[group] ?? [] }

@@ -10,6 +10,8 @@ enum EngineEvent: Codable, Sendable, Equatable {
   case permission(ActionRequest)
   /// Ferramenta negada sem resposta do usuário (cartão em segundo plano que expirou).
   case denied(ActionRequest, reason: String)
+  /// O que o modelo consumiu, quando informa. Pode vir mais de uma vez no turno.
+  case spent(ModelRef, TurnSpend)
   case finished(String, FinishVerdict)
   case failed(String)
 }
@@ -541,6 +543,9 @@ actor TurnRunner {
       switch event {
       case .activity:
         // Só prova que o driver está vivo: o laço reinicia o prazo de silêncio.
+        continue
+      case .spent(let spend):
+        emit(.spent(input.model, spend))
         continue
       case .text(let text):
         produced = true

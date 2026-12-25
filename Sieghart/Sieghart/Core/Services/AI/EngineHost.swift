@@ -555,7 +555,7 @@ struct TurnMeter {
     case .switched(let from, _, _): results.append((from, false, nil))
     case .finished:
       if let current { results.append((current, true, waited ? nil : now.timeIntervalSince(since))) }
-    case .text, .denied, .failed: break
+    case .text, .denied, .failed, .spent: break
     }
   }
 }
@@ -836,8 +836,18 @@ extension EngineHost: GroupTurnRunning {
     let watch = watch
     return AsyncStream { continuation in
       let task = Task { @MainActor in
+        let since = Date()
+        var use = GroupUse()
         for await event in events {
-          if case .permission = event { watch(.waiting(true)) }
+          switch event {
+          case .permission: watch(.waiting(true))
+          case .started(let model): use.model = model
+          case .spent(let model, let spend): use.spent.append(.init(model: model, spend: spend))
+          case .finished, .failed:
+            use.seconds = Date().timeIntervalSince(since)
+            watch(.used(use))
+          default: break
+          }
           continuation.yield(event)
         }
         continuation.finish()

@@ -7,6 +7,16 @@ import SwiftUI
 // never display ticks. A detached, hidden or occluded view stops its render loop.
 final class CompanionRenderView: SCNView {
     var animationEnabled = false { didSet { refreshPlayback() } }
+    /// Os primeiros quadros do SceneKit podem sair vazios ou brancos. A cena só aparece depois
+    /// de desenhar de verdade; até lá, quem a hospeda mostra o retrato parado.
+    static let settledFrames = 4
+    var onSettled: (() -> Void)?
+    private(set) var settled = true
+    func hideUntilSettled(_ done: @escaping () -> Void) { onSettled = done; settled = false; alphaValue = 0 }
+    func settle() {
+        guard !settled else { return }
+        settled = true; alphaValue = 1; onSettled?(); onSettled = nil
+    }
     private var visibilityObservers: [NSObjectProtocol] = []
     private var lifecycleTimer: Timer?
     private var lifecycleID = UUID()
@@ -52,6 +62,10 @@ final class CompanionRenderView: SCNView {
             }
         }
         refreshPlayback()
+        // Cena parada desenha um quadro só: aparece depois de um instante, sem contar quadros.
+        if window != nil, !settled {
+            Task { @MainActor [weak self] in try? await Task.sleep(for: .milliseconds(350)); self?.settle() }
+        }
     }
     func refreshPlayback() {
         refreshTransparency()
@@ -134,6 +148,8 @@ struct CompanionScene: NSViewRepresentable {
     var gaze: CGSize?
     var replay: Int
     var preview = false
+    /// Avisa quando a cena já pode aparecer no lugar do retrato.
+    var settled: () -> Void = {}
     private var input: CompanionRenderInput {
         CompanionRenderInput(animation: animation, time: time, animates: animates, gaze: gaze, replay: replay, preview: preview)
     }
@@ -199,6 +215,10 @@ struct CompanionScene: NSViewRepresentable {
                 }
             }
         }
+        func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+            guard renderedFrameCount == CompanionRenderView.settledFrames else { return }
+            Task { @MainActor [weak self] in self?.renderView?.settle() }
+        }
         private func advance(_ value: CompanionRenderInput, at time: Double) {
             if animation != value.animation || replay != value.replay {
                 transitionSource = animation == nil ? nil : actor.lastPose
@@ -220,6 +240,7 @@ struct CompanionScene: NSViewRepresentable {
         CompanionSceneLighting.configure(view, scene: context.coordinator.scene, camera: context.coordinator.camera)
         context.coordinator.renderView = view
         view.delegate = context.coordinator
+        if !preview { view.hideUntilSettled(settled) }
         view.animationEnabled = context.coordinator.shouldPlay(input)
         return view
     }

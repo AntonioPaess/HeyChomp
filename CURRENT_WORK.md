@@ -2,6 +2,20 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: Projetos por dentro, fundo branco e avisos, build 143, 25/12/2026
+
+Pedidos do Antônio de 25/12 (voz e dois vídeos).
+
+- **Consumo medido:** `TurnSpend`. O Claude Code informa modelo, tokens e valor de tabela em dólar; o Codex informa os tokens, e o preço vem do catálogo do app. Conferido com as duas IAs reais. Outros modelos aparecem como "sem preço", fora da soma. Real = dólar × câmbio que o app já baixava. É valor de referência, não cobrança.
+- **Limite do projeto:** agora é um freio. Ao chegar nele os bots param e dizem por quê. Com limite, seguem sem usar modelos por chave de API.
+- **Ficha do bot** (clique no cartão): o que faz agora, uso do mês, modelos, "o que pesa" (só do que foi medido), histórico por data ou por custo, Editar e Apagar. Guarda os últimos 1.000 pedidos por projeto; começa vazio, porque antes nada era medido.
+- **Página:** cartões encolhem com a equipe (`BotGrid`), lista recolhe para uma faixa, pasta abre no Finder. O acesso dos bots novos saiu da página e fica em Editar projeto.
+- **Modelos prontos** (`ProjectTemplate`): App ou site, Conteúdo, Validar uma ideia, Clientes e vendas, Estudos. Baseados em guias do OpenBot, lançamento do Grok Bot, coletânea OpenClaw e relatos no Hacker News, NVIDIA e dev.to. Reddit, X e YouTube não abriram direto na busca. "Estudos" é escolha nossa: quase não aparece nas fontes.
+- **Fundo branco:** a cena 3D aparecia antes do primeiro quadro pronto. O retrato fica por baixo até ela desenhar. Medido em janela real, 1.964 leituras: antes, 462 células vazias; agora, 0. O branco em si não se repetiu no teste, nem no jeito antigo.
+- **Avisos:** com a bolha, quem terminou aparece nela, pula com gesto próprio e espera até 60 s; o clique abre a conversa. Pedido de aprovação e falha viram cartão no alto à direita. No notch nada mudou.
+- **Verificado:** 855 testes, app do iPhone compila, 28 testes do iPhone. **Não conferido:** o aviso com o app instalado em uso, um grupo real de bots na 143. Reversão: `HeyChomp-142.zip` e `dados-antes-143.zip`.
+- **Próximo:** o Antônio testar Projetos com um pedido real; decidir a etapa de voz do onboarding.
+
 ## Lote: widget, voz, idioma e bots, build 142, 25/12/2026
 
 Pedido: vídeo do Antônio testando a 141, e "tem que pegar o idioma padrão do aparelho".

@@ -41,10 +41,10 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 ### Fase 1. A equipe funciona (agora)
 - [ ] Claude Code respondendo, com memória, ferramenta e permissão
 - [ ] Antigravity respondendo do mesmo jeito
-- [ ] Apple respondendo (o Mac já foi reiniciado; a Siri está em francês e a Apple exige o mesmo idioma do sistema. Trocar para português e esperar o download, até 14 GB)
+- [x] Apple respondendo: o Private Cloud respondeu no app em 25/12, depois que a Siri passou para português. Falta ver o modelo do aparelho responder
 - [ ] Troca de IA no limite de uso, vista acontecendo uma vez
 - [ ] O Chomp recebe um pedido, passa ao especialista certo e devolve o resultado pronto
-- [ ] **Onboarding novo no Mac** (prioridade do Antônio, 25/12): testado pelo Antônio em 25/12 ("de resto tá tudo ótimo"). Falta a etapa em que o app aprende a voz da pessoa; definir o que ela faz antes de construir
+- [ ] **Onboarding novo no Mac** (prioridade do Antônio, 25/12): testado pelo Antônio em 25/12 ("de resto tá tudo ótimo"). Falta a etapa em que o app aprende a voz da pessoa; a referência é a da Siri (vídeo de 25/12): ler frases curtas em voz alta. Definir o que o app faz com isso antes de construir
 - [ ] Dez tarefas reais do Antônio feitas do começo ao fim, com a lista anotada
 
 ### Fase 2. Bonito a ponto de marcar (junto com a 1, no chat de design)
@@ -52,7 +52,7 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 - [ ] Telas novas dos boards, com motor ligado e sem dado inventado
 - [ ] Personagens vivos: reagem ao que o agente está fazendo de verdade
 - [ ] Animação lisa e nenhuma tela travando
-- [ ] Projetos (pedido de 25/12): cartões que encolhem com muitos bots, histórico de cada bot, gasto por modelo com o limite à vista, modelos prontos ao criar
+- [x] Projetos (pedido de 25/12), build 143: cartões que encolhem, ficha de cada bot com histórico e gasto, uso por modelo e por bot com o limite, modelos prontos, lista que recolhe, pasta que abre no Finder. Falta o Antônio usar com pedidos reais
 - [ ] iPhone e Watch em inglês quando o aparelho não está em português (hoje só existem em português)
 - [ ] Captura de cada tela ao lado do board, aprovada pelo Antônio
 
@@ -80,6 +80,7 @@ Conversas (com ditado e grupos), Projetos, equipe, Hoje, Ajustes e seis ferramen
 
 ## Congelado
 Não trabalhar nisto sem o Antônio tirar da lista:
+- **Busca na web para os modelos da Apple** (observação de 25/12/2026, "over demais"): eles não acessam a internet; para pesquisar, usar Claude Code ou Codex
 - **Cor do corpo dos bots** (pedido em 25/12/2026, "talvez não para agora"): hoje só a cor do acessório muda
 - **Hoje editável** (pedido em 25/12/2026): escolher quais cartões aparecem e em que ordem. Primeiro da fila quando o Hoje novo estiver aprovado
 - **Memória da equipe, visível e apagável** (pedido em 25/12/2026): o que os agentes sabem do Antônio, por projeto, com opção de apagar. Proposta: notas Markdown do próprio app, com ligações entre si, que o Obsidian abre se a pessoa quiser; sem obrigar a baixar nada. Lista por projeto primeiro, grafo depois. Melhora a equipe, então é a primeira candidata quando a fase 1 fechar

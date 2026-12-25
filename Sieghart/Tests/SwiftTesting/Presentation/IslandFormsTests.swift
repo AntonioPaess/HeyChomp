@@ -113,6 +113,16 @@ extension MacContractsTests {
             #expect(CompanionPreferences(defaults: f.defaults).savedPlacement == .side)
         }
 
+        @Test("Bolha · quem termina fica nela; falha e pedido viram cartão no alto à direita") func bubbleFinish() throws {
+            let (f, _) = try make(), notch = f.notch; defer { f.cleanup() }
+            let done = IslandFinish(id: "a", persona: .ada, text: "Pronto", conversationID: nil), failed = IslandFinish(id: "b", persona: .ada, text: "Falhou", conversationID: nil, failed: true)
+            f.preferences.savedPlacement = .bubble
+            #expect(notch.staysInBubble(done) && !notch.staysInBubble(failed))
+            f.preferences.savedPlacement = .notch
+            #expect(!notch.staysInBubble(done))
+            #expect(Set(LocalChatPersona.allCases.map(BubbleArrival.gesture)).count == LocalChatPersona.allCases.count)
+        }
+
         @Test("G33.103 Projetos aparecem na busca, e o painel cresce com a linha das abas") func hiddenProjects() {
             #expect(AppSection.reachable.contains(.projects))
             let quiet = IslandSnapshot()

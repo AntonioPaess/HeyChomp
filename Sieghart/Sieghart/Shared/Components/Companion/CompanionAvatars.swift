@@ -377,6 +377,7 @@ struct CompanionCharacter: View {
     @Environment(\.islandReduceMotion) private var preferenceReducedMotion
     @Environment(\.islandPreview) private var staticPreview
     @Environment(\.companionMotionEnabled) private var preferenceMotion
+    @State private var sceneSettled = false
     var body: some View {
         let moves = animates && preferenceMotion && !reducedMotion && !preferenceReducedMotion
         let resolved = animation ?? CompanionAnimation.resolve(voice: voicePhase, mood: joyful ? .happy : mood,
@@ -390,18 +391,26 @@ struct CompanionCharacter: View {
                 // ImageRenderer cannot capture NSViewRepresentable. Previews
                 // use the same artwork rather than a missing-view placeholder.
                 Image(decorative: pixels, scale: 2).resizable().interpolation(.high)
-            } else if !moves || (motion == .idle && previewTime == nil) {
-                // Cached Retina portraits preserve the painted finish. Core Animation
-                // breathes the composited image; no SceneKit render loop is retained.
-                CompanionPortrait(image: CompanionArtwork.portrait(for: avatar, animation: motion), animates: moves)
-                    .id(replay)
-                    .rotationEffect(.degrees(leans ? Double(gaze.width) * 1.6 : 0), anchor: .bottom)
-                    .offset(x: leans ? gaze.width * size * 0.012 : 0, y: leans ? gaze.height * size * 0.008 : 0)
-                    .animation(.spring(duration: 0.35, bounce: 0.2), value: gaze)
             } else {
-                CompanionScene(avatar: avatar, animation: motion, time: previewTime ?? Date.timeIntervalSinceReferenceDate,
-                               animates: moves, gaze: gaze == .zero ? nil : gaze, replay: replay, preview: previewTime != nil)
-                    .id(avatar)
+                let still = !moves || (motion == .idle && previewTime == nil), covered = !still && (sceneSettled || previewTime != nil)
+                ZStack {
+                    // Cached Retina portraits preserve the painted finish. Core Animation
+                    // breathes the composited image; no SceneKit render loop is retained.
+                    // It stays underneath while a gesture starts and ends: the 3D scene needs a
+                    // few frames before it draws, and used to flash empty or white in between.
+                    CompanionPortrait(image: CompanionArtwork.portrait(for: avatar, animation: still ? motion : .idle), animates: moves && !covered)
+                        .rotationEffect(.degrees(leans ? Double(gaze.width) * 1.6 : 0), anchor: .bottom)
+                        .offset(x: leans ? gaze.width * size * 0.012 : 0, y: leans ? gaze.height * size * 0.008 : 0)
+                        .animation(.spring(duration: 0.35, bounce: 0.2), value: gaze)
+                        .opacity(covered ? 0 : 1).animation(nil, value: covered)
+                    if !still {
+                        CompanionScene(avatar: avatar, animation: motion, time: previewTime ?? Date.timeIntervalSinceReferenceDate,
+                                       animates: moves, gaze: gaze == .zero ? nil : gaze, replay: replay, preview: previewTime != nil, settled: { sceneSettled = true })
+                            .id(avatar).transition(.identity)
+                    }
+                }
+                .onChange(of: still) { _, still in if still { sceneSettled = false } }
+                .onChange(of: avatar) { sceneSettled = false }
             }
         }.frame(width: size, height: size).allowsHitTesting(false).accessibilityHidden(true)
     }

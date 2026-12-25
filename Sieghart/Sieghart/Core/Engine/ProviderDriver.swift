@@ -39,6 +39,8 @@ enum DriverEvent: Sendable, Equatable {
   /// Sinal de vida sem conteúdo (raciocínio, saída de comando, keep-alive). Só zera o
   /// prazo de silêncio do executor; nunca chega à interface.
   case activity
+  /// O consumo do turno, quando a IA informa. Vem antes do evento terminal.
+  case spent(TurnSpend)
 }
 
 /// Implementado por cada provedor (Codex, Claude Code, APIs, Apple…).

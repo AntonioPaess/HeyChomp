@@ -24,6 +24,16 @@ enum GroupStep: Sendable, Equatable {
   case waiting(Bool)
   case passed(to: LocalChatPersona, question: String)
   case answered(LocalChatPersona, text: String, failed: Bool)
+  /// O turno acabou: quem respondeu, em quanto tempo e o consumo informado.
+  case used(GroupUse)
+}
+
+struct GroupUse: Sendable, Equatable {
+  struct Part: Sendable, Equatable { var model: ModelRef; var spend: TurnSpend }
+  /// O último modelo que assumiu o turno.
+  var model: ModelRef?
+  var spent: [Part] = []
+  var seconds: TimeInterval = 0
 }
 
 @MainActor protocol GroupTurnRunning: AnyObject {
@@ -114,17 +124,23 @@ enum GroupHandoff {
     var queue = first.map { Job(member: $0, text: text, from: nil) }, passes = 0
     while !queue.isEmpty, !Task.isCancelled {
       let job = queue.removeFirst()
+      if let notice = model.limitNotice(group) {
+        say(notice, by: job.member.author, .failed, in: group)
+        break
+      }
       // Projeto ou bot apagado no meio: não responde por quem não existe mais.
       guard let turn = await turn(job, group: group) else { continue }
       let author = job.member.author
       model.setWriting(author, in: group)
       model.setState(.working(""), for: job.member.ref.id)
-      var delegated = false
+      model.setDoing(job.text, for: job.member.ref.id)
+      var delegated = false, use = GroupUse()
       do {
         let answer = try await runner.groupTurn(turn) { [weak self] step in
           guard let self else { return }
           switch step {
           case .waiting(let on): self.model.setState(on ? .waiting : .working(""), for: job.member.ref.id)
+          case .used(let value): use = value
           case .passed(let persona, let question):
             delegated = true
             self.say(question, by: author, .passed(to: .team(persona)), in: group)
@@ -146,7 +162,7 @@ enum GroupHandoff {
           }
         }
         if !said.isEmpty { say(said, by: author, delegated ? .summary : .said, in: group) }
-        if case .bot(let id) = author { model.note("respondeu no grupo", bot: id, in: group) }
+        if case .bot(let id) = author { model.record(use, bot: id, request: job.text, answer: said, failed: false, in: group) }
         for pass in next {
           guard passes < Self.maxPasses else {
             say("Parei aqui: este pedido já passou por \(Self.maxPasses) bots. Me diga se continuo.", by: author, .failed, in: group)
@@ -159,9 +175,13 @@ enum GroupHandoff {
         }
       } catch {
         // Parado pela pessoa não é falha.
+        if case .bot(let id) = author {
+          model.record(use, bot: id, request: job.text, answer: Task.isCancelled ? "Parado por você." : error.localizedDescription, failed: true, in: group)
+        }
         if !Task.isCancelled { say(error.localizedDescription, by: author, .failed, in: group) }
       }
       model.setState(.free, for: job.member.ref.id)
+      model.setDoing(nil, for: job.member.ref.id)
     }
   }
 
