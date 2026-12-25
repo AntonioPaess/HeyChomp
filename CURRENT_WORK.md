@@ -12,7 +12,7 @@ Pedidos do Antônio de 25/12.
 - **Etapa de voz** (`VoiceLesson`, `VoiceVocabulary`, `OnboardingVoice`), depois de IA e permissões: três frases, microfone só após "Começar" e só durante cada frase, áudio nunca guardado. Aprende o que o reconhecedor troca nos nomes; palavra comum só vira nome quando a pessoa chama alguém. Vale na voz e no ditado; dá para esquecer. Usa o reconhecimento de fala da Apple, não um modelo de IA. O Antônio recusou o anel colorido: a Siri era referência de função, não de visual.
 - **Moeda e medidas** (`DisplayUnits`, Ajustes › Geral): real, dólar, euro ou libra em Projetos e Uso de IA; °C ou °F no clima; a equipe recebe a escolha para responder em kg ou libra. Sem cotação, o valor fica na moeda de origem. Elinor continua em real, que é a moeda das contas.
 - **Roadmap:** alfa com amigos na fase 1; fase 5 com o que os boards têm e o app não (Cofre primeiro).
-- **Verificado:** 866 testes, app do iPhone compila, telas conferidas fora do app. **Não conferido:** microfone de verdade, aviso com o app em uso, troca de moeda no app instalado. Reversão: `HeyChomp-143.zip` e `dados-antes-144.zip`.
+- **Verificado:** 867 testes, app do iPhone compila, telas conferidas fora do app. **Não conferido:** microfone de verdade, aviso com o app em uso, troca de moeda no app instalado. Reversão: `HeyChomp-143.zip` e `dados-antes-144.zip`.
 - **Próximo:** dez tarefas reais; decidir o destino do Feedback.
 
 ## Lote: Projetos por dentro, fundo branco e avisos, build 143, 25/12/2026
