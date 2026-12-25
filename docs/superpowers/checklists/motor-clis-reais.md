@@ -19,7 +19,7 @@ Os comandos gastam a cota das suas contas. Rode numa pasta vazia.
   - Passos: com o motor ligado, escolha Claude Code na conversa e peça "que horas é meu próximo evento?".
   - Esperado: a CLI chama `mcp__heychomp__…` e a resposta usa o resultado. No modo `plan`, confirme que a CLI não bloqueia as ferramentas do servidor.
 - [ ] **O arquivo do MCP some.**
-  - Comando: `ls ~/Library/Application\ Support/Sieghart/Engine/tmp`
+  - Comando: `ls ~/Library/Application\ Support/HeyChomp/Engine/tmp`
   - Esperado: nenhum `mcp-*.json` depois do turno, inclusive ao parar no meio.
 
 ## Codex

@@ -13,7 +13,7 @@ Checkout: `/Users/antoniopaesdeandrade/.codex/worktrees/heychomp-design/heychomp
 
 ## 2. O que é o motor
 
-O HeyChomp é "uma empresa dentro de um buddy no notch": agentes (Chomp, Toni, Elinor, Gantt, Rita, Ada…) que conversam e agem no Mac. O motor fica em `Sieghart/Sieghart/Core/Engine/` (só Foundation; precisa continuar portável para Linux, porque o usuário quer poder rodar os bots 24 h numa VPS) e escolhe, por turno, qual provedor responde:
+O HeyChomp é "uma empresa dentro de um buddy no notch": agentes (Chomp, Toni, Elinor, Gantt, Rita, Ada…) que conversam e agem no Mac. O motor fica em `HeyChomp/HeyChomp/Core/Engine/` (só Foundation; precisa continuar portável para Linux, porque o usuário quer poder rodar os bots 24 h numa VPS) e escolhe, por turno, qual provedor responde:
 
 - APIs compatíveis com OpenAI (OpenAI, xAI, OpenRouter, Ollama, LM Studio);
 - Codex CLI (`codex app-server`) e Claude Code CLI (`claude -p --output-format stream-json`);
@@ -102,7 +102,7 @@ A lista completa, com contexto, está no ledger (linhas "minor (deferred)").
 - **Commits:**
   - Commits locais, em português, sem coautoria de IA e sem "Generated with…".
   - Push ou PR só com o OK do usuário.
-- **Fontes do projeto:** arquivos `.swift` novos → `python3 Sieghart/Tools/update-project-sources.py`. Só esse script mexe no `project.pbxproj`.
+- **Fontes do projeto:** arquivos `.swift` novos → `python3 HeyChomp/Tools/update-project-sources.py`. Só esse script mexe no `project.pbxproj`.
 - **Imports:** nada em `Core/Engine/` importa SwiftUI, AppKit, FoundationModels, Security ou Network.
 - **Testes:**
   - Swift Testing, `extension LogicTests { @Suite(.tags(.engine)) struct … }`, títulos "G33.NN …".

@@ -5,7 +5,7 @@
   - Commits só locais; o controlador decide o push.
   - Mensagens em português, sem coautoria de IA nem "Generated with".
   - Não incluir `CURRENT_WORK.md`, `RESEARCH_INDEX.md`, `research_notes/` nem o `bots-sem-fundo.zip` (trabalho de outro chat).
-- **Arquivos.** Novos `.swift` podem ser LF. Depois de criá-los, rode `python3 Sieghart/Tools/update-project-sources.py`: só esse script altera o `project.pbxproj`.
+- **Arquivos.** Novos `.swift` podem ser LF. Depois de criá-los, rode `python3 HeyChomp/Tools/update-project-sources.py`: só esse script altera o `project.pbxproj`.
 - **Imports.** Nada em `Core/Engine/` importa SwiftUI, AppKit, FoundationModels, Security ou Network.
 - **Tipos da fronteira.** `Codable`, `Sendable` e `Equatable`. A exceção é `ToolSession`, que é um ator e compara por identidade.
 - **Testes.**

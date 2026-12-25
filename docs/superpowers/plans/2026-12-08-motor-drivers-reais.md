@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - **Branch:** `feature/motor-integracao` (sai de `feature/motor-de-agentes`). Commits só locais; o controlador decide o push.
-- **Arquivos:** novos `.swift` podem ser LF. Depois de criá-los, rode `python3 Sieghart/Tools/update-project-sources.py` (só ele altera o `project.pbxproj`). `CURRENT_WORK.md` é CRLF: preserve.
+- **Arquivos:** novos `.swift` podem ser LF. Depois de criá-los, rode `python3 HeyChomp/Tools/update-project-sources.py` (só ele altera o `project.pbxproj`). `CURRENT_WORK.md` é CRLF: preserve.
 - **Imports:** nada em `Core/Engine/` importa SwiftUI, AppKit, FoundationModels ou Security. Keychain e Apple ficam em `Core/Services/AI/`.
 - **Tipos da fronteira:** `Codable`, `Sendable`, `Equatable`.
 - **Testes:** Swift Testing em `extension LogicTests { @Suite(.tags(.engine)) struct … }`, títulos "G32.NN …". Sem rede, sem processos externos reais, sem microfone: processo, HTTP, relógio, sono e Keychain entram por protocolo injetável.
@@ -36,9 +36,9 @@
 ### Task 1: Processo e HTTP injetáveis + guarda de travamento
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/EngineIO.swift`
-- Modify: `Sieghart/Sieghart/Core/Engine/TurnRunner.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineIOTests.swift`, `Sieghart/Tests/SwiftTesting/Core/EngineTurnRunnerTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/EngineIO.swift`
+- Modify: `HeyChomp/HeyChomp/Core/Engine/TurnRunner.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineIOTests.swift`, `HeyChomp/Tests/SwiftTesting/Core/EngineTurnRunnerTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -61,8 +61,8 @@
 ### Task 2: Driver compatível com OpenAI (APIs, Ollama, LM Studio)
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/OpenAICompatibleDriver.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineOpenAIDriverTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/OpenAICompatibleDriver.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineOpenAIDriverTests.swift`
 
 **Interfaces:**
 - Consumes: `EngineHTTP`, `FailureClassifier.classify(statusCode:message:resetsAt:)`, `SecretRedactor.redact`.
@@ -85,9 +85,9 @@ Comportamento: `POST {base}/chat/completions` com `stream: true`, `model: input.
 ### Task 3: Chaves de API no Keychain
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Services/AI/KeychainEngineSecrets.swift`
-- Modify: `Sieghart/Sieghart/Core/Engine/ProviderCatalog.swift` (`SystemEngineEnvironment` recebe as chaves por injeção)
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineSecretsTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Services/AI/KeychainEngineSecrets.swift`
+- Modify: `HeyChomp/HeyChomp/Core/Engine/ProviderCatalog.swift` (`SystemEngineEnvironment` recebe as chaves por injeção)
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineSecretsTests.swift`
 
 **Interfaces:**
 - Consumes: `EngineSecrets` (Task 2).
@@ -106,8 +106,8 @@ Comportamento: `POST {base}/chat/completions` com `stream: true`, `model: input.
 ### Task 4: Driver do Codex (`codex app-server`)
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/CodexDriver.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineCodexDriverTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/CodexDriver.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineCodexDriverTests.swift`
 
 **Interfaces:**
 - Consumes: `EngineProcess`, `FailureClassifier`, `ActionRequest`/`ActionKind`.
@@ -129,8 +129,8 @@ Protocolo (o mesmo que `Core/Services/AI/CodexCodingAgent.swift` já usa; leia o
 ### Task 5: Driver do Claude Code (CLI em streaming JSON)
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/ClaudeCodeDriver.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineClaudeDriverTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/ClaudeCodeDriver.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineClaudeDriverTests.swift`
 
 **Interfaces:**
 - Produces: `struct ClaudeCodeDriver: ProviderDriver` com `init(executable: String, process: any EngineProcess, clock: @Sendable () -> Date = Date.init)`.
@@ -148,9 +148,9 @@ Comportamento: um processo por turno, `claude -p --output-format stream-json --v
 ### Task 6: Fonte de uso e troca preventiva no executor
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/UsageSource.swift`, `Sieghart/Sieghart/Core/Services/AI/CodexEngineUsage.swift`
-- Modify: `Sieghart/Sieghart/Core/Engine/TurnRunner.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineUsageSourceTests.swift`, `Sieghart/Tests/SwiftTesting/Core/EngineTurnRunnerTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/UsageSource.swift`, `HeyChomp/HeyChomp/Core/Services/AI/CodexEngineUsage.swift`
+- Modify: `HeyChomp/HeyChomp/Core/Engine/TurnRunner.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineUsageSourceTests.swift`, `HeyChomp/Tests/SwiftTesting/Core/EngineTurnRunnerTests.swift`
 
 **Interfaces:**
 - Consumes: `UsageWindow`, `UsageHeadroom`, `UsageReadGate`, `FallbackPlan.modelForNewTurn(ledger:usage:now:)`, `LocalCodexUsage` (app).
@@ -173,8 +173,8 @@ Comportamento: um processo por turno, `claude -p --output-format stream-json --v
 ### Task 7: Driver da Apple (no dispositivo)
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Services/AI/AppleEngineDriver.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineAppleDriverTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Services/AI/AppleEngineDriver.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineAppleDriverTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -191,9 +191,9 @@ Comportamento: um processo por turno, `claude -p --output-format stream-json --v
 ### Task 8: `EngineHost` e o chat ligado ao motor
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Services/AI/EngineHost.swift`, `Sieghart/Sieghart/Core/Services/AI/EngineChatGenerator.swift`
+- Create: `HeyChomp/HeyChomp/Core/Services/AI/EngineHost.swift`, `HeyChomp/HeyChomp/Core/Services/AI/EngineChatGenerator.swift`
 - Modify: o ponto onde `LocalChatViewModel` recebe o gerador (`Features/AgentRoom/ViewModels/LocalChatViewModel.swift`) e a preferência em `Shared/Services/Preferences/`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineHostTests.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineHostTests.swift`
 
 **Interfaces:**
 - Consumes: tudo acima, `ProviderCatalog`, `ModelRouter`, `RoutingTable.default`, `KeywordTriage`, `ActionGate`, `SimpleActionPolicy`, `FinishCheck`, `TurnRunner`, `LocalChatGenerating`, `LocalChatMessage`.

@@ -112,7 +112,7 @@ Ordem: texto exato > controle lido por acessibilidade > ponto na captura. O pont
 
 ## 4. Roamies, HeyClicky e HeyChomp
 
-Coluna do HeyClicky: dossiê existente em `Sieghart/Sieghart-Research/applications/heyclicky.md`. Coluna do HeyChomp: código desta branch; nada foi executado para esta comparação.
+Coluna do HeyClicky: dossiê existente em `HeyChomp/Research/applications/heyclicky.md`. Coluna do HeyChomp: código desta branch; nada foi executado para esta comparação.
 
 | Capacidade | Roamies | HeyClicky | HeyChomp hoje |
 |---|---|---|---|

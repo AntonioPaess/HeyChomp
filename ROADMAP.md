@@ -43,7 +43,7 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 - [x] Claude Code: responde, lembra e usa ferramenta com permissão (25/12, 16:04: criou e abriu um arquivo do projeto)
 - [x] Antigravity: o mesmo (25/12, 16:29: mandou o arquivo para o Lixo, com permissão)
 - [x] Apple respondendo: o Private Cloud respondeu no app em 25/12, depois que a Siri passou para português. Falta ver o modelo do aparelho responder
-- [ ] Troca de IA no limite de uso, vista acontecendo uma vez
+- [ ] Troca de IA no limite de uso, vista acontecendo uma vez. Ensaiada com IA real em 25/12 (Claude Code parou, Codex respondeu). Falta o Antônio ver na janela: Ajustes > Modelos de IA > Simular limite
 - [x] O Chomp recebe um pedido, passa ao especialista certo e devolve o resultado pronto (25/12, 16:12: agenda com o Gantt e hora de treino com a Rita, numa resposta só)
 - [ ] **Onboarding novo no Mac** (prioridade do Antônio, 25/12): testado pelo Antônio em 25/12 ("de resto tá tudo ótimo"). A etapa em que o app aprende a voz foi feita na 144: três frases em voz alta, e o app corrige os nomes que o reconhecedor troca, na voz e no ditado. Vem depois de conectar uma IA. **Falta o Antônio testar com o microfone**
 - [ ] Dez tarefas reais do Antônio feitas do começo ao fim, com a lista anotada. **5 de 10:** agenda de amanhã com sugestão de treino; criar e abrir arquivo; apagar arquivo; apagar evento; três bots explicando o projeto

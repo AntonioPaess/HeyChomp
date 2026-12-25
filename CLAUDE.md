@@ -1,4 +1,4 @@
-# Continuidade do Sieghart
+# Continuidade do HeyChomp
 
 Leia o `ROADMAP.md` antes de toda tarefa: o escopo está congelado desde 24/12/2026, e pedido fora da fase atual deve ser recusado ou ir para "Congelado", dito com franqueza ao usuário.
 
