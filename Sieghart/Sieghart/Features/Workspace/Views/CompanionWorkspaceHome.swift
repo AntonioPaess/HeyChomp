@@ -323,7 +323,7 @@ struct CompanionWorkspaceHome: View {
                 AvatarView(persona: person, size: 28, speaking: isWorking(person), animates: false)
                     .padding(-6)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(conversation.title).font(WorkspaceTypography.body.weight(.medium)).lineLimit(1)
+                    Text(conversation.shownTitle(en)).font(WorkspaceTypography.body.weight(.medium)).lineLimit(1)
                     Text(AdaThoughtDisclosure.parse(conversation.messages.last?.text ?? (en ? "Start a conversation" : "Comece uma conversa")).visibleReply)
                         .font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                 }.frame(maxWidth: .infinity, alignment: .leading)

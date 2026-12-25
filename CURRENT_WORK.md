@@ -2,6 +2,19 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: widget, voz, idioma e bots, build 142, 25/12/2026
+
+Pedido: vídeo do Antônio testando a 141, e "tem que pegar o idioma padrão do aparelho".
+
+- **Widget abrindo no meio da tela:** a tela "Onde você quer o Chomp?" abria o painel no mesmo clique, ancorado no lugar antigo. Agora só muda de lugar; e `reveal()` aplica o lugar novo antes de posicionar o painel. "Cursor" passa a aparecer já no primeiro onboarding. Conferido com janelas reais nos cinco lugares.
+- **Voz sem resposta:** a voz só usava o modelo local da Apple, que responde `modelNotReady` neste Mac. `VoiceAnswerEngine`: Apple quando pronta; senão a IA conectada, com resposta curta. Só o texto final é falado. Sem IA, diz o que falta. O texto lido da tela continua só no modelo da Apple. Respondeu de verdade em 10 s, sem áudio no teste.
+- **Tela "fale comigo":** só diz "Boa" quando a resposta chega; se falha, avisa.
+- **Idioma:** aparelho em português (BR ou PT) abre em pt-BR; qualquer outro, em inglês. A escolha feita no app vale mais.
+- **Bots:** nunca houve limite. A apresentação oferece as seis funções, e o cartão "Novo bot" fica sempre na grade.
+- **Hoje:** "Chat with Gantt" aparece como "Conversa com Gantt".
+- **Verificado:** 845 testes. **Não conferido:** áudio falado e microfone. Reversão: `HeyChomp-141.zip` e `dados-antes-142.zip`.
+- **Próximo:** build 143, Projetos (histórico por bot, gasto por modelo, cartões que encolhem, modelos prontos).
+
 ## Lote: onboarding novo no Mac, build 141, 25/12/2026
 
 Pedido: "o onboarding novo (as telas novas e o fluxo novo) feito na aba de design". Não estava implementado no Mac; o app usava o de quatro missões.

@@ -63,19 +63,27 @@ struct AboutPerson: Equatable, Sendable {
 /// Bots sugeridos na apresentação para o primeiro projeto, conforme os gostos.
 struct BotSuggestion: Equatable, Sendable {
     var name: String, job: BotJob, paint: BotLook.Paint, brief: String
+    /// Já vem marcado; os outros a pessoa escolhe.
+    var starts = false
+    /// Um bot por função. Os três que combinam com os gostos vêm primeiro e marcados.
     static func of(_ likes: Set<AboutPerson.Like>, en: Bool) -> [BotSuggestion] {
-        if likes.contains(.coding) {
-            return [
-                .init(name: "CTO", job: .architecture, paint: .blue, brief: en ? "Decides the architecture and splits the work." : "Decide a arquitetura e divide o trabalho."),
-                .init(name: "PO", job: .product, paint: .coral, brief: en ? "Turns ideas into small, clear tasks." : "Transforma ideias em tarefas pequenas e claras."),
-                .init(name: "Dev", job: .developer, paint: .teal, brief: en ? "Reads the code and proposes changes." : "Lê o código e propõe as mudanças."),
-            ]
+        let coding = likes.contains(.coding)
+        let first: [BotJob] = coding ? [.architecture, .product, .developer]
+            : likes.contains(.videos) || likes.contains(.music) ? [.content, .design, .research] : [.product, .research, .content]
+        return (first + BotJob.allCases.filter { !first.contains($0) }).map { job in
+            var bot = switch job {
+            case .architecture: BotSuggestion(name: "CTO", job: job, paint: .blue, brief: en ? "Decides the architecture and splits the work." : "Decide a arquitetura e divide o trabalho.")
+            case .developer: BotSuggestion(name: "Dev", job: job, paint: .teal, brief: en ? "Reads the code and proposes changes." : "Lê o código e propõe as mudanças.")
+            case .product: coding
+                ? BotSuggestion(name: "PO", job: job, paint: .coral, brief: en ? "Turns ideas into small, clear tasks." : "Transforma ideias em tarefas pequenas e claras.")
+                : BotSuggestion(name: en ? "Planner" : "Planejamento", job: job, paint: .blue, brief: en ? "Splits the goal into next steps." : "Divide o objetivo em próximos passos.")
+            case .design: BotSuggestion(name: "Design", job: job, paint: .pink, brief: en ? "Takes care of the look." : "Cuida do visual.")
+            case .content: BotSuggestion(name: en ? "Content" : "Conteúdo", job: job, paint: .coral, brief: en ? "Writes scripts, posts and captions." : "Escreve roteiros, posts e legendas.")
+            case .research: BotSuggestion(name: en ? "Research" : "Pesquisa", job: job, paint: .teal, brief: en ? "Finds and summarises sources." : "Procura e resume fontes.")
+            }
+            bot.starts = first.contains(job)
+            return bot
         }
-        let content = BotSuggestion(name: en ? "Content" : "Conteúdo", job: .content, paint: .coral, brief: en ? "Writes scripts, posts and captions." : "Escreve roteiros, posts e legendas.")
-        let research = BotSuggestion(name: en ? "Research" : "Pesquisa", job: .research, paint: .teal, brief: en ? "Finds and summarises sources." : "Procura e resume fontes.")
-        let design = BotSuggestion(name: "Design", job: .design, paint: .pink, brief: en ? "Takes care of the look." : "Cuida do visual.")
-        let product = BotSuggestion(name: en ? "Planner" : "Planejamento", job: .product, paint: .blue, brief: en ? "Splits the goal into next steps." : "Divide o objetivo em próximos passos.")
-        return likes.contains(.videos) || likes.contains(.music) ? [content, design, research] : [product, research, content]
     }
     func bot(access: AccessLevel) -> ProjectBot {
         ProjectBot(name: name, job: job, look: BotLook(trait: job.trait, paint: paint), brief: brief, access: access)

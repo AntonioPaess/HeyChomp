@@ -172,7 +172,7 @@ private actor PresentationClipboardStorage: ClipboardStorage {
          events: CompanionEventCenter? = nil, files: FilesViewModel? = nil, capture: CaptureViewModel? = nil,
          fileReception: FileReceptionViewModel? = nil, agentRoom: AgentRoomViewModel? = nil,
          voiceGenerator: (any LocalChatGenerating)? = nil, voiceWeather: any VoiceWeatherProviding = VoiceWeatherService(),
-         awakeBackend: (any AwakeBackend)? = nil, sampler: (any SystemSampling)? = nil, permissions: EnginePermissionCenter = .shared, createActivation: Bool = true) throws {
+         awakeBackend: (any AwakeBackend)? = nil, sampler: (any SystemSampling)? = nil, permissions: EnginePermissionCenter = .shared, createActivation: Bool = true, managesWindows: Bool = false) throws {
         store = try defaultsFixture ?? TestDefaults()
         ownsStore = defaultsFixture == nil
         let defaults = store.value, clock = self.clock
@@ -187,7 +187,7 @@ private actor PresentationClipboardStorage: ClipboardStorage {
             clipboard: ClipboardViewModel(defaults: defaults, access: PresentationClipboard(), storage: PresentationClipboardStorage(),
                 monitorsSystem: false, now: { clock.date }, bootTime: { 100 }),
             calendar: IsolatedCalendarFixture.make(defaults: defaults), events: events, files: files, capture: capture,
-            fileReception: fileReception, agentRoom: agentRoom, voiceGenerator: voiceGenerator, voiceWeather: voiceWeather, permissions: permissions, spatialContent: voiceGenerator.map { PresentationSpecialistContent($0) }, managesWindows: false,
+            fileReception: fileReception, agentRoom: agentRoom, voiceGenerator: voiceGenerator, voiceWeather: voiceWeather, permissions: permissions, spatialContent: voiceGenerator.map { PresentationSpecialistContent($0) }, managesWindows: managesWindows,
             announcementDelay: announcementDelay, pointerExitDelay: pointerExitDelay, keyboardRevealDelay: keyboardRevealDelay)
         guard createActivation else { return }
         controller = ActivationController(assistant: assistant, notch: notch, defaults: defaults, registersShortcuts: false,

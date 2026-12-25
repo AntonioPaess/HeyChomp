@@ -132,7 +132,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
         self.weather = weather
         self.voiceResponseTimeout = voiceResponseTimeout
         self.voiceEngine = voiceEngine ?? (managesWindows
-            ? AppleLocalChatEngine(configuration: .init(mode: .onDevice), forVoice: true)
+            ? VoiceAnswerEngine.production()
             : OfflineFallbackChatEngine(forVoice: true))
         if managesWindows {
             Self.activeInstance = self
@@ -216,7 +216,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
         self.taskJournal.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
         self.screenControls.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
         self.walkthrough.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
-        if let engine = self.voiceEngine as? AppleLocalChatEngine {
+        if let engine = appleVoice {
             engine.desktopBridge = SiegDesktopBridge { [weak self] operation, query, minutes, original in
                 guard let self else { return "App is shutting down." }
                 return await self.executeModelTool(operation, query: query, minutes: minutes, original: original)
@@ -556,8 +556,10 @@ final class SpatialAssistantCoordinator: ObservableObject {
         return voiceHistory + [LocalChatMessage(role: .user, text: prompt)]
     }
 
+    private var appleVoice: AppleLocalChatEngine? { (voiceEngine as? VoiceAnswerEngine)?.apple ?? voiceEngine as? AppleLocalChatEngine }
+
     private func generateDrawingExplanation(history: [LocalChatMessage], language: String, onSnapshot: @escaping @MainActor (String) -> Void) async throws -> String {
-        if let engine = voiceEngine as? AppleLocalChatEngine {
+        if let engine = appleVoice, (voiceEngine as? VoiceAnswerEngine)?.appleReady ?? true {
             // The effect is already confirmed; generation must not execute it again.
             return try await engine.generateScreenReply(history: history, language: language, onSnapshot: onSnapshot)
         }
@@ -657,9 +659,9 @@ final class SpatialAssistantCoordinator: ObservableObject {
                 return
             } catch {
                 guard !Task.isCancelled, self.voiceResponseID == requestID else { return }
-                let message = language.hasPrefix("en")
+                let message = (error as? VoiceAnswerEngine.NoAI)?.message ?? (language.hasPrefix("en")
                     ? (weatherQuery == nil ? "I couldn't prepare a reply. Please try again." : "I couldn't check the weather. Please check your connection and try again.")
-                    : (weatherQuery == nil ? "Não consegui preparar a resposta agora. Tente novamente." : "Não consegui consultar o tempo agora. Confira sua conexão e tente novamente.")
+                    : (weatherQuery == nil ? "Não consegui preparar a resposta agora. Tente novamente." : "Não consegui consultar o tempo agora. Confira sua conexão e tente novamente."))
                 self.lastStatus = message
                 self.publishResponse(message, kind: .answer, succeeded: false)
                 self.screenInteraction.finishResponse()
@@ -1077,7 +1079,8 @@ final class SpatialAssistantCoordinator: ObservableObject {
         do {
             let messages = [LocalChatMessage(role: .user, text: prompt)]
             let result: String
-            if let engine = voiceEngine as? AppleLocalChatEngine {
+            // O texto da tela só passa pelo modelo da Apple; nunca segue para a IA conectada.
+            if let engine = appleVoice {
                 result = try await engine.generateScreenReply(history: messages, language: language) { _ in }
             } else { result = try await voiceEngine.generateVoice(history: messages, language: language) { _ in } }
             try Task.checkCancellation()

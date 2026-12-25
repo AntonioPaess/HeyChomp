@@ -41,10 +41,10 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 ### Fase 1. A equipe funciona (agora)
 - [ ] Claude Code respondendo, com memória, ferramenta e permissão
 - [ ] Antigravity respondendo do mesmo jeito
-- [ ] Apple respondendo (depende de reiniciar o Mac e do download do Apple Intelligence)
+- [ ] Apple respondendo (o Mac já foi reiniciado; a Siri está em francês e a Apple exige o mesmo idioma do sistema. Trocar para português e esperar o download, até 14 GB)
 - [ ] Troca de IA no limite de uso, vista acontecendo uma vez
 - [ ] O Chomp recebe um pedido, passa ao especialista certo e devolve o resultado pronto
-- [ ] **Onboarding novo no Mac** (prioridade do Antônio, 25/12): as 12 telas estão na 141. Falta o Antônio testar e aprovar em Ajustes › Geral › Apresentação › Rever
+- [ ] **Onboarding novo no Mac** (prioridade do Antônio, 25/12): testado pelo Antônio em 25/12 ("de resto tá tudo ótimo"). Falta a etapa em que o app aprende a voz da pessoa; definir o que ela faz antes de construir
 - [ ] Dez tarefas reais do Antônio feitas do começo ao fim, com a lista anotada
 
 ### Fase 2. Bonito a ponto de marcar (junto com a 1, no chat de design)
@@ -52,6 +52,8 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 - [ ] Telas novas dos boards, com motor ligado e sem dado inventado
 - [ ] Personagens vivos: reagem ao que o agente está fazendo de verdade
 - [ ] Animação lisa e nenhuma tela travando
+- [ ] Projetos (pedido de 25/12): cartões que encolhem com muitos bots, histórico de cada bot, gasto por modelo com o limite à vista, modelos prontos ao criar
+- [ ] iPhone e Watch em inglês quando o aparelho não está em português (hoje só existem em português)
 - [ ] Captura de cada tela ao lado do board, aprovada pelo Antônio
 
 ### Fase 3. O momento "caralho"
@@ -68,6 +70,7 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 - [ ] Mesmos dados nos aparelhos, por iCloud (hoje saúde, finanças, diário e foco não passam de um para o outro)
 - [ ] Watch testado no aparelho físico, junto com o iPhone
 - [ ] TestFlight
+- [ ] Download do Mac pelo Homebrew (pedido em 25/12): exige certificado Developer ID e notarização da Apple. O Private Cloud só é liberado pela Apple em app da App Store, então essa versão sairia sem ele
 
 ### Trilha separada: Swift Student Challenge
 Projeto próprio, pequeno e sem internet, feito a partir do HeyChomp. Não puxa função nova para o app. Conferir prazo e regras no site da Apple antes de planejar datas.
@@ -77,6 +80,7 @@ Conversas (com ditado e grupos), Projetos, equipe, Hoje, Ajustes e seis ferramen
 
 ## Congelado
 Não trabalhar nisto sem o Antônio tirar da lista:
+- **Cor do corpo dos bots** (pedido em 25/12/2026, "talvez não para agora"): hoje só a cor do acessório muda
 - **Hoje editável** (pedido em 25/12/2026): escolher quais cartões aparecem e em que ordem. Primeiro da fila quando o Hoje novo estiver aprovado
 - **Memória da equipe, visível e apagável** (pedido em 25/12/2026): o que os agentes sabem do Antônio, por projeto, com opção de apagar. Proposta: notas Markdown do próprio app, com ligações entre si, que o Obsidian abre se a pessoa quiser; sem obrigar a baixar nada. Lista por projeto primeiro, grafo depois. Melhora a equipe, então é a primeira candidata quando a fase 1 fechar
 - Loja de conexões MCP (Gmail, Obsidian e outras) e loja de agentes prontos

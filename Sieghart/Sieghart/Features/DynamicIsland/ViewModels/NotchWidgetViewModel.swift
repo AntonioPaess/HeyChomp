@@ -564,7 +564,7 @@ final class NotchWidgetViewModel: ObservableObject {
             .sink { [weak self] _ in
                 guard let self else { return }
                 let animates = self.preferences.characterMotion && !self.preferences.usesReducedMotion
-                if (self.preferences.cursorCompanion || self.placement == .cursor) && self.preferences.onboardingComplete { self.cursorCompanion.start(animates: animates) }
+                if self.placement == .cursor || (self.preferences.cursorCompanion && self.preferences.onboardingComplete) { self.cursorCompanion.start(animates: animates) }
                 else { self.cursorCompanion.stop() }
             }
     }
@@ -758,6 +758,11 @@ final class NotchWidgetViewModel: ObservableObject {
     private func reveal(approachGrace: Bool = true) {
         if captureHidesOverlay { capturePendingReveal = true; return }
         guard sessionIsActive else { return }
+        // O lugar pode ter mudado neste mesmo clique: a bolha e a alça precisam existir antes de o painel se ancorar nelas.
+        if managesWindows, let lastPlacement, lastPlacement != placement {
+            let wanted = presentation
+            placementMayHaveChanged(); presentation = wanted
+        }
         hideTask?.cancel()
         hideTask = nil
         revealGraceDeadline = nil

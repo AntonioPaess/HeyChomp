@@ -12,7 +12,7 @@ import SwiftUI
         let prefs = CompanionPreferences(defaults: defaults)
         precondition(prefs.avatar == .sig && prefs.railActions[1] == .companion && prefs.railActions[2] == .clipboard,
                      "Legacy Team rails migrate to Companion; Sig remains the principal")
-        precondition(prefs.introductionLanguage == .english, "Introduction defaults to English regardless of system/speech language")
+        precondition(prefs.introductionLanguage == .device(), "Introduction follows the device language")
         precondition(CompanionIntroductionCopy.forMember(.rita).headline == "Breathe with me.")
         prefs.introductionLanguage = .portuguese
         precondition(CompanionPreferences(defaults: defaults).introductionLanguage == .portuguese)

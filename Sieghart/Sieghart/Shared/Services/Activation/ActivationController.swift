@@ -27,6 +27,8 @@ final class ActivationController: ObservableObject {
     @Published private(set) var voicePermissionIssue: VoiceCaptureFailure?
     var voicePermissionSettingsURL: URL? { (voicePermissionIssue ?? conversation.permissionIssue)?.permissionSettingsURL }
     @Published private(set) var transcript = ""
+    /// Se o último pedido falado terminou com resposta; `nil` enquanto ouve ou pensa.
+    @Published private(set) var voiceAnswered: Bool?
     @Published private(set) var isListening = false
     @Published private(set) var isPreparing = false
     @Published private(set) var isFinalizing = false
@@ -126,7 +128,7 @@ final class ActivationController: ObservableObject {
         companionShortcut = saved(.companion, fallback: .companion)
         voiceShortcut = saved(.voice, fallback: .voice)
         clipboardShortcut = saved(.clipboard, fallback: .clipboard)
-        voiceLanguage = defaults.string(forKey: "activation.voiceLanguage") ?? (Locale.preferredLanguages.first?.hasPrefix("pt") == true ? "pt_BR" : "en_US")
+        voiceLanguage = defaults.string(forKey: "activation.voiceLanguage") ?? (CompanionIntroductionLanguage.device() == .portuguese ? "pt_BR" : "en_US")
         notch.spatialAssistant.responseLanguage = voiceLanguage.replacingOccurrences(of: "_", with: "-")
         for action in [ShortcutAction.nextOutput, .muteMicrophone] {
             if let data = defaults.data(forKey: "activation.\(action.rawValue).chord"), !defaults.bool(forKey: "activation.\(action.rawValue).disabled"), let chord = try? JSONDecoder().decode(ShortcutChord.self, from: data) { audioShortcuts[action] = chord }
@@ -512,7 +514,7 @@ final class ActivationController: ObservableObject {
         isPreparing = true
         voicePresented = true
         commandAcknowledged = false
-        transcript = ""
+        transcript = ""; voiceAnswered = nil
         voiceStatus = "Checking microphone and speech access…"
         voicePermissionIssue = nil
         notch.showVoice(resetCollapse: true)
@@ -668,7 +670,7 @@ final class ActivationController: ObservableObject {
         isPreparing = false
         commandAcknowledged = false
         voicePresented = false
-        transcript = ""
+        transcript = ""; voiceAnswered = nil
         feedbackTask?.cancel()
         stopListening()
         voiceStatus = "Voice is off"
@@ -845,6 +847,7 @@ final class ActivationController: ObservableObject {
     // enough to show the processing cue; idle/background polling never enters
     // this state. The separate flag keeps completed work distinct from display.
     private func presentVoiceResult(succeeded: Bool, closeWidget: Bool) {
+        voiceAnswered = succeeded
         if notch.spatialAssistant.response == nil, notch.spatialAssistant.weatherObservation == nil {
             notch.spatialAssistant.publishResponse(voiceStatus, kind: .action, succeeded: succeeded)
             notch.spatialAssistant.remember(prompt: transcript, reply: voiceStatus)

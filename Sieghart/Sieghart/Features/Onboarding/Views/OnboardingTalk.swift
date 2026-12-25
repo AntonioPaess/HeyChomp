@@ -32,7 +32,8 @@ struct OnboardingTalk: View {
             else if writes || keys.isEmpty { writing }
             else { speaking }
         }
-        .onChange(of: activation.transcript) { _, heard in if !heard.isEmpty { spoke = heard; answered = true } }
+        .onChange(of: activation.transcript) { _, heard in if !heard.isEmpty { spoke = heard } }
+        .onChange(of: activation.voiceAnswered) { _, done in if done == true { answered = true } }
         .onChange(of: thinking) { was, now in if was, !now, answer != nil { answered = true } }
     }
 
@@ -49,7 +50,9 @@ struct OnboardingTalk: View {
                         .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                 } else {
                     Text(verbatim: "“\(spoke)”").font(.system(size: 17)).multilineTextAlignment(.center).lineLimit(3)
-                    Text(verbatim: en ? "The answer shows up on Chomp's widget." : "A resposta aparece no widget do Chomp.").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
+                    Text(verbatim: activation.voiceAnswered == false
+                         ? (en ? "I heard you, but the answer didn't come. Hold the keys and try again, or type." : "Ouvi você, mas a resposta não veio. Segure as teclas e tente de novo, ou escreva.")
+                         : (en ? "The answer shows up on Chomp's widget." : "A resposta aparece no widget do Chomp.")).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                 }
                 if let issue = activation.voicePermissionIssue {
                     Text(verbatim: issue.localizedDescription).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)

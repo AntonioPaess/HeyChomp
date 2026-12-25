@@ -119,7 +119,8 @@ final class CompanionPreferences: ObservableObject {
         surfacesEvents = defaults.object(forKey: "appearance.surfacesEvents") as? Bool ?? true
         showsWorkingFaces = defaults.object(forKey: "appearance.workingFaces") as? Bool ?? true
         hidesInFullScreen = defaults.object(forKey: "appearance.hidesInFullScreen") as? Bool ?? true
-        introductionLanguage = defaults.string(forKey: "appearance.introductionLanguage").flatMap(CompanionIntroductionLanguage.init(rawValue:)) ?? .english
+        introductionLanguage = defaults.string(forKey: "appearance.introductionLanguage").flatMap(CompanionIntroductionLanguage.init(rawValue:))
+            ?? defaults.string(forKey: "activation.voiceLanguage").map { $0.hasPrefix("pt") ? .portuguese : .english } ?? .device()
         characterMotion = defaults.object(forKey: "appearance.characterMotion") as? Bool ?? true
         reduceMotion = defaults.object(forKey: "appearance.reduceMotion") as? Bool ?? false
         defaults.set(CompanionAvatar.sig.rawValue, forKey: "appearance.avatar")

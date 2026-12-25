@@ -179,7 +179,7 @@ struct TodayPage: View {
                         if !tasks.isEmpty { HStack { Text(en ? "Recent conversations" : "Conversas recentes"); Spacer(); Button(en ? "See all" : "Ver todas") { go(.agentRoom) }.buttonStyle(.plain) }.font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).padding(.top, 12).padding(.bottom, 2) }
                         ForEach(talks) { item in
                             Button { chat.select(item.id); notch.agentRoom.page = .chat; go(.agentRoom) } label: {
-                                IslandRow(face: item.persona, name: item.persona.title, detail: item.title) { Text(item.updatedAt.formatted(.relative(presentation: .numeric, unitsStyle: .narrow).locale(locale))).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
+                                IslandRow(face: item.persona, name: item.persona.title, detail: item.shownTitle(en)) { Text(item.updatedAt.formatted(.relative(presentation: .numeric, unitsStyle: .narrow).locale(locale))).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
                             }.buttonStyle(.plain)
                         }
                     }

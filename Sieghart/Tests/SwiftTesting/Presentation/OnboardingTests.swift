@@ -53,15 +53,16 @@ extension LogicTests {
       let fixture = try TestDefaults(), file = FileManager.default.temporaryDirectory.appendingPathComponent("onb-\(UUID()).json")
       defer { fixture.cleanup(); try? FileManager.default.removeItem(at: file) }
       let model = OnboardingViewModel(defaults: fixture.value), projects = ProjectsViewModel(url: file)
-      model.about.likes = [.coding]; model.leftOut = ["PO"]; model.choose(.askAlways)
+      model.about.likes = [.coding]; model.toggled = [.product, .design]; model.choose(.askAlways)
       model.projectName = "   "; model.createProject(in: projects, en: false); #expect(projects.book.projects.isEmpty)
       model.projectName = " Empresa X "
       model.createProject(in: projects, en: false); model.createProject(in: projects, en: false)
       let made = try #require(projects.book.projects.first)
-      #expect(projects.book.projects.count == 1 && made.name == "Empresa X" && made.bots.map(\.name) == ["CTO", "Dev"])
+      #expect(projects.book.projects.count == 1 && made.name == "Empresa X" && made.bots.map(\.name) == ["CTO", "Dev", "Design"])
       #expect(made.bots.allSatisfy { $0.access == .askAlways && $0.model == nil })
       for likes in [Set<AboutPerson.Like>(), [.videos], [.coding]] {
-        let names = BotSuggestion.of(likes, en: false).map(\.name); #expect(names.count == 3 && Set(names).count == 3)
+        let all = BotSuggestion.of(likes, en: false)
+        #expect(Set(all.map(\.name)).count == BotJob.allCases.count && all.prefix(3).allSatisfy(\.starts) && !all.dropFirst(3).contains(where: \.starts))
       }
     }
   }

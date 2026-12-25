@@ -18,7 +18,9 @@ final class OnboardingViewModel: ObservableObject {
     /// `nil`: cada agente já tem o seu nível e a pessoa ainda não escolheu um só para todos.
     @Published var level: AccessLevel? = .readAllowed
     @Published var projectName = ""
-    @Published var leftOut: Set<String> = []
+    /// Funções em que a pessoa mudou a sugestão: tirou uma marcada ou pôs uma desmarcada.
+    @Published var toggled: Set<BotJob> = []
+    func takes(_ bot: BotSuggestion) -> Bool { bot.starts != toggled.contains(bot.job) }
     @Published private(set) var createdProject: String?
     private let defaults: UserDefaults
     private var levelSet = false
@@ -63,7 +65,7 @@ final class OnboardingViewModel: ObservableObject {
     func createProject(in projects: ProjectsViewModel, en: Bool) {
         guard !cleanProject.isEmpty, createdProject == nil else { return }
         let access = level ?? .askAlways
-        projects.save(Project(name: cleanProject, bots: suggestions(en).filter { !leftOut.contains($0.name) }.map { $0.bot(access: access) }, access: access))
+        projects.save(Project(name: cleanProject, bots: suggestions(en).filter(takes).map { $0.bot(access: access) }, access: access))
         createdProject = cleanProject
     }
 

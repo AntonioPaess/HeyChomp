@@ -16,7 +16,6 @@ struct CompanionOnboardingView: View {
     private let chat: LocalChatViewModel?
     private let activation: ActivationController?
     private let access: MacAccessService
-    private let showCompanion: () -> Void
     private let onFinish: () -> Void
     @State private var met: LocalChatPersona?
     @State private var answered = false
@@ -26,11 +25,11 @@ struct CompanionOnboardingView: View {
 
     init(defaults: UserDefaults = .standard, initialStep: OnboardingStep? = nil, clipboard: ClipboardViewModel? = nil, calendar: CalendarViewModel? = nil,
          chat: LocalChatViewModel? = nil, activation: ActivationController? = nil, access: MacAccessService = .none, projects: ProjectsViewModel = .shared,
-         providers: @autoclosure @escaping () -> ProvidersViewModel = .production(), showCompanion: @escaping () -> Void = {}, onFinish: @escaping () -> Void = {}) {
+         providers: @autoclosure @escaping () -> ProvidersViewModel = .production(), onFinish: @escaping () -> Void = {}) {
         _model = StateObject(wrappedValue: OnboardingViewModel(defaults: defaults, initialStep: initialStep))
         _providers = StateObject(wrappedValue: providers())
         self.projects = projects; self.clipboard = clipboard; self.calendar = calendar; self.chat = chat; self.activation = activation
-        self.access = access; self.showCompanion = showCompanion; self.onFinish = onFinish
+        self.access = access; self.onFinish = onFinish
     }
 
     private var en: Bool { preferences.introductionLanguage == .english }
@@ -219,7 +218,7 @@ struct CompanionOnboardingView: View {
             HStack(alignment: .top, spacing: 10) {
                 ForEach(CompanionPlacement.allCases) { place in
                     let on = (preferences.savedPlacement ?? .notch) == place, shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    Button { preferences.savedPlacement = place; showCompanion() } label: {
+                    Button { preferences.savedPlacement = place } label: {
                         VStack(spacing: 9) {
                             PlacementMiniature(place: place).frame(height: 84)
                             Text(verbatim: short(place)).font(.system(size: 13.5))
@@ -319,12 +318,13 @@ struct CompanionOnboardingView: View {
                         Label { Text(verbatim: en ? "\(created) created. It's in Projects." : "\(created) criado. Está em Projetos.") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(CompanionStyle.accent) }.font(.system(size: 15))
                     } else {
                         TextField(en ? "Project name" : "Nome do projeto", text: $model.projectName).textFieldStyle(.plain).font(.system(size: 15)).padding(.horizontal, 13).frame(height: 42).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                        Text(en ? "Suggested bots. Click to leave one out." : "Bots sugeridos. Clique para deixar um de fora.").font(.system(size: 12.5)).foregroundStyle(CompanionStyle.muted)
-                        HStack(spacing: 8) { ForEach(model.suggestions(en), id: \.name) { bot in
-                            let on = !model.leftOut.contains(bot.name)
-                            Button { model.leftOut.formSymmetricDifference([bot.name]) } label: {
+                        Text(en ? "Click to choose. Later you can create as many as you want, in Projects." : "Clique para escolher. Depois você cria quantos quiser, em Projetos.").font(.system(size: 12.5)).foregroundStyle(CompanionStyle.muted)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), alignment: .leading, spacing: 6) { ForEach(model.suggestions(en), id: \.job) { bot in
+                            let on = model.takes(bot)
+                            Button { model.toggled.formSymmetricDifference([bot.job]) } label: {
                                 HStack(spacing: 8) { BotRingAvatar(look: BotLook(trait: bot.job.trait, paint: bot.paint), size: 34); Text(verbatim: bot.name).font(.system(size: 13)).lineLimit(1) }
-                                    .padding(6).padding(.trailing, 6).opacity(on ? 1 : 0.35).contentShape(Rectangle())
+                                    .padding(6).frame(maxWidth: .infinity, alignment: .leading).opacity(on ? 1 : 0.4)
+                                    .background(Color.white.opacity(on ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
                             }.buttonStyle(PressScale()).help(bot.brief).accessibilityAddTraits(on ? .isSelected : [])
                         } }
                     }

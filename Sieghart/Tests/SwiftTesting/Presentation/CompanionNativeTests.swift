@@ -5,13 +5,13 @@ import Testing
 
 extension MacContractsTests {
     @MainActor @Suite(.tags(.isolated, .companions)) struct CompanionPreferenceTests {
-        @Test("G05.01 · Legacy Team rail becomes Companion and English is the initial introduction")
+        @Test("G05.01 · Legacy Team rail becomes Companion and the introduction follows the device")
         func legacyRail() throws {
             let store = try TestDefaults(); defer { store.cleanup() }
             store.value.set(["All tools", "Avatars", "Clipboard", "Preferences", "Speak", "Audio"], forKey: "island.rails")
             let prefs = CompanionPreferences(defaults: store.value)
             #expect(prefs.avatar == .sig && prefs.railActions[1] == .companion && prefs.railActions[2] == .clipboard)
-            #expect(prefs.introductionLanguage == .english)
+            #expect(prefs.introductionLanguage == .device())
             prefs.introductionLanguage = .portuguese
             #expect(CompanionPreferences(defaults: store.value).introductionLanguage == .portuguese)
         }

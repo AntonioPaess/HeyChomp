@@ -729,6 +729,10 @@
 		C55635DC1B26AD8220F502CF /* AboutPerson.swift in Sources */ = {isa = PBXBuildFile; fileRef = C67C82A0F50D6511C65919E7 /* AboutPerson.swift */; };
 		C2D0684AD30A8BE166FE8858 /* OnboardingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5BD8A5828F10B4846461885 /* OnboardingTests.swift */; };
 		CDB56E1E890EE9BD3EAD2320 /* TmpOnbTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C984C0F346C7AE178F3D6F26 /* TmpOnbTests.swift */; };
+		CF7F654270E5B761A2F70A68 /* VoiceAnswerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC1851E50634CB10B0B491FE /* VoiceAnswerEngine.swift */; };
+		C69560A42349C4882B083BE5 /* VoiceAnswerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC1851E50634CB10B0B491FE /* VoiceAnswerEngine.swift */; };
+		C8598230AA64016CA929D6C5 /* VoiceAnswerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C620008CD40EAC45CE1A6A8D /* VoiceAnswerTests.swift */; };
+		CF7D00A4410616E2D2C8A87B /* TmpPlaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00C9ACB762867676AF318F1 /* TmpPlaceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1171,6 +1175,9 @@
 		C67C82A0F50D6511C65919E7 /* AboutPerson.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutPerson.swift; sourceTree = "<group>"; };
 		C5BD8A5828F10B4846461885 /* OnboardingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTests.swift; sourceTree = "<group>"; };
 		C984C0F346C7AE178F3D6F26 /* TmpOnbTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpOnbTests.swift; sourceTree = "<group>"; };
+		CC1851E50634CB10B0B491FE /* VoiceAnswerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceAnswerEngine.swift; sourceTree = "<group>"; };
+		C620008CD40EAC45CE1A6A8D /* VoiceAnswerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceAnswerTests.swift; sourceTree = "<group>"; };
+		C00C9ACB762867676AF318F1 /* TmpPlaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpPlaceTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1314,6 +1321,7 @@
 				CCC68AC9C47C9D7AFCB95BC8 /* ResearchSynthesis.swift */,
 				CAF180F8E938D6A391113DD6 /* SiegDesktopTool.swift */,
 				B973A76626B70F009C9ADB48 /* UsageImports.swift */,
+				CC1851E50634CB10B0B491FE /* VoiceAnswerEngine.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -2224,6 +2232,7 @@
 				C92722D5A00084E2847BE7D1 /* TimerTests.swift */,
 				CBF4AC67D738CCE53F1DF6F7 /* TokenEstimateTests.swift */,
 				C892AD451D68D7E044C57144 /* UsagePricingTests.swift */,
+				C620008CD40EAC45CE1A6A8D /* VoiceAnswerTests.swift */,
 				CDAFB33C1AC8A1ADC40F15F3 /* VoiceSessionTests.swift */,
 			);
 		};
@@ -2713,6 +2722,7 @@
 				CF382EE3F2B2AFC75BD07C07 /* ResearchSynthesis.swift in Sources */,
 				C7E895C726A90632496FFC8E /* SiegDesktopTool.swift in Sources */,
 				BBC7C6E8D21C2B95903AA1F3 /* UsageImports.swift in Sources */,
+				CF7F654270E5B761A2F70A68 /* VoiceAnswerEngine.swift in Sources */,
 				B014EC9657E911932E61C34A /* AudioEngine.swift in Sources */,
 				BE75F4310D0E9972A99BDF06 /* CalendarContext.swift in Sources */,
 				B80E8A4BE3C4A284C4B29142 /* CaptureAnnotationRenderer.swift in Sources */,
@@ -3008,6 +3018,7 @@
 				C5B0568D5A7A4FE2D380ED08 /* ResearchSynthesis.swift in Sources */,
 				C83DB49CE04FF24CF5DFB2A2 /* SiegDesktopTool.swift in Sources */,
 				C152966B34E65F3A1FF2ABC6 /* UsageImports.swift in Sources */,
+				C69560A42349C4882B083BE5 /* VoiceAnswerEngine.swift in Sources */,
 				C9360203073FE9CFBF833169 /* AudioEngine.swift in Sources */,
 				CD2452638B8522E6F3FD69EC /* CalendarContext.swift in Sources */,
 				CF603FC70C1C15BF66E32E01 /* CaptureAnnotationRenderer.swift in Sources */,
@@ -3323,6 +3334,7 @@
 				CB5A81C1A16B61B509B7F5C3 /* TimerTests.swift in Sources */,
 				C829C12A1315256F9BB0756F /* TokenEstimateTests.swift in Sources */,
 				C06B19C808FB289E150C7A84 /* UsagePricingTests.swift in Sources */,
+				C8598230AA64016CA929D6C5 /* VoiceAnswerTests.swift in Sources */,
 				C69F15B54FF1CE1FFEF68CA8 /* VoiceSessionTests.swift in Sources */,
 				CFD16314948BBB472C651E58 /* AdaGitHubTests.swift in Sources */,
 				C8D36CBC88DC2C3B1647662F /* AgentChatMotionTests.swift in Sources */,

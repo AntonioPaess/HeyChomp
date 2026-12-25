@@ -98,7 +98,7 @@ struct ProjectsPage: View {
 
     private func page(_ project: Project) -> some View {
         GeometryReader { area in
-            let columns = area.size.width >= 720 || project.bots.count == 4 ? 4 : 3, slots = max(project.bots.count, 1), rows = Int(ceil(Double(slots) / Double(columns)))
+            let slots = project.bots.count + 1, columns = area.size.width >= 720 || slots == 4 ? 4 : 3, rows = Int(ceil(Double(slots) / Double(columns)))
             let figure = min(rows == 1 ? 168 : 116, (area.size.width / CGFloat(columns) - 14) * 0.72), card = figure * 0.9 + 118, below = area.size.height - 92 - CGFloat(rows) * (card + 14)
             ScrollView {
                 VStack(alignment: .leading, spacing: PageGrid.gap) {
@@ -119,7 +119,7 @@ struct ProjectsPage: View {
                     }.frame(height: 78)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PageGrid.gap), count: columns), spacing: PageGrid.gap) {
                         ForEach(project.bots) { bot($0, project, figure: figure).frame(height: card) }
-                        if project.bots.isEmpty { newBot(project).frame(height: card) }
+                        newBot(project).frame(height: card)
                     }
                     PageRow(height: max(250, below)) { activity(project); limits(project).frame(width: max(250, min(420, area.size.width * 0.52))) }
                 }
