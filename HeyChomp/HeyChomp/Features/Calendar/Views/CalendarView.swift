@@ -7,6 +7,7 @@ struct CalendarView: View {
     var compact = false
     var island = false
     @State private var agendaDay: Date?
+    @Environment(\.pageFit) private var fit
     @State private var reminderTitle = ""
     @State private var reminderDate = Date().addingTimeInterval(3600)
     @State private var showsCalendars = false
@@ -19,12 +20,12 @@ struct CalendarView: View {
                 permissionCard
             } else {
                 // On the workspace page the agent header already introduces Gantt.
-                if compact { ganttHeader }
+                if compact && !fit.widget { ganttHeader }
                 if !island { periodControls }
                 if island || model.span == .month {
-                    if compact && !island {
+                    if compact && !island || fit.column {
                         monthGrid
-                        agenda
+                        agenda.padding(.horizontal, fit.widget ? 4 : 0)
                     } else {
                         HStack(alignment: .top, spacing: 22) {
                             monthGrid.frame(width: 228)
@@ -79,27 +80,18 @@ struct CalendarView: View {
     }
 
     private var periodControls: some View {
-        HStack(spacing: 10) {
-            if preview {
-                HStack(spacing: 0) {
-                    ForEach(CalendarViewModel.Span.allCases, id: \.self) { item in
-                        Text(LocalizedStringKey(item.rawValue)).font(.caption.weight(item == model.span ? .semibold : .regular))
-                            .padding(.horizontal, 12).padding(.vertical, 7)
-                            .background(item == model.span ? CompanionStyle.edge.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
-                    }
-                }.padding(3).background(CompanionStyle.edge.opacity(0.04), in: RoundedRectangle(cornerRadius: 9))
-            } else {
-                Picker("Period", selection: $model.span) {
-                    ForEach(CalendarViewModel.Span.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 230)
-            }
+        let layout = fit.slim ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            UtilityTabs(choices: CalendarViewModel.Span.allCases, selection: $model.span, title: { $0.rawValue }).frame(maxWidth: fit.slim ? .infinity : 260)
+            HStack(spacing: 10) {
             Spacer(minLength: 0)
             Button { model.shift(-1); agendaDay = nil } label: { Image(systemName: "chevron.left") }
                 .accessibilityLabel("Previous period")
             Button("Today") { agendaDay = nil; model.selectedDate = Date() }
-                .font(.caption.weight(.medium))
+                .font(.caption.weight(.medium)).fixedSize()
             Button { model.shift(1); agendaDay = nil } label: { Image(systemName: "chevron.right") }
                 .accessibilityLabel("Next period")
+            }
         }.buttonStyle(.plain)
     }
 
@@ -137,7 +129,7 @@ struct CalendarView: View {
             }.font(.caption).buttonStyle(.plain).foregroundStyle(CompanionStyle.accentInk)
         }
         .padding(island ? 12 : 14)
-        .background(CompanionStyle.edge.opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
+        .dashCard(radius: 18)
     }
 
     private func monthDay(_ date: Date, in month: Date) -> some View {
@@ -177,7 +169,7 @@ struct CalendarView: View {
         }
         return VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(agendaTitle).font(.system(size: 12, weight: .semibold))
+                Text(LocalizedStringKey(agendaTitle)).font(.system(size: 15, weight: .light))
                 Spacer(minLength: 4)
                 if island && agendaDay != nil {
                     Button("Next 7 days") { agendaDay = nil; model.selectedDate = Date() }
@@ -192,7 +184,7 @@ struct CalendarView: View {
             } else {
                 ForEach(groups.keys.sorted(), id: \.self) { day in
                     VStack(alignment: .leading, spacing: 11) {
-                        Text(calendar.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
+                        Text(calendar.isDateInToday(day) ? NSLocalizedString("Today", comment: "") : day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
                             .font(.system(size: 10, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
                         ForEach(groups[day] ?? []) { event in eventRow(event) }
                     }

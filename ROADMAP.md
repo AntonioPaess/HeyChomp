@@ -59,18 +59,21 @@ Três IAs de quatro respondem no motor. Falta provar no uso diário.
 ### Fase 2. Bonito a ponto de marcar (junto com a 1, no chat de design)
 Em 25/12 o Antônio decidiu começar esta fase e deixar para depois as cinco tarefas reais e a alfa com amigos. As cinco tarefas são anotadas no uso normal. Ordem: aprovar telas e widgets, animação lisa, personagens vivos, iPhone e Watch em inglês.
 - [x] Widgets aprovados em código: MacIlha, MacPosicoes, EstiloNotch, Bolha, Cursor, Lateral, Menu (25/12, na 155)
-- [ ] Telas novas dos boards, com motor ligado e sem dado inventado
-- [ ] Personagens vivos: reagem ao que o agente está fazendo de verdade
-- [ ] Animação lisa e nenhuma tela travando. Na 156 o trabalho por troca de página caiu 54%; falta o Antônio sentir no uso
+- [x] Telas novas dos boards, com motor ligado e sem dado inventado (155, aprovada como base)
+- [x] Animação lisa: na 156 o trabalho por troca de página caiu 54%, e o Antônio confirmou no uso ("ficou lisa", 25/12)
+- [x] Páginas de dentro do widget com a forma de cada lugar e o visual novo (pedido em 25/12, build 157)
 - [x] Projetos (pedido de 25/12), build 143: cartões que encolhem, ficha de cada bot com histórico e gasto, uso por modelo e por bot com o limite, modelos prontos, lista que recolhe, pasta que abre no Finder. Falta o Antônio usar com pedidos reais
-- [ ] iPhone e Watch em inglês quando o aparelho não está em português (hoje só existem em português)
 - [x] Captura de cada tela ao lado do board, aprovada pelo Antônio em 25/12: a 155 é a base. 18 pares: https://claude.ai/artifact/FTfysZk7huvmz7hoTuXS1N
 
 ### Fase 3. O momento "caralho"
+**É a próxima, decisão do Antônio em 25/12:** a fase 2 fecha na 157 e o tempo vai para função, não para mais design. Defeito visual se corrige; polimento novo espera.
+
 **Um só.** Você pergunta "me explica buraco negro" e o Chomp explica desenhando na tela, com voz e traço juntos, sem precisar pedir o desenho. O desenho já existe, mas usa só o modelo local da Apple: precisa passar pelo motor. Referência de comportamento: Roamies (licença AGPL, recriar sem copiar código).
 - [ ] Funciona com pelo menos duas IAs
 - [ ] Fala e desenho no mesmo ritmo
 - [ ] Cinco perguntas diferentes saem bonitas, seguidas, sem retoque
+- [ ] Um momento disso no onboarding: a pessoa pergunta e vê o Chomp desenhar (pedido em 25/12)
+- [ ] Personagens vivos, vindos da fase 2: o gesto acompanha o que o agente faz de verdade (pensar, pesquisar, mexer em arquivo, falar)
 
 **Aqui sai o post no LinkedIn:** vídeo curto da equipe trabalhando e do desenho na tela.
 
@@ -82,6 +85,7 @@ Em 25/12 o Antônio decidiu começar esta fase e deixar para depois as cinco tar
 - [ ] **Entrar com a Apple no onboarding** (pedido em 25/12): ligado na 150, opcional, no passo do nome do Mac e do iPhone; capacidade registrada na Apple para os dois. Falta o Antônio entrar uma vez de verdade. **Antes de outra pessoa usar o app** (alfa, TestFlight), publicar a função que revoga o login: Vercel com o login renovado e a chave `.p8` criada por ele no portal. O login só passa a servir quando houver iCloud. A versão em DMG não pode ter esse login
 - [ ] Watch testado no aparelho físico, junto com o iPhone
 - [ ] **Previsão do tempo com licença para vender** (pergunta de 25/12): o Open-Meteo grátis só vale para uso não comercial. Trocar pelo WeatherKit da Apple (500 mil consultas por mês incluídas na conta de desenvolvedor, com a marca Apple Weather à vista) antes de cobrar pelo app. Conferir se funciona na versão em DMG
+- [ ] iPhone e Watch em inglês quando o aparelho não está em português (vindo da fase 2)
 - [ ] TestFlight
 - [ ] Download do Mac pelo Homebrew (pedido em 25/12): depois da alfa, com o mesmo DMG
 - [ ] Moeda e medidas também no iPhone (no Mac entrou na 144)

@@ -1935,7 +1935,6 @@
 			isa = PBXGroup;
 			children = (
 				CAC933E2B978CF4E55223387 /* KeepAwakeCard.swift */,
-				B4FC4C5F035EE6E5B68C934B /* KeepAwakeView.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -2017,7 +2016,6 @@
 			path = Views;
 			isa = PBXGroup;
 			children = (
-				B17EAC2DDD398974C6CC9920 /* SystemMonitorView.swift */,
 				C6D5C4496D1B0E1C2046C39B /* SystemPage.swift */,
 			);
 			sourceTree = "<group>";
@@ -3027,7 +3025,6 @@
 				BDBD72FC03B3B283B847BDCF /* IslandLayoutEditor.swift in Sources */,
 				B3835D782739D2020809A665 /* KeepAwakeViewModel.swift in Sources */,
 				C523918A785AA0441A1673A4 /* KeepAwakeCard.swift in Sources */,
-				B68679167D13E8CA76526050 /* KeepAwakeView.swift in Sources */,
 				BE391D720F5E56E6871833B8 /* MenuBarViewModel.swift in Sources */,
 				CED8C0D225294FC6B1FE760A /* MenuBarIcon.swift in Sources */,
 				B78F6242D90B16A826E46447 /* MenuBarView.swift in Sources */,
@@ -3057,7 +3054,6 @@
 				C0431B1730FBF0DFC62DDB41 /* SpatialCanvasOverlay.swift in Sources */,
 				C57FA0341C18F2643ED526CB /* VectorDrawingInterpreter.swift in Sources */,
 				B9B8613199B33C0DDEF3CFE3 /* SystemMonitorViewModel.swift in Sources */,
-				BE8B866BD576CB3C3774F56B /* SystemMonitorView.swift in Sources */,
 				C48A8ED0FF9D2958D829A228 /* SystemPage.swift in Sources */,
 				BAD642CEBD476AFFF8470330 /* AssistantViewModel.swift in Sources */,
 				C1FD1479137EB3EDE74D8A6F /* FocusPage.swift in Sources */,
@@ -3349,7 +3345,6 @@
 				C52E6B66A3D45003762CDFD1 /* IslandLayoutEditor.swift in Sources */,
 				C537F7D66018DDAD6456BE77 /* KeepAwakeViewModel.swift in Sources */,
 				CC35947222F871510B0DA178 /* KeepAwakeCard.swift in Sources */,
-				C65BA739CB82AD4CDA9882DE /* KeepAwakeView.swift in Sources */,
 				C87EAA72EA24672B4D0F0DA4 /* MenuBarViewModel.swift in Sources */,
 				CBB7CBBCEFFFACCFCC40DD57 /* MenuBarIcon.swift in Sources */,
 				C40197A513CA6CFD0B3B2889 /* MenuBarView.swift in Sources */,
@@ -3379,7 +3374,6 @@
 				C22EE366015C1C36BACE6CF3 /* SpatialCanvasOverlay.swift in Sources */,
 				C4055D81364E9C353B609B8F /* VectorDrawingInterpreter.swift in Sources */,
 				C4EF4DC07C06A3333893EAE9 /* SystemMonitorViewModel.swift in Sources */,
-				C5FF3E70EE25F1231CDB5CE7 /* SystemMonitorView.swift in Sources */,
 				CC1B2BCA31A72439404B1414 /* SystemPage.swift in Sources */,
 				CBF9222082056A45937AF84C /* AssistantViewModel.swift in Sources */,
 				C4CF03753DBDE0255486B1CA /* FocusPage.swift in Sources */,

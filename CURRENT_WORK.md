@@ -2,6 +2,18 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: Keep Awake, menu recolhido e páginas do widget, build 157, 25/12/2026
+
+Defeitos apontados pelo Antônio no uso da 156. Com este lote a fase 2 fecha; a próxima é a fase 3.
+
+- **Keep Awake desligava sozinho:** cada instalação reabria o app sem retomar a sessão, e o roteiro local de instalação não passava `--resume-keep-awake-session`. Agora versão nova ou queda retomam a sessão com o prazo original (`awake.build`, `awake.closed`); fechar o app de propósito continua encerrando.
+- **Keep Awake "ligado" e a tela apagava:** a condição "Só ligado na tomada" estava ativa e o Mac estava na bateria. O app parecia ligado sem segurar nada. Agora diz em laranja o que falta (cartão, ilha e menu) e tem o botão "Segurar assim mesmo". O ajuste do Antônio não foi mudado.
+- **Menu recolhido:** o espaço do texto escondido empurrava a seleção para fora da coluna. Logo, ícones e rostos ficam no mesmo centro.
+- **Páginas do widget:** a gaveta lateral só valia para a tela inicial. `PageFit` diz a largura a cada página: na lateral tudo é gaveta de 360; na bolha, no cursor e na barra de menus, uma coluna de 480; no notch, larga. O widget e o menu passaram a usar os cartões da janela (Uso de IA, Timer, Keep Awake, Sistema, Áudio), e as versões antigas foram removidas (`TimerToolsView`, `KeepAwakeView`, `SystemMonitorView`, `AIUsageSummary`). `UtilityTabs` agora desenha `PageChoices`.
+- **Verificado:** 940 testes no Mac (4 novos); Release assinada; 157 instalada e sem relatório de falha; Keep Awake conferido com `pmset -g assertions` usando o mesmo código do app num programa de prova, na bateria: não segura e avisa, segura depois do botão, retoma na versão nova e solta ao parar. Páginas capturadas no notch, na lateral, na bolha e no menu.
+- **Não verificado:** o vídeo enviado pelo Antônio (o macOS negou a leitura da pasta temporária); as páginas foram conferidas por captura com dados de exemplo. iPhone e Watch não usam os arquivos alterados.
+- **Próximo:** fase 3, o Chomp explicar desenhando: passar o desenho pelo motor, com duas IAs, e um momento disso no onboarding.
+
 ## Lote: fase 2, animação, build 156, 25/12/2026
 
 O Antônio aprovou a 155 como base. Esta etapa mexe só no movimento: leiaute, cores, personagens e menu ficam iguais.

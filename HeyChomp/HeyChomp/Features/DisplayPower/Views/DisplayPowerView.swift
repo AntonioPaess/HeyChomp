@@ -30,7 +30,7 @@ struct DisplayPowerView: View {
                         } else { Text("Hardware brightness unavailable · software dimming is available when supported").font(.caption).foregroundStyle(CompanionStyle.muted) }
                         HStack { Text("Dimming"); Group { if preview { UtilityMeter(value: display.dimming) } else { Slider(value: Binding(get: { controller.displays.first { $0.id == display.id }?.dimming ?? 1 }, set: { controller.setDimming($0, display: display) }), in: 0.2...1) } }; Text("\(Int(display.dimming * 100))%").monospacedDigit().frame(width: 40) }
                         if display.hdrHeadroom > 1 { Text(String(format: "HDR headroom %.1f× · HDR content can use this; desktop brightness stays within the display's controls.", display.hdrHeadroom)).font(.caption).foregroundStyle(CompanionStyle.muted) }
-                    }.font(.callout).padding(16).modifier(IslandControlSurface())
+                    }.font(.callout).padding(16).dashCard(radius: 18)
                 }
                 HStack { Button("Restore dimming") { controller.restoreBrightness() }; Spacer(); Button("Sleep displays") { controller.sleepDisplays() } }.buttonStyle(CompanionButtonStyle(compact: true))
     }

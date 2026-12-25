@@ -20,55 +20,27 @@ private struct LocalAgentRoomView: View {
     var active: Bool
     @Environment(\.islandPreview) private var preview
     @State private var settings = false
+    @Environment(\.pageFit) private var fit
     @Environment(\.locale) private var locale
     private var en: Bool { locale.language.languageCode?.identifier == "en" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    Button { room.page = .room } label: {
-                        Label(en ? "Conversations" : "Conversas", systemImage: "square.grid.2x2")
-                            .font(AdaRoomTheme.badgeFont(size: 11))
-                            .foregroundStyle(room.page == .room ? CompanionStyle.ink : CompanionStyle.muted)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background {
-                                if room.page == .room {
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.13))
-                                }
-                            }
-                    }.buttonStyle(.plain)
-
-                    Button {
-                        Task {
-                            if chat.selected == nil { _ = await chat.create() }
-                            room.page = .chat
-                        }
-                    } label: {
-                        Label(en ? "Chat" : "Conversa", systemImage: "bubble.left.and.bubble.right.fill")
-                            .font(AdaRoomTheme.badgeFont(size: 11))
-                            .foregroundStyle(room.page == .chat ? CompanionStyle.ink : CompanionStyle.muted)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background {
-                                if room.page == .chat {
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.13))
-                                }
-                            }
-                    }.buttonStyle(.plain)
-                }
+                PageChoices(values: [true, false], selection: Binding(get: { room.page == .room }, set: { list in
+                    if list { room.page = .room } else { Task { if chat.selected == nil { _ = await chat.create() }; room.page = .chat } }
+                }), columns: 2, height: 30) { $0 ? (en ? "Conversations" : "Conversas") : (en ? "Chat" : "Conversa") }.frame(maxWidth: 230)
 
                 Spacer(minLength: 0)
 
                 HStack(spacing: 5) {
                     Image(systemName: "apple.intelligence")
                         .foregroundStyle(CompanionStyle.muted)
-                    Text(en ? chat.configuration.mode.shortTitle : (chat.configuration.mode == .privateCloudThinking ? "Apple Cloud" : "Neste Mac"))
+                    if !fit.slim { Text(en ? chat.configuration.mode.shortTitle : (chat.configuration.mode == .privateCloudThinking ? "Apple Cloud" : "Neste Mac"))
                         .font(AdaRoomTheme.badgeFont(size: 10.5))
-                        .foregroundStyle(CompanionStyle.ink.opacity(0.85))
+                        .foregroundStyle(CompanionStyle.ink.opacity(0.85)) }
                 }
-                .padding(.horizontal, 9)
+                .padding(.horizontal, fit.slim ? 2 : 9)
                 .padding(.vertical, 4)
                 .help(Text(LocalizedStringKey(chat.configuration.mode.explanation)))
 
@@ -82,7 +54,7 @@ private struct LocalAgentRoomView: View {
                 .buttonStyle(.plain)
                 .help(en ? "Conversation settings · model and GitHub" : "Configurações das conversas · modelo e GitHub")
                 .accessibilityLabel(en ? "Conversation settings" : "Configurações das conversas")
-            }.frame(height: 26)
+            }.frame(height: 30)
             if room.page == .room {
                 LocalChatRooms(chat: chat, compact: compact) { id in chat.select(id); room.page = .chat }
                     .frame(height: compact ? nil : 370)
@@ -115,6 +87,7 @@ private struct LocalChatRooms: View {
     @Environment(\.islandPreview) private var preview
     private var en: Bool { locale.language.languageCode?.identifier == "en" }
     @State private var page = 0
+    @Environment(\.pageFit) private var fit
     private let pageSize = 5
     private var pages: Int { max(1, (chat.conversations.count + pageSize - 1) / pageSize) }
     private var visible: [LocalChatConversation] { Array(chat.conversations.dropFirst(page * pageSize).prefix(pageSize)) }
@@ -122,9 +95,9 @@ private struct LocalChatRooms: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Choose a conversation, or start a new one.")
+                if !fit.column { Text("Choose a conversation, or start a new one.")
                     .font(AdaRoomTheme.bodyFont(size: 11.5))
-                    .foregroundStyle(CompanionStyle.muted)
+                    .foregroundStyle(CompanionStyle.muted) }
                 if preview {
                     Label(en ? "Talk to…" : "Conversar com…", systemImage: "chevron.down")
                         .font(WorkspaceTypography.caption).foregroundStyle(CompanionStyle.accentInk)
@@ -144,7 +117,7 @@ private struct LocalChatRooms: View {
                     Button { page = min(pages - 1, page + 1) } label: { Image(systemName: "chevron.right") }.disabled(page + 1 >= pages)
                 }
             }.frame(height: 22)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: fit.slim ? 2 : 3), spacing: 10) {
                 ForEach(visible) { conversation in
                     Button { open(conversation.id) } label: { card(conversation) }.buttonStyle(.plain)
                         .contextMenu {

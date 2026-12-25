@@ -60,11 +60,11 @@ extension LogicTests {
         @Test("G38.06 rede sem contador de recebidos aparece como indisponível, não como zero")
         func networkUnknown() {
             var counters = SystemCounters()
-            #expect(!SystemMonitorView.receivesUnknown(counters))
+            #expect(!SystemPage.receivesUnknown(counters))
             counters.sent = 950_000_000
-            #expect(SystemMonitorView.receivesUnknown(counters))
+            #expect(SystemPage.receivesUnknown(counters))
             counters.received = 1
-            #expect(!SystemMonitorView.receivesUnknown(counters))
+            #expect(!SystemPage.receivesUnknown(counters))
         }
 
         @Test("G38.07 classificação e horas somam só o período pedido, do maior para o menor")

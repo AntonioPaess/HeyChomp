@@ -171,6 +171,10 @@ enum IslandMetrics {
     static let listeningWidth: CGFloat = 480
     static let sideWidth: CGFloat = 360
     static let inset: CGFloat = 16
+    /// Altura de uma página numa coluna só: a do conteúdo quando ele é curto, senão rola.
+    static func columnHeight(_ page: NotchPresentation) -> CGFloat {
+        switch page { case .aiLimits, .system, .audio, .calendar: 600; case .files, .capture, .clipboard, .agentRoom: 480; default: 0 }
+    }
     static let row: CGFloat = 40
     static let maxRows = 4
 

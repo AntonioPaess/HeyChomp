@@ -7,14 +7,23 @@ struct SystemPage: View {
     @Environment(\.pageHeight) private var pageHeight
     @Environment(\.islandPreview) private var preview
     @State private var hovered: Int?
+    @Environment(\.pageFit) private var fit
     private var reading: MonitorReading { monitor.reading }
-    private var receivesUnknown: Bool { SystemMonitorView.receivesUnknown(reading.counters) }
+    private var receivesUnknown: Bool { Self.receivesUnknown(reading.counters) }
+    /// Este macOS pode informar só o que foi enviado; zero recebido com envio não é uma leitura.
+    static func receivesUnknown(_ counters: SystemCounters) -> Bool { counters.received == 0 && counters.sent > 1_000_000 }
 
     var body: some View {
         VStack(spacing: PageGrid.gap) {
-            PageRow(height: max(230, PageGrid.body(pageHeight) - 296)) { processor; memory.frame(maxWidth: 260) }.cascade(1)
-            figures.cascade(2)
-            PageRow(height: 160) { disks; details }.cascade(3)
+            if fit.widget {
+                PageRow(height: 200) { processor.frame(height: 200); memory.frame(maxWidth: fit.column ? .infinity : 220).frame(height: 210) }
+                figures
+                PageRow { disks; details }
+            } else {
+                PageRow(height: max(230, PageGrid.body(pageHeight) - 296)) { processor; memory.frame(maxWidth: 260) }.cascade(1)
+                figures.cascade(2)
+                PageRow(height: 160) { disks; details }.cascade(3)
+            }
         }.onAppear { if !preview { monitor.observe() } }.onDisappear { if !preview { monitor.stopObserving() } }
     }
     private var locale: Locale { Locale(identifier: en ? "en_US" : "pt_BR") }
@@ -32,16 +41,26 @@ struct SystemPage: View {
         }
     }
     /// Quatro leituras numa faixa só, sem quatro cartões iguais.
-    private var figures: some View {
-        HStack(spacing: 0) {
+    @ViewBuilder private var figures: some View {
+        if fit.column {
+            VStack(spacing: 0) {
+                HStack(spacing: 0) { graphics; rule; network }.frame(height: 86)
+                Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1).padding(.horizontal, 16)
+                HStack(spacing: 0) { battery; rule; power }.frame(height: 86)
+            }.dashCard(radius: 18)
+        } else { HStack(spacing: 0) { graphics; rule; network; rule; battery; rule; power }.frame(height: fit.widget ? 86 : 94).dashCard(radius: fit.widget ? 18 : 24) }
+    }
+    private var graphics: some View {
             tile(en ? "Graphics" : "Gráficos", value: percent(reading.gpu), note: reading.gpu == nil ? nil : "GPU")
-            rule
+    }
+    private var network: some View {
             tile(en ? "Network" : "Rede", value: reading.download == nil || receivesUnknown ? nil : rate(reading.download), note: reading.upload.map { (en ? "sending " : "enviando ") + rate($0) })
-            rule
+    }
+    private var battery: some View {
             tile(en ? "Battery" : "Bateria", value: percent(reading.battery), note: reading.battery == nil ? nil : reading.charging ? (en ? "charging" : "carregando") : reading.onAC ? (en ? "plugged in" : "na tomada") : (en ? "on battery" : "na bateria"))
-            rule
+    }
+    private var power: some View {
             tile(en ? "Power" : "Energia", value: reading.watts.map { $0.formatted(.number.precision(.fractionLength(1)).locale(locale)) + " W" }, note: reading.batteryHealth.map { (en ? "battery health " : "saúde da bateria ") + (percent($0) ?? "") })
-        }.frame(height: 94).dashCard()
     }
     private var rule: some View { Rectangle().fill(Color.white.opacity(0.07)).frame(width: 1).padding(.vertical, 18) }
     private var memory: some View {
@@ -85,7 +104,7 @@ struct SystemPage: View {
             Spacer(minLength: 0)
             Text(verbatim: value ?? none).font(.system(size: value == nil ? 17 : 28, weight: value == nil ? .light : .thin)).monospacedDigit().foregroundStyle(value == nil ? CompanionStyle.muted : CompanionStyle.ink).lineLimit(1).minimumScaleFactor(0.6)
             Text(verbatim: note ?? " ").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.85)
-        }.padding(.horizontal, 20).padding(.vertical, 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }.padding(.horizontal, fit.widget ? 14 : 20).padding(.vertical, fit.widget ? 12 : 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     private func big(_ value: String?) -> some View {
         Text(verbatim: value ?? none).font(.system(size: value == nil ? 22 : 46, weight: .thin)).monospacedDigit().foregroundStyle(value == nil ? CompanionStyle.muted : CompanionStyle.ink).lineLimit(1).minimumScaleFactor(0.6)

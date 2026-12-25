@@ -163,7 +163,8 @@ private struct IslandAwakeRow: View {
             Image(systemName: "cup.and.saucer").font(.system(size: 13)).frame(width: 26, height: 26).background(Color.white.opacity(0.08), in: Circle())
             Text(verbatim: "Keep Awake").font(.system(size: 13, weight: .medium))
             Spacer(minLength: 8)
-            if let left = controller.remaining { Text(Duration.seconds(left).formatted(.time(pattern: .hourMinuteSecond))).font(.system(size: 13)).monospacedDigit().foregroundStyle(CompanionStyle.muted) }
+            if !controller.missing.isEmpty { Text(verbatim: AwakeCondition.waiting(controller.missing, english: en)).font(.system(size: 12)).foregroundStyle(.orange).lineLimit(1) }
+            else if let left = controller.remaining { Text(Duration.seconds(left).formatted(.time(pattern: .hourMinuteSecond))).font(.system(size: 13)).monospacedDigit().foregroundStyle(CompanionStyle.muted) }
             else { Text(en ? "no limit" : "sem limite").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
             Button("Stop") { controller.stop() }.buttonStyle(IslandActionStyle(height: 26))
         }.frame(height: IslandMetrics.row)

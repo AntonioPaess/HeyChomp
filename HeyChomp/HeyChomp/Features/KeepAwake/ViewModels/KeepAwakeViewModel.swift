@@ -10,19 +10,23 @@ import IOKit.pwr_mgt
     @Published private(set) var holding = false
     @Published private(set) var status = "Your Mac follows its normal sleep settings"
     @Published private(set) var error: String?
+    /// Ligado, mas sem segurar o Mac: o que falta para valer.
+    @Published private(set) var missing: [AwakeCondition] = []
     @Published private(set) var remaining: TimeInterval? = nil
     var onReaction: ((Bool) -> Void)?
     private let backend: any AwakeBackend
     private let defaults: UserDefaults
     private let now: () -> Date
+    private let build: String
     private var token: UInt32?
     private var tokenKeepsDisplay = false
     private var suspended = false
     private var timer: Task<Void, Never>?
     private var notifications: [NSObjectProtocol] = []
     private var notificationCenter: NotificationCenter?
-    init(backend: (any AwakeBackend)? = nil, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
-        self.backend = backend ?? MacAwakeBackend(); self.defaults = defaults; self.now = now
+    init(backend: (any AwakeBackend)? = nil, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init,
+         build: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") {
+        self.backend = backend ?? MacAwakeBackend(); self.defaults = defaults; self.now = now; self.build = build
         request = defaults.data(forKey: "awake.request").flatMap { try? JSONDecoder().decode(AwakeRequest.self, from: $0) } ?? AwakeRequest()
     }
     // Called only by the resident app, never by construction or preview tests.
@@ -36,9 +40,11 @@ import IOKit.pwr_mgt
                 MainActor.assumeIsolated { self?.setSleeping(sleeps) }
             })
         }
-        // Updating an already-running app may carry over its active assertion
-        // once. The original deadline and restore preference remain intact.
-        if (request.restoreOnLaunch || resumeForUpdate) && defaults.bool(forKey: "awake.active") && (request.end == nil || request.end! > now()) {
+        // Só fechar o app de propósito encerra a sessão. Uma versão nova ou uma queda a retomam,
+        // com o prazo original: quem ligou não pediu para desligar.
+        let updated = defaults.string(forKey: "awake.build") != build, crashed = defaults.object(forKey: "awake.closed") as? Bool == false
+        defaults.set(build, forKey: "awake.build"); defaults.set(false, forKey: "awake.closed")
+        if (request.restoreOnLaunch || resumeForUpdate || updated || crashed) && defaults.bool(forKey: "awake.active") && (request.end == nil || request.end! > now()) {
             enabled = true; tick(); startTimer()
         } else { defaults.set(false, forKey: "awake.active") }
     }
@@ -58,11 +64,13 @@ import IOKit.pwr_mgt
     }
     func stop(react: Bool = true) {
         timer?.cancel(); timer = nil; relinquish()
-        enabled = false; remaining = nil
+        enabled = false; remaining = nil; missing = []
         defaults.set(false, forKey: "awake.active")
         status = "Your Mac follows its normal sleep settings"
         if react { onReaction?(true) }
     }
+    /// Deixa valer em qualquer situação, sem parar e ligar de novo.
+    func useAnywhere() { request.onlyOnAC = false; request.externalDisplayOnly = false; request.applications = [] }
     func saveOptions() { persist(); if enabled { tick() } }
     func setSleeping(_ sleeping: Bool) { suspended = sleeping; if sleeping { relinquish() }; tick() }
     func tick() {
@@ -70,7 +78,9 @@ import IOKit.pwr_mgt
         remaining = request.end.map { max(0, $0.timeIntervalSince(now())) }
         if let end = request.end, end <= now() { stop(); status = "Keep awake finished"; return }
         let context = backend.context()
-        guard !suspended, request.eligible(context) else {
+        let lacking = request.missing(context)
+        if missing != lacking { missing = lacking }
+        guard !suspended, lacking.isEmpty else {
             relinquish()
             status = suspended ? "Paused while your Mac sleeps" : "Waiting for your power, display or app conditions"
             return
@@ -89,7 +99,7 @@ import IOKit.pwr_mgt
         }
         status = request.keepDisplay ? "Mac and display stay awake" : "Mac stays awake; display may sleep"
     }
-    func shutdown() { timer?.cancel(); timer = nil; relinquish(); notifications.forEach { notificationCenter?.removeObserver($0) }; notifications = []; notificationCenter = nil }
+    func shutdown() { if !notifications.isEmpty { defaults.set(true, forKey: "awake.closed") }; timer?.cancel(); timer = nil; relinquish(); notifications.forEach { notificationCenter?.removeObserver($0) }; notifications = []; notificationCenter = nil }
     private func relinquish() { if let token { backend.release(token) }; token = nil; holding = false }
     private func persist() { defaults.set(try? JSONEncoder().encode(request), forKey: "awake.request"); defaults.set(enabled, forKey: "awake.active") }
     private func startTimer() {

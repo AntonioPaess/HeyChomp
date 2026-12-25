@@ -435,6 +435,7 @@ struct AIUsageOverview: View {
     @State private var grown = false
     @State private var hovered: Date?
     @State private var memo = UsageMemo()
+    @Environment(\.pageFit) private var fit
     init(en: Bool, days: Int = 7, provider: AIProvider? = nil, onOpenRoom: (() -> Void)? = nil) {
         self.en = en; self.onOpenRoom = onOpenRoom
         _days = State(initialValue: days); _provider = State(initialValue: provider)
@@ -462,6 +463,53 @@ struct AIUsageOverview: View {
     private var working: [AIWork] { usage.analytics.work.filter { $0.isCurrent(at: .now) && (provider == nil || $0.provider == provider) } }
 
     var body: some View {
+        Group { if fit.widget { widget } else { page } }
+        .foregroundStyle(CompanionStyle.ink)
+        .onAppear { if preview || reduceMotion { grown = true } else { withAnimation(.spring(duration: 0.8, bounce: 0.15).delay(0.2)) { grown = true } } }
+        .sheet(isPresented: $details) {
+            VStack(spacing: 12) {
+                HStack { Spacer(); Button(en ? "Done" : "Concluído") { details = false }.buttonStyle(CompanionButtonStyle()) }
+                ScrollView { AIUsageView(showsHeader: false, onOpenRoom: onOpenRoom) }
+            }.padding(20).frame(width: 820, height: 640).background(Color.black)
+        }
+    }
+
+    /// No widget, os mesmos cartões na largura do lugar: primeiro o limite, que é o que se vai conferir.
+    private var widget: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) { filters; Spacer(minLength: 0); buttons }
+            PageRow { limits; if !fit.column { providerRing } }
+            HStack(spacing: 10) { tokensTile; costTile }.frame(height: 150)
+            usageBars.frame(height: 216)
+            if fit.column { providerRing.frame(height: 190) }
+            Button { onOpenRoom?() } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "terminal").foregroundStyle(CompanionStyle.muted)
+                    Text(verbatim: working.isEmpty ? (en ? "No agent running" : "Nenhum agente rodando") : working.prefix(2).map { "\($0.provider.title) · \($0.project)" }.joined(separator: ", ")).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(en ? "Conversations" : "Conversas").foregroundStyle(CompanionStyle.muted); Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(CompanionStyle.muted)
+                }.font(.system(size: 13)).padding(.horizontal, 16).frame(height: 46).dashCard(radius: 18).contentShape(Rectangle())
+            }.buttonStyle(PressScale())
+            PageRow { ranking(en ? "Models" : "Modelos", models); ranking(en ? "Projects" : "Projetos", projects) }
+        }
+    }
+    @ViewBuilder private var filters: some View {
+        filter(provider?.title ?? (en ? "All AIs" : "Todas as IAs"), hint: en ? "Filter by provider" : "Filtrar por provedor") {
+            Button(en ? "All AIs" : "Todas as IAs") { choose(nil) }
+            Divider()
+            ForEach(AIProvider.allCases) { item in Button(item.title) { choose(item) } }
+        }
+        filter(label(days), hint: en ? "Period" : "Período") {
+            ForEach([1, 7, 30], id: \.self) { value in Button(label(value)) { withAnimation(.smooth) { days = value; hovered = nil } } }
+        }
+    }
+    @ViewBuilder private var buttons: some View {
+        GlassIconButton(symbol: "arrow.clockwise", label: en ? "Refresh now" : "Atualizar agora") { Task { await usage.refreshNow(codex: codex) } }
+            .disabled(usage.isReadingAll).opacity(usage.isReadingAll ? 0.5 : 1)
+        GlassIconButton(symbol: "arrow.up.right", label: en ? "Models, projects, prices and connections" : "Modelos, projetos, preços e conexões") { details = true }
+    }
+
+    private var page: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -472,27 +520,14 @@ struct AIUsageOverview: View {
                     } ?? "Codex, Claude Code e Antigravity").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                 }
                 Spacer()
-                filter(provider?.title ?? (en ? "All AIs" : "Todas as IAs"), hint: en ? "Filter by provider" : "Filtrar por provedor") {
-                    Button(en ? "All AIs" : "Todas as IAs") { choose(nil) }
-                    Divider()
-                    ForEach(AIProvider.allCases) { item in Button(item.title) { choose(item) } }
-                }
-                filter(label(days), hint: en ? "Period" : "Período") {
-                    ForEach([1, 7, 30], id: \.self) { value in Button(label(value)) { withAnimation(.smooth) { days = value; hovered = nil } } }
-                }
-                GlassIconButton(symbol: "arrow.clockwise", label: en ? "Refresh now" : "Atualizar agora") { Task { await usage.refreshNow(codex: codex) } }
-                    .disabled(usage.isReadingAll).opacity(usage.isReadingAll ? 0.5 : 1)
-                GlassIconButton(symbol: "arrow.up.right", label: en ? "Models, projects, prices and connections" : "Modelos, projetos, preços e conexões") { details = true }
+                filters
+                buttons
             }.cascade(0)
             // Uma grade só, de três colunas: toda linha tem a mesma altura e as mesmas bordas.
             Grid(horizontalSpacing: 14, verticalSpacing: 14) {
                 GridRow {
-                    KPITile(label: "Tokens", symbol: "number", value: total > 0 ? Double(total) : nil, decimals: 0, loading: loading, emptyText: en ? "No use yet" : "Sem uso ainda", minHeight: 150, compact: true) {
-                        AreaSpark(values: bars.map { Double($0.1) }, height: 40)
-                    }.cascade(1)
-                    KPITile(label: en ? "Estimated cost" : "Custo estimado", symbol: "dollarsign", value: summary.costUSD.map { NSDecimalNumber(decimal: DisplayUnits().convert(Decimal($0), from: .usd)).doubleValue }, decimals: 2, unit: DisplayUnits().shown(from: .usd).symbol, loading: loading, emptyText: en ? "No estimate yet" : "Sem estimativa", minHeight: 150) {
-                        AreaSpark(values: summary.costByDay, height: 40).opacity(days > 1 ? 1 : 0)
-                    }.cascade(2)
+                    tokensTile.cascade(1)
+                    costTile.cascade(2)
                     KPITile(label: en ? "Working now" : "Trabalhando agora", symbol: "terminal", value: Double(working.count), loading: loading, minHeight: 150) {
                         Text(working.isEmpty ? (en ? "No agent running." : "Nenhum agente rodando.") : working.prefix(2).map { "\($0.provider.title) · \($0.project)" }.joined(separator: "\n"))
                             .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).frame(height: 40, alignment: .bottomLeading)
@@ -506,14 +541,16 @@ struct AIUsageOverview: View {
                 }.frame(height: 226)
             }
         }
-        .foregroundStyle(CompanionStyle.ink)
-        .onAppear { if preview || reduceMotion { grown = true } else { withAnimation(.spring(duration: 0.8, bounce: 0.15).delay(0.2)) { grown = true } } }
-        .sheet(isPresented: $details) {
-            VStack(spacing: 12) {
-                HStack { Spacer(); Button(en ? "Done" : "Concluído") { details = false }.buttonStyle(CompanionButtonStyle()) }
-                ScrollView { AIUsageView(showsHeader: false, onOpenRoom: onOpenRoom) }
-            }.padding(20).frame(width: 820, height: 640).background(Color.black)
-        }
+    }
+    private var tokensTile: some View {
+                    KPITile(label: "Tokens", symbol: "number", value: total > 0 ? Double(total) : nil, decimals: 0, loading: loading, emptyText: en ? "No use yet" : "Sem uso ainda", minHeight: 150, compact: true) {
+                        AreaSpark(values: bars.map { Double($0.1) }, height: 40)
+                    }
+    }
+    private var costTile: some View {
+                    KPITile(label: en ? "Estimated cost" : "Custo estimado", symbol: "dollarsign", value: summary.costUSD.map { NSDecimalNumber(decimal: DisplayUnits().convert(Decimal($0), from: .usd)).doubleValue }, decimals: 2, unit: DisplayUnits().shown(from: .usd).symbol, loading: loading, emptyText: en ? "No estimate yet" : "Sem estimativa", minHeight: 150) {
+                        AreaSpark(values: summary.costByDay, height: 40).opacity(days > 1 ? 1 : 0)
+                    }
     }
 
     private func label(_ value: Int) -> String { value == 1 ? (en ? "Today" : "Hoje") : en ? "\(value) days" : "\(value) dias" }
@@ -533,13 +570,13 @@ struct AIUsageOverview: View {
     private func card<Content: View>(_ title: String, trailing: String? = nil, order: Int, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 20, weight: .light)).lineLimit(1)
+                PageTitle(title)
                 Spacer(minLength: 8)
                 if let trailing { Text(trailing).font(.system(size: 12)).monospacedDigit().foregroundStyle(CompanionStyle.muted).lineLimit(1) }
             }
             content()
         }
-        .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).glassPanel(radius: 24).cascade(order)
+        .padding(fit.widget ? 16 : 18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).modifier(UsageSurface(widget: fit.widget)).cascade(order)
     }
 
     /// Cor presa à IA, nunca à posição: filtrar não repinta ninguém.
@@ -727,4 +764,10 @@ struct AIUsageOverview: View {
     private func compact(_ value: Int64) -> String {
         Double(value).formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(Locale(identifier: en ? "en" : "pt-BR")))
     }
+}
+
+/// O cartão da página de IA: vidro na janela, o cartão das outras páginas no widget.
+private struct UsageSurface: ViewModifier {
+    let widget: Bool
+    func body(content: Content) -> some View { if widget { content.dashCard(radius: 18) } else { content.glassPanel(radius: 24) } }
 }

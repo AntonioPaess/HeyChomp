@@ -13,6 +13,22 @@ extension MacContractsTests {
                           idempotencyKey: key, userInitiated: true, background: false, requestedAt: .now, detail: detail)
         }
 
+        @Test("Widget · cada página tem a forma do lugar: gaveta na lateral, coluna no cartão solto, larga no notch") func pagesFollowThePlace() throws {
+            let (f, _) = try make(), notch = f.notch; defer { f.cleanup() }
+            let pages: [() -> Void] = [notch.showAILimits, notch.showTimer, notch.showKeepAwake, notch.showCalendar, notch.showCapture, notch.showClipboard,
+                                       notch.showSystem, notch.showDisplayPower, notch.showAudio, notch.showAvatars, notch.showAgentRoom, notch.showTools]
+            func widths(_ place: CompanionPlacement) -> Set<CGFloat> { f.preferences.savedPlacement = place; return Set(pages.map { open in open(); return notch.geometry.width }) }
+            #expect(widths(.side) == [IslandMetrics.sideWidth])
+            notch.showAILimits(); #expect(notch.geometry.height > notch.geometry.width * 1.5)
+            for place in [CompanionPlacement.bubble, .cursor, .menuBar] { #expect(widths(place) == [IslandMetrics.panelWidth]) }
+            #expect(widths(.notch).allSatisfy { $0 >= 480 })
+        }
+        @Test("Widget · os cartões empilham quando o lugar é estreito e ficam como estavam na janela") func pageFit() {
+            #expect(!PageFit.window.widget && !PageFit.window.column && !PageFit.window.slim)
+            #expect(PageFit(width: 328).slim && PageFit(width: 328).column)
+            #expect(PageFit(width: 448).column && !PageFit(width: 448).slim)
+            #expect(PageFit(width: 568).widget && !PageFit(width: 568).column)
+        }
         @Test("Ilha · sem nada acontecendo repousa; trabalho, pedido e resposta trocam a forma") func forms() async throws {
             let (f, center) = try make(), notch = f.notch; defer { f.cleanup() }
             #expect(notch.islandForm == .rest && notch.homeForm == .panel && !notch.hasIslandActivity)

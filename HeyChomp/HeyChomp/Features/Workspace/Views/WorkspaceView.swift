@@ -852,7 +852,7 @@ struct DashSidebar: View {
                 ChompMark(size: 36)
                 if expanded { Text("HeyChomp").font(.system(size: 17, weight: .semibold)).foregroundStyle(CompanionStyle.ink).transition(.opacity) }
             }
-            .padding(.horizontal, 8).padding(.bottom, 14)
+            .padding(.horizontal, expanded ? 8 : 4).padding(.bottom, 14)
             row("today", title: en ? "Today" : "Hoje", symbol: "square.grid.2x2", shortcut: "⌘1") { section = .overview }
             row("chats", title: en ? "Conversations" : "Conversas", symbol: "bubble.left", shortcut: "⌘2") { section = .agentRoom }
             row("projects", title: en ? "Projects" : "Projetos", symbol: "briefcase") { section = .projects }
@@ -870,7 +870,7 @@ struct DashSidebar: View {
             if expanded {
                 Text(en ? "TEAM" : "EQUIPE").font(.system(size: 10, weight: .medium)).tracking(1.4).foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(expanded ? 50 : 40), spacing: 6), count: expanded ? 3 : 1), alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(expanded ? 50 : 40), spacing: 6), count: expanded ? 3 : 1), alignment: expanded ? .leading : .center, spacing: 8) {
                 ForEach([LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni], id: \.self) { person in
                     Button { section = .board(person) } label: {
                         AgentRingAvatar(persona: person, size: expanded ? 40 : 34)
@@ -879,7 +879,7 @@ struct DashSidebar: View {
                     .buttonStyle(PressScale()).focusEffectDisabled()
                     .help(person.title).accessibilityLabel(person.title)
                 }
-            }.padding(.horizontal, 4)
+            }.padding(.horizontal, expanded ? 4 : 2)
             Button { withAnimation(motion) { expanded.toggle(); toolsOpen = false } } label: {
                 Image(systemName: "sidebar.left").font(.system(size: 13, weight: .medium)).foregroundStyle(CompanionStyle.muted)
                     .frame(width: 34, height: 30).contentShape(Rectangle())
@@ -898,7 +898,8 @@ struct DashSidebar: View {
     private func row(_ id: String, title: String, symbol: String, shortcut: String? = nil, chevron: Bool = false, action: @escaping () -> Void) -> some View {
         let on = selectedPlace == id || (id == "tools" && toolsOpen)
         return Button(action: action) {
-            HStack(spacing: 12) {
+            // Recolhida, sobra só o ícone: qualquer espaço a mais empurrava a seleção para fora da coluna.
+            HStack(spacing: expanded ? 12 : 0) {
                 Image(systemName: symbol).font(.system(size: 15, weight: .regular)).frame(width: 22)
                 if expanded { Text(title).font(.system(size: 14)).lineLimit(1).transition(.opacity) }
                 Spacer(minLength: 0)

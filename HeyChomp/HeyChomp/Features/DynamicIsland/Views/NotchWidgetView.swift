@@ -51,7 +51,7 @@ struct NotchWidgetView: View {
                 case .island: IslandClosedView(notch: notch)
                 case .completion: completion
                 case .celebration: celebration
-                default: VStack(spacing: 12) { pageHeader; page }.padding(.horizontal, 26).padding(.top, 12).padding(.bottom, 18)
+                default: VStack(spacing: 12) { pageHeader; page.environment(\.pageFit, fit) }.padding(.horizontal, pageInset).padding(.top, 12).padding(.bottom, notch.geometry.floating ? 14 : 18)
                 }
             }
             .frame(width: notch.geometry.width / panelScale, height: notch.geometry.bodyHeight / panelScale, alignment: .top)
@@ -68,21 +68,25 @@ struct NotchWidgetView: View {
     }
     private var shape: AnyShape { notch.geometry.floating ? AnyShape(FloatingPanelShape()) : AnyShape(NotchPanelShape()) }
 
+    /// O notch tem ombros; o cartão solto aproveita a própria largura.
+    private var pageInset: CGFloat { notch.geometry.floating ? 16 : 26 }
+    private var fit: PageFit { PageFit(width: notch.geometry.width / panelScale - pageInset * 2) }
+
     @ViewBuilder private var page: some View {
         switch notch.presentation {
-        case .focusSetup, .timer: pageScroll { TimerToolsView(onStart: { notch.showIsland() }) }
-        case .tools: tools
+        case .focusSetup, .timer: pageScroll { FocusPage(awake: notch.keepAwake, en: en, animates: animates, timerOnly: true, onStart: { notch.showIsland() }) }
+        case .tools: pageScroll { tools }
                 case .calendar: pageScroll { CalendarView(model: notch.calendar, events: notch.events, compact: true, island: true) }
                 case .files: pageScroll { FilesView(model: notch.files) }
                 case .capture: pageScroll { CaptureToolsView(model: notch.capture) }
-                case .clipboard: ClipboardHistoryView(clipboard: notch.clipboard, showsTitle: false, listHeight: 160, dismiss: { notch.hide() })
-                case .system: pageScroll { SystemMonitorView(monitor: notch.monitor, compact: true) }
-                case .keepAwake: pageScroll { KeepAwakeView(controller: notch.keepAwake, compact: true) }
+                case .clipboard: ClipboardHistoryView(clipboard: notch.clipboard, compact: fit.column, showsTitle: false, listHeight: fit.slim ? 360 : 180, dismiss: { notch.hide() })
+                case .system: pageScroll { SystemPage(monitor: notch.monitor, en: en) }
+                case .keepAwake: pageScroll { KeepAwakeCard(controller: notch.keepAwake, en: en, animates: animates) }
                 case .displayPower: pageScroll { DisplayPowerView(controller: notch.displayPower) }
                 case .audio: pageScroll { AudioControlsView().environmentObject(notch.audio) }
-                case .avatars: CompanionTeamGallery(animates: animates, compact: true, onAda: { notch.showAgentRoom() })
+                case .avatars: pageScroll { CompanionTeamGallery(animates: animates, compact: true, onAda: { notch.showAgentRoom() }) }
                 case .aiLimits:
-                    pageScroll { AIUsageView(showsHeader: false, onOpenRoom: { notch.showAgentRoom() }) }
+                    pageScroll { AIUsageOverview(en: en, onOpenRoom: { notch.showAgentRoom() }) }
                 case .agentRoom: AgentRoomView(model: notch.agentRoom, compact: true, observesActivity: notch.isVisible)
         default: EmptyView()
         }
@@ -98,7 +102,7 @@ struct NotchWidgetView: View {
         HStack(spacing: 10) {
             IslandIconButton(symbol: "chevron.left", label: en ? "Back" : "Voltar") { notch.show() }
             AgentRingAvatar(persona: pageOwner, size: 24)
-            Text(pageTitle).font(.system(size: 15, weight: .medium)).lineLimit(1)
+            Text(pageTitle).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 8)
             if notch.presentation != .tools { IslandIconButton(symbol: "square.grid.2x2", label: "All tools") { notch.showTools() } }
             IslandMenuButton(notch: notch, en: en)
@@ -221,7 +225,7 @@ struct NotchWidgetView: View {
     }
 
     private var tools: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: fit.slim ? 3 : 5), spacing: 8) {
             ForEach(preferences.toolActions) { action in IslandToolTile(action: action) { activateTool(action) } }
         }
     }

@@ -15,6 +15,7 @@ struct ClipboardHistoryView: View {
     @State private var confirmClear = false
     @Environment(\.islandPreview) private var staticPreview
     @FocusState private var searchFocused: Bool
+    @Environment(\.pageFit) private var fit
     private var items: [ClipboardEntry] { clipboard.filtered(query: query, kind: kind, pinnedOnly: favorites) }
     private var selected: ClipboardEntry? { items.first { $0.id == selection } ?? items.first }
 
@@ -173,17 +174,18 @@ struct ClipboardHistoryView: View {
         .accessibilityElement(children: .combine)
     }
     private func empty(_ title: String, detail: String, symbol: String, action: String? = nil, perform: @escaping () -> Void = {}) -> some View {
-        HStack(spacing: 14) {
+        let slim = fit.slim && action != nil
+        let row = slim ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 14))
+        return row {
             Image(systemName: symbol).font(.system(size: 19, weight: .medium)).foregroundStyle(CompanionStyle.wash(.toni))
                 .frame(width: 44, height: 44).background(CompanionStyle.wash(.toni).opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 Text(LocalizedStringKey(title)).font(.headline)
                 Text(LocalizedStringKey(detail)).font(.caption).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
+            if !slim { Spacer(minLength: 0) }
             if let action { Button(LocalizedStringKey(action), action: perform).buttonStyle(CompanionButtonStyle(primary: true, compact: true)) }
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).dashCard(radius: 18)
     }
 }

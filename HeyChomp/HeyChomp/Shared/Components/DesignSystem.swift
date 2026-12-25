@@ -189,13 +189,14 @@ private struct CompanionButtonBody<Label: View>: View {
     @State private var hovered = false
     var body: some View {
         let still = reduceMotion || preferenceReduceMotion
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         label.font(.system(size: compact ? 12 : 13, weight: .medium))
             .padding(.horizontal, compact ? 10 : 14).padding(.vertical, compact ? 4 : 6)
             .frame(minHeight: compact ? 24 : 28)
             .foregroundStyle(primary ? CompanionStyle.accentOnFill : CompanionStyle.ink)
-            .background(primary ? CompanionStyle.accent : CompanionStyle.edge.opacity(hovered ? 0.10 : 0.06), in: shape)
-            .overlay { if contrast == .increased { shape.strokeBorder(CompanionStyle.edge.opacity(0.6), lineWidth: 1).allowsHitTesting(false) } }
+            .background(primary ? CompanionStyle.accent : CompanionStyle.edge.opacity(hovered ? 0.10 : 0), in: shape)
+            // Contorno fino, como os botões das páginas novas.
+            .overlay { if !primary || contrast == .increased { shape.strokeBorder(CompanionStyle.edge.opacity(contrast == .increased ? 0.6 : 0.18), lineWidth: 1).allowsHitTesting(false) } }
             .opacity(enabled ? (pressed ? 0.85 : 1) : 0.42)
             .scaleEffect(pressed && !still ? 0.97 : 1)
             .animation(still ? .easeInOut(duration: 0.15) : .easeOut(duration: 0.12), value: hovered)
