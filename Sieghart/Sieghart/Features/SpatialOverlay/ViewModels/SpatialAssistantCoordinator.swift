@@ -828,7 +828,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
         updateWeatherObservation(observation, updatingReceipt: false)
     }
 
-    func executeModelTool(_ operation: String, query: String, minutes: Int, original: String, usesAudio: Bool = true) async -> String {
+    func executeModelTool(_ operation: String, query: String, minutes: Int, original: String, usesAudio: Bool = true, reusesReceipts: Bool = true) async -> String {
         guard !Task.isCancelled else { return "Cancelled. No action was executed." }
         let requestID = voiceResponseID, language = responseLanguage
         func isCurrent() -> Bool { !Task.isCancelled && voiceResponseID == requestID }
@@ -844,10 +844,11 @@ final class SpatialAssistantCoordinator: ObservableObject {
                 return isEnglish ? "No app action was authorized or executed. Ask explicitly to enable or disable Keep Awake with a duration." : "Nenhuma ação foi autorizada ou executada. Peça explicitamente para ativar ou desativar o Keep Awake e informe a duração."
             }
             let key = "\(operation):\(command)"
-            if let receipt = toolReceipts[key] { return receipt }
+            // O motor guarda os próprios recibos, um conjunto por turno.
+            if reusesReceipts, let receipt = toolReceipts[key] { return receipt }
             let result = appCommandHandler(command)
             let receipt = "\(result.succeeded ? "Verified result" : "Action failed"): \(result.reply)"
-            toolReceipts[key] = receipt
+            if reusesReceipts { toolReceipts[key] = receipt }
             return receipt
         case "weather":
             guard weatherQuery(for: original) != nil else { return "Weather was not requested." }
@@ -901,10 +902,10 @@ final class SpatialAssistantCoordinator: ObservableObject {
             case ("start_break", .startBreak), ("add_reminder", .addReminder): break
             default: return "The action does not match the user's request. Nothing was executed."
             }
-            if let receipt = toolReceipts[operation] { return receipt }
+            if reusesReceipts, let receipt = toolReceipts[operation] { return receipt }
             let result = specialistActionHandler(action)
             let receipt = "\(result.succeeded ? "Verified result" : "Action failed"): \(result.reply)"
-            toolReceipts[operation] = receipt
+            if reusesReceipts { toolReceipts[operation] = receipt }
             return receipt
         case "specialist_context":
             guard let persona = LocalChatPersona(rawValue: query.lowercased()) else { return "Specify ada, rita, gantt, elinor, toni or sig." }

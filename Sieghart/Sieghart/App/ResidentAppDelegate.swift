@@ -51,8 +51,9 @@ final class ResidentAppDelegate: NSObject, NSApplicationDelegate, UNUserNotifica
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         onTerminate?()
-        guard let clipboard else { return .terminateNow }
-        Task { await files?.shutdownAndFlush(); await capture?.shutdown(); await EngineHost.shutdownAll(); await clipboard.flush(); sender.reply(toApplicationShouldTerminate: true) }
+        // Os processos das CLIs saem nos dois caminhos, com ou sem a área de transferência.
+        guard clipboard != nil || EngineHost.isRunning else { return .terminateNow }
+        Task { await EngineHost.shutdownAll(); await files?.shutdownAndFlush(); await capture?.shutdown(); await clipboard?.flush(); sender.reply(toApplicationShouldTerminate: true) }
         return .terminateLater
     }
 

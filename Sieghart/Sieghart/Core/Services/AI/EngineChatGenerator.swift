@@ -3,27 +3,64 @@ import Foundation
 /// O que o gerador de chat precisa do host do motor (e o que os testes simulam).
 @MainActor protocol EngineChatHosting: AnyObject {
   func turn(
-    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], userChoice: ModelRef?
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+    conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent>
   func respond(_ key: String, allow: Bool, always: Bool) async
+  /// Modelos que o usuário pode escolher na conversa.
+  func modelOptions() async -> [ModelRef]
+  /// Algum provedor pode responder agora.
+  var hasReadyProvider: Bool { get }
+  func refreshProviders() async
+}
+
+extension EngineChatHosting {
+  var hasReadyProvider: Bool { true }
+  func refreshProviders() async {}
+  func modelOptions() async -> [ModelRef] { [] }
 }
 
 /// Gerador de chat sobre o motor de agentes (preferência `useAgentEngine`).
 @MainActor final class EngineChatGenerator: LocalChatGenerating {
-  static let permissionNotice = "Este pedido precisa de permissão (cartões chegam no próximo plano)."
+  static let expiredNotice = "Pedido expirou sem resposta."
 
-  private let host: any EngineChatHosting
+  static let noProvider = "Nenhum provedor pronto. Abra Provedores."
 
-  init(host: any EngineChatHosting) {
+  let host: any EngineChatHosting
+  private let center: EnginePermissionCenter
+  /// Modelo escolhido para a conversa (id do chat); `nil` deixa o motor rotear.
+  var userChoice: (@MainActor (String) -> ModelRef?)?
+  private let instructions: @MainActor (LocalChatPersona) async -> String
+
+  init(
+    host: any EngineChatHosting, center: EnginePermissionCenter = .shared,
+    instructions: @MainActor @escaping (LocalChatPersona) async -> String
+  ) {
     self.host = host
+    self.center = center
+    self.instructions = instructions
   }
 
   static func production() -> EngineChatGenerator {
-    EngineChatGenerator(host: EngineHost.production())
+    EngineChatGenerator(host: EngineHost.shared, instructions: productionInstructions)
   }
 
-  var readiness: LocalChatReadiness { .available }
+  /// Mesma persona do chat da Apple (`AppleLocalChatEngine`), sem o contexto do app: o modelo
+  /// pode ser de fora, e dados pessoais só saem pela ferramenta que pede permissão (spec §9.5).
+  static func productionInstructions(_ persona: LocalChatPersona) async -> String {
+    let coordinator = SpatialAssistantCoordinator.activeInstance
+    return AdaAgentInstructions.make(persona: persona, githubConnected: false)
+      + "\n" + CompanionSpecialistInstructions.make(persona, language: coordinator?.responseLanguage)
+      + "\nDados do app (agenda, tarefas, gastos, saúde) não vêm nesta mensagem. Quando precisar deles,"
+      + " chame specialist_context com query \"\(persona.rawValue)\". Sem o resultado, diga que não consultou."
+  }
+
+  var readiness: LocalChatReadiness {
+    host.hasReadyProvider ? .available : .unavailable(Self.noProvider)
+  }
+  func refreshProviders() async { await host.refreshProviders() }
   var modelName: String { "Motor de agentes" }
+  func modelOptions() async -> [ModelRef] { await host.modelOptions() }
 
   func generate(
     history: [LocalChatMessage], persona: LocalChatPersona,
@@ -32,16 +69,25 @@ import Foundation
     guard let last = history.lastIndex(where: { $0.role == .user }) else {
       throw LocalChatError.emptyPrompt
     }
-    let transcript = history[..<last].map {
+    let transcript = history[..<last].filter { $0.role != .system }.map {
       TranscriptEntry(id: $0.id, role: $0.role.rawValue, text: $0.text, date: $0.date)
     }
     let agent = AgentRef(role: Self.role(persona), id: persona.rawValue, project: nil)
+    let choice = LocalChatExecutionContext.owner.flatMap { userChoice?($0.chatID) }
     let stream = await host.turn(
-      history[last].text, agent: agent, transcript: Array(transcript), userChoice: nil)
+      history[last].text, agent: agent, transcript: Array(transcript),
+      instructions: await instructions(persona), conversationID: history.first?.id, userChoice: choice)
 
     var text = ""
     var notes: [String] = []
     var final: String?
+    // Turno encerrado ou cancelado: cartões que ficaram abertos somem.
+    var asked: [String: Task<Void, Never>] = [:]
+    func close(_ key: String) {
+      asked.removeValue(forKey: key)?.cancel()
+      center.expire(key)
+    }
+    defer { for key in Array(asked.keys) { close(key) } }
     for await event in stream {
       switch event {
       case .started:
@@ -54,10 +100,18 @@ import Foundation
       case .waiting(let reason, _):
         onSnapshot(reason)
       case .permission(let request):
-        await host.respond(request.idempotencyKey, allow: false, always: false)
-        if !notes.contains(Self.permissionNotice) { notes.append(Self.permissionNotice) }
-      case .denied:
-        break
+        // Fora do laço: o turno continua entregando eventos enquanto o cartão espera.
+        let key = request.idempotencyKey
+        asked[key] = Task { [center, host] in
+          // Encerrado antes de o cartão abrir: não abre.
+          guard !Task.isCancelled else { return }
+          let answer = await center.ask(request)
+          guard !Task.isCancelled else { return }
+          await host.respond(key, allow: answer.allow, always: answer.always)
+        }
+      case .denied(let request, _):
+        close(request.idempotencyKey)
+        if !notes.contains(Self.expiredNotice) { notes.append(Self.expiredNotice) }
       case .finished(let answer, _):
         final = answer.isEmpty ? text : answer
       case .failed(let message):
@@ -68,7 +122,20 @@ import Foundation
     guard let final else {
       throw LocalChatError.generationFailed("O motor encerrou sem resposta.")
     }
-    return notes.isEmpty ? final : final + "\n\n" + notes.joined(separator: "\n")
+    if final.utf8.count > Self.maxAnswerBytes { notes.append(Self.cutNotice) }
+    let answer = Self.clip(final)
+    return notes.isEmpty ? answer : answer + "\n\n" + notes.joined(separator: "\n")
+  }
+
+  /// A conversa guarda até 16 KB por mensagem; sobra espaço para os avisos.
+  static let maxAnswerBytes = 15_000
+  static let cutNotice = "Resposta cortada: passou do tamanho que a conversa guarda."
+
+  static func clip(_ text: String) -> String {
+    guard text.utf8.count > maxAnswerBytes else { return text }
+    var end = text.utf8.index(text.startIndex, offsetBy: maxAnswerBytes)
+    while end.samePosition(in: text) == nil { end = text.utf8.index(before: end) }
+    return String(text[..<end])
   }
 
   private static func role(_ persona: LocalChatPersona) -> AgentRole {
@@ -94,6 +161,7 @@ import Foundation
     case .startFailure: "falha ao iniciar"
     case .refusal: "recusa"
     case .outputLimit: "limite de saída"
+    case .contextLimit: "conversa grande demais"
     case .unknown: "falha desconhecida"
     }
   }

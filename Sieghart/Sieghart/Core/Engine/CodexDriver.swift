@@ -29,6 +29,8 @@ actor CodexDriver: ProviderDriver {
   private let calendar: Calendar
   private let sleep: @Sendable (Duration) async -> Void
   private let parentEnvironment: [String: String]
+  /// Servidor MCP local com as ferramentas do Mac; `nil` sem ferramentas.
+  private let mcp: MCPLink?
 
   /// Prazo para cada resposta de pedido (handshake, thread/start, turn/start).
   static let replyTimeout: Duration = .seconds(30)
@@ -44,12 +46,32 @@ actor CodexDriver: ProviderDriver {
   private var approvals: [String: Approval] = [:]
   /// Identifica o processo atual nas chaves de idempotência.
   private var session = UUID().uuidString
+  /// Thread aberta por conversa (e o modelo dela), para reaproveitar entre turnos.
+  /// No máximo `maxConversations`; a mais antiga sai primeiro. Cai junto com o processo.
+  private var conversations: [String: Conversation] = [:]
+  private var conversationOrder: [String] = []
+  static let maxConversations = 32
+
+  /// O que a thread já viu: a conversa até `lastID` (nil: começou vazia), mais o pedido e a
+  /// resposta do último turno concluído. `nil` até o primeiro turno concluir.
+  private struct Seen {
+    var lastID: String?
+    var user: String
+    var answer: String
+  }
+
+  private struct Conversation {
+    var threadID: String
+    var model: ModelRef
+    var seen: Seen?
+  }
 
   init(
     executable: String, process: any EngineProcess,
     clock: @Sendable @escaping () -> Date = Date.init, calendar: Calendar = .current,
     sleep: @Sendable @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) },
-    parentEnvironment: [String: String] = ProcessInfo.processInfo.environment
+    parentEnvironment: [String: String] = ProcessInfo.processInfo.environment,
+    mcp: MCPLink? = nil
   ) {
     self.executable = executable
     self.process = process
@@ -57,12 +79,33 @@ actor CodexDriver: ProviderDriver {
     self.calendar = calendar
     self.sleep = sleep
     self.parentEnvironment = parentEnvironment
+    self.mcp = mcp
   }
 
   /// Ambiente do app-server: PATH fixo e só variáveis não secretas da lista.
-  /// Tokens e chaves de API nunca são copiados.
-  static func environment(parent: [String: String]) -> [String: String] {
-    ChildEnvironment.build(parent: parent, allow: ["CODEX_HOME"])
+  /// Tokens e chaves de API do pai nunca são copiados; com MCP, entra só o token do
+  /// servidor local, criado pelo app para este driver.
+  static func environment(parent: [String: String], mcp: MCPLink? = nil) -> [String: String] {
+    ChildEnvironment.build(
+      parent: parent, allow: ["CODEX_HOME"],
+      adding: mcp.map { [MCPLink.tokenEnvironmentKey: $0.token] } ?? [:])
+  }
+
+  /// Argumentos do app-server. Com MCP, o servidor local entra por `-c` (valores TOML); o
+  /// token fica fora dos argumentos: o Codex o lê da variável de ambiente.
+  /// Formas das flags NÃO conferidas com um Codex real (Task 10).
+  static func arguments(mcp: MCPLink?) -> [String] {
+    var args = ["app-server", "--listen", "stdio://"]
+    if let mcp {
+      args += [
+        "-c", "mcp_servers.\(MCPLink.serverName).url=\"\(mcp.url.absoluteString)\"",
+        "-c",
+        "mcp_servers.\(MCPLink.serverName).bearer_token_env_var=\"\(MCPLink.tokenEnvironmentKey)\"",
+        // O cartão de permissão pode demorar: o padrão do Codex (60 s) desistiria antes.
+        "-c", "mcp_servers.\(MCPLink.serverName).tool_timeout_sec=\(MCPLink.toolTimeoutSeconds)",
+      ]
+    }
+    return args
   }
 
   // MARK: ProviderDriver
@@ -70,10 +113,12 @@ actor CodexDriver: ProviderDriver {
   nonisolated func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
     let (stream, continuation) = AsyncStream<DriverEvent>.makeStream(bufferingPolicy: .unbounded)
     let task = Task {
+      // A sessão do turno fica ligada ao token do driver enquanto o turno roda.
+      if let mcp, let tools = input.tools { await mcp.endpoint.bind(mcp.token, to: tools) }
       // `nil` = turno cancelado pelo consumidor: termina sem falha espúria.
-      if let terminal = await self.execute(input, emit: { continuation.yield($0) }) {
-        continuation.yield(terminal)
-      }
+      let terminal = await self.execute(input, emit: { continuation.yield($0) })
+      if let mcp, let tools = input.tools { await mcp.endpoint.release(mcp.token, from: tools) }
+      if let terminal { continuation.yield(terminal) }
       continuation.finish()
     }
     continuation.onTermination = { _ in task.cancel() }
@@ -95,9 +140,10 @@ actor CodexDriver: ProviderDriver {
     try? await send(.object(["id": approval.wireID, "result": result]))
   }
 
-  /// Encerra o app-server (ao fechar o app).
+  /// Encerra o app-server (ao fechar o app) e revoga o token do servidor MCP.
   func shutdown() async {
     await abandon()
+    if let mcp { await mcp.endpoint.revoke(mcp.token) }
   }
 
   // MARK: Turno
@@ -106,6 +152,7 @@ actor CodexDriver: ProviderDriver {
     -> DriverEvent?
   {
     let threadID: String
+    var reused = false
     let (packets, sink) = AsyncStream<AgentJSON>.makeStream(bufferingPolicy: .unbounded)
     // Processo (geração) que este turno usa; `nil` enquanto conecta, quando a própria
     // conexão já se desfaz ao ser cancelada.
@@ -113,11 +160,17 @@ actor CodexDriver: ProviderDriver {
     do {
       try await ensureConnected()
       turnGeneration = generation
-      let thread = try await request("thread/start", Self.threadParams(input))
-      guard let id = thread["thread"]["id"].string else {
-        return .failed(Self.failure("Resposta inválida do Codex ao abrir a conversa."))
+      if let id = input.conversationID, let known = conversations[id], Self.canReuse(known, input) {
+        threadID = known.threadID
+        reused = true
+      } else {
+        let thread = try await request("thread/start", Self.threadParams(input))
+        guard let id = thread["thread"]["id"].string else {
+          return .failed(Self.failure("Resposta inválida do Codex ao abrir a conversa."))
+        }
+        threadID = id
+        remember(conversation: input.conversationID, threadID: id, model: input.model)
       }
-      threadID = id
     } catch let error as Failure {
       return await cancelledOr(.failed(error.failure), generation: turnGeneration, threadID: nil)
     } catch {
@@ -138,13 +191,15 @@ actor CodexDriver: ProviderDriver {
         "turn/start",
         .object([
           "threadId": .string(threadID),
-          "input": .array([.object(["type": .string("text"), "text": .string(Self.prompt(input))])]),
+          "input": .array([.object(["type": .string("text"), "text": .string(Self.prompt(input, reusingThread: reused))])]),
           "approvalPolicy": .string("untrusted"),
         ]))
       turnID = turn["turn"]["id"].string
     } catch let error as Failure {
+      forget(conversation: input.conversationID, threadID: threadID)
       return await cancelledOr(.failed(error.failure), generation: turnGeneration, threadID: threadID)
     } catch {
+      forget(conversation: input.conversationID, threadID: threadID)
       return await cancelledOr(
         .failed(Self.failure("Falha de rede com o Codex.")), generation: turnGeneration,
         threadID: threadID)
@@ -154,9 +209,17 @@ actor CodexDriver: ProviderDriver {
     for await packet in packets {
       if Task.isCancelled { break }
       if let terminal = handle(packet, threadID: threadID, input: input, text: &text, emit: emit) {
+        // Só um turno concluído deixa a thread reaproveitável; qualquer outro desfecho a esquece.
+        if case .finished(let answer) = terminal {
+          markSeen(input, threadID: threadID, answer: answer)
+        } else {
+          forget(conversation: input.conversationID, threadID: threadID)
+        }
         return terminal
       }
     }
+    // Sem desfecho, a thread pode ter ficado com meio turno: a próxima mensagem abre outra.
+    forget(conversation: input.conversationID, threadID: threadID)
     if Task.isCancelled {
       if let turnID { await interrupt(threadID: threadID, turnID: turnID) }
       return nil
@@ -283,13 +346,15 @@ actor CodexDriver: ProviderDriver {
         summary = command.map { "Executar: \($0)" } ?? reason ?? "Executar comando"
       }
     }
+    let text = ActionRequest.describe(SecretRedactor.redact(summary), limit: 300)
     emit(
       .toolRequest(
         ActionRequest(
           agent: agent, tool: spec.tool, kind: spec.kind,
           target: Self.clip(SecretRedactor.redact(target), 300),
-          summary: Self.clip(SecretRedactor.redact(summary), 300),
-          idempotencyKey: key, userInitiated: false, background: false, requestedAt: clock())))
+          summary: text.summary,
+          idempotencyKey: key, userInitiated: false, background: false, requestedAt: clock(),
+          detail: text.detail)))
   }
 
   /// Chave de idempotência com espaço de nomes (provedor + thread). O id do JSON-RPC
@@ -320,6 +385,48 @@ actor CodexDriver: ProviderDriver {
     ])
     try? await send(packet)
   }
+
+  private func remember(conversation: String?, threadID: String, model: ModelRef) {
+    guard let conversation else { return }
+    conversationOrder.removeAll { $0 == conversation }
+    conversationOrder.append(conversation)
+    conversations[conversation] = Conversation(threadID: threadID, model: model, seen: nil)
+    while conversationOrder.count > Self.maxConversations {
+      conversations.removeValue(forKey: conversationOrder.removeFirst())
+    }
+  }
+
+  private func markSeen(_ input: DriverTurnInput, threadID: String, answer: String) {
+    guard let id = input.conversationID, conversations[id]?.threadID == threadID else { return }
+    conversations[id]?.seen = Seen(lastID: input.history.last?.id, user: input.userText, answer: answer)
+  }
+
+  /// A thread só serve se tiver visto a conversa toda: o histórico novo é o que ela viu
+  /// mais o pedido e a resposta dela mesma (nada respondido por outro modelo, nada editado).
+  private static func canReuse(_ known: Conversation, _ input: DriverTurnInput) -> Bool {
+    guard known.model == input.model, let seen = known.seen else { return false }
+    let history = input.history
+    var start = 0
+    if let last = seen.lastID {
+      guard let index = history.lastIndex(where: { $0.id == last }) else { return false }
+      start = index + 1
+    }
+    guard history.count - start == 2 else { return false }
+    let user = history[start]
+    let assistant = history[start + 1]
+    return user.role == "user" && user.text == SecretRedactor.redact(seen.user)
+      && assistant.role != "user" && assistant.text.hasPrefix(SecretRedactor.redact(seen.answer))
+  }
+
+  /// Esquece a thread de uma conversa (turno que não começou); só se ainda for a mesma.
+  private func forget(conversation: String?, threadID: String) {
+    guard let conversation, conversations[conversation]?.threadID == threadID else { return }
+    conversations.removeValue(forKey: conversation)
+    conversationOrder.removeAll { $0 == conversation }
+  }
+
+  /// Quantas conversas têm thread guardada (para os testes).
+  var knownConversations: Int { conversations.count }
 
   private func closeThread(_ threadID: String) {
     sinks.removeValue(forKey: threadID)?.finish()
@@ -391,8 +498,8 @@ actor CodexDriver: ProviderDriver {
     let started: any EngineProcessHandle
     do {
       started = try process.start(
-        executable: executable, arguments: ["app-server", "--listen", "stdio://"],
-        environment: Self.environment(parent: parentEnvironment), workingDirectory: nil)
+        executable: executable, arguments: Self.arguments(mcp: mcp),
+        environment: Self.environment(parent: parentEnvironment, mcp: mcp), workingDirectory: nil)
     } catch {
       throw Failure(failure: Self.failure("Falha ao iniciar o Codex."))
     }
@@ -486,6 +593,9 @@ actor CodexDriver: ProviderDriver {
     sinks.removeAll()
     for sink in open.values { sink.finish() }
     approvals.removeAll()
+    // As threads moram no processo: sem ele, a conversa recomeça com o bloco de contexto.
+    conversations.removeAll()
+    conversationOrder.removeAll()
   }
 
   private func request(_ method: String, _ params: AgentJSON) async throws -> AgentJSON {
@@ -624,8 +734,14 @@ actor CodexDriver: ProviderDriver {
     FailureClassifier.classify(statusCode: nil, message: message, resetsAt: nil)
   }
 
-  private static func prompt(_ input: DriverTurnInput) -> String {
-    [input.instructions, input.handoff ?? "", input.userText]
+  /// Thread nova leva instruções, pacote e conversa até agora; thread reaproveitada já tem
+  /// a conversa e as instruções, e leva só o pacote (se houver) e o pedido.
+  private static func prompt(_ input: DriverTurnInput, reusingThread: Bool) -> String {
+    let parts =
+      reusingThread
+      ? [input.handoff ?? "", input.userText]
+      : [input.instructions, input.handoff ?? "", ConversationWindow.block(input.history), input.userText]
+    return parts
       .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
       .joined(separator: "\n\n")
   }

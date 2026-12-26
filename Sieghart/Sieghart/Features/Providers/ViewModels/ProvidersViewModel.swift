@@ -1,0 +1,168 @@
+import Combine
+import Foundation
+
+/// O que a tela Provedores precisa do host do motor (e o que os testes simulam).
+@MainActor protocol EngineHostControlling: AnyObject {
+  /// Provedores que o app sabe usar, prontos ou não, na última detecção.
+  var detected: [DetectedProvider] { get }
+  var settings: EngineSettings { get }
+  func refresh() async
+  func models() async -> [ProviderID: [String]]
+  func update(_ settings: EngineSettings) async
+  func keyChanged(_ provider: ProviderID) async
+  /// Ferramentas liberadas para sempre, por agente.
+  func standingGrants() async -> [String: [String]]
+  func revokeGrants(_ agentID: String) async
+}
+
+/// Escrita das chaves de API. Não há leitura: a chave nunca volta para a tela.
+protocol EngineSecretsWriting: Sendable {
+  func hasKey(for provider: ProviderID) -> Bool
+  func save(_ key: String, for provider: ProviderID) throws
+  func remove(for provider: ProviderID) throws
+}
+
+extension KeychainEngineSecrets: EngineSecretsWriting {}
+extension EngineHost: EngineHostControlling {}
+
+struct ProviderRow: Identifiable, Equatable {
+  let id: ProviderID
+  let title: String
+  let state: String
+  let enabled: Bool
+  let needsKey: Bool
+  let hasKey: Bool
+  let models: [String]
+  let defaultModel: String?
+}
+
+@MainActor final class ProvidersViewModel: ObservableObject {
+  static let keyProviders: Set<ProviderID> = [.openAI, .xai, .openRouter]
+  static let chooseModel = "Escolha um modelo"
+  static let emptyKeyMessage = "A chave está vazia."
+  static let keychainMessage = "Não foi possível acessar o Keychain."
+
+  @Published private(set) var rows: [ProviderRow] = []
+  @Published private(set) var accessLevels: [String: AccessLevel] = [:]
+  @Published private(set) var grants: [String: [String]] = [:]
+  @Published private(set) var loading = false
+  @Published var engineOn: Bool {
+    didSet { defaults.set(engineOn, forKey: CompanionPreferences.useAgentEngineKey) }
+  }
+
+  private let host: any EngineHostControlling
+  private let secrets: any EngineSecretsWriting
+  private let defaults: UserDefaults
+
+  init(host: any EngineHostControlling, secrets: any EngineSecretsWriting, defaults: UserDefaults) {
+    self.host = host
+    self.secrets = secrets
+    self.defaults = defaults
+    engineOn = defaults.bool(forKey: CompanionPreferences.useAgentEngineKey)
+    accessLevels = host.settings.accessLevels
+  }
+
+  static func production() -> ProvidersViewModel {
+    ProvidersViewModel(host: EngineHost.shared, secrets: KeychainEngineSecrets(), defaults: .standard)
+  }
+
+  /// Detecta de novo e remonta a lista.
+  func load() async {
+    loading = true
+    await host.refresh()
+    await rebuild()
+    loading = false
+  }
+
+  func setEnabled(_ id: ProviderID, _ on: Bool) async {
+    var settings = host.settings
+    if on { settings.disabledProviders.remove(id) } else { settings.disabledProviders.insert(id) }
+    await apply(settings)
+  }
+
+  /// Grava a chave no Keychain. Devolve a mensagem de erro, ou `nil` se deu certo.
+  func saveKey(_ id: ProviderID, _ key: String) async -> String? {
+    let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return Self.emptyKeyMessage }
+    do { try secrets.save(trimmed, for: id) } catch { return Self.keychainMessage }
+    await keyChanged(id)
+    return nil
+  }
+
+  @discardableResult
+  func removeKey(_ id: ProviderID) async -> String? {
+    do { try secrets.remove(for: id) } catch { return Self.keychainMessage }
+    await keyChanged(id)
+    return nil
+  }
+
+  private func keyChanged(_ id: ProviderID) async {
+    loading = true
+    await host.keyChanged(id)
+    await rebuild()
+    loading = false
+  }
+
+  /// Retira o "Sempre para este bot" de todas as ferramentas do agente.
+  func revokeGrants(_ agent: LocalChatPersona) async {
+    await host.revokeGrants(agent.rawValue)
+    grants = await host.standingGrants()
+  }
+
+  func setDefaultModel(_ id: ProviderID, _ model: String) async {
+    var settings = host.settings
+    settings.defaultModel[id] = model
+    await apply(settings)
+  }
+
+  func access(_ agent: LocalChatPersona) -> AccessLevel { accessLevels[agent.rawValue] ?? .askAlways }
+
+  func setAccess(_ agent: LocalChatPersona, _ level: AccessLevel) async {
+    var settings = host.settings
+    settings.accessLevels[agent.rawValue] = level
+    await apply(settings)
+  }
+
+  private func apply(_ settings: EngineSettings) async {
+    await host.update(settings)
+    await rebuild()
+  }
+
+  private func rebuild() async {
+    let models = await host.models()
+    let settings = host.settings
+    accessLevels = settings.accessLevels
+    grants = await host.standingGrants()
+    rows = host.detected.map { provider in
+      // "default" é o padrão da própria CLI ou da Apple: não há o que escolher.
+      let choices = (models[provider.id] ?? []).filter { $0 != "default" }
+      return ProviderRow(
+        id: provider.id, title: TurnRunner.providerName(provider.id),
+        state: provider.availability == .ready && Self.keyProviders.contains(provider.id)
+          && settings.defaultModel[provider.id] == nil
+          ? Self.chooseModel : Self.state(provider.availability),
+        enabled: !settings.disabledProviders.contains(provider.id),
+        needsKey: Self.keyProviders.contains(provider.id),
+        hasKey: Self.keyProviders.contains(provider.id) && secrets.hasKey(for: provider.id),
+        models: choices, defaultModel: settings.defaultModel[provider.id])
+    }
+  }
+
+  static func state(_ availability: ProviderAvailability) -> String {
+    switch availability {
+    case .ready: "Pronto"
+    case .needsLogin: "Faça login na CLI"
+    case .needsKey: "Falta a chave"
+    case .notInstalled: "Não instalado"
+    case .unavailable(let message): message
+    }
+  }
+
+  static func title(_ level: AccessLevel) -> String {
+    switch level {
+    case .askAlways: "Só perguntar"
+    case .readAllowed: "Liberado para leitura"
+    case .allowed: "Liberado"
+    }
+  }
+}

@@ -1,9 +1,10 @@
+import Combine
 import Darwin
 import Foundation
 
 /// Dono do motor no app: detecta provedores, monta os drivers dos que estão prontos,
 /// roteia o pedido e guarda em disco o registro de descanso e as permissões.
-@MainActor final class EngineHost {
+@MainActor final class EngineHost: ObservableObject {
   static let ledgerFile = "engine-ledger.json"
   static let gateFile = "engine-gate.json"
   /// Prazo da leitura de uso do Codex no início do turno.
@@ -20,21 +21,71 @@ import Foundation
   private let usage: GatedUsage?
   private let stateDirectory: URL
   private let clock: @Sendable () -> Date
+  private let keyPresence: EngineKeyPresence?
+  /// Última detecção completa; `nil` obriga a próxima a rodar.
+  private var refreshedAt: Date?
+  /// Validade da detecção automática antes de cada turno.
+  static let refreshCacheDuration: TimeInterval = 30
   private let sleep: @Sendable (Duration) async -> Void
   private let gate: ActionGate
   private var runner: TurnRunner
   /// Provedores prontos que têm driver.
   private var providers: [DetectedProvider] = []
+  /// Última detecção, com os que ainda não estão prontos (tela Provedores).
+  private(set) var detected: [DetectedProvider] = []
+  /// Provedores com driver neste app; os outros chegam no plano 4 e não aparecem na tela.
+  static let supported: Set<ProviderID> = [
+    .codex, .claudeCode, .openAI, .xai, .openRouter, .ollama, .lmStudio, .appleOnDevice,
+  ]
   /// Drivers vivos entre detecções, por provedor; `key` muda quando o executável muda.
   private var drivers: [ProviderID: (key: String, driver: any ProviderDriver)] = [:]
   private var activeTurns = 0
+  private var refreshing: Task<Void, Never>?
+  private var refreshAgain = false
+  private var shutdownGeneration = 0
+  /// Provedores com chave trocada: o descanso por chave recusada acaba na próxima detecção.
+  private var newKeys: Set<ProviderID> = []
+  private let tools: (any ToolProvider)?
+  /// Servidor MCP local que leva as ferramentas às CLIs; `nil` sem ferramentas para elas.
+  private let mcpServer: LocalMCPServer?
+  private let mcpEndpoint: MCPToolEndpoint?
+  /// Ajustes do usuário (provedores desligados, modelos, níveis de acesso), em disco.
+  private(set) var settings: EngineSettings
+  private let catalog: ModelCatalog
+  private var modelCache: (at: Date, models: [ProviderID: [String]], duration: TimeInterval)?
+  /// Validade da lista de modelos de cada provedor.
+  static let modelCacheDuration: TimeInterval = 300
+  /// Com algum provedor sem resposta, a lista vale menos: consulta de novo logo.
+  static let failedModelCacheDuration: TimeInterval = 30
+  private let screenRelay = ScreenShareRelay()
+  private var screenGeneration = 0
+
+  /// Provedor de fora que leu a tela neste turno; vale por `screenNoticeDuration` (spec §9.5).
+  @Published private(set) var screenSharedWith: ProviderID?
+  static let screenNoticeDuration: Duration = .seconds(10)
+
+  /// Ponte entre o runner (fora do ator principal) e o host, criada antes do `self`.
+  private final class ScreenShareRelay: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handler: (@Sendable (ProviderID) -> Void)?
+    func set(_ handler: @escaping @Sendable (ProviderID) -> Void) { lock.withLock { self.handler = handler } }
+    func fire(_ provider: ProviderID) { lock.withLock { handler }?(provider) }
+  }
 
   init(
     environment: any EngineEnvironment, process: any EngineProcess, http: any EngineHTTP,
     secrets: KeychainEngineSecrets, apple: any AppleTextGenerating, usage: (any UsageSource)?,
     stateDirectory: URL, clock: @Sendable @escaping () -> Date = Date.init,
-    sleep: @Sendable @escaping (Duration) async -> Void
+    sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)? = nil,
+    mcp: MCPToolEndpoint? = nil, keyPresence: EngineKeyPresence? = nil
   ) {
+    self.keyPresence = keyPresence
+    self.tools = tools
+    mcpEndpoint = mcp
+    mcpServer = mcp.map { LocalMCPServer(endpoint: $0) }
+    let settings = EngineSettings.load(from: stateDirectory)
+    self.settings = settings
+    catalog = ModelCatalog(http: http, secrets: secrets)
     self.environment = environment
     self.process = process
     self.http = http
@@ -42,26 +93,70 @@ import Foundation
     self.apple = apple
     self.usage = usage.map { GatedUsage(source: $0, clock: clock) }
     self.stateDirectory = stateDirectory
+    ClaudeCodeDriver.removeLeftoverConfigs(in: stateDirectory)
     self.clock = clock
     self.sleep = sleep
     var ledger = Self.load(RestLedger.self, from: stateDirectory.appendingPathComponent(Self.ledgerFile))
       ?? RestLedger()
     ledger.dropIndefiniteRests()
-    let state = Self.load(GateState.self, from: stateDirectory.appendingPathComponent(Self.gateFile))
+    var state = Self.load(GateState.self, from: stateDirectory.appendingPathComponent(Self.gateFile))
       ?? GateState(levels: [:], standingGrants: [], completedKeys: [])
+    // Os níveis de acesso vêm dos ajustes (tela Provedores).
+    state.levels = settings.accessLevels
     gate = ActionGate(policy: SimpleActionPolicy(), state: state, now: clock)
+    let relay = screenRelay
     runner = Self.makeRunner(
       drivers: [:], gate: gate, usage: self.usage, ledger: ledger, providers: [], clock: clock,
-      sleep: sleep)
+      sleep: sleep, tools: tools, relay: relay)
+    relay.set { [weak self] provider in
+      Task { @MainActor in self?.noteScreenShared(provider) }
+    }
+  }
+
+  /// Publica o aviso de tela vista por modelo de fora e o apaga depois do prazo.
+  func noteScreenShared(_ provider: ProviderID) {
+    screenGeneration += 1
+    let generation = screenGeneration
+    screenSharedWith = provider
+    Task { [weak self, sleep] in
+      await sleep(Self.screenNoticeDuration)
+      guard let self, self.screenGeneration == generation else { return }
+      self.screenSharedWith = nil
+    }
   }
 
   /// Detecta os provedores e remonta o executor com os drivers dos prontos. Driver de
   /// provedor que continua pronto (mesmo executável) é reaproveitado; o que sai é
   /// encerrado. Com um turno em andamento não faz nada (o turno segue com o executor
   /// que já tem).
+  ///
+  /// Chamadas simultâneas viram uma só execução por vez; a que chega no meio pede mais uma
+  /// rodada, porque o estado pode ter mudado depois da leitura.
   func refresh() async {
-    guard activeTurns == 0 else { return }
+    keyPresence?.invalidate()
+    refreshedAt = nil
+    if let refreshing {
+      refreshAgain = true
+      await refreshing.value
+      return
+    }
+    let task = Task {
+      let generation = shutdownGeneration
+      repeat {
+        refreshAgain = false
+        await detectAndBuild()
+      } while refreshAgain && generation == shutdownGeneration
+      refreshing = nil
+    }
+    refreshing = task
+    await task.value
+  }
+
+  private func detectAndBuild() async {
+    let generation = shutdownGeneration
+    // A tela Provedores vê o estado novo mesmo com um turno em andamento.
     let detected = await ProviderCatalog(environment: environment).detect()
+    self.detected = detected.filter { Self.supported.contains($0.id) }
     guard activeTurns == 0 else { return }
     var next: [ProviderID: (key: String, driver: any ProviderDriver)] = [:]
     var usable: [DetectedProvider] = []
@@ -69,7 +164,7 @@ import Foundation
       let key = provider.executable ?? ""
       if let kept = drivers[provider.id], kept.key == key {
         next[provider.id] = kept
-      } else if let driver = makeDriver(provider) {
+      } else if let driver = await makeDriver(provider) {
         next[provider.id] = (key, driver)
       } else {
         continue
@@ -78,34 +173,130 @@ import Foundation
     }
     var ledger = await runner.ledger
     // Um turno pode ter começado durante a espera: não troca o executor debaixo dele.
-    // Os drivers novos ainda não iniciaram nada e podem ser descartados.
-    guard activeTurns == 0 else { return }
+    // Os drivers novos ainda não iniciaram nada: são descartados (e os tokens, revogados).
+    // O mesmo vale se o host foi encerrado no meio.
+    guard activeTurns == 0, generation == shutdownGeneration else {
+      for (id, entry) in next where drivers[id]?.key != entry.key { await entry.driver.shutdown() }
+      return
+    }
     let wasReady = Set(providers.map(\.id))
+    if Set(usable.map(\.id)) != wasReady { modelCache = nil }
     let cutoff = clock().addingTimeInterval(-Self.authenticationRetry)
     for provider in usable {
       // Voltou a ficar pronto (login refeito): libera já; seguiu pronto: depois de um tempo.
       ledger.releaseAuthentication(
-        for: provider.id, startedBefore: wasReady.contains(provider.id) ? cutoff : nil)
+        for: provider.id,
+        startedBefore: wasReady.contains(provider.id) && !newKeys.contains(provider.id) ? cutoff : nil)
     }
+    newKeys = []
     let dropped = drivers.filter { id, old in next[id].map { $0.key != old.key } ?? true }
     drivers = next
     providers = usable
+    refreshedAt = clock()
     runner = Self.makeRunner(
       drivers: next.mapValues(\.driver), gate: gate, usage: usage, ledger: ledger,
-      providers: usable, clock: clock, sleep: sleep)
+      providers: usable, clock: clock, sleep: sleep, tools: tools, relay: screenRelay)
     for (_, old) in dropped { await old.driver.shutdown() }
   }
 
+  /// Modelos de cada provedor pronto, com cache de 5 min.
+  func models() async -> [ProviderID: [String]] {
+    if let cache = modelCache, clock().timeIntervalSince(cache.at) < cache.duration {
+      return cache.models
+    }
+    var result: [ProviderID: [String]] = [:]
+    let listed = providers
+    await withTaskGroup(of: (ProviderID, [String]).self) { [catalog] group in
+      for provider in listed { group.addTask { (provider.id, await catalog.models(for: provider)) } }
+      for await (id, names) in group { result[id] = names }
+    }
+    // Provedores trocados no meio: consulta de novo depois.
+    if listed == providers {
+      let failed = result.values.contains(where: \.isEmpty)
+      modelCache = (clock(), result, failed ? Self.failedModelCacheDuration : Self.modelCacheDuration)
+    }
+    return result
+  }
+
+  /// Opções do seletor da conversa: provedores ligados e prontos, com os modelos de cada um.
+  func modelOptions() async -> [ModelRef] {
+    if providers.isEmpty { await refresh() }
+    let known = await models()
+    return providers.filter { !settings.disabledProviders.contains($0.id) }.flatMap { provider in
+      (known[provider.id] ?? []).map { ModelRef(provider: provider.id, model: $0, account: nil) }
+    }
+  }
+
+  /// Grava os ajustes, aplica os níveis de acesso e força uma nova detecção.
+  func update(_ settings: EngineSettings) async {
+    self.settings = settings
+    settings.save(to: stateDirectory)
+    await gate.setLevels(settings.accessLevels)
+    save(await gate.snapshot(), to: Self.gateFile)
+    modelCache = nil
+    await refresh()
+  }
+
+  /// Chave de API salva ou removida: vale já, mesmo que a anterior tenha sido recusada.
+  func keyChanged(_ provider: ProviderID) async {
+    newKeys.insert(provider)
+    modelCache = nil
+    await refresh()
+  }
+
+  /// Permissões "Sempre para este bot", por agente.
+  func standingGrants() async -> [String: [String]] { await gate.standingGrants() }
+
+  func revokeGrants(_ agentID: String) async {
+    await gate.revokeGrants(agentID)
+    save(await gate.snapshot(), to: Self.gateFile)
+  }
+
+  /// Algum provedor pronto precisa da lista de modelos para resolver `"default"`.
+  private var needsModelList: Bool {
+    providers.contains {
+      ModelRouter.needsConcreteModel.contains($0.id)
+        && !ModelRouter.needsChosenModel.contains($0.id) && settings.defaultModel[$0.id] == nil
+        && !settings.disabledProviders.contains($0.id)
+    }
+  }
+
+  /// Detecção antes de um turno: pula se a última tem menos de 30 s e achou algum provedor.
+  private func refreshIfStale() async {
+    if let refreshedAt, !providers.isEmpty,
+      clock().timeIntervalSince(refreshedAt) < Self.refreshCacheDuration
+    { return }
+    // Uma detecção em andamento já serve.
+    if let refreshing { return await refreshing.value }
+    await refresh()
+  }
+
+  /// Há provedor pronto e ligado. Antes da primeira detecção responde que sim: quem decide
+  /// é o turno.
+  var hasReadyProvider: Bool {
+    detected.isEmpty
+      || providers.contains {
+        !settings.disabledProviders.contains($0.id)
+          && (!ModelRouter.needsChosenModel.contains($0.id) || settings.defaultModel[$0.id] != nil)
+      }
+  }
+
+  func refreshProviders() async { await refresh() }
+
   /// Encerra todos os drivers (o app-server do Codex). Chamado ao fechar o app.
   func shutdown() async {
+    shutdownGeneration += 1
+    refreshedAt = nil
     let all = drivers
     drivers = [:]
     providers = []
     let ledger = await runner.ledger
     runner = Self.makeRunner(
       drivers: [:], gate: gate, usage: usage, ledger: ledger, providers: [], clock: clock,
-      sleep: sleep)
+      sleep: sleep, tools: tools, relay: screenRelay)
     for (_, entry) in all { await entry.driver.shutdown() }
+    mcpServer?.stop()
+    ClaudeCodeDriver.removeLeftoverConfigs(in: stateDirectory)
   }
 
   /// Registro de descanso atual (para os testes).
@@ -113,14 +304,27 @@ import Foundation
     get async { await runner.ledger }
   }
 
-  private func makeDriver(_ provider: DetectedProvider) -> (any ProviderDriver)? {
+  /// Liga o servidor MCP (se ainda não estiver) e cria um token só deste driver.
+  /// `nil` sem ferramentas ou se o servidor não subir: a CLI roda sem as ferramentas do Mac.
+  private func makeMCPLink() async -> MCPLink? {
+    guard tools != nil, let mcpServer, let mcpEndpoint else { return nil }
+    await mcpServer.start()
+    guard let url = mcpServer.url else { return nil }
+    return MCPLink(url: url, token: await mcpEndpoint.newToken(), endpoint: mcpEndpoint)
+  }
+
+  private func makeDriver(_ provider: DetectedProvider) async -> (any ProviderDriver)? {
     switch provider.id {
     case .codex:
       guard let executable = provider.executable else { return nil }
-      return CodexDriver(executable: executable, process: process, clock: clock, sleep: sleep)
+      return CodexDriver(
+        executable: executable, process: process, clock: clock, sleep: sleep,
+        mcp: await makeMCPLink())
     case .claudeCode:
       guard let executable = provider.executable else { return nil }
-      return ClaudeCodeDriver(executable: executable, process: process, clock: clock)
+      return ClaudeCodeDriver(
+        executable: executable, process: process, clock: clock, mcp: await makeMCPLink(),
+        stateDirectory: stateDirectory)
     case .openAI, .xai, .openRouter, .ollama, .lmStudio:
       guard let base = OpenAICompatibleDriver.baseURL(for: provider.id) else { return nil }
       return OpenAICompatibleDriver(
@@ -136,29 +340,37 @@ import Foundation
   private static func makeRunner(
     drivers: [ProviderID: any ProviderDriver], gate: ActionGate, usage: GatedUsage?,
     ledger: RestLedger, providers: [DetectedProvider], clock: @Sendable @escaping () -> Date,
-    sleep: @Sendable @escaping (Duration) async -> Void
+    sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)?,
+    relay: ScreenShareRelay
   ) -> TurnRunner {
     let windows = Dictionary(
       providers.map { ($0.id, $0.capabilities.contextWindowTokens) }, uniquingKeysWith: { first, _ in first })
     return TurnRunner(
       drivers: drivers, gate: gate, judge: nil, clock: clock, sleep: sleep,
-      contextWindow: { windows[$0.provider] ?? 32_768 }, ledger: ledger, usage: usage)
+      contextWindow: { windows[$0.provider] ?? 32_768 }, ledger: ledger, usage: usage,
+      tools: tools, screenShared: { relay.fire($0) })
   }
 
   /// Monta o plano e roda o turno. O estado vai para o disco ao fim de cada turno.
   func send(
-    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], userChoice: ModelRef?
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String = "",
+    conversationID: String? = nil, userChoice: ModelRef?
   ) -> AsyncStream<EngineEvent> {
     let runner = runner
     let available = providers
     let request = RouteRequest(
       text: text, agent: agent, isVoice: false, online: true, userChoice: userChoice)
-    let router = ModelRouter(table: .default, triage: KeywordTriage(), overrides: [:])
+    var router = ModelRouter(
+      table: .default, triage: KeywordTriage(), overrides: [:], settings: settings)
+    let fetchModels = needsModelList
     activeTurns += 1
     return AsyncStream { continuation in
       let task = Task { [weak self] in
+        if fetchModels, let models = await self?.models() { router.models = models }
         if let plan = await router.plan(for: request, available: available) {
-          for await event in runner.run(request, plan: plan, transcript: transcript) {
+          for await event in runner.run(
+            request, plan: plan, transcript: transcript, instructions: instructions,
+            conversationID: conversationID) {
             continuation.yield(event)
           }
         } else {
@@ -216,46 +428,47 @@ import Foundation
 
 extension EngineHost: EngineChatHosting {
   func turn(
-    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], userChoice: ModelRef?
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+    conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent> {
-    await refresh()
-    return send(text, agent: agent, transcript: transcript, userChoice: userChoice)
+    await refreshIfStale()
+    return send(
+      text, agent: agent, transcript: transcript, instructions: instructions,
+      conversationID: conversationID, userChoice: userChoice)
   }
 }
 
 extension EngineHost {
-  private final class WeakHost {
-    weak var host: EngineHost?
-    init(_ host: EngineHost) { self.host = host }
-  }
+  private static var created: EngineHost?
 
-  /// Hosts de produção vivos, para encerrar os drivers ao fechar o app.
-  private static var live: [WeakHost] = []
-
-  /// Encerra os drivers de todos os hosts de produção (ao fechar o app).
-  static func shutdownAll() async {
-    let hosts = live.compactMap(\.host)
-    live.removeAll()
-    for host in hosts { await host.shutdown() }
-  }
-
-  /// Host de produção: processos e rede reais, chaves no Keychain, Codex como fonte de uso.
-  static func production() -> EngineHost {
+  /// O host do app, criado no primeiro uso: processos e rede reais, chaves no Keychain,
+  /// Codex como fonte de uso. Chat, tela Provedores e encerramento usam este mesmo host.
+  static var shared: EngineHost {
+    if let created { return created }
     let host = makeProduction()
-    live.removeAll { $0.host == nil }
-    live.append(WeakHost(host))
+    created = host
     return host
+  }
+
+  /// O host do app já existe (há o que encerrar).
+  static var isRunning: Bool { created != nil }
+
+  /// Encerra os drivers do host do app, se ele chegou a ser criado (ao fechar o app).
+  static func shutdownAll() async {
+    await created?.shutdown()
   }
 
   private static func makeProduction() -> EngineHost {
     let secrets = KeychainEngineSecrets()
+    let keyPresence = EngineKeyPresence { secrets.hasKey(for: $0) }
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     return EngineHost(
-      environment: SystemEngineEnvironment(hasKey: { secrets.hasKey(for: $0) }),
+      environment: SystemEngineEnvironment(hasKey: { keyPresence.hasKey($0) }),
       process: SystemEngineProcess(), http: SystemEngineHTTP(), secrets: secrets,
       apple: SystemAppleTextGenerator(),
       usage: CodexEngineUsage(timeout: usageFetchTimeout),
       stateDirectory: base.appendingPathComponent("Sieghart/Engine"),
-      sleep: { try? await Task.sleep(for: $0) })
+      sleep: { try? await Task.sleep(for: $0) }, tools: MacToolCatalog.production(),
+      mcp: MCPToolEndpoint(), keyPresence: keyPresence)
   }
 }

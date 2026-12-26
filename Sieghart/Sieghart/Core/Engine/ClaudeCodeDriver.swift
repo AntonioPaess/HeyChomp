@@ -13,33 +13,79 @@ struct ClaudeCodeDriver: ProviderDriver {
   private let process: any EngineProcess
   private let clock: @Sendable () -> Date
   private let parentEnvironment: [String: String]
+  /// Servidor MCP local com as ferramentas do Mac; `nil` sem ferramentas.
+  private let mcp: MCPLink?
+  /// Pasta 0700 dos arquivos de configuração MCP de cada turno (`<estado>/tmp`).
+  private let configDirectory: URL
+  private let live = LiveHandles()
+
+  /// Processos em andamento, para encerrar com o driver.
+  private final class LiveHandles: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handles: [UUID: any EngineProcessHandle] = [:]
+    func add(_ handle: any EngineProcessHandle) -> UUID {
+      let id = UUID()
+      lock.withLock { handles[id] = handle }
+      return id
+    }
+    func remove(_ id: UUID) { lock.withLock { handles[id] = nil } }
+    var all: [any EngineProcessHandle] { lock.withLock { Array(handles.values) } }
+  }
 
   init(
     executable: String, process: any EngineProcess,
     // Reservado para o cálculo de horários de liberação.
     clock: @Sendable @escaping () -> Date = Date.init,
-    parentEnvironment: [String: String] = ProcessInfo.processInfo.environment
+    parentEnvironment: [String: String] = ProcessInfo.processInfo.environment,
+    mcp: MCPLink? = nil, stateDirectory: URL? = nil
   ) {
     self.executable = executable
     self.process = process
     self.clock = clock
     self.parentEnvironment = parentEnvironment
+    self.mcp = mcp
+    let state =
+      stateDirectory
+      ?? FileManager.default.temporaryDirectory.appendingPathComponent("HeyChompEngine", isDirectory: true)
+    configDirectory = state.appendingPathComponent("tmp", isDirectory: true)
   }
 
   /// Ambiente da CLI: PATH fixo e variáveis não secretas. Usa o login da própria CLI;
-  /// `ANTHROPIC_API_KEY` e `CLAUDE_CODE_OAUTH_TOKEN` nunca passam.
+  /// `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` e o token MCP nunca passam.
   static func environment(parent: [String: String]) -> [String: String] {
     ChildEnvironment.build(parent: parent, allow: ["CLAUDE_CONFIG_DIR"])
   }
 
-  static func arguments(for input: DriverTurnInput) -> [String] {
+  /// Com `mcpConfig`, o servidor local entra pelo arquivo (o token só existe dentro dele) e
+  /// as ferramentas dele ficam liberadas na CLI: a permissão é a tomada do app.
+  /// Formas das flags NÃO conferidas com um Claude Code real (Task 10).
+  static func arguments(for input: DriverTurnInput, mcpConfig: String? = nil) -> [String] {
     var args = ["-p", "--output-format", "stream-json", "--verbose"]
     if input.model.model != "default" { args += ["--model", input.model.model] }
     args += ["--permission-mode", "plan"]
+    if let mcpConfig {
+      args += ["--mcp-config", mcpConfig, "--allowedTools", "mcp__\(MCPLink.serverName)"]
+    }
     return args
   }
 
   func toolResult(_ key: String, allowed: Bool) async {}
+
+  /// Apaga configurações MCP que sobraram de um encerramento no meio do turno.
+  static func removeLeftoverConfigs(in stateDirectory: URL) {
+    let directory = stateDirectory.appendingPathComponent("tmp", isDirectory: true)
+    let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+    for name in names where name.hasPrefix("mcp-") && name.hasSuffix(".json") {
+      try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+    }
+  }
+
+  /// Encerra a CLI em andamento e revoga o token do servidor MCP (driver descartado ou app
+  /// fechando).
+  func shutdown() async {
+    for handle in live.all { await handle.terminate() }
+    if let mcp { await mcp.endpoint.revoke(mcp.token) }
+  }
 
   func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
     let (stream, continuation) = AsyncStream<DriverEvent>.makeStream(bufferingPolicy: .unbounded)
@@ -54,18 +100,74 @@ struct ClaudeCodeDriver: ProviderDriver {
     return stream
   }
 
+  /// Com MCP: escreve o arquivo de configuração do turno e liga a sessão ao token; no fim
+  /// (sucesso, falha ou cancelamento) solta a sessão e apaga o arquivo.
   private func execute(_ input: DriverTurnInput, emit: @Sendable (DriverEvent) -> Void) async
     -> DriverEvent?
   {
+    guard let mcp else { return await launch(input, mcpConfig: nil, emit: emit) }
+    guard let config = Self.writeConfig(mcp, in: configDirectory) else {
+      return Task.isCancelled
+        ? nil : .failed(Self.failure("Falha ao preparar as ferramentas do Claude Code."))
+    }
+    if let tools = input.tools { await mcp.endpoint.bind(mcp.token, to: tools) }
+    let outcome = await launch(input, mcpConfig: config.path, emit: emit)
+    if let tools = input.tools { await mcp.endpoint.release(mcp.token, from: tools) }
+    try? FileManager.default.removeItem(at: config)
+    return outcome
+  }
+
+  /// Arquivo `mcp-<uuid>.json` 0600 (criado já com essa permissão, sem sobrescrever) numa
+  /// pasta 0700. `nil` se não der para criar com segurança.
+  static func writeConfig(_ mcp: MCPLink, in directory: URL) -> URL? {
+    let manager = FileManager.default
+    do {
+      try manager.createDirectory(
+        at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+      // A pasta pode já existir com outra permissão.
+      try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+    } catch {
+      return nil
+    }
+    let config: JSONValue = .object([
+      "mcpServers": .object([
+        MCPLink.serverName: .object([
+          "type": .string("http"), "url": .string(mcp.url.absoluteString),
+          "headers": .object(["Authorization": .string("Bearer \(mcp.token)")]),
+        ])
+      ])
+    ])
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.withoutEscapingSlashes]
+    guard let data = try? encoder.encode(config) else { return nil }
+    let file = directory.appendingPathComponent("mcp-\(UUID().uuidString).json")
+    let descriptor = open(file.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+    guard descriptor >= 0 else { return nil }
+    let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    do {
+      try handle.write(contentsOf: data)
+      try handle.close()
+    } catch {
+      try? manager.removeItem(at: file)
+      return nil
+    }
+    return file
+  }
+
+  private func launch(
+    _ input: DriverTurnInput, mcpConfig: String?, emit: @Sendable (DriverEvent) -> Void
+  ) async -> DriverEvent? {
     let handle: any EngineProcessHandle
     do {
       handle = try process.start(
-        executable: executable, arguments: Self.arguments(for: input),
+        executable: executable, arguments: Self.arguments(for: input, mcpConfig: mcpConfig),
         environment: Self.environment(parent: parentEnvironment),
         workingDirectory: input.workingDirectory)
     } catch {
       return Task.isCancelled ? nil : .failed(Self.failure("Falha ao iniciar o Claude Code."))
     }
+    let id = live.add(handle)
+    defer { live.remove(id) }
     let outcome = await Self.consume(handle, input: input, emit: emit)
     // Um processo por turno: nunca fica rodando.
     await handle.terminate()
@@ -152,7 +254,7 @@ struct ClaudeCodeDriver: ProviderDriver {
   }
 
   private static func prompt(_ input: DriverTurnInput) -> String {
-    [input.instructions, input.handoff ?? "", input.userText]
+    [input.instructions, input.handoff ?? "", ConversationWindow.block(input.history), input.userText]
       .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
       .joined(separator: "\n\n")
   }

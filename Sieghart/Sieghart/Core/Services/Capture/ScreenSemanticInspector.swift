@@ -98,6 +98,7 @@ final class ScreenSemanticInspector: ScreenSemanticInspecting {
             "traduz minha tela", "traduza minha tela", "traduz a minha tela", "traduza a minha tela",
             "traduz o texto", "traduza o texto", "translate my screen", "translate the text on",
             "consegue ver minha tela", "consegue ver a minha tela", "voce ve minha tela", "can you see my screen",
+            "olha minha tela", "olha a minha tela", "olhe minha tela", "olhe a minha tela",
             "veja minha tela", "veja a minha tela", "vendo na minha tela", "na minha tela", "na tela agora", "nessa tela", "nesta tela", "on my screen", "look at my screen",
             "le esse texto", "leia esse texto", "read this text",
             "explica isso", "explique isso", "traduz isso", "traduza isso", "resuma isso", "resume isso",

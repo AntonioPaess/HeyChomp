@@ -156,7 +156,7 @@ Detalhes de cada lote estão em `CURRENT_WORK.md` (entradas de 16/11 e 17/11).
 - Checkout dedicado com os arquivos em trabalho: `/Users/antoniopaesdeandrade/.codex/worktrees/heychomp-design/heychomp-pr11.7y6x55`. Não trabalhar no checkout compartilhado nem sobrescrever alterações de outros chats.
 - **Git resolvido em 12/11:** o vínculo antigo com `/private/tmp` (metadados incompletos) foi substituído por um repositório próprio nesta pasta, com `origin` = `https://github.com/AntonioPaess/HeyChomp.git` (apenas fetch). Branch local `design/heychomp-redesign-2026-11-11`, criada sobre `fd97538` (merge do PR #11, presente na `main`), com todo o trabalho de design no commit `bd218da`. Conferido que os arquivos de trabalho ficaram idênticos ao backup anterior. A cópia de trabalho está em CRLF e o repositório em LF; manter o `core.autocrlf=true` global (desligá-lo grava CRLF nos commits). Branch **não publicada**: push só com pedido do usuário. O repositório principal em `~/Documents/ChatGPT/MyDude` está no iCloud com arquivos `dataless` e Git trava ali; não foi alterado.
 - App principal observado em `/Applications/HeyChomp.app`: **build 124**, com seis personagens e clima aprovados. O redesign e a correção do onboarding descritos abaixo são candidatos no checkout, **não estão instalados no 124**. Build anterior 123 foi guardado em `/private/tmp/heychomp-previous-app.sESL5C/HeyChomp.app`, caminho temporário sujeito a limpeza.
-- O usuário proibiu áudio e microfone nesta etapa; não acionar testes de voz. Um único agente ativo; sem Astra. Seguir integralmente `AGENTS.md`, preservar o snapshot para Claude e não permitir duas IAs escrevendo no mesmo checkout.
+- O usuário proibiu áudio e microfone nesta etapa; não acionar testes de voz. Um único agente ativo; Astra liberado desde 22/12/2026. Seguir integralmente `AGENTS.md`, preservar o snapshot para Claude e não permitir duas IAs escrevendo no mesmo checkout.
 - Leia também [CURRENT_WORK.md](CURRENT_WORK.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md) e [RESEARCH_INDEX.md](RESEARCH_INDEX.md). Atualize o primeiro após cada lote e o segundo quando bugs forem reproduzidos, corrigidos ou validados.
 
 ## Direção e decisões do usuário
@@ -330,7 +330,7 @@ Não reiniciar timer do usuário para teste, não mudar senha/bloqueio do macOS 
 
 O snapshot para Claude deve permanecer estável. A continuação do produto usa outra branch, sem novas worktrees. Cada IA precisa de sua própria pasta já existente ou de alternância exclusiva no mesmo checkout: duas branches não isolam duas IAs escrevendo na mesma pasta simultaneamente.
 
-Não executar `reset --hard`, `clean`, checkout que descarte arquivos, rebase de histórico publicado, merge em main ou push forçado. Preservar mudanças dos outros chats. Um agente por vez; Astra proibido no Codex. Commit/push somente com autorização correspondente do usuário.
+Não executar `reset --hard`, `clean`, checkout que descarte arquivos, rebase de histórico publicado, merge em main ou push forçado. Preservar mudanças dos outros chats. Um agente por vez; Astra liberado no Codex desde 22/12/2026. Commit/push somente com autorização correspondente do usuário.
 
 ## Registro obrigatório de continuidade
 

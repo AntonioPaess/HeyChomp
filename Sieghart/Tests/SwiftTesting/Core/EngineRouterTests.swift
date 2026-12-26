@@ -66,13 +66,21 @@ extension LogicTests {
       ]
       let chosen = await router().plan(for: request(choice: ref(.ollama)), available: available)
       #expect(chosen?.primary == ref(.ollama))
-      #expect(chosen?.backups == [ref(.gemini), ref(.claudeCode)])
+      // Depois da rota do tipo vem a geral.
+      #expect(chosen?.backups == [ref(.gemini), ref(.claudeCode), ref(.codex)])
 
       let overridden = await router(overrides: [.ada: [ref(.codex), ref(.claudeCode)]])
         .plan(
           for: request("corrige esse bug", role: .ada), available: available)
       #expect(overridden?.primary == ref(.codex))
-      #expect(overridden?.backups == [ref(.claudeCode)])
+      #expect(overridden?.backups == [ref(.claudeCode), ref(.ollama)])
+    }
+
+    @Test("G33.48 pedido especial usa a rota geral quando a dele não tem provedor pronto",
+      arguments: ["corrige esse bug", "escreve o roteiro", "pesquisa isso", "o que tem na minha tela?"])
+    func generalRouteClosesEveryPlan(text: String) async {
+      let plan = await router().plan(for: request(text), available: [provider(.ollama, network: false)])
+      #expect(plan?.primary == ref(.ollama))
     }
 
     @Test("G31.21 offline só usa o que não precisa de rede")
@@ -83,7 +91,8 @@ extension LogicTests {
       ]
       let plan = await router().plan(for: request("oi", online: false), available: available)
       #expect(plan?.primary == ref(.appleOnDevice))
-      #expect(plan?.backups == [])
+      // Sem rede, o modelo local do Ollama é a reserva do chat.
+      #expect(plan?.backups == [ref(.ollama)])
 
       let none = await router().plan(
         for: request(online: false), available: [provider(.claudeCode), provider(.gemini)])
@@ -104,10 +113,12 @@ extension LogicTests {
 
     @Test("G31.22b a voz usa a rota de voz")
     func voiceUsesVoiceRoute() async {
-      let plan = await router().plan(
+      var router = router()
+      router.settings.defaultModel[.openAI] = "gpt-realtime"
+      let plan = await router.plan(
         for: request("corrige esse bug", voice: true),
         available: [provider(.openAI), provider(.codex)])
-      #expect(plan?.primary == ref(.openAI))
+      #expect(plan?.primary == ModelRef(provider: .openAI, model: "gpt-realtime", account: nil))
     }
   }
 }

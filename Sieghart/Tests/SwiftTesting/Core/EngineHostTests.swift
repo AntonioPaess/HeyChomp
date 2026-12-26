@@ -23,7 +23,9 @@ private struct NoProcess: EngineProcess {
 
 private struct FakeAppleText: AppleTextGenerating {
   var snapshots: [String] = ["Oi"]
-  func stream(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error> {
+  func stream(instructions: String, prompt: String, tools: ToolSession?)
+    -> AsyncThrowingStream<String, Error>
+  {
     let snapshots = snapshots
     return AsyncThrowingStream { continuation in
       for item in snapshots { continuation.yield(item) }
@@ -49,6 +51,11 @@ private func tempDirectory() -> URL {
     environment: environment, process: NoProcess(), http: http,
     secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
     usage: usage, stateDirectory: directory, clock: { hostNow }, sleep: { try? await Task.sleep(for: $0) })
+}
+
+/// Pedidos de conversa (sem contar a leitura da lista de modelos do Ollama).
+private func chatRequests(_ http: FakeEngineHTTP) -> Int {
+  http.requests.filter { $0.url?.path.hasSuffix("/chat/completions") == true }.count
 }
 
 private final class HostMemoryKeychain: KeychainStore, @unchecked Sendable {
@@ -77,9 +84,11 @@ private func sse(_ text: String) -> [String] {
   var events: [EngineEvent]
   private(set) var responses: [String] = []
   private(set) var requests: [(String, [TranscriptEntry])] = []
+  var hasReadyProvider = true
   init(_ events: [EngineEvent]) { self.events = events }
   func turn(
-    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], userChoice: ModelRef?
+    _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+    conversationID: String?, userChoice: ModelRef?
   ) async -> AsyncStream<EngineEvent> {
     requests.append((text, transcript))
     let events = events
@@ -136,6 +145,9 @@ private struct HangingUsage: UsageSource {
 private final class MutableHostEnvironment: EngineEnvironment, @unchecked Sendable {
   private let lock = NSLock()
   private var _codex = false
+  private var _probes = 0
+  /// Quantas detecções olharam o Ollama.
+  var probes: Int { lock.withLock { _probes } }
   private var _ollama = false
   var codex: Bool {
     get { lock.withLock { _codex } }
@@ -151,7 +163,10 @@ private final class MutableHostEnvironment: EngineEnvironment, @unchecked Sendab
   var pccEntitled: Bool { false }
   func isExecutable(_ path: String) -> Bool { codex && path == "/bin-teste/codex" }
   func fileExists(_ path: String) -> Bool { path == "/home-teste/.codex/auth.json" }
-  func localEndpointResponds(_ url: URL) async -> Bool { ollama && url.absoluteString == ollamaProbe }
+  func localEndpointResponds(_ url: URL) async -> Bool {
+    guard url.absoluteString == ollamaProbe else { return false }
+    return lock.withLock { _probes += 1; return _ollama }
+  }
   func hasStoredAPIKey(_ provider: ProviderID) -> Bool { false }
 }
 
@@ -206,9 +221,17 @@ private final class HostCounter: @unchecked Sendable {
   func next() -> Int { lock.withLock { value += 1; return value } }
 }
 
+/// Primeira leitura sem chave, as seguintes com chave.
+private final class CountingReads: @unchecked Sendable {
+  private let lock = NSLock()
+  private var _count = 0
+  var count: Int { lock.withLock { _count } }
+  func next() -> Bool { lock.withLock { _count += 1; return _count > 1 } }
+}
+
 @MainActor private func turnEvents(_ host: EngineHost, choice: ModelRef?) async -> [EngineEvent] {
   var events: [EngineEvent] = []
-  for await event in await host.turn("oi", agent: hostAgent, transcript: [], userChoice: choice) {
+  for await event in await host.turn("oi", agent: hostAgent, transcript: [], instructions: "", conversationID: nil, userChoice: choice) {
     events.append(event)
   }
   return events
@@ -226,13 +249,13 @@ extension LogicTests {
       let events = await run(host, choice: ollamaModel)
       #expect(events.first == .started(ollamaModel))
       #expect(events.last == .finished("Olá", .done))
-      #expect(http.requests.count == 1)
+      #expect(chatRequests(http) == 1)
 
       // Codex não está instalado: sem driver, a escolha dele não vira plano.
       let codex = ModelRef(provider: .codex, model: "gpt", account: nil)
       let denied = await run(host, choice: codex)
       #expect(denied == [.failed(EngineHost.noProviderMessage)])
-      #expect(http.requests.count == 1)
+      #expect(chatRequests(http) == 1)
     }
 
     @Test("G32.30 registro de descanso sobrevive a reiniciar o host")
@@ -252,7 +275,7 @@ extension LogicTests {
       let second = makeHost(environment, http: healthy, directory: directory)
       let secondEvents = await run(second, choice: ollamaModel)
       #expect(secondEvents.first == .started(apple))
-      #expect(healthy.requests.isEmpty)
+      #expect(chatRequests(healthy) == 0)
     }
 
     @Test("G32.31 arquivos de estado com permissão 0600")
@@ -275,7 +298,7 @@ extension LogicTests {
     @Test("G32.32 gerador de chat entrega snapshots acumulados e o texto final")
     func accumulatedSnapshots() async throws {
       let host = ScriptedHost([.text("Ol"), .text("á"), .finished("Olá", .done)])
-      let generator = EngineChatGenerator(host: host)
+      let generator = EngineChatGenerator(host: host, instructions: { _ in "" })
       var snapshots: [String] = []
       let history = [
         LocalChatMessage(role: .user, text: "antes"),
@@ -297,30 +320,33 @@ extension LogicTests {
         .started(codex), .switched(from: codex, to: claude, cause: .usageLimit), .started(claude),
         .text("Pronto"), .finished("Pronto", .done),
       ])
-      let result = try await EngineChatGenerator(host: host).generate(
+      let result = try await EngineChatGenerator(host: host, instructions: { _ in "" }).generate(
         history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
       let last = try #require(result.split(separator: "\n").last)
       #expect(last.contains("Claude"))
       #expect(result.hasPrefix("Pronto"))
     }
 
-    @Test("G32.33 permissão é negada e explicada")
-    func permissionDenied() async throws {
+    @Test("G32.33b cartão que expira vira linha discreta e some")
+    func permissionExpired() async throws {
       let request = ActionRequest(
         agent: hostAgent, tool: "shell", kind: .shell, target: "ls", summary: "listar",
         idempotencyKey: "k1", userInitiated: true, background: false, requestedAt: hostNow)
-      let host = ScriptedHost([.permission(request), .finished("Feito", .done)])
-      let result = try await EngineChatGenerator(host: host).generate(
-        history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
-      #expect(host.responses == ["k1:false:false"])
-      #expect(result.hasSuffix("Este pedido precisa de permissão (cartões chegam no próximo plano)."))
+      let host = ScriptedHost([
+        .permission(request), .denied(request, reason: "expirou"), .finished("Feito", .done),
+      ])
+      let center = EnginePermissionCenter()
+      let result = try await EngineChatGenerator(host: host, center: center, instructions: { _ in "" })
+        .generate(history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
+      #expect(result == "Feito\n\nPedido expirou sem resposta.")
+      #expect(center.pending.isEmpty)
     }
 
-    @Test("G32.33 falha vira erro com a mensagem")
+    @Test("G32.33c falha vira erro com a mensagem")
     func failureThrows() async {
       let host = ScriptedHost([.failed("sem modelo")])
       await #expect(throws: LocalChatError.generationFailed("sem modelo")) {
-        _ = try await EngineChatGenerator(host: host).generate(
+        _ = try await EngineChatGenerator(host: host, instructions: { _ in "" }).generate(
           history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
       }
     }
@@ -331,12 +357,12 @@ extension LogicTests {
       let defaults = UserDefaults(suiteName: suite)!
       defer { defaults.removePersistentDomain(forName: suite) }
       let off = LocalChatViewModel.makeGenerator(github: nil, defaults: defaults) {
-        EngineChatGenerator(host: ScriptedHost([]))
+        EngineChatGenerator(host: ScriptedHost([]), instructions: { _ in "" })
       }
       #expect(off is AppleLocalChatEngine)
       defaults.set(true, forKey: CompanionPreferences.useAgentEngineKey)
       let on = LocalChatViewModel.makeGenerator(github: nil, defaults: defaults) {
-        EngineChatGenerator(host: ScriptedHost([]))
+        EngineChatGenerator(host: ScriptedHost([]), instructions: { _ in "" })
       }
       #expect(on is EngineChatGenerator)
       let fresh = UserDefaults(suiteName: suite + "x")!
@@ -364,7 +390,7 @@ extension LogicTests {
     @Test("G32.36 prazo de 45 s só vale fora do motor")
     func deadlinePolicy() {
       #expect(LocalChatViewModel.responseTimeout(for: ScriptedChat()) == .seconds(45))
-      #expect(LocalChatViewModel.responseTimeout(for: EngineChatGenerator(host: ScriptedHost([]))) == nil)
+      #expect(LocalChatViewModel.responseTimeout(for: EngineChatGenerator(host: ScriptedHost([]), instructions: { _ in "" })) == nil)
     }
 
     @Test("G32.37 sem prazo, espera longa do motor não é abortada; com prazo, é")
@@ -425,6 +451,146 @@ extension LogicTests {
       #expect(again.terminated)
     }
 
+    @Test("G33.43 um único host é compartilhado")
+    func sharedHost() {
+      let first = EngineChatGenerator.production(), second = EngineChatGenerator.production()
+      #expect(first.host === EngineHost.shared)
+      #expect(first.host === second.host)
+    }
+
+    @Test("G33.44 prontidão indisponível sem provedor")
+    func readiness() async {
+      let scripted = ScriptedHost([])
+      let generator = EngineChatGenerator(host: scripted, instructions: { _ in "" })
+      #expect(generator.readiness == .available)
+      scripted.hasReadyProvider = false
+      #expect(generator.readiness == .unavailable("Nenhum provedor pronto. Abra Provedores."))
+
+      let directory = tempDirectory()
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let host = makeHost(
+        HostEnvironment(endpoints: [ollamaProbe]), http: FakeEngineHTTP(), directory: directory)
+      await host.refresh()
+      #expect(host.hasReadyProvider)
+      await host.update(EngineSettings(disabledProviders: [.ollama]))
+      #expect(!host.hasReadyProvider)
+    }
+
+    @Test("G33.45 ligar a preferência troca o gerador sem reabrir")
+    func livePreference() async throws {
+      let suite = "engine-live-\(UUID().uuidString)"
+      let defaults = try #require(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      let engine = ScriptedHost([.finished("do motor", .done)])
+      let model = LocalChatViewModel(
+        generator: SlowChatGenerator(delay: .milliseconds(200)), defaults: defaults, responseTimeout: nil,
+        makeGenerator: {
+          defaults.bool(forKey: CompanionPreferences.useAgentEngineKey)
+            ? EngineChatGenerator(host: engine, instructions: { _ in "" }) as any LocalChatGenerating
+            : SlowChatGenerator(delay: .milliseconds(200))
+        })
+      let id = try #require(await model.create(.sig))
+      func reply(_ during: () -> Void = {}) async -> String? {
+        model.drafts[id] = "oi"
+        model.send(to: id)
+        during()
+        while model.generatingID != nil { try? await Task.sleep(for: .milliseconds(10)) }
+        return model.conversations.first?.messages.last?.text
+      }
+      // Ligada no meio do turno: ele termina no gerador antigo.
+      #expect(await reply { defaults.set(true, forKey: CompanionPreferences.useAgentEngineKey) } == "Pronto")
+      #expect(engine.requests.isEmpty)
+      #expect(await reply() == "do motor")
+      #expect(model.usesEngine)
+      defaults.set(false, forKey: CompanionPreferences.useAgentEngineKey)
+      #expect(await reply() == "Pronto")
+    }
+
+    @Test("G33.47 refresh automático respeita o cache de 30 s")
+    func refreshCache() async {
+      let directory = tempDirectory()
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let environment = MutableHostEnvironment()
+      environment.ollama = true
+      let clock = HostClock()
+      let host = EngineHost(
+        environment: environment, process: NoProcess(), http: FakeEngineHTTP(lines: sse("Olá")),
+        secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
+        usage: nil, stateDirectory: directory, clock: { clock.now },
+        sleep: { try? await Task.sleep(for: $0) })
+      _ = await turnEvents(host, choice: ollamaModel)
+      _ = await turnEvents(host, choice: ollamaModel)
+      #expect(environment.probes == 1)
+      await host.update(EngineSettings())
+      #expect(environment.probes == 2)
+      clock.advance(EngineHost.refreshCacheDuration + 1)
+      _ = await turnEvents(host, choice: ollamaModel)
+      #expect(environment.probes == 3)
+    }
+
+    @Test("G33.61 detecções simultâneas não se cruzam: um driver só, e vale o estado mais novo")
+    func concurrentRefresh() async {
+      let directory = tempDirectory()
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let environment = MutableHostEnvironment()
+      let host = EngineHost(
+        environment: environment, process: NoProcess(), http: FakeEngineHTTP(),
+        secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
+        usage: nil, stateDirectory: directory, sleep: { try? await Task.sleep(for: $0) })
+      let first = Task { await host.refresh() }
+      let second = Task { await host.refresh() }
+      environment.ollama = true
+      let third = Task { await host.refresh() }
+      for task in [first, second, third] { await task.value }
+      // Três pedidos ao mesmo tempo: no máximo a rodada em andamento e mais uma.
+      #expect(environment.probes <= 2)
+      #expect(host.hasReadyProvider)
+      let ollama = host.detected.first { $0.id == .ollama }
+      #expect(ollama?.availability == .ready)
+    }
+
+    @Test("G33.62 chave trocada libera o descanso por chave recusada na hora")
+    func newKeyReleasesRest() async {
+      let directory = tempDirectory()
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let environment = MutableHostEnvironment()
+      environment.ollama = true
+      let clock = HostClock()
+      let host = EngineHost(
+        environment: environment, process: NoProcess(),
+        http: FakeEngineHTTP(status: 401, lines: ["invalid api key"]),
+        secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
+        usage: nil, stateDirectory: directory, clock: { clock.now },
+        sleep: { try? await Task.sleep(for: $0) })
+      _ = await turnEvents(host, choice: ollamaModel)
+      await host.refresh()
+      #expect(await host.currentLedger.restingUntil(ollamaModel, now: clock.now) != nil)
+      await host.keyChanged(.ollama)
+      #expect(await host.currentLedger.restingUntil(ollamaModel, now: clock.now) == nil)
+    }
+
+    @Test("G33.63 resposta longa é cortada com aviso em vez de sumir")
+    func longAnswerIsCut() async throws {
+      let long = String(repeating: "ção ", count: 5_000)
+      let generator = EngineChatGenerator(
+        host: ScriptedHost([.finished(long, .done)]), instructions: { _ in "" })
+      let answer = try await generator.generate(
+        history: [LocalChatMessage(role: .user, text: "oi")], persona: .sig) { _ in }
+      #expect(answer.utf8.count <= 16_384)
+      #expect(answer.hasPrefix("ção ção") && answer.hasSuffix(EngineChatGenerator.cutNotice))
+    }
+
+    @Test("G33.47b a presença da chave só é relida depois de invalidar")
+    func keyPresenceCached() {
+      let store = CountingReads()
+      let presence = EngineKeyPresence { _ in store.next() }
+      #expect(!presence.hasKey(.openAI))
+      #expect(!presence.hasKey(.openAI))
+      presence.invalidate()
+      #expect(presence.hasKey(.openAI))
+      #expect(store.count == 2)
+    }
+
     @Test("G32.40 descanso de autenticação sai com login refeito e não atravessa reinício")
     func authenticationRestReleased() async throws {
       let directory = tempDirectory()
@@ -469,6 +635,19 @@ extension LogicTests {
       #expect(saved.restingUntil(ollamaModel, now: clock.now) == .distantFuture)
       let restarted = host()
       #expect(await restarted.currentLedger.restingUntil(ollamaModel, now: clock.now) == nil)
+    }
+
+    @Test("G33.17d aviso de tela vista por modelo de fora some depois do prazo")
+    func screenNoticeExpires() async {
+      let host = EngineHost(
+        environment: HostEnvironment(), process: NoProcess(), http: FakeEngineHTTP(),
+        secrets: KeychainEngineSecrets(store: HostMemoryKeychain()), apple: FakeAppleText(),
+        usage: nil, stateDirectory: tempDirectory(), clock: { hostNow }, sleep: { _ in })
+      #expect(host.screenSharedWith == nil)
+      host.noteScreenShared(.claudeCode)
+      #expect(host.screenSharedWith == .claudeCode)
+      for _ in 0..<200 where host.screenSharedWith != nil { await Task.yield() }
+      #expect(host.screenSharedWith == nil)
     }
   }
 }

@@ -3,6 +3,8 @@ import Foundation
 enum FailureCause: String, Codable, Sendable, CaseIterable {
   case usageLimit, noCredit, rateLimit, overloaded, authentication, network, timeout
   case startFailure, refusal, outputLimit, unknown
+  /// O pedido não coube na janela do modelo: outro modelo pode servir, e este não descansa.
+  case contextLimit
 
   /// Recusa e limite de saída não melhoram trocando de modelo.
   var switchesModel: Bool { self != .refusal && self != .outputLimit }

@@ -56,6 +56,33 @@ struct SystemKeychainStore: KeychainStore {
   }
 }
 
+/// Quais provedores têm chave, guardado em memória: a detecção antes de cada turno não
+/// volta ao Keychain. `invalidate` força a releitura (chave salva ou removida).
+final class EngineKeyPresence: @unchecked Sendable {
+  private let lock = NSLock()
+  private var known: [ProviderID: Bool] = [:]
+  private var generation = 0
+  private let read: @Sendable (ProviderID) -> Bool
+
+  init(read: @escaping @Sendable (ProviderID) -> Bool) { self.read = read }
+
+  func hasKey(_ provider: ProviderID) -> Bool {
+    let (cached, started) = lock.withLock { (known[provider], generation) }
+    if let cached { return cached }
+    let value = read(provider)
+    // Uma invalidação durante a leitura vale mais que o valor lido antes dela.
+    lock.withLock { if generation == started { known[provider] = value } }
+    return value
+  }
+
+  func invalidate() {
+    lock.withLock {
+      known = [:]
+      generation += 1
+    }
+  }
+}
+
 /// Chaves de API do motor, uma por provedor, só no Keychain.
 struct KeychainEngineSecrets: EngineSecrets {
   static let service = "com.heychomp.engine.api-key"

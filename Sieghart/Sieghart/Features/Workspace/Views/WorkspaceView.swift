@@ -229,6 +229,7 @@ struct ContentView: View {
 
                 CaptureToolsView(model: notch.capture).companionCard()
             case .focus: focusSettings
+            case .providers: ProvidersView(model: .production())
             case .settings:
                 // One section at a time, like System Settings: shorter pages and only what is open is drawn.
                 SettingsSectionBar(selection: $settingsTab, en: en)

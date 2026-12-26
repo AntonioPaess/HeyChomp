@@ -46,7 +46,11 @@ struct RoutingTable: Codable, Sendable, Equatable {
       version: 1,
       routes: [
         .triage: route([.appleOnDevice, .ollama]),
-        .chat: route([.appleOnDevice, .applePCC, .claudeCode, .codex]),
+        // APIs e modelos locais ficam no fim: só entram com chave ou servidor pronto.
+        .chat: route([
+          .appleOnDevice, .applePCC, .claudeCode, .codex, .ollama, .lmStudio, .openAI, .xai,
+          .openRouter,
+        ]),
         .code: route([.codex, .claudeCode, .gemini]),
         .script: route([.gemini, .claudeCode, .openAI]),
         .research: route([.claudeCode, .gemini, .codex]),
@@ -69,26 +73,69 @@ struct ModelRouter: Sendable {
   var table: RoutingTable
   var triage: any TaskTriage
   var overrides: [AgentRole: [ModelRef]]
+  /// Ajustes do usuário: provedores desligados, modelo padrão e modelo por agente.
+  var settings: EngineSettings
+  /// Modelos conhecidos de cada provedor (`ModelCatalog`), para resolver `"default"`.
+  var models: [ProviderID: [String]]
 
-  init(table: RoutingTable, triage: any TaskTriage, overrides: [AgentRole: [ModelRef]]) {
+  /// Provedores cujo `"default"` precisa virar um modelo de verdade.
+  static let needsConcreteModel: Set<ProviderID> = [.openAI, .xai, .openRouter, .ollama, .lmStudio]
+
+  /// APIs pagas: só entram com um modelo escolhido pelo usuário (a ordem da lista delas não
+  /// diz nada sobre preço nem sobre o tipo do modelo).
+  static let needsChosenModel: Set<ProviderID> = [.openAI, .xai, .openRouter]
+
+  init(
+    table: RoutingTable, triage: any TaskTriage, overrides: [AgentRole: [ModelRef]],
+    settings: EngineSettings = EngineSettings(), models: [ProviderID: [String]] = [:]
+  ) {
     self.table = table
     self.triage = triage
     self.overrides = overrides
+    self.settings = settings
+    self.models = models
   }
 
   func plan(for request: RouteRequest, available: [DetectedProvider]) async -> FallbackPlan? {
     let kind = request.isVoice ? TaskKind.voice : await triage.classify(request.text)
     var candidates: [ModelRef] = []
-    if let choice = request.userChoice { candidates.append(choice) }
+    if let choice = request.userChoice ?? settings.agentModel[request.agent.id] {
+      candidates.append(choice)
+    }
     candidates += overrides[request.agent.role] ?? table.routes[kind] ?? []
+    // A rota geral fecha a lista: um tipo especial nunca fica sem resposta com algum provedor pronto.
+    candidates += table.routes[.chat] ?? []
 
     let usable = Dictionary(
-      available.filter { $0.availability == .ready && (request.online || !$0.capabilities.needsNetwork) }
-        .map { ($0.id, $0) },
+      available.filter {
+        $0.availability == .ready && (request.online || !$0.capabilities.needsNetwork)
+          && !settings.disabledProviders.contains($0.id)
+      }
+      .map { ($0.id, $0) },
       uniquingKeysWith: { first, _ in first })
     var seen = Set<ModelRef>()
-    let ordered = candidates.filter { usable[$0.provider] != nil && seen.insert($0).inserted }
+    let ordered = candidates.compactMap(resolve).filter {
+      usable[$0.provider] != nil && seen.insert($0).inserted
+    }
     guard let primary = ordered.first else { return nil }
     return FallbackPlan(primary: primary, backups: Array(ordered.dropFirst()))
+  }
+
+  /// `"default"` de API paga só vale com modelo padrão escolhido; o de modelo local vira o modelo padrão do usuário ou o primeiro da
+  /// lista; com a lista consultada e vazia, o candidato sai. Lista não consultada (`nil`)
+  /// mantém `"default"`. CLIs e Apple seguem com `"default"`.
+  private func resolve(_ ref: ModelRef) -> ModelRef? {
+    guard ref.model == "default", Self.needsConcreteModel.contains(ref.provider) else { return ref }
+    if let chosen = settings.defaultModel[ref.provider] {
+      var resolved = ref
+      resolved.model = chosen
+      return resolved
+    }
+    guard !Self.needsChosenModel.contains(ref.provider) else { return nil }
+    guard let known = models[ref.provider] else { return ref }
+    guard let model = known.first else { return nil }
+    var resolved = ref
+    resolved.model = model
+    return resolved
   }
 }
