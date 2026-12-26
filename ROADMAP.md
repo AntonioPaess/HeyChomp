@@ -72,7 +72,7 @@ Em 25/12 o Antônio decidiu começar esta fase e deixar para depois as cinco tar
 - [ ] Funciona com pelo menos duas IAs
 - [ ] Fala e desenho no mesmo ritmo
 - [ ] Cinco perguntas diferentes saem bonitas, seguidas, sem retoque
-- [ ] Um momento disso no onboarding: a pessoa pergunta e vê o Chomp desenhar (pedido em 25/12)
+- [ ] Um momento disso no onboarding: a pessoa pergunta e vê o Chomp desenhar (pedido em 25/12): a aula do buraco negro, com o final que suga a tela, está no app na 160. Falta o Antônio testar. Ainda sem voz, e a pergunta é fixa
 - [x] Personagens vivos, vindos da fase 2 (build 159, 25/12): o gesto acompanha o que o agente faz de verdade (pensar, pesquisar, mexer em arquivo, agir, pedir licença, escrever), e o colega chamado aparece trabalhando. Falta o Antônio ver no uso
 
 **Aqui sai o post no LinkedIn:** vídeo curto da equipe trabalhando e do desenho na tela.

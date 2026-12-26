@@ -2,6 +2,18 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: fase 3, aula do buraco negro dentro do app, build 160, 25/12/2026
+
+- **Decisão do Antônio:** a aula nos cartões com o final surpresa é a animação do onboarding. Substitui a versão antiga de tela inteira.
+- **Balões:** Rita e Gantt falam por balões em cima deles, embaixo na tela. O notch mostra só a fala do Chomp. Vale no protótipo e no app.
+- **No app (`Features/Explain`):** `Lesson` guarda frases, cartões e ritmo; `LessonCards` desenha três cartões (espaço curvo, é como se fosse, disco de luz); `LessonStage` é a cena inteira em função do tempo; `LessonPlayer` abre a janela por cima. Português e inglês.
+- **Onde ver:** passo novo no onboarding, "Eu explico desenhando", depois de "Fale comigo" (agora são 14 passos). Para rever sem refazer tudo: Ajustes, linha Apresentação, botão "Aula".
+- **O final:** as janelas reais nunca se mexem. O que é sugado é uma foto da tela, só na memória, tirada com a permissão que já existir. Sem permissão, entra um fundo escuro com a janela do HeyChomp. Esc fecha sempre; o xis da gaveta também; no final, qualquer clique. Com Reduzir Movimento a aula termina antes do final.
+- **Sem som:** a aula tem só legenda. Voz no mesmo ritmo é item próprio da fase 3.
+- **Verificado:** 946 testes no Mac; 14 quadros da aula, o passo novo e a linha de Ajustes vistos em imagem; cada quadro custa de 5 a 10 ms em resolução cheia; Release 160 assinada e instalada.
+- **Não verificado:** a aula rodando no app instalado, com a foto real da tela, Esc e cliques. O controle de tela não alcança o HeyChomp. É o teste do Antônio. Só o português foi visto em imagem.
+- **Limite:** esta aula é fixa, escrita à mão. A IA ainda não monta cartões no app.
+
 ## Lote: fase 3, componentes de desenho para aprovação, 25/12/2026
 
 - **Git:** PR 19 na `main` (builds 153 a 159). `main`, `develop` e a branch nova `fase-3/explicar-desenhando` partem do mesmo ponto, 96fad0e.

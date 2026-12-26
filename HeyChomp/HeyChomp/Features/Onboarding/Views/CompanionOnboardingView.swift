@@ -22,6 +22,7 @@ struct CompanionOnboardingView: View {
     @State private var answered = false
     @State private var decision: Bool?
     @State private var arrived = false
+    @State private var explained = false
     @FocusState private var typing: Bool
 
     init(defaults: UserDefaults = .standard, initialStep: OnboardingStep? = nil, clipboard: ClipboardViewModel? = nil, calendar: CalendarViewModel? = nil,
@@ -63,7 +64,7 @@ struct CompanionOnboardingView: View {
         .onChange(of: providers.accessLevels) { _, saved in model.readLevel(saved) }
         // Sair da etapa, por qualquer caminho, fecha o microfone.
         .onChange(of: model.step) { lesson.stop() }
-        .onDisappear { lesson.stop() }
+        .onDisappear { lesson.stop(); LessonPlayer.shared.stop() }
         .onAppear { model.loadTools(usage: usage, clipboard: clipboard); model.readLevel(providers.accessLevels); calendar?.prepare() }
     }
 
@@ -131,6 +132,7 @@ struct CompanionOnboardingView: View {
         case .connect where !connected: en ? "Continue without an AI" : "Continuar sem IA"
         case .voice where lesson.phase == .intro: lesson.learned.isEmpty ? (en ? "Start" : "Começar") : (en ? "Teach again" : "Ensinar de novo")
         case .talk where answered: en ? "Nice, next" : "Legal, próximo"
+        case .explain where !explained: en ? "Watch Chomp draw" : "Ver o Chomp desenhar"
         case .project where model.createdProject == nil && !model.cleanProject.isEmpty: en ? "Create \(model.cleanProject)" : "Criar \(model.cleanProject)"
         case .ready: en ? "Open HeyChomp" : "Abrir o HeyChomp"
         default: en ? "Continue" : "Continuar"
@@ -143,6 +145,7 @@ struct CompanionOnboardingView: View {
         case .welcome: !name.isEmpty
         case .name: name.isEmpty
         case .voice: lesson.phase != .done
+        case .explain: !explained
         case .project: model.createdProject == nil && !model.cleanProject.isEmpty
         default: false
         }
@@ -155,6 +158,7 @@ struct CompanionOnboardingView: View {
 
     private func advance() {
         switch model.step {
+        case .explain where !explained: playLesson()
         case .connect:
             if connected { providers.engineOn = true }
             model.next()
@@ -166,6 +170,10 @@ struct CompanionOnboardingView: View {
         case .ready: finish()
         default: model.next()
         }
+    }
+    /// A aula passa por cima da tela; ao fechar, por qualquer caminho, a apresentação segue daqui.
+    private func playLesson() {
+        LessonPlayer.shared.play(.blackHole, english: en, calm: !preferences.characterMotion || preferences.usesReducedMotion || reducedMotion) { _ in explained = true }
     }
     private func finish() {
         model.complete(preferences: preferences, usage: usage, codex: codex, clipboard: clipboard)
@@ -185,6 +193,7 @@ struct CompanionOnboardingView: View {
         case .voice: OnboardingVoice(lesson: lesson, en: en, animates: moves)
         case .talk:
             if let chat, let activation { OnboardingTalk(chat: chat, activation: activation, connected: connected, en: en, answered: $answered) { model.go(.connect) } }
+        case .explain: explaining
         case .approval: approval
         case .autonomy: autonomy
         case .project: project
@@ -313,6 +322,21 @@ struct CompanionOnboardingView: View {
                 Spacer(); Toggle(en ? "Show AI usage" : "Mostrar o uso das IAs", isOn: $model.allowUsage).labelsHidden().toggleStyle(WorkspaceSwitchStyle())
             }.padding(.horizontal, 16)
             if let calendar { OnboardingSources(calendar: calendar, en: en) }
+        }
+    }
+
+    /// Uma pergunta difícil, e o Chomp desenha a resposta na tela.
+    private var explaining: some View {
+        VStack(spacing: 24) {
+            CompanionCharacter(size: 150, avatar: .sig, animates: moves, animation: explained ? .proud : .hello).frame(width: 190, height: 170)
+            OnboardingHeading(title: en ? "I explain by drawing." : "Eu explico desenhando.", detail: explained ? (en ? "That was the black hole lesson. Want to see it again?" : "Essa foi a aula do buraco negro. Quer ver de novo?") : (en ? "Here is a hard question. It takes less than a minute." : "Uma pergunta difícil, para começar. Leva menos de um minuto."))
+            if explained {
+                Button(en ? "Watch again" : "Ver de novo", action: playLesson).buttonStyle(IslandActionStyle(height: 34)).fixedSize()
+            } else {
+                Text(verbatim: "“\(Lesson.blackHole.title.text(en))”").font(.system(size: 22, weight: .light))
+            }
+            Text(en ? "Your windows don't move. If you allowed screen access, the ending plays with a picture of your screen that stays in memory and is thrown away. Esc closes it." : "Suas janelas não saem do lugar. Se você liberou o acesso à tela, o final brinca com uma foto dela, que fica só na memória e é descartada. Esc fecha.")
+                .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).frame(maxWidth: 520)
         }
     }
 

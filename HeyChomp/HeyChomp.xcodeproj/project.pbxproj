@@ -807,6 +807,18 @@
 		C406340C90F33D1383A5EE4D /* WorkGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C94A7F16A0AE518E26E62AA7 /* WorkGesture.swift */; };
 		C14046314C0609274F2B23A6 /* WorkGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C94A7F16A0AE518E26E62AA7 /* WorkGesture.swift */; };
 		CD77FDDB2C8E9936ADCB744F /* WorkGestureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A2D23475A9A67B25D966FB /* WorkGestureTests.swift */; };
+		C9D4957308E50982C2359313 /* Lesson.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA0C738F7238455BC8D0C54 /* Lesson.swift */; };
+		C81B294FC6C2619BB7BBA0BE /* LessonPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD45BBA3F6E2A1B04EB47B2 /* LessonPlayer.swift */; };
+		CFF704AA8CBFF4E6DC889568 /* LessonBrush.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1993D57742675E4AF6C95C7 /* LessonBrush.swift */; };
+		C898C557283D41C2B81710CB /* LessonCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFC335AD9DC30E7CFBE0A1B3 /* LessonCards.swift */; };
+		CC2C0FDFD1D7331E74BC2E0B /* LessonStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C996D3B9B6DB8B82CEE535F3 /* LessonStage.swift */; };
+		C65D23037790895B3A94EBE2 /* Lesson.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA0C738F7238455BC8D0C54 /* Lesson.swift */; };
+		C0B9771ADCD02A5A67FE25AA /* LessonPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD45BBA3F6E2A1B04EB47B2 /* LessonPlayer.swift */; };
+		C7246782859A93DE12EA4ACB /* LessonBrush.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1993D57742675E4AF6C95C7 /* LessonBrush.swift */; };
+		C3367EE6DD158E2A39B56F0F /* LessonCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFC335AD9DC30E7CFBE0A1B3 /* LessonCards.swift */; };
+		CA2E4EFEAE2A106EA631AF63 /* LessonStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C996D3B9B6DB8B82CEE535F3 /* LessonStage.swift */; };
+		C7EBB22255F47D7B662A2C64 /* LessonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C958F34D30A4D896D6251F7D /* LessonTests.swift */; };
+		C34D25834EDA1293556C050C /* LessonScratchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C461D1DCFD23B4C7BFB91BD7 /* LessonScratchTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1296,6 +1308,13 @@
 		C1E8B2FBD82E342309E7E4AD /* ExternalReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalReviewTests.swift; sourceTree = "<group>"; };
 		C94A7F16A0AE518E26E62AA7 /* WorkGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkGesture.swift; sourceTree = "<group>"; };
 		C4A2D23475A9A67B25D966FB /* WorkGestureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkGestureTests.swift; sourceTree = "<group>"; };
+		CFA0C738F7238455BC8D0C54 /* Lesson.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lesson.swift; sourceTree = "<group>"; };
+		CFD45BBA3F6E2A1B04EB47B2 /* LessonPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonPlayer.swift; sourceTree = "<group>"; };
+		C1993D57742675E4AF6C95C7 /* LessonBrush.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonBrush.swift; sourceTree = "<group>"; };
+		CFC335AD9DC30E7CFBE0A1B3 /* LessonCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonCards.swift; sourceTree = "<group>"; };
+		C996D3B9B6DB8B82CEE535F3 /* LessonStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonStage.swift; sourceTree = "<group>"; };
+		C958F34D30A4D896D6251F7D /* LessonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonTests.swift; sourceTree = "<group>"; };
+		C461D1DCFD23B4C7BFB91BD7 /* LessonScratchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonScratchTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1579,6 +1598,7 @@
 				BAAD6EAD6BC6827C54971CC1 /* CompanionTeam */,
 				BA57FF5C0E450246071EF4C9 /* DisplayPower */,
 				B2DE6AC8456194F11075F19B /* DynamicIsland */,
+				CB9A73D1DE19044205815D60 /* Explain */,
 				B9E1BE867E504DB042D91F0A /* Files */,
 				C1D415945F11B1E50E040D0A /* Finance */,
 				C0632E6D44FE24901F819F29 /* Health */,
@@ -2404,6 +2424,7 @@
 				C8C6BCAC55BDC38616DCCC4A /* InteractionStateTests.swift */,
 				C7CB1EF965689737EC23AD61 /* IslandFlowTests.swift */,
 				C1DB7A1E0DDF368F889E8A22 /* IslandFormsTests.swift */,
+				C958F34D30A4D896D6251F7D /* LessonTests.swift */,
 				C5BD8A5828F10B4846461885 /* OnboardingTests.swift */,
 				CD77C42B6E1AD8A58DF0E6C3 /* ProductCompletionTests.swift */,
 				CEDA5A962B72F0AB843DE9A4 /* ProductPolishTests.swift */,
@@ -2738,6 +2759,42 @@
 				C5252299502F22F506D4D121 /* HealthModels.swift */,
 			);
 		};
+		C152EFB92DAD84993BCB6368 /* Models */ = {
+			isa = PBXGroup;
+			path = Models;
+			sourceTree = "<group>";
+			children = (
+				CFA0C738F7238455BC8D0C54 /* Lesson.swift */,
+			);
+		};
+		C4640BA619265606D0E04007 /* ViewModels */ = {
+			isa = PBXGroup;
+			path = ViewModels;
+			sourceTree = "<group>";
+			children = (
+				CFD45BBA3F6E2A1B04EB47B2 /* LessonPlayer.swift */,
+			);
+		};
+		C1B298C64B9C308748384390 /* Views */ = {
+			isa = PBXGroup;
+			path = Views;
+			sourceTree = "<group>";
+			children = (
+				C1993D57742675E4AF6C95C7 /* LessonBrush.swift */,
+				CFC335AD9DC30E7CFBE0A1B3 /* LessonCards.swift */,
+				C996D3B9B6DB8B82CEE535F3 /* LessonStage.swift */,
+			);
+		};
+		CB9A73D1DE19044205815D60 /* Explain */ = {
+			isa = PBXGroup;
+			path = Explain;
+			sourceTree = "<group>";
+			children = (
+				C152EFB92DAD84993BCB6368 /* Models */,
+				C4640BA619265606D0E04007 /* ViewModels */,
+				C1B298C64B9C308748384390 /* Views */,
+			);
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -3015,6 +3072,11 @@
 				CDE75DC1226516A3C56C5F94 /* IslandHomeViews.swift in Sources */,
 				CF98ACF39FE7167195302C61 /* IslandStage.swift in Sources */,
 				B63F0CB6DCA1132E156C6D95 /* NotchWidgetView.swift in Sources */,
+				C9D4957308E50982C2359313 /* Lesson.swift in Sources */,
+				C81B294FC6C2619BB7BBA0BE /* LessonPlayer.swift in Sources */,
+				CFF704AA8CBFF4E6DC889568 /* LessonBrush.swift in Sources */,
+				C898C557283D41C2B81710CB /* LessonCards.swift in Sources */,
+				CC2C0FDFD1D7331E74BC2E0B /* LessonStage.swift in Sources */,
 				B284FFFAF634F5A8E07787BB /* FileReceptionViewModel.swift in Sources */,
 				B8282DD386C510932ABAE0F2 /* FilesViewModel.swift in Sources */,
 				B9E165FB0DBDD116BC88AA05 /* FilesView.swift in Sources */,
@@ -3335,6 +3397,11 @@
 				C4A7412163608589FFF8391D /* IslandHomeViews.swift in Sources */,
 				C563295E628C9B9A19291DDF /* IslandStage.swift in Sources */,
 				C86A97DB77C29D74962B7201 /* NotchWidgetView.swift in Sources */,
+				C65D23037790895B3A94EBE2 /* Lesson.swift in Sources */,
+				C0B9771ADCD02A5A67FE25AA /* LessonPlayer.swift in Sources */,
+				C7246782859A93DE12EA4ACB /* LessonBrush.swift in Sources */,
+				C3367EE6DD158E2A39B56F0F /* LessonCards.swift in Sources */,
+				CA2E4EFEAE2A106EA631AF63 /* LessonStage.swift in Sources */,
 				C1D00840D30C1FCFB66E9AA0 /* FileReceptionViewModel.swift in Sources */,
 				CD8A7E17E5B14D1B8BA63B5C /* FilesViewModel.swift in Sources */,
 				C040815B866B66470B1015FD /* FilesView.swift in Sources */,
@@ -3596,6 +3663,7 @@
 				C06520F2EDDF039FC180F36B /* InteractionStateTests.swift in Sources */,
 				C2A585332BA4179A4155BD32 /* IslandFlowTests.swift in Sources */,
 				CBFFF74811B53049217703AB /* IslandFormsTests.swift in Sources */,
+				C7EBB22255F47D7B662A2C64 /* LessonTests.swift in Sources */,
 				C2D0684AD30A8BE166FE8858 /* OnboardingTests.swift in Sources */,
 				C825D553A86A9426125E15D8 /* ProductCompletionTests.swift in Sources */,
 				CAD8A96B5E0E50459269B6E8 /* ProductPolishTests.swift in Sources */,
