@@ -34,10 +34,49 @@ struct TeamSnapshot: Codable, Hashable, Sendable {
     var nextPayment: String?
     /// O modelo do iPhone está pronto para conversar.
     var canChat = false
+    /// Opcionais: um resumo guardado por uma versão antiga não tem estes campos.
+    var vitals: Vitals?
+    var spentMonth: String?
+    var spentWeek: [Double]?
+    var bills: [SnapshotRow]?
+    var reminders: [SnapshotRow]?
+    var tasks: [SnapshotRow]?
+    var handedToday: Int?
+    var handoffs: [AgentCount]?
+    var lastHandoffs: [SnapshotRow]?
+    var done: [SnapshotRow]?
+    var projects: [SnapshotRow]?
     /// Quando a pessoa apagou tudo no iPhone. O Watch esquece as conversas ao ver uma data nova.
     var erasedAt: Date?
 
     func nextEvent(at now: Date) -> DayEvent? { events.first { !$0.isAllDay && $0.end > now } }
+}
+
+struct SnapshotRow: Codable, Hashable, Sendable {
+    var title: String
+    var detail = ""
+    var agent: Agent?
+}
+
+struct AgentCount: Codable, Hashable, Sendable {
+    var agent: Agent
+    var count: Int
+}
+
+/// O corpo, para a Rita no pulso. Vai do iPhone ao Watch, de aparelho a aparelho, e nunca para a nuvem.
+struct Vitals: Codable, Hashable, Sendable {
+    /// Última medida e a hora dela.
+    var heart: Int?
+    var heartAt: Date?
+    var resting: Int?
+    var variability: Int?
+    var readiness: Int?
+    var energy: Int?
+    var trainingMinutes: Int?
+    var lastWorkout: SnapshotRow?
+    var sleepWeek: [Int?] = []
+    var sleepGoal: Int?
+    var stepGoal: Int?
 }
 
 /// O que o Watch pede ao iPhone.
@@ -50,6 +89,25 @@ enum WatchCommand: Codable, Sendable {
     case stopFocus
     case answer(request: UUID, allow: Bool)
     case ask(agent: Agent, text: String)
+    case hear(WatchSound)
+
+    /// Sem escapar "/": o som em base64 tem muitas, e a mensagem passaria do limite do sistema.
+    func message() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        return try encoder.encode(self)
+    }
+}
+
+/// Um pedaço do que o Watch ouviu, em 16 bits, mono, para o iPhone transcrever.
+struct WatchSound: Codable, Sendable {
+    static let rate = 16_000.0
+    /// O sistema recusa mensagens acima de 64 KB, e em JSON o som cresce um terço.
+    static let maximumBytes = 36_000
+    var session: UUID
+    var audio: Data
+    var isFirst: Bool
+    var isLast: Bool
 }
 
 struct WatchReply: Codable, Sendable {

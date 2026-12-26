@@ -111,6 +111,14 @@ enum Clock {
         return day(date)
     }
 
+    /// "agora", "há 4 min", "14:32", "qui 10 dez"
+    static func ago(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        let minutes = Int(now.timeIntervalSince(date) / 60)
+        if minutes < 1 { return tr("agora", "now") }
+        if minutes < 60 { return tr("há \(minutes) min", "\(minutes) min ago") }
+        return calendar.isDate(date, inSameDayAs: now) ? time(date) : day(date)
+    }
+
     static func day(_ date: Date) -> String {
         date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.locale))
             .replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: "").replacingOccurrences(of: " de ", with: " ")

@@ -1,5 +1,6 @@
 import HealthKit
 import Observation
+import UIKit
 
 /// Lê o app Saúde para a Rita. Só leitura: o app não grava nada lá e não manda nada para fora.
 @MainActor
@@ -8,6 +9,9 @@ final class HealthService {
     private(set) var days: [HealthDay] = []
     private(set) var workouts: [HealthWorkout] = []
     private(set) var aerobic: HealthReading?
+    /// Última medida do coração e a hora dela. O repouso é uma por dia, calculada pelo Apple Watch.
+    private(set) var pulse: HealthReading?
+    private(set) var lastResting: HealthReading?
     private(set) var weight: HealthReading?
     private(set) var isLoading = false
     /// A folha do sistema já foi mostrada. O iOS não conta se a pessoa negou a leitura.
@@ -36,6 +40,8 @@ final class HealthService {
 
     func reload() async {
         guard isAvailable, !isLoading else { return }
+        // Com o iPhone bloqueado a Saúde não responde: uma leitura vazia apagaria a última boa.
+        guard UIApplication.shared.isProtectedDataAvailable else { return }
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "reviewHealth") { loadReview(); return }
         #endif
@@ -55,6 +61,8 @@ final class HealthService {
         async let training = recentWorkouts(since: calendar.date(byAdding: .day, value: -89, to: today) ?? first)
         async let lastAerobic = latest(.vo2Max, HKUnit(from: "ml/kg*min"))
         async let lastWeight = latest(.bodyMass, .gramUnit(with: .kilo))
+        async let lastPulse = latest(.heartRate, Self.perMinute)
+        async let lastRest = latest(.restingHeartRate, Self.perMinute)
         let read = await (steps, energy, resting, variability, nights)
 
         days = (0..<35).compactMap { offset in
@@ -67,9 +75,24 @@ final class HealthService {
             return item
         }
         (workouts, aerobic, weight) = await (training, lastAerobic, lastWeight)
+        (pulse, lastResting) = await (lastPulse, lastRest)
         onChange()
         if !asksForHeart { for item in workouts where beats[item.id] == nil { beats[item.id] = await minutes(of: item) } }
     }
+
+    /// Com a tela aberta, cada medida que chega do Apple Watch aparece na hora.
+    func followPulse() async {
+        guard isAvailable, !asksForHeart, !UserDefaults.standard.bool(forKey: "reviewHealth") else { return }
+        let query = HKAnchoredObjectQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.heartRate), predicate: HKQuery.predicateForSamples(withStart: .now.addingTimeInterval(-3600), end: nil))], anchor: nil)
+        do {
+            for try await update in query.results(for: store) {
+                guard let last = update.addedSamples.max(by: { $0.endDate < $1.endDate }), last.endDate > pulse?.date ?? .distantPast else { continue }
+                pulse = HealthReading(value: last.quantity.doubleValue(for: Self.perMinute), date: last.endDate)
+            }
+        } catch {}
+    }
+
+    private static let perMinute = HKUnit.count().unitDivided(by: .minute())
 
     #if DEBUG
     /// `-reviewHealth YES`: números de teste para conferir o desenho. Não existe no app publicado.
@@ -86,6 +109,8 @@ final class HealthService {
         }
         beats = Dictionary(uniqueKeysWithValues: workouts.map { item in (item.id, (0..<item.minutes).map { 118 + min(48, $0 * 3) + Int(sin(Double($0)) * 9) }) })
         aerobic = HealthReading(value: 43.8, date: today); weight = HealthReading(value: 74.2, date: today)
+        pulse = HealthReading(value: 64, date: .now.addingTimeInterval(-240)); lastResting = HealthReading(value: 56, date: today)
+        onChange()
     }
     #endif
 

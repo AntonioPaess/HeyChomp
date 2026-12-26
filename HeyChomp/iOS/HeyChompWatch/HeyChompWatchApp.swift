@@ -43,7 +43,7 @@ struct TeamView: View {
     }
 }
 
-private struct RequestCard: View {
+struct RequestCard: View {
     let request: PendingRequest
     @Environment(WatchModel.self) private var model
 
@@ -109,93 +109,74 @@ private struct DayCard: View {
     }
 }
 
-/// Um agente no pulso: o que é dele em cima, a conversa embaixo.
+/// Um agente no pulso: a informação dele e uma bola para falar. Não é uma conversa: a resposta
+/// ocupa a tela, sozinha, até a pessoa fechar.
 struct AgentView: View {
     let agent: Agent
     @Environment(WatchModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    @State private var talk = WatchTalk()
 
-    private var lines: [WatchModel.Line] { model.chats[agent] ?? [] }
+    private var canTalk: Bool { !model.hasSnapshot || model.snapshot.canChat || WatchBrain.isReady }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    switch agent {
-                    case .rita: FocusPanel()
-                    case .gantt: events
-                    case .elinor: money
-                    default: AgentAvatar(agent: agent, size: 70).frame(maxWidth: .infinity)
-                    }
-                    ForEach(lines) { bubble($0) }
-                    if model.isBusy { ProgressView().frame(maxWidth: .infinity) }
-                    if model.hasSnapshot, !model.snapshot.canChat, !WatchBrain.isReady {
-                        Text(tr("Conversar depende do Apple Intelligence no iPhone.", "Chatting depends on Apple Intelligence on your iPhone.")).font(.caption2).foregroundStyle(Palette.muted)
-                    } else { composer }
-                    Color.clear.frame(height: 1).id("fim")
-                }
-                .padding(.horizontal, 2)
-            }
-            .onChange(of: lines.count) { withAnimation { proxy.scrollTo("fim") } }
+        ZStack(alignment: .bottom) {
+            if talk.phase == .listening { state(tr("Estou ouvindo", "I'm listening")) }
+            else if talk.phase == .finishing || model.isAsking { state(tr("Pensando", "Thinking")) }
+            else if let answer = model.answers[agent] { result(answer) }
+            else { page }
+            if canTalk, model.answers[agent] == nil || talk.phase != .idle { TalkBall(agent: agent, talk: talk) }
         }
+        .ignoresSafeArea(edges: .bottom)
         .navigationTitle(agent.name)
+        .onChange(of: phase) { if phase != .active { talk.cancel() } }
+        .onDisappear { talk.cancel() }
+        #if DEBUG
+        .onAppear { if UserDefaults.standard.bool(forKey: "pretendTalk") { talk.pretend() } }
+        #endif
     }
 
-    private func bubble(_ line: WatchModel.Line) -> some View {
-        HStack(alignment: .top, spacing: 6) {
-            if let speaker = line.speaker, speaker != agent { AgentAvatar(agent: speaker, size: 24) }
-            Text(line.text).font(.footnote).foregroundStyle(line.isFailure ? Palette.muted : line.speaker == nil ? .black : Palette.ink)
-                .padding(.horizontal, 10).padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(line.speaker == nil ? Palette.ink : Palette.inset))
-        }
-        .frame(maxWidth: .infinity, alignment: line.speaker == nil ? .trailing : .leading)
-    }
-
-    /// `TextFieldLink` abre o ditado, o rabisco e o teclado do sistema.
-    private var composer: some View {
+    private func state(_ text: String) -> some View {
         VStack(spacing: 6) {
-            if lines.isEmpty, let quick { Button(quick) { Task { await model.ask(agent, quick) } }.buttonStyle(WatchButton()) }
-            TextFieldLink(prompt: Text(agent.askPrompt)) { Label(tr("Falar ou escrever", "Talk or type"), systemImage: "mic") } onSubmit: { text in Task { await model.ask(agent, text) } }
-                .buttonStyle(WatchButton(isPrimary: true))
+            AgentAvatar(agent: agent, size: 64)
+            Text(text).font(.footnote).foregroundStyle(Palette.muted)
         }
-        .disabled(model.isBusy)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private var quick: String? {
-        switch agent {
-        case .chomp, .gantt: tr("Como está meu dia?", "How is my day looking?")
-        case .rita: tr("Como foi meu sono?", "How did I sleep?")
-        case .elinor: tr("Quanto posso gastar?", "How much can I spend?")
-        case .ada, .toni: nil
-        }
-    }
-
-    @ViewBuilder private var events: some View {
-        let items = model.snapshot.events.filter { $0.end > .now }.prefix(4)
-        if items.isEmpty { Text(model.hasSnapshot ? tr("Nenhum compromisso à vista.", "Nothing coming up.") : tr("Sem dados do iPhone.", "No data from your iPhone.")).font(.footnote).foregroundStyle(Palette.muted) }
-        ForEach(items) { event in
-            HStack(alignment: .top, spacing: 8) {
-                RoundedRectangle(cornerRadius: 2).fill(event == items.first ? Palette.accent : Palette.track).frame(width: 3, height: 30)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(event.title).font(.footnote).lineLimit(2)
-                    Text(event.isAllDay ? Clock.day(event.start) : Calendar.current.isDateInToday(event.start) ? Clock.time(event.start) : "\(Clock.day(event.start)), \(Clock.time(event.start))").font(.caption2).foregroundStyle(Palette.muted)
+    private func result(_ line: WatchModel.Line) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 8) {
+                    AgentAvatar(agent: line.speaker ?? agent, size: 30)
+                    Text(line.text).font(.body).foregroundStyle(line.isFailure ? Palette.muted : Palette.ink).fixedSize(horizontal: false, vertical: true)
                 }
+                // O que a resposta deixou para a pessoa autorizar.
+                ForEach(model.snapshot.requests) { RequestCard(request: $0) }
+                Button(tr("Fechar", "Close")) { model.answers[agent] = nil }.buttonStyle(WatchButton())
             }
+            .padding(.horizontal, 4).padding(.bottom, 20)
         }
     }
 
-    @ViewBuilder private var money: some View {
-        let snapshot = model.snapshot
-        if let free = snapshot.freeUntilPayday {
-            Text(tr("Livre até o salário", "Free until payday")).font(.caption2).foregroundStyle(Palette.muted)
-            Text(free).font(.title2.weight(.light)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                if let hint = talk.hint { Text(hint).font(.footnote).foregroundStyle(Palette.muted) }
+                if !canTalk { Text(tr("Falar depende do Apple Intelligence no iPhone.", "Talking depends on Apple Intelligence on your iPhone.")).font(.caption2).foregroundStyle(Palette.muted) }
+                TimelineView(.everyMinute) { AgentPage(agent: agent, now: $0.date) }
+            }
+            .padding(.horizontal, 2)
+            // Espaço para a bola não cobrir o fim.
+            .padding(.bottom, canTalk ? 74 : 20)
         }
-        if let spent = snapshot.spentToday { Text(tr("Hoje: \(spent)", "Today: \(spent)")).font(.footnote) }
-        if let next = snapshot.nextPayment { Text(tr("A pagar: \(next)", "Due: \(next)")).font(.footnote).foregroundStyle(Palette.muted) }
-        if snapshot.freeUntilPayday == nil, snapshot.spentToday == nil, snapshot.nextPayment == nil { Text(tr("Importe um extrato no iPhone para ver aqui.", "Import a statement on your iPhone to see it here.")).font(.footnote).foregroundStyle(Palette.muted) }
+        #if DEBUG
+        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "showsEnd") ? .bottom : .top)
+        #endif
     }
 }
 
-private struct FocusPanel: View {
+struct FocusPanel: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {

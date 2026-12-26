@@ -22,6 +22,7 @@ final class AppModel {
     @ObservationIgnored private let focusFile: JSONFile<FocusTimer>
     @ObservationIgnored private let snapshotFile = JSONFile<TeamSnapshot>("resumo", shared: true)
     @ObservationIgnored private var watch: WatchLink?
+    @ObservationIgnored private let watchEar = WatchEar()
     @ObservationIgnored private var reply: Task<Void, Never>?
 
     /// `folder` separa os arquivos dos testes e das prévias.
@@ -433,7 +434,33 @@ final class AppModel {
         value.freeUntilPayday = summary.free.map { Money.shown($0) }
         if let budget = summary.monthlyBudget, budget > 0 { value.budgetProgress = min(1, Money.double(summary.spentThisMonth) / Money.double(budget)) }
         value.nextPayment = summary.upcoming.first.map { "\($0.title) · \(Clock.day($0.date))" }
+        if !finance.transactions.isEmpty {
+            value.spentMonth = Money.shown(summary.spentThisMonth)
+            value.spentWeek = (0..<7).reversed().map { back in Calendar.current.date(byAdding: .day, value: -back, to: now).map { max(0, Money.double(summary.spent(on: $0))) } ?? 0 }
+        }
+        value.bills = summary.upcoming.prefix(3).map { SnapshotRow(title: $0.title, detail: "\(Money.shown($0.amount, cents: true)) · \(Clock.day($0.date))") }
+        value.reminders = agenda.reminders.prefix(3).map { item in SnapshotRow(title: item.title, detail: item.due.map { "\(Clock.day($0)), \(Clock.time($0))" } ?? tr("sem horário", "no time")) }
+        value.tasks = archive.journal.filter { $0.kind == .task && $0.state == .open && Calendar.current.isDate($0.day, inSameDayAs: now) }.prefix(3).map { SnapshotRow(title: $0.text) }
+        value.handedToday = archive.handoffs.filter { Calendar.current.isDate($0.date, inSameDayAs: now) }.count
+        value.handoffs = Dictionary(grouping: archive.handoffs.filter { now.timeIntervalSince($0.date) < 7 * 86_400 }, by: \.agent).map { AgentCount(agent: $0.key, count: $0.value.count) }
+            .sorted { ($1.count, $0.agent.name) < ($0.count, $1.agent.name) }
+        value.lastHandoffs = archive.handoffs.suffix(3).reversed().map { SnapshotRow(title: String($0.text.prefix(90)), detail: "\($0.agent.name) · \(Clock.ago($0.date, now: now))", agent: $0.agent) }
+        value.done = archive.conversations.flatMap(\.messages).sorted { $0.date > $1.date }.flatMap(\.actions).filter { $0.agent == .toni && $0.state == .done }.prefix(3).map { SnapshotRow(title: $0.title, detail: $0.doneText) }
+        value.projects = archive.projects.prefix(4).map { SnapshotRow(title: $0.name, detail: $0.bots.count == 1 ? "1 bot" : "\($0.bots.count) bots") }
+        if health.days.isEmpty {
+            // Ainda não leu a Saúde desde que abriu (iPhone bloqueado): vale o resumo de hoje, se houver.
+            if let saved = snapshotFile.load(), Calendar.current.isDate(saved.updatedAt, inSameDayAs: now) { value.vitals = saved.vitals; value.sleepMinutes = saved.sleepMinutes; value.steps = saved.steps }
+        } else if health.hasData { value.vitals = vitals(now) }
         return value
+    }
+
+    private func vitals(_ now: Date) -> Vitals {
+        let data = insights, last = health.workouts.first
+        return Vitals(heart: health.pulse.map { Int($0.value.rounded()) }, heartAt: health.pulse?.date, resting: health.lastResting.map { Int($0.value.rounded()) },
+                      variability: data.today?.variability.map { Int($0.rounded()) }, readiness: data.readiness, energy: data.today?.energy,
+                      trainingMinutes: health.workouts.isEmpty ? nil : Int(data.trainingWeek.current),
+                      lastWorkout: last.map { SnapshotRow(title: $0.activity.title(AppLanguage.english), detail: "\(Clock.span(minutes: $0.minutes)) · \(Clock.day($0.start))") },
+                      sleepWeek: data.lastDays(7).map { $0?.sleepMinutes }, sleepGoal: profile.sleepGoalMinutes, stepGoal: profile.stepGoal)
     }
 
     /// Depois de apagar tudo, agenda e saúde ainda estão na memória: nada sai até a pessoa refazer a apresentação.
@@ -455,6 +482,8 @@ final class AppModel {
     private func answerWatch(_ command: WatchCommand) async -> WatchReply {
         var reply = WatchReply()
         switch command {
+        // Muitas partes por segundo: devolve só o texto, sem montar o resumo de novo.
+        case .hear(let sound): return await watchEar.hear(sound)
         case .refresh: await refresh()
         case .stood: archive.stands.append(.now)
         case .focus(let minutes): changeFocus { $0.start(minutes: minutes, at: .now) }

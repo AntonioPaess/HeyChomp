@@ -235,7 +235,11 @@ struct RitaView: View {
         if resting == nil, variability == nil, app.health.aerobic == nil, app.health.weight == nil {
             EmptyCard(title: tr("Sem medidas do corpo", "No body measurements"), text: tr("Coração em repouso, variabilidade e VO₂ máx. vêm do Apple Watch. O peso vem de uma balança ou do que você anotar no app Saúde.", "Resting heart rate, variability and VO₂ max come from Apple Watch. Weight comes from a scale or from what you log in the Health app."))
         } else {
-            if let resting { HeartHalo(rate: Int(resting.current.rounded()), change: resting.change, tint: purple) }
+            Group {
+                if let pulse = app.health.pulse { HeartHalo(rate: Int(pulse.value.rounded()), measuredAt: pulse.date, resting: app.health.lastResting, tint: purple) }
+                else if app.health.asksForHeart { EmptyCard(title: tr("Batimento de agora", "Heart rate now"), text: tr("Libere os batimentos para ver a última medida do Apple Watch.", "Allow heart rate to see your Apple Watch's latest reading."), action: tr("Liberar", "Allow")) { Task { await app.health.request() } } }
+            }
+            .task(id: app.health.asksForHeart) { await app.health.followPulse() }
             if !data.readinessParts.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     CardTitle(title: tr("O que pesa hoje", "What matters today"))
@@ -246,7 +250,7 @@ struct RitaView: View {
                 }
                 .card()
             }
-            if let resting { trend(tr("Coração em repouso", "Resting heart rate"), resting, unit: "bpm", lowerIsBetter: true, values: data.lastDays(28).map { $0?.restingHeart }, tint: purple) }
+            if let resting { trend(tr("Repouso, média de 7 dias", "Resting, 7-day average"), resting, unit: "bpm", lowerIsBetter: true, values: data.lastDays(28).map { $0?.restingHeart }, tint: purple) }
             if let variability { trend(tr("Variabilidade do coração", "Heart rate variability"), variability, unit: "ms", lowerIsBetter: false, values: data.lastDays(28).map { $0?.variability }, tint: Palette.accent) }
             if app.health.aerobic != nil || app.health.weight != nil {
                 HStack(spacing: Metrics.spacing) {
@@ -392,10 +396,11 @@ private struct Sparkline: View {
     }
 }
 
-/// O coração em repouso no centro de anéis que respiram no ritmo dele.
+/// O último batimento medido, no centro de anéis que respiram no ritmo dele.
 private struct HeartHalo: View {
     let rate: Int
-    let change: Int?
+    let measuredAt: Date
+    let resting: HealthReading?
     let tint: Color
     @Environment(\.accessibilityReduceMotion) private var calm
 
@@ -414,8 +419,8 @@ private struct HeartHalo: View {
             }
             VStack(spacing: 2) {
                 Text("\(rate)").font(.system(size: 60, weight: .thin)).monospacedDigit()
-                Text(tr("bpm em repouso\nmédia de 7 dias", "resting bpm\n7-day average")).multilineTextAlignment(.center).font(.caption).foregroundStyle(Palette.muted)
-                Trend(change: change, lowerIsBetter: true) { tr("\($0)% na semana", "\($0)% this week") }
+                TimelineView(.everyMinute) { Text("bpm, \(Clock.ago(measuredAt, now: $0.date))").font(.caption).foregroundStyle(Palette.muted) }
+                if let resting { Text(tr("Repouso \(Int(resting.value.rounded())), \(Calendar.current.isDateInToday(resting.date) ? "hoje" : Clock.day(resting.date))", "Resting \(Int(resting.value.rounded())), \(Calendar.current.isDateInToday(resting.date) ? "today" : Clock.day(resting.date))")).font(.caption).foregroundStyle(tint) }
             }
         }
         .frame(height: 252).frame(maxWidth: .infinity).accessibilityElement(children: .combine)

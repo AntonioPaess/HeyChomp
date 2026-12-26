@@ -1,4 +1,5 @@
 import Foundation
+import Speech
 import Testing
 @testable import HeyChompMobile
 
@@ -366,3 +367,43 @@ struct RealModelTests {
     }
 }
 #endif
+
+struct WatchSoundTests {
+    @Test("O som do relógio chega inteiro ao reconhecedor") func converts() throws {
+        var audio = Data()
+        for value in [Int16(0), 16_384, -16_384, .max] { withUnsafeBytes(of: value.littleEndian) { audio.append(contentsOf: $0) } }
+        let buffer = try #require(WatchEar.buffer(audio))
+        #expect(buffer.frameLength == 4 && buffer.format.sampleRate == WatchSound.rate)
+        #expect(Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: 3)) == [0, 0.5, -0.5])
+        #expect(WatchEar.buffer(Data()) == nil)
+    }
+
+    @Test("Uma parte cheia cabe na mensagem do sistema") func fits() throws {
+        let command = WatchCommand.hear(WatchSound(session: UUID(), audio: Data(repeating: 255, count: WatchSound.maximumBytes), isFirst: true, isLast: false))
+        #expect(try command.message().count < 65_536)
+    }
+
+    @MainActor @Test("Parte perdida não abre outra escuta") func lost() async {
+        #expect(await WatchEar().hear(WatchSound(session: UUID(), audio: Data(), isFirst: false, isLast: true)).failure != nil)
+    }
+
+    /// Com SPEECH_FILE, uma fala gravada em 16 kHz passa em partes, como vem do relógio.
+    @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SPEECH_FILE"] != nil), .timeLimit(.minutes(1)))
+    func hears() async throws {
+        let audio = try Data(contentsOf: URL(filePath: ProcessInfo.processInfo.environment["SPEECH_FILE"]!)).dropFirst(44)
+        _ = await withCheckedContinuation { done in SFSpeechRecognizer.requestAuthorization { @Sendable in done.resume(returning: $0) } }
+        let ear = WatchEar(), id = UUID(), size = 8_000
+        var parts = stride(from: audio.startIndex, to: audio.endIndex, by: size).map { Data(audio[$0..<min($0 + size, audio.endIndex)]) }
+        let last = parts.removeLast()
+        for (index, part) in parts.enumerated() {
+            let reply = await ear.hear(WatchSound(session: id, audio: part, isFirst: index == 0, isLast: false))
+            print("REAL parte \(index): \(reply.text ?? "") \(reply.failure ?? "")")
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        let released = ContinuousClock.now
+        let end = await ear.hear(WatchSound(session: id, audio: last, isFirst: false, isLast: true))
+        print("REAL espera: \(ContinuousClock.now - released)")
+        print("REAL fim: \(end.text ?? "") \(end.failure ?? "")")
+        #expect(end.text?.lowercased().contains("tarde") == true)
+    }
+}
