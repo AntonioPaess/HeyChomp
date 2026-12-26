@@ -1,8 +1,8 @@
 import Foundation
 
 /// Um projeto pronto para começar: a equipe já vem com nome, função e o que cada um faz.
-/// Tudo pode ser mudado depois. As equipes seguem o que funciona em quem já usa: duas ou três
-/// pessoas com papéis diferentes, quem revisa separado de quem faz, e nada sai sem aprovação.
+/// Tudo pode ser mudado depois. Quem revisa é separado de quem faz, e nada sai sem
+/// aprovação. A de app é uma equipe de produto inteira e trabalha em sprint.
 enum ProjectTemplate: String, CaseIterable, Sendable {
     case blank, app, content, idea, clients, study
 
@@ -23,9 +23,11 @@ enum ProjectTemplate: String, CaseIterable, Sendable {
         switch self {
         case .blank: []
         case .app: [
-            Seat(name: en ? "Product" : "Produto", job: .product, brief: en ? "Turns my request into small tasks and says what done means for each. Shows the plan and waits for my approval." : "Transforma o meu pedido em tarefas pequenas, com o que precisa estar pronto em cada uma. Mostra o plano e espera a minha aprovação."),
+            Seat(name: "PO", job: .product, brief: en ? "Turns my request into a sprint: one goal and up to five small tasks, with what done means for each. Shows the plan, waits for my approval and closes the sprint with a summary." : "Transforma o meu pedido em uma sprint: uma meta e até cinco tarefas pequenas, com o que precisa estar pronto em cada uma. Mostra o plano, espera a minha aprovação e fecha a sprint com um resumo."),
+            Seat(name: "CTO", job: .architecture, brief: en ? "Decides how to build it with the least change, points out risks and splits the work. Reviews the code at the end, citing file and line. Does not rewrite." : "Decide como fazer com a menor mudança, aponta os riscos e divide o trabalho. No fim, revisa o código e cita arquivo e linha. Não reescreve."),
+            Seat(name: "Designer", job: .design, brief: en ? "Describes each screen before the code: what appears, in what order, and the empty, loading and error states. Follows the look the app already has." : "Descreve cada tela antes do código: o que aparece, em que ordem, e como fica vazia, carregando e com erro. Segue o visual que o app já tem."),
             Seat(name: "Dev", job: .developer, brief: en ? "Does one task at a time in as few files as possible. Tests it and says what changed and what could not be tested." : "Faz uma tarefa por vez, no menor número de arquivos. Testa e diz o que mudou e o que não conseguiu testar."),
-            Seat(name: en ? "Reviewer" : "Revisor", job: .architecture, brief: en ? "Reads what Dev did and looks for bugs, security flaws and gaps. Points to the file and line. Does not rewrite." : "Lê o que o Dev fez e procura erro, falha de segurança e coisa que faltou. Aponta o arquivo e a linha. Não reescreve."),
+            Seat(name: "QA", job: .quality, brief: en ? "Runs the tests and tries to break what Dev made. Reports each failure with the steps to repeat it. Approves only what it saw working." : "Roda os testes e tenta quebrar o que o Dev fez. Relata cada falha com o passo a passo para repetir. Só aprova o que viu funcionar."),
         ]
         case .content: [
             Seat(name: en ? "Researcher" : "Pesquisador", job: .research, brief: en ? "Gathers facts on the topic, each with its source and date. Flags what could not be confirmed." : "Junta fatos sobre o tema, cada um com a fonte e a data. Avisa o que não conseguiu confirmar."),
@@ -47,6 +49,12 @@ enum ProjectTemplate: String, CaseIterable, Sendable {
             Seat(name: en ? "Review" : "Revisão", job: .content, brief: en ? "Turns the material into a one-page summary and ten questions. Repeats the ones I get wrong." : "Transforma o material em resumo de uma página e dez perguntas. Repete as que eu errar."),
         ]
         }
+    }
+
+    /// Quem falta para o projeto ter a equipe deste modelo, sem mexer em quem já está.
+    func missing(in project: Project, _ en: Bool) -> [ProjectBot] {
+        let jobs = Set(project.bots.map(\.job)), names = Set(project.bots.map { $0.name.lowercased() })
+        return bots(en, access: project.access).filter { !jobs.contains($0.job) && !names.contains($0.name.lowercased()) }
     }
 
     func bots(_ en: Bool, access: AccessLevel) -> [ProjectBot] {

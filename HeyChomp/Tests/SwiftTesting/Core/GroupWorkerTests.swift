@@ -89,6 +89,39 @@ extension LogicTests {
       #expect(model.messages(project.id).last?.kind == .failed)
     }
 
+    @Test("G33.161 a equipe de app trabalha em sprint: o PO começa, o trabalho dá a volta inteira e cada um sabe a sua parte")
+    func sprint() async throws {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      var team = ProjectTemplate.app.bots(false, access: .readAllowed)
+      for at in team.indices { team[at].id = team[at].name }
+      // O Dev vem primeiro na lista, e mesmo assim quem abre a sprint é o PO.
+      team.sort { $0.job == .developer && $1.job != .developer }
+      var project = Project(name: "App", bots: team); project.folder = "/tmp/x"
+      model.save(project)
+      #expect(project.sprints)
+      runner.script = ["PO": ["Plano. Posso começar?", "@CTO: tarefa 1", "Sprint fechada."], "CTO": ["@Designer: a tela", "@PO: revisado"], "Designer": ["@Dev: a tela é assim"],
+                       "Dev": ["@QA: pronto", "@QA: corrigi"], "QA": ["@Dev: falhou", "@CTO: passou"]]
+      model.send("quero um login", in: project.id); await worker.finish(project.id)
+      // O plano espera a aprovação.
+      #expect(runner.turns.map(\.agent.id) == ["PO"])
+      model.send("aprovado", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.dropFirst().map(\.agent.id) == ["PO", "CTO", "Designer", "Dev", "QA", "Dev", "QA", "CTO", "PO"])
+      #expect(model.messages(project.id).last?.text == "Sprint fechada.")
+      #expect(runner.turns.allSatisfy { $0.instructions.contains("SPRINT.md") })
+      #expect(runner.turns[0].instructions.contains("PARE para ele aprovar") && !runner.turns[4].instructions.contains("PARE para ele aprovar"))
+    }
+
+    @Test("G33.162 completar a equipe põe só quem falta e não mexe em quem já está")
+    func completes() {
+      let mine = [ProjectBot(id: "a", name: "CTO", job: .architecture), ProjectBot(id: "b", name: "PO", job: .product), ProjectBot(id: "c", name: "Dev", job: .developer)]
+      var project = Project(name: "HeyChomp", bots: mine, access: .readAllowed)
+      #expect(!project.sprints)
+      let missing = ProjectTemplate.app.missing(in: project, false)
+      #expect(missing.map(\.name) == ["Designer", "QA"] && missing.allSatisfy { $0.access == .readAllowed })
+      project.bots += missing
+      #expect(project.sprints && ProjectTemplate.app.missing(in: project, false).isEmpty)
+    }
+
     @Test("G33.108 falha aparece como falha, e parar não inventa resposta")
     func failsAndStops() async {
       let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

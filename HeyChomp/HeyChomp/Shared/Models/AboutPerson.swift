@@ -78,6 +78,7 @@ struct BotSuggestion: Equatable, Sendable {
                 ? BotSuggestion(name: "PO", job: job, paint: .coral, brief: en ? "Turns ideas into small, clear tasks." : "Transforma ideias em tarefas pequenas e claras.")
                 : BotSuggestion(name: en ? "Planner" : "Planejamento", job: job, paint: .blue, brief: en ? "Splits the goal into next steps." : "Divide o objetivo em próximos passos.")
             case .design: BotSuggestion(name: "Design", job: job, paint: .pink, brief: en ? "Takes care of the look." : "Cuida do visual.")
+            case .quality: BotSuggestion(name: "QA", job: job, paint: .gold, brief: en ? "Tests what was made and says what failed." : "Testa o que foi feito e diz o que falhou.")
             case .content: BotSuggestion(name: en ? "Content" : "Conteúdo", job: job, paint: .coral, brief: en ? "Writes scripts, posts and captions." : "Escreve roteiros, posts e legendas.")
             case .research: BotSuggestion(name: en ? "Research" : "Pesquisa", job: job, paint: .teal, brief: en ? "Finds and summarises sources." : "Procura e resume fontes.")
             }

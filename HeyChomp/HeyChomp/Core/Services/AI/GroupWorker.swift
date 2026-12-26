@@ -66,6 +66,8 @@ enum GroupHandoff {
 @MainActor final class GroupWorker: ProjectEngine {
   /// Passagens entre bots por pedido: sem teto, dois bots poderiam se chamar sem fim.
   static let maxPasses = 4
+  /// Uma sprint passa por mais mãos: plano, telas, código, teste, conserto, novo teste e revisão.
+  static let maxSprintPasses = 12
   static let maxHistory = 40
 
   private let model: ProjectsViewModel
@@ -111,17 +113,20 @@ enum GroupHandoff {
   /// Espera o grupo terminar (testes).
   func finish(_ group: String) async { await tasks[group]?.value }
 
-  /// Sem @: na Diretoria, o Chomp; no projeto, quem falou por último ou o primeiro bot.
+  /// Sem @: na Diretoria, o Chomp; no projeto, quem falou por último. Conversa nova: quem planeja a sprint, ou o primeiro bot.
   private func fallback(_ group: String, _ members: [ProjectsViewModel.Member]) -> [ProjectsViewModel.Member] {
     if group == ProjectBook.board { return Array(members.prefix(1)) }
     let last = model.messages(group).last { message in message.kind == .said && members.contains { $0.author == message.author } }
-    return Array((members.filter { $0.author == last?.author } + members).prefix(1))
+    let project = model.project(group)
+    let planner = project?.sprints == true ? project?.bots.first { $0.job == .product }?.id : nil
+    return Array((members.filter { $0.author == last?.author } + members.filter { $0.id == planner } + members).prefix(1))
   }
 
   private struct Job { var member: ProjectsViewModel.Member; var text: String; var from: ProjectsViewModel.Member? }
 
   private func work(_ text: String, group: String, first: [ProjectsViewModel.Member]) async {
     var queue = first.map { Job(member: $0, text: text, from: nil) }, passes = 0
+    let most = model.project(group)?.sprints == true ? Self.maxSprintPasses : Self.maxPasses
     while !queue.isEmpty, !Task.isCancelled {
       let job = queue.removeFirst()
       if let notice = model.limitNotice(group) {
@@ -164,8 +169,8 @@ enum GroupHandoff {
         if !said.isEmpty { say(said, by: author, delegated ? .summary : .said, in: group) }
         model.record(use, bot: job.member.ref.id, request: job.text, answer: said, failed: false, in: group)
         for pass in next {
-          guard passes < Self.maxPasses else {
-            say(tr("Parei aqui: este pedido já passou por \(Self.maxPasses) bots. Me diga se continuo.", "I stopped here: this request already went through \(Self.maxPasses) bots. Tell me if I should go on."), by: author, .failed, in: group)
+          guard passes < most else {
+            say(tr("Parei aqui: este pedido já foi passado \(most) vezes. Me diga se continuo.", "I stopped here: this request was already passed on \(most) times. Tell me if I should go on."), by: author, .failed, in: group)
             break
           }
           passes += 1
@@ -224,9 +229,38 @@ enum GroupHandoff {
       lines.append("Colegas no grupo: " + others.map { "\($0.name) (\($0.job.title(false))\($0.brief.isEmpty ? "" : ": \($0.brief)"))" }.joined(separator: "; ") + ".")
       lines.append("Quando uma parte do trabalho for de um colega, faça a sua e termine com uma linha só, neste formato: @Nome: pedido completo. Não use isso para agradecer, avisar ou devolver o que já está pronto.")
     }
+    if project.sprints { lines.append(sprint(bot, in: project)) }
     if let from { lines.append("Este pedido veio de \(from), seu colega, e não direto do usuário.") }
     lines.append("As mensagens dos outros vêm com o nome de quem falou. Responda no idioma do usuário, direto, sem o seu nome na frente. Nunca diga que fez, leu ou testou algo que não fez; se faltar acesso ou ferramenta, diga o que falta.")
     lines.append("Agora: \(Date().formatted(.iso8601.timeZone(separator: .colon))), fuso \(TimeZone.current.identifier).")
+    return lines.joined(separator: "\n")
+  }
+
+  /// O ritmo da equipe: cada função sabe quando entra, o que entrega e para quem passa.
+  static func sprint(_ bot: ProjectBot, in project: Project) -> String {
+    func name(_ job: BotJob) -> String? { project.bots.first { $0.job == job }?.name }
+    let po = name(.product) ?? "", dev = name(.developer) ?? "", qa = name(.quality) ?? ""
+    let builds = [name(.architecture).map { "\($0) decide como fazer" }, name(.design).map { "\($0) descreve a tela, se a tarefa muda uma" }].compactMap { $0 }
+    var lines = [
+      "Esta equipe trabalha em sprint, como em uma empresa. Ordem: \(([ "\(po) planeja e o usuário aprova" ] + builds + ["\(dev) faz", "\(qa) testa"] + (name(.architecture).map { ["\($0) revisa"] } ?? []) + ["\(po) fecha"]).joined(separator: "; ")). Pule quem não tem o que fazer na tarefa.",
+      project.folder == nil ? "Sem pasta, o quadro da sprint fica na própria conversa."
+        : "O quadro é o arquivo SPRINT.md na pasta do projeto: a meta e as tarefas, cada uma com critério de pronto, responsável e estado (a fazer, fazendo, em teste, pronta). Leia antes de começar e mude só o que você fez.",
+    ]
+    switch bot.job {
+    case .product:
+      lines.append("A sua parte: em pedido novo, escreva a meta e até cinco tarefas pequenas, mostre ao usuário e PARE para ele aprovar, sem chamar ninguém. Aprovado, passe a primeira tarefa a \(name(.architecture) ?? dev). Tarefa pronta e revisada: passe a próxima. Na última, feche a sprint: o que ficou pronto, o que não foi testado e o que o usuário precisa decidir.")
+    case .architecture:
+      lines.append("A sua parte: antes do código, diga em poucas linhas quais arquivos mudar, o caminho mais simples e os riscos, e passe a \(name(.design).map { "\($0) se a tela muda, ou direto a " } ?? "")\(dev). Depois do teste, revise a mudança. Erro que importa volta para \(dev); se estiver certo, passe a \(po).")
+    case .design:
+      lines.append("A sua parte: leia como o app já é, descreva a tela da tarefa com os textos exatos e passe a \(dev).")
+    case .developer:
+      lines.append("A sua parte: só a tarefa que recebeu. Mude os arquivos, rode o que der para testar e passe a \(qa) dizendo o que mudou e como conferir.")
+    case .quality:
+      lines.append("A sua parte: rode os testes de verdade e tente quebrar a tarefa pelo critério de pronto. Falhou: devolva a \(dev) com os passos para repetir. Se a mesma falha voltar duas vezes, pare e conte ao usuário. Passou: passe a \(name(.architecture) ?? po) dizendo o que viu funcionar e o que não deu para testar.")
+    case .content, .research:
+      lines.append("Você entra quando um colega ou o usuário chamar, e devolve o resultado a quem pediu.")
+    }
+    lines.append("Commit, push e publicação só quando o usuário pedir.")
     return lines.joined(separator: "\n")
   }
 
@@ -253,7 +287,7 @@ extension BotJob {
   /// O tipo de trabalho que decide o modelo no Automático.
   var work: WorkKind {
     switch self {
-    case .developer: .code
+    case .developer, .quality: .code
     case .architecture: .hard
     case .research: .research
     case .content: .writing

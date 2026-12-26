@@ -30,20 +30,21 @@ struct BotLook: Codable, Equatable, Sendable {
 }
 
 enum BotJob: String, Codable, CaseIterable, Sendable {
-    case developer, architecture, product, design, content, research
+    case developer, architecture, product, design, quality, content, research
     func title(_ en: Bool) -> String {
         switch self {
         case .developer: en ? "Developer" : "Desenvolvedor"
         case .architecture: en ? "Architecture" : "Arquitetura"
         case .product: en ? "Product" : "Produto"
         case .design: "Design"
+        case .quality: en ? "Quality" : "Qualidade"
         case .content: en ? "Content" : "Conteúdo"
         case .research: en ? "Research" : "Pesquisa"
         }
     }
     /// O traço sugerido pela função; a pessoa pode trocar.
     var trait: BotLook.Trait {
-        switch self { case .developer: .glasses; case .architecture: .cap; case .product: .tie; case .design: .pencil; case .content: .phones; case .research: .sprout }
+        switch self { case .developer: .glasses; case .architecture: .cap; case .product: .tie; case .design: .pencil; case .quality: .sprout; case .content: .phones; case .research: .sprout }
     }
 }
 
@@ -150,6 +151,8 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
     /// Do mais novo para o mais antigo. Ausente nos projetos criados antes da 143.
     var runs: [BotRun]?
     var history: [BotRun] { runs ?? [] }
+    /// Com quem planeja, quem faz e quem testa, a equipe trabalha em sprint.
+    var sprints: Bool { Set(bots.map(\.job)).isSuperset(of: [.product, .developer, .quality]) }
     /// Só o que a tela de edição muda. Bots, atividade e consumo continuam os de agora.
     mutating func edit(from form: Project) {
         name = form.name; about = form.about; folder = form.folder; access = form.access; monthlyLimit = form.monthlyLimit

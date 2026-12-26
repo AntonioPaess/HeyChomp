@@ -105,6 +105,22 @@ struct ProjectEditor: View {
         let bots = template.bots(en, access: project.access)
         if bots.isEmpty {
             Text(en ? "Starts without bots. You create each one." : "Começa sem bots. Você cria cada um.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+        } else if bots.count > 3 {
+            // Equipe grande em duas colunas: com as descrições, os botões da folha saíam da tela.
+            VStack(alignment: .leading, spacing: 10) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), alignment: .leading, spacing: 10) {
+                    ForEach(bots) { bot in
+                        HStack(spacing: 10) {
+                            BotRingAvatar(look: bot.look, size: 32)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: bot.name).font(.system(size: 13, weight: .medium))
+                                Text(verbatim: bot.job.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                            }.lineLimit(1)
+                        }.help(bot.brief).accessibilityElement(children: .combine).accessibilityHint(bot.brief)
+                    }
+                }
+                Text(en ? "They work in sprints: plan, your approval, build, test and review." : "Trabalham em sprint: plano, sua aprovação, construção, teste e revisão.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(bots) { bot in

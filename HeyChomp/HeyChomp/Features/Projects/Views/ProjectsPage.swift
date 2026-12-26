@@ -140,6 +140,10 @@ struct ProjectsPage: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Menu {
                             Button(en ? "Edit project…" : "Editar projeto…") { sheet = .project(project) }
+                            if project.bots.contains(where: { $0.job == .developer }) {
+                                let missing = ProjectTemplate.app.missing(in: project, en)
+                                if !missing.isEmpty { Button((en ? "Complete the team: " : "Completar a equipe: ") + missing.map(\.name).joined(separator: ", ")) { for bot in missing { model.save(bot, in: project.id, entry: en ? "joined the project" : "entrou no projeto") } } }
+                            }
                             if let folder = project.folder { Button(en ? "Show folder in Finder" : "Mostrar pasta no Finder") { open(folder) } }
                             Divider()
                             Button(en ? "Delete project…" : "Apagar projeto…", role: .destructive) { deleting = project }
