@@ -22,6 +22,7 @@ struct HeyChompApp: App {
         // Apagar conta termina aqui, antes de qualquer tela carregar os dados.
         PersonalDataEraser().finishBeforeOpening()
         let preferences = CompanionPreferences()
+        AppLanguage.followInBundle()
         let codexUsage = CodexUsageViewModel()
         let aiUsage = AIUsageViewModel()
         let assistant = AssistantViewModel()
@@ -35,6 +36,7 @@ struct HeyChompApp: App {
         aiUsage.startMonitoring(codex: codexUsage)
         ProjectsViewModel.shared.price = { aiUsage.price($0, $1) }
         Connection.start()
+        LessonPlayer.shared.calms = { !preferences.characterMotion || preferences.usesReducedMotion }
         EngineChatGenerator.record = { use, persona, request, answer, failed, from, conversation in
             ProjectsViewModel.shared.record(use, bot: persona.rawValue, request: request, answer: answer, failed: failed, in: ProjectBook.board, from: from, conversation: conversation)
         }
@@ -95,7 +97,7 @@ struct HeyChompApp: App {
         .commands {
             // Settings live inside the main window (Ferramentas > Ajustes); ⌘, opens that page.
             CommandGroup(replacing: .appSettings) {
-                Button("Settings…") { NotificationCenter.default.post(name: .openWorkspaceSettings, object: nil) }
+                Button(tr("Ajustes…", "Settings…")) { NotificationCenter.default.post(name: .openWorkspaceSettings, object: nil) }
                     .keyboardShortcut(",")
             }
         }

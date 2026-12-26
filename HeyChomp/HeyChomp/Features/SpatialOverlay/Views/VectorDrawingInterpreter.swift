@@ -14,14 +14,14 @@ enum SpatialVectorShape: String, CaseIterable, Codable, Sendable, Equatable {
 
     var displayTitle: String {
         switch self {
-        case .rocket: "Foguete Espacial"
-        case .star: "Estrela"
-        case .arrow: "Seta Direcional"
-        case .circle: "Círculo"
-        case .heart: "Coração"
-        case .checkmark: "Confirmação"
-        case .triangle: "Triângulo"
-        case .rightTriangle: "Triângulo Retângulo"
+        case .rocket: tr("Foguete Espacial", "Rocket")
+        case .star: tr("Estrela", "Star")
+        case .arrow: tr("Seta Direcional", "Arrow")
+        case .circle: tr("Círculo", "Circle")
+        case .heart: tr("Coração", "Heart")
+        case .checkmark: tr("Confirmação", "Checkmark")
+        case .triangle: tr("Triângulo", "Triangle")
+        case .rightTriangle: tr("Triângulo Retângulo", "Right Triangle")
         }
     }
 

@@ -77,7 +77,7 @@ struct CircularResearchWidgetView: View {
                 if let topic = agent.activeTopic {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {
-                            Text("PESQUISANDO EM BACKGROUND")
+                            Text(tr("PESQUISANDO EM SEGUNDO PLANO", "RESEARCHING IN THE BACKGROUND"))
                                 .font(.system(size: 9, weight: .bold))
                                 .tracking(0.6)
                                 .foregroundStyle(aquaCyan)

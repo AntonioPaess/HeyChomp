@@ -62,7 +62,7 @@ extension LogicTests {
             #expect(try EdgeNeuralSpeechService.audioPayload(frame) == audio)
             #expect(throws: NeuralSpeechError.self) { try EdgeNeuralSpeechService.audioPayload(Data([0, 100, 1])) }
             let xml = EdgeNeuralSpeechService.ssml(text: "Hi <Chomp> & 'friend'", language: "en-US", rate: 100)
-            #expect(xml.contains("en-US-AndrewNeural") && xml.contains("&lt;Chomp&gt; &amp; &apos;friend&apos;") && xml.contains("+30%"))
+            #expect(xml.contains("en-US-BrianNeural") && xml.contains("&lt;Chomp&gt; &amp; &apos;friend&apos;") && xml.contains("+30%"))
             let text = String(repeating: "Olá! &<>\"' 🌦️ ", count: 400)
             let chunks = EdgeNeuralSpeechService.chunks(text)
             #expect(chunks.joined() == text)
@@ -180,7 +180,7 @@ extension MacContractsTests {
             while await service.count < 2 { await Task.yield() }
             await service.deliver(Data([2]))
             try await PresentationWait.until { player.audios.count == 1 }
-            #expect(synth.isSpeaking && synth.activeVoiceIdentifier == "en-US-AndrewNeural" && completions == 0)
+            #expect(synth.isSpeaking && synth.activeVoiceIdentifier == "en-US-BrianNeural" && completions == 0)
             let oldCompletion = try #require(player.completions.last)
             synth.stop()
             synth.speak("Terceira", language: "pt-BR") { completions += 1 }

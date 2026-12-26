@@ -12,16 +12,19 @@ import Network
   private let localReady: @MainActor () -> Bool
   private let team: EngineChatGenerator
   private let teamOn: @MainActor () -> Bool
+  /// Quem escreve as aulas: a mesma IA conectada, só com as regras dos cartões.
+  private let teacher: EngineChatGenerator?
 
   init(
     apple: AppleLocalChatEngine, local: (any LocalChatGenerating)? = nil, localReady: (@MainActor () -> Bool)? = nil,
-    team: EngineChatGenerator, teamOn: @MainActor @escaping () -> Bool
+    team: EngineChatGenerator, teamOn: @MainActor @escaping () -> Bool, teacher: EngineChatGenerator? = nil
   ) {
     self.apple = apple
     self.local = local ?? apple
     self.localReady = localReady ?? { apple.nativeReadiness.available }
     self.team = team
     self.teamOn = teamOn
+    self.teacher = teacher
   }
 
   static func production() -> VoiceAnswerEngine {
@@ -29,10 +32,14 @@ import Network
       await EngineChatGenerator.productionInstructions(persona) + Self.spoken
     }
     team.reports = ""
+    let teacher = EngineChatGenerator(host: EngineHost.shared) { _ in LessonWriter.instructions(AppLanguage.english) }
+    teacher.reports = ""
+    teacher.tidy = { LessonWriter.parse($0, question: "")?.lines.map { $0.text(false) }.joined(separator: " ") ?? tr("Sem desenho desta vez: a resposta veio só falada.", "No drawing this time: the answer was spoken only.") }
     return VoiceAnswerEngine(
       apple: AppleLocalChatEngine(configuration: .init(mode: .onDevice), forVoice: true),
       team: team,
-      teamOn: { UserDefaults.standard.bool(forKey: CompanionPreferences.useAgentEngineKey) && Connection.online })
+      teamOn: { UserDefaults.standard.bool(forKey: CompanionPreferences.useAgentEngineKey) && Connection.online },
+      teacher: teacher)
   }
 
   static let spoken = "\nEsta resposta será lida em voz alta: responda em até três frases curtas, sem listas, tabelas, links, código ou símbolos. O que você fala é o resultado: faça o que foi pedido antes de responder, com as ferramentas, e não descreva o que cada especialista faz no lugar de chamá-lo."
@@ -65,6 +72,14 @@ import Network
     guard teamOn() else { return false }
     if !team.readiness.available { await team.refreshProviders() }
     return team.readiness.available
+  }
+
+  /// A pergunta respondida com fala e cartões. `nil`: segue a resposta normal.
+  func lesson(_ question: String, after history: [LocalChatMessage] = []) async throws -> Lesson? {
+    guard let teacher, await usesTeam() else { return nil }
+    let text = try await teacher.generate(history: history + [LocalChatMessage(role: .user, text: question)], persona: .sig) { _ in }
+    try Task.checkCancellation()
+    return LessonWriter.parse(text, question: question)
   }
 
   /// O pedido falado direto para alguém da equipe.

@@ -11,9 +11,9 @@ extension MacContractsTests {
             store.value.set(["All tools", "Avatars", "Clipboard", "Preferences", "Speak", "Audio"], forKey: "island.rails")
             let prefs = CompanionPreferences(defaults: store.value)
             #expect(prefs.avatar == .sig && prefs.railActions[1] == .companion && prefs.railActions[2] == .clipboard)
-            #expect(prefs.introductionLanguage == .device())
-            prefs.introductionLanguage = .portuguese
-            #expect(CompanionPreferences(defaults: store.value).introductionLanguage == .portuguese)
+            #expect(prefs.language == .device())
+            prefs.language = .portuguese
+            #expect(CompanionPreferences(defaults: store.value).language == .portuguese)
         }
     }
 

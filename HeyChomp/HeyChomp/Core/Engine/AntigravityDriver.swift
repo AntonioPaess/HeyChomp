@@ -135,7 +135,7 @@ struct AntigravityDriver: ProviderDriver {
       let session = try await turn.call(
         "session/new", .object(["cwd": .string(work), "mcpServers": .array(servers)]))
       guard let sessionID = session["sessionId"].string else {
-        return .failed(Self.failure("Resposta inválida do Antigravity ao abrir a conversa."))
+        return .failed(Self.failure(tr("Resposta inválida do Antigravity ao abrir a conversa.", "Invalid response from Antigravity when opening the conversation.")))
       }
       if let mode = session["modes"]["currentModeId"].string, mode != "default" {
         // O modo pessoal pode aprovar comandos sozinho; aqui vale sempre o que pergunta.
@@ -150,7 +150,7 @@ struct AntigravityDriver: ProviderDriver {
       var images: [AgentJSON] = []
       for image in input.attached.images {
         guard let data = image.base64 else {
-          return .failed(ProviderFailure(cause: .unknown, message: "A imagem anexada não pôde ser lida. Anexe de novo.", resetsAt: nil))
+          return .failed(ProviderFailure(cause: .unknown, message: tr("A imagem anexada não pôde ser lida. Anexe de novo.", "The attached image couldn't be read. Attach it again."), resetsAt: nil))
         }
         images.append(.object(["type": .string("image"), "mimeType": .string(image.mime), "data": .string(data)]))
       }
@@ -163,9 +163,9 @@ struct AntigravityDriver: ProviderDriver {
       case "refusal":
         return .failed(ProviderFailure(cause: .refusal, message: "O Antigravity recusou o pedido.", resetsAt: nil))
       case "max_tokens":
-        return .failed(ProviderFailure(cause: .outputLimit, message: "O Antigravity chegou ao limite de saída.", resetsAt: nil))
+        return .failed(ProviderFailure(cause: .outputLimit, message: tr("O Antigravity chegou ao limite de saída.", "Antigravity reached its output limit."), resetsAt: nil))
       case "cancelled":
-        return .failed(Self.failure("O turno do Antigravity foi interrompido."))
+        return .failed(Self.failure(tr("O turno do Antigravity foi interrompido.", "Antigravity's turn was interrupted.")))
       default: break
       }
       guard !turn.text.isEmpty else {
@@ -177,7 +177,7 @@ struct AntigravityDriver: ProviderDriver {
     } catch let error as Failure {
       return .failed(error.failure)
     } catch {
-      return .failed(Self.failure("Falha de rede ao escrever no Antigravity."))
+      return .failed(Self.failure(tr("Falha de rede ao escrever no Antigravity.", "Network error while writing to Antigravity.")))
     }
   }
 
@@ -271,7 +271,7 @@ struct AntigravityDriver: ProviderDriver {
       throw Failure(
         failure: ProviderFailure(
           cause: text.isEmpty ? .startFailure : .network,
-          message: "O Antigravity parou no meio do turno.", resetsAt: nil))
+          message: tr("O Antigravity parou no meio do turno.", "Antigravity stopped midway."), resetsAt: nil))
     }
 
     private mutating func receive(_ method: String, _ packet: AgentJSON) async throws {

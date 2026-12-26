@@ -168,7 +168,7 @@ struct ProviderCatalog: Sendable {
         id: .appleOnDevice,
         availability: environment.macOSSupportsFoundationModels
           ? environment.appleModelProblem.map(ProviderAvailability.unavailable) ?? .ready
-          : .unavailable("Requer um macOS com Apple Intelligence (Foundation Models)."),
+          : .unavailable(tr("Requer um macOS com Apple Intelligence (Foundation Models).", "Needs a macOS with Apple Intelligence (Foundation Models).")),
         executable: nil,
         capabilities: ProviderCapabilities(
           tools: true, streaming: true, vision: false, realtimeVoice: false,
@@ -178,7 +178,7 @@ struct ProviderCatalog: Sendable {
         id: .applePCC,
         availability: environment.pccEntitled
           ? environment.pccProblem.map(ProviderAvailability.unavailable) ?? .ready
-          : .unavailable("Acesso ao Private Cloud Compute não concedido a este app."),
+          : .unavailable(tr("Acesso ao Private Cloud Compute não concedido a este app.", "This app has no access to Private Cloud Compute.")),
         executable: nil,
         capabilities: ProviderCapabilities(
           tools: true, streaming: true, vision: false, realtimeVoice: false,

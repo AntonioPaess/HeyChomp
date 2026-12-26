@@ -739,7 +739,7 @@ struct ArcGauge: View {
     let fraction: Double?
     let caption: String
     var size: CGFloat = 150
-    var emptyText = "Sem leitura"
+    var emptyText = tr("Sem leitura", "No reading")
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandPreview) private var preview
     @State private var drawn: Double = 0
@@ -909,7 +909,7 @@ struct Lollipops: View {
                 Path { path in path.move(to: .zero); path.addLine(to: CGPoint(x: 1000, y: 0)) }
                     .stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
                     .frame(height: 1).clipped()
-                Text(verbatim: "Máx \(Int(top))").font(.system(size: 10, weight: .medium)).foregroundStyle(.black.opacity(0.8))
+                Text(verbatim: tr("Máx \(Int(top))", "Max \(Int(top))")).font(.system(size: 10, weight: .medium)).foregroundStyle(.black.opacity(0.8))
                     .padding(.horizontal, 5).frame(height: 16).background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous)).offset(y: -8)
                 HStack(alignment: .bottom) {
                     ForEach(values.indices, id: \.self) { index in

@@ -2,6 +2,91 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: easter egg da fome, builds 165 e 166, 26/12/2026
+
+- **Pedido do Antônio, urgente:** pergunte por voz "Chomp, tá com fome?" (ou "are you hungry?"). Ele nega, come o cartão em nove mordidas, a equipe espia de baixo e ele volta para a ilha. Na 166 a equipe fala, cada um num balão em cima dele e com a própria voz: Gantt, "Eu ainda estava usando!"; Chomp, "Não conta pra Rita."; Rita, "Eu estou vendo, Chomp."
+- **Como é feito:** falas fixas, em `LessonSnack.swift`; não chama a IA, por escolha dele. Mesma aula, voz e janela das outras. O som das mordidas é calculado no app. Esc fecha.
+- **Não dispara com:** "estou com fome", "a Rita está com fome", "por que a gente sente fome". Mensagem digitada também não abre. Com Reduzir Movimento ele só nega, sem comer.
+- **Verificado:** quadros vistos em imagem, falas gravadas em arquivo nos dois idiomas com a voz online, testes do Mac, Release 166 instalada.
+- **Não verificado:** a pergunta por microfone e o som das mordidas, que só o Antônio pode julgar.
+- **Git:** PR da fase 3 para a `main`, com autorização dele em 26/12.
+- **Falta na fase 3:** a pergunta do buraco negro por microfone na apresentação.
+
+## Lote: a aula abre em qualquer jeito de perguntar, build 164, 26/12/2026
+
+- **Uso real do Antônio na 163:** "Onde fica Machu Picchu" e "Quem é Virgínia Fonseca" viraram aula no app, pelo motor. "Como foi a queda do muro", "O que foi o 8 de janeiro aqui no Brasil" e "Me fale sobre..." vieram só faladas: `LessonWriter.wants` aceitava poucas formas e barrava "aqui".
+- **Agora:** toda pergunta de assunto tenta a aula. Ficam de fora vida pessoal, hora, conta rápida, preço, clima e conversa fiada. A IA recusa (`{"fora":true}`) o que não conhece ou muda toda semana, e aí vem a resposta falada normal, que pode pesquisar.
+- **Continuação:** a aula recebe a conversa por voz anterior, então "e por que ela caiu?" faz sentido.
+- **Verificado:** cinco perguntas novas no Claude e no Codex: três viraram aula e duas foram recusadas, igual nos dois. Testes do Mac e Release 164 instalada.
+- **Limites:** pergunta recusada demora alguns segundos a mais. Pergunta feita a um especialista pelo nome continua só falada. Mensagem digitada continua sem aula.
+- **Próximo:** o Antônio testa por voz.
+
+## Lote: um idioma só e a IA montando os cartões, build 163, 26/12/2026
+
+- **Um idioma (pedido do Antônio):** um seletor só, em Ajustes, Geral. Muda telas, fala, apresentação, aula, datas e números (`Shared/Models/AppLanguage.swift`, `CompanionPreferences.language`). Saiu o seletor da página Voz. Textos que ainda ficavam numa língua só foram traduzidos em cerca de 30 arquivos. As instruções internas para a IA continuam em português.
+- **Aula para qualquer assunto:** pergunta falada de entender algo ("como funciona", "por que", "quem foi", "onde fica") vira três frases com voz e três cartões. `LessonWriter` decide se a pergunta cabe, escreve as regras e valida a resposta; `LessonBoard` e `LessonBoards` são os 14 cartões genéricos e 6 desenhos prontos. A IA só preenche o conteúdo; lugar, tamanho e cor são do app.
+- **O que não vira aula:** agenda, saúde, gastos, tela, clima, pedidos, e pergunta feita direto a um especialista pelo nome. Mensagem digitada continua sem áudio.
+- **Se a IA errar o formato:** cartão ruim cai sozinho; sem cartão bom, vem a resposta falada de sempre.
+- **Honestidade:** data, número e lugar vêm da memória da IA, sem fonte, e o cartão diz "de memória"; a curva diz "ilustração".
+- **Prova:** Claude Sonnet e Codex, com as mesmas regras do app, chamados pela linha de comando. Primeira rodada 20 de 20 em formato válido, com defeitos de desenho; depois das correções, dez perguntas em cada um, 20 de 20, vistas em imagem. Tempo de escrita: Claude 7 a 14 s, Codex 12 a 23 s, mais a gravação da voz. O Codex varia menos os cartões. Os fatos foram lidos, não conferidos em fonte.
+- **Verificado:** 962 testes no Mac; Release 163 assinada e instalada.
+- **Não verificado:** a pergunta por microfone e a aula escrita pela IA dentro do app instalado, com voz; a prova não passou pelo motor do app. As telas em inglês não foram todas vistas uma a uma. Aula em inglês escrita pela IA não foi provada.
+- **Próximo:** o Antônio faz cinco perguntas por voz. Com isso a fase 3 fecha e começa a fase 4.
+
+## Lote: fase 3, ajustes da aula vistos pelo Antônio, build 162, 25/12/2026
+
+- **Ilha no final (vídeo do Antônio):** o Chomp era sugado, mas a parte preta com o "Ih." ficava parada no topo até a volta. Agora ela é arrancada e entra no buraco junto com ele; depois só existe o balão.
+- **Aula em inglês:** o botão "Aula" usava o idioma do app e ignorava o seletor ao lado dele. Agora segue o seletor da linha Apresentação.
+- **Microfone no onboarding:** com a apresentação em inglês, o passo da pergunta ouvia em português. Agora ouve e responde no idioma da apresentação (`ActivationController.introductionLanguage`), só enquanto o passo está na tela.
+- **Verificado:** 950 testes; sucção da ilha e aula em inglês vistas em imagem; Release 162 instalada.
+- **Não verificado:** a pergunta falada em inglês pelo microfone.
+- **Ainda confuso:** o app tem dois seletores de idioma, o da apresentação (Geral) e o da fala (Voz), e é o da fala que muda as telas.
+- **Fase 3 não terminou:** falta a IA montar os cartões para qualquer pergunta, com pelo menos duas IAs e cinco perguntas.
+
+## Lote: fase 3, aula com voz e pergunta falada no onboarding, build 161, 25/12/2026
+
+- **Pedido do Antônio:** depois das três frases de voz, "Agora pergunte: como funcionam os buracos negros?", e a resposta é a aula na tela. Com voz do Chomp, da Rita e do Gantt, gritos e som de sucção. A animação da 160 está aprovada na tela dele.
+- **Onboarding:** "Fale comigo" e "Eu explico desenhando" viraram um passo só (13 passos). A pergunta falada ou escrita sobre buraco negro abre a aula, mesmo sem IA conectada. Qualquer outra pergunta vai para a IA de verdade. O gancho é `ActivationController.answersFirst`, ligado só enquanto o passo está na tela.
+- **Voz (`LessonVoices`):** grava as nove falas antes de abrir, com as mesmas vozes do app. A duração real de cada fala manda no ritmo do desenho e da legenda. Sem internet, ou com uma fala faltando, a aula inteira usa a voz do Mac. Com a voz desligada em Ajustes, fica só a legenda.
+- **Efeitos (`LessonSoundtrack`):** ronco, vento, pedaços passando, gritos que caem de tom, baque de cada um ao pousar. Tudo calculado no app, sem som de terceiros. A trilha é uma gravação só, montada com os tempos do desenho.
+- **Fala final:** o Chomp fala por balão, em cima dele, depois de pousar; a ilha do notch se recolhe (crítica do Antônio).
+- **Defeito encontrado e corrigido:** o serviço de voz derruba a conexão com as vozes "Andrew". Em português era a do Toni, que falhava sempre e caía na voz do Mac; em inglês, a do Chomp, que falhava às vezes. Trocadas por William (Toni) e Brian (Chomp em inglês).
+- **Verificado:** 950 testes no Mac; trilhas gravadas em arquivo nas duas línguas com as vozes certas e os seis gritos (47 s em português, 42 s em inglês); final e passo novo vistos em imagem; internet travada cai na voz do Mac em 16 s; Release 161 assinada e instalada.
+- **Não verificado:** ninguém ouviu ainda. Volume, gritos e efeitos são julgamento do Antônio. A pergunta por microfone foi testada só com texto entrando no lugar da fala. Voz nova do Toni também não foi ouvida.
+- **Limite:** a aula continua fixa, escrita à mão. A IA ainda não monta cartões no app.
+
+## Lote: fase 3, aula do buraco negro dentro do app, build 160, 25/12/2026
+
+- **Decisão do Antônio:** a aula nos cartões com o final surpresa é a animação do onboarding. Substitui a versão antiga de tela inteira.
+- **Balões:** Rita e Gantt falam por balões em cima deles, embaixo na tela. O notch mostra só a fala do Chomp. Vale no protótipo e no app.
+- **No app (`Features/Explain`):** `Lesson` guarda frases, cartões e ritmo; `LessonCards` desenha três cartões (espaço curvo, é como se fosse, disco de luz); `LessonStage` é a cena inteira em função do tempo; `LessonPlayer` abre a janela por cima. Português e inglês.
+- **Onde ver:** passo novo no onboarding, "Eu explico desenhando", depois de "Fale comigo" (agora são 14 passos). Para rever sem refazer tudo: Ajustes, linha Apresentação, botão "Aula".
+- **O final:** as janelas reais nunca se mexem. O que é sugado é uma foto da tela, só na memória, tirada com a permissão que já existir. Sem permissão, entra um fundo escuro com a janela do HeyChomp. Esc fecha sempre; o xis da gaveta também; no final, qualquer clique. Com Reduzir Movimento a aula termina antes do final.
+- **Sem som:** a aula tem só legenda. Voz no mesmo ritmo é item próprio da fase 3.
+- **Verificado:** 946 testes no Mac; 14 quadros da aula, o passo novo e a linha de Ajustes vistos em imagem; cada quadro custa de 5 a 10 ms em resolução cheia; Release 160 assinada e instalada.
+- **Não verificado:** a aula rodando no app instalado, com a foto real da tela, Esc e cliques. O controle de tela não alcança o HeyChomp. É o teste do Antônio. Só o português foi visto em imagem.
+- **Limite:** esta aula é fixa, escrita à mão. A IA ainda não monta cartões no app.
+
+## Lote: fase 3, componentes de desenho para aprovação, 25/12/2026
+
+- **Git:** PR 19 na `main` (builds 153 a 159). `main`, `develop` e a branch nova `fase-3/explicar-desenhando` partem do mesmo ponto, 96fad0e.
+- **Feito:** protótipo em página, com 18 peças de desenho numeradas e três explicações montadas só com elas (buraco negro, céu azul, juros compostos). A faísca do Chomp é a ponta do lápis. Está em `HeyChomp/Design/Concepts/fase-3-explicar-desenhando/index.html`; cópia privada: https://claude.ai/artifact/3J175Gm8ZqeEmMJvsnigrJ
+- **Proposta para o app:** a IA não escreve ponto a ponto. Ela escreve um roteiro de frases e, em cada frase, quais peças entram, com posição e tamanho. O app desenha e segue o áudio que está tocando.
+- **Verificado:** a página no navegador, em 1200 e 400 pontos de largura, sem erro no console.
+- **Não verificado:** nada disso está no app. As três explicações foram escritas à mão; nenhuma IA gerou roteiro ainda. Não tem som. O risco da fase está aí.
+- **Decisão do Antônio (25/12):** o buraco negro está aprovado e fica no onboarding. Para o resto, nada feito para um assunto só: padrões que servem para qualquer tema. Easter egg sobre o criador: ideia, sem decisão.
+- **Referência vista (vídeo de 25/12, é o Roamies):** não cobre a tela. Abre painéis pequenos no canto, um por frase, desenhados pelo personagem; legenda embaixo; circula coisas na própria tela. Copiamos só a função, nunca código nem visual.
+- **Segunda versão do protótipo:** onze padrões (quem é, linha do tempo, pontos principais, como funciona, lado a lado, em números, tamanhos, ao longo do tempo, por dentro, onde fica, marcar na tela) e seis perguntas de exemplo, mais o buraco negro. As 18 peças da primeira versão saíram da proposta. A IA escreve a frase e preenche o padrão; posição e desenho são do app. Data, número e foto precisam de fonte.
+- **Terceira versão (pedido do Antônio: menos cara de Jarvis, mais cara do app):** cartões na gaveta lateral de 360 pontos, fala na ilha do notch, quem explica é o personagem do assunto. Paleta, raio, régua do Timer, números finos e visor da Captura vêm do app. São 16 padrões (novos: conta, código, movimento, ideias ligadas, é como se fosse) e 6 desenhos prontos (rede neural, aprender com o erro, atenção, motor, sistema solar, DNA). O globo usa contornos e fronteiras da Natural Earth, domínio público, e para na coordenada.
+- **Easter egg proposto:** "Chomp, tá com fome?" e ele come o cartão enquanto a equipe espia. O do criador continua sem decisão.
+- **Verificado na terceira versão:** cenas e galeria em 1300 e 400 pontos, sem erro novo no console e sem rolagem lateral. Não testado em iPhone físico nem em outro navegador.
+- **Buraco negro comparado:** a página mostra o antigo (tela inteira) e o novo (malha num cartão, mais dois padrões). Recomendação: antigo no onboarding, novo no dia a dia. Falta o Antônio decidir.
+- **Assunto fora da lista, primeira prova:** o texto de `prompt-teste.txt` com três perguntas novas (café, leilão, bocejo), no Claude Sonnet e no Codex: seis de seis respostas em JSON válido, na primeira tentativa. O Codex usou só padrões de texto; o Claude variou mais. Amostra pequena, e os fatos das respostas não foram conferidos em fonte.
+- **Aula do buraco negro com final surpresa (pedido do Antônio):** os cartões ganharam a luz caindo, o horizonte de eventos e o disco de luz. No fim, o buraco escapa do cartão, suga a mesa e a equipe, e todos caem de volta com tudo no lugar. Referência de ideia: a magia "Doom" do jogo Small Magic; nada de código, arte ou cor dele.
+- **No app, para esse final:** sugar uma foto da tela numa janela por cima, nunca mexer nas janelas reais. Precisa da permissão de Gravação de Tela (sem ela, suga só a gaveta e os personagens), Esc e clique interrompem, e respeita Reduzir Movimento. A decidir: com que frequência acontece.
+- **Desempenho no protótipo:** a sucção roda no mesmo ritmo da parte leve (cerca de 34 quadros por segundo no painel de teste). O último segundo, com o buraco crescendo, não foi medido.
+- **Próximo:** aprovação dos padrões pelo número. Depois, provar que duas IAs escolhem e preenchem bem os padrões em perguntas novas, antes de fazer os painéis em SwiftUI; em seguida voz no mesmo ritmo e o momento no onboarding.
+
 ## Lote: fim da fase 2, personagens e inglês, build 159, 25/12/2026
 
 - **Personagens reagem ao trabalho real:** o motor avisa quando uma ferramenta começa e termina (`EngineEvent.tool`), e `WorkGesture` transforma isso em gesto e legenda na conversa e na ilha. Cada gesto dura no mínimo 0,9 s para dar tempo de ver. Quando o Chomp passa o pedido a um colega, é o colega que aparece trabalhando. Só comemora resposta entregue: antes comemorava até quando falhava.

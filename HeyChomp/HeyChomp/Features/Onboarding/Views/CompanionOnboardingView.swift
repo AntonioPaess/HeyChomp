@@ -38,7 +38,7 @@ struct CompanionOnboardingView: View {
         self.access = access
     }
 
-    private var en: Bool { preferences.introductionLanguage == .english }
+    private var en: Bool { preferences.language == .english }
     /// Alguma IA pronta para responder.
     private var connected: Bool { providers.rows.contains(where: OnboardingViewModel.answers) }
     private var moves: Bool { preferences.characterMotion && !preferences.usesReducedMotion && !reducedMotion && !preview }
@@ -63,7 +63,7 @@ struct CompanionOnboardingView: View {
         .onChange(of: providers.accessLevels) { _, saved in model.readLevel(saved) }
         // Sair da etapa, por qualquer caminho, fecha o microfone.
         .onChange(of: model.step) { lesson.stop() }
-        .onDisappear { lesson.stop() }
+        .onDisappear { lesson.stop(); LessonPlayer.shared.stop() }
         .onAppear { model.loadTools(usage: usage, clipboard: clipboard); model.readLevel(providers.accessLevels); calendar?.prepare() }
     }
 
@@ -184,7 +184,7 @@ struct CompanionOnboardingView: View {
         case .access: OnboardingAccess(service: access, en: en, clipboard: $model.allowClipboard)
         case .voice: OnboardingVoice(lesson: lesson, en: en, animates: moves)
         case .talk:
-            if let chat, let activation { OnboardingTalk(chat: chat, activation: activation, connected: connected, en: en, answered: $answered) { model.go(.connect) } }
+            if let chat, let activation { OnboardingTalk(chat: chat, activation: activation, connected: connected, en: en, calm: !preferences.characterMotion || preferences.usesReducedMotion || reducedMotion, voice: preferences.speechConfiguration, answered: $answered) { model.go(.connect) } }
         case .approval: approval
         case .autonomy: autonomy
         case .project: project

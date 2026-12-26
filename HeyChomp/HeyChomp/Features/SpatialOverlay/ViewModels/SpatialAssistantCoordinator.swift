@@ -61,6 +61,10 @@ final class SpatialAssistantCoordinator: ObservableObject {
     private weak var localChat: LocalChatViewModel?
     private var cancellables: Set<AnyCancellable> = []
     private let voiceEngine: any LocalChatGenerating
+    /// Quem passa a aula na tela. Sem ele, toda pergunta falada tem só a resposta em voz.
+    var lessons: (any LessonShowing)?
+    /// Uma aula desta conversa está na tela ou sendo gravada.
+    private(set) var isTeaching = false
     private let spatialContent: any SpatialContentGenerating
     private let weather: any VoiceWeatherProviding
     private var voiceResponseTask: Task<Void, Never>?
@@ -141,6 +145,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
             : OfflineFallbackChatEngine(forVoice: true))
         if managesWindows {
             Self.activeInstance = self
+            lessons = LessonPlayer.shared
             if let data = memoryDefaults?.data(forKey: "heychomp.weather.context"), data.count < 1024,
                let context = try? JSONDecoder().decode(WeatherMemory.self, from: data), (0..<600).contains(Date().timeIntervalSince(context.date)) {
                 lastWeatherCity = context.city; lastWeatherAt = context.date
@@ -347,7 +352,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
                 guard !Task.isCancelled, voiceResponseID == requestID else { return nil }
                 let reply = acknowledgement + "\n\n" + (language.hasPrefix("en")
                     ? "I couldn't prepare the explanation. Please try again."
-                    : "Não consegui preparar a explicação. Tente novamente.")
+                    : tr("Não consegui preparar a explicação. Tente novamente.", "I couldn't prepare the explanation. Try again."))
                 lastStatus = reply
                 return reply
             }
@@ -389,7 +394,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
         }
 
         if let topic = BackgroundResearchAgent.parseResearchTopic(from: trimmed) {
-            lastStatus = "Pesquisando em segundo plano: \(topic)"
+            lastStatus = tr("Pesquisando em segundo plano: \(topic)", "Researching in the background: \(topic)")
             launchResearch(topic: topic, request: trimmed, usesAudio: false)
             return isEnglish ? "I started researching **\(topic)**. The result will include the sources found." : "Iniciei a pesquisa sobre **\(topic)**. O resultado vai incluir as fontes encontradas."
         }
@@ -407,7 +412,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
                 \(summary).
                 """
             case .awaitingConfirmation(let confirmation):
-                lastStatus = "Confirme no Notch: \(confirmation.title)"
+                lastStatus = tr("Confirme no Notch: \(confirmation.title)", "Confirm in the Notch: \(confirmation.title)")
                 return """
                 <think>
                 Detectada operação sensível/destrutiva (\(confirmation.title))
@@ -434,6 +439,18 @@ final class SpatialAssistantCoordinator: ObservableObject {
         let canvasRequest = CanvasRequest.parse(trimmed)
         let request = SearchVoiceParser.requestText(trimmed)
         guard !SearchVoiceParser.hasNegatedIntent(request) else { return .notSpatialIntent }
+        if lessons != nil, Lesson.asksForSnack(trimmed) {
+            cancelVoiceResponse()
+            let lesson = Lesson.snack(isEnglish), id = voiceResponseID
+            screenInteraction.language = responseLanguage
+            screenInteraction.setPhase(.thinking)
+            lastStatus = isEnglish ? "Hungry? Me?" : "Fome? Eu?"
+            show(lesson, reply: lesson.lines.map { $0.text(isEnglish) }.joined(separator: " "), question: trimmed, requestID: id, onComplete: onAsyncComplete) { [weak self] in
+                guard let self, self.voiceResponseID == id else { return }
+                self.screenInteraction.finishResponse()
+            }
+            return .handledAsync
+        }
         if let reply = guidanceCommand(trimmed, usesAudio: true) {
             return .handledImmediate(status: reply, closeWidget: false)
         }
@@ -475,7 +492,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
         if SearchVoiceParser.hasSearchIntent(request), BackgroundResearchAgent.parseResearchTopic(from: request) == nil {
             return .notSpatialIntent
         }
-        if CompanionConversationRouting.isAdaTopic(trimmed), canvasRequest == nil {
+        if CompanionConversationRouting.isAdaTopic(trimmed), canvasRequest == nil, lessons == nil || !LessonWriter.wants(trimmed) {
             answerSpecialistVoice(.ada, question: trimmed, onComplete: onAsyncComplete)
             return .handledAsync
         }
@@ -510,16 +527,16 @@ final class SpatialAssistantCoordinator: ObservableObject {
 
         // 3. Pillar 5 — Autonomous Background Research ("Pesquise em segundo plano sobre ...")
         if let topic = BackgroundResearchAgent.parseResearchTopic(from: trimmed) {
-            let status = "Pesquisando em segundo plano: \(topic)"
+            let status = tr("Pesquisando em segundo plano: \(topic)", "Researching in the background: \(topic)")
             lastStatus = status
-            overlay.voiceSynthesizer.speak("Iniciando pesquisa em segundo plano sobre \(topic).", language: responseLanguage)
+            overlay.voiceSynthesizer.speak(tr("Iniciando pesquisa em segundo plano sobre \(topic).", "Starting background research on \(topic)."), language: responseLanguage)
             launchResearch(topic: topic, request: trimmed, usesAudio: true)
             return .handledImmediate(status: status, closeWidget: false)
         }
 
         // 4. Pillar 4 — System Automation, Web Navigation & Destructive Notch Confirmation
         if !SearchVoiceParser.hasQuestionIntent(request), let sysCommand = SystemCommandExecutor.parse(trimmed) {
-            lastStatus = "Executando ação de sistema…"
+            lastStatus = tr("Executando ação de sistema…", "Running a system action…")
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 do {
@@ -530,7 +547,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
                         self.overlay.voiceSynthesizer.speak(summary, language: self.responseLanguage)
                         onAsyncComplete?(summary, true)
                     case .awaitingConfirmation(let confirmation):
-                        let promptText = "Confirme no Notch: \(confirmation.title)"
+                        let promptText = tr("Confirme no Notch: \(confirmation.title)", "Confirm in the Notch: \(confirmation.title)")
                         self.lastStatus = promptText
                         self.overlay.voiceSynthesizer.speak(promptText, language: self.responseLanguage)
                         onAsyncComplete?(promptText, true)
@@ -576,6 +593,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
         originalPrompt: String? = nil,
         drawing: SpatialVectorShape? = nil,
         selectedRegion: ScreenSelection? = nil,
+        draws: Bool = true,
         onComplete: (@MainActor (String, Bool) -> Void)? = nil
     ) {
         cancelVoiceResponse()
@@ -599,7 +617,9 @@ final class SpatialAssistantCoordinator: ObservableObject {
         updateWeatherObservation(nil)
         lastStatus = language.hasPrefix("en")
             ? (inspecting ? "Reading your screen…" : weatherQuery != nil ? "Checking the weather…" : "Thinking…")
-            : (inspecting ? "Lendo sua tela…" : weatherQuery != nil ? "Consultando o tempo…" : "Preparando a resposta…")
+            : (inspecting ? tr("Lendo sua tela…", "Reading your screen…") : weatherQuery != nil ? "Consultando o tempo…" : "Preparando a resposta…")
+        let teaches = draws && lessons != nil && drawing == nil && !inspecting && weatherQuery == nil && !plansTools && LessonWriter.wants(question)
+        if teaches { lastStatus = language.hasPrefix("en") ? "Drawing the explanation…" : "Desenhando a explicação…" }
         let history = drawing.map { drawingExplanationHistory(question: question, originalPrompt: originalPrompt ?? question, drawing: $0) }
             ?? (voiceHistory + [LocalChatMessage(role: .user, text: question)])
         voiceResponseTask = Task { @MainActor [weak self] in
@@ -612,6 +632,16 @@ final class SpatialAssistantCoordinator: ObservableObject {
             var streamsReply = false
             var responseSucceeded = true
             do {
+                // Pergunta de entender um assunto: a IA escreve a aula. Se ela não couber nos cartões, segue a resposta falada.
+                if teaches, let lesson = try await self.lesson(for: question) {
+                    guard self.voiceResponseID == requestID else { return }
+                    let reply = lesson.lines.map { $0.text(language.hasPrefix("en")) }.joined(separator: " ")
+                    self.voiceDeadlineTask?.cancel(); self.voiceDeadlineTask = nil
+                    self.voiceResponseTask = nil
+                    self.show(lesson, reply: reply, question: originalPrompt ?? question, requestID: requestID, onComplete: onComplete, finished: finished)
+                    return
+                }
+                guard self.voiceResponseID == requestID else { return }
                 let raw: String
                 if inspecting {
                     let reading = await self.readScreen(question: question, selection: selection, presentsOverlay: true)
@@ -692,6 +722,34 @@ final class SpatialAssistantCoordinator: ObservableObject {
             if let id = self.voiceDrawingID { self.overlay.holdDrawing(id: id, for: 1.2) }
             onComplete?(message, false)
         }
+    }
+
+    /// O texto só aparece quando a aula abre: antes disso as falas ainda estão sendo gravadas.
+    private func show(_ lesson: Lesson, reply: String, question: String, requestID: UUID, onComplete: (@MainActor (String, Bool) -> Void)?, finished: @escaping @MainActor () -> Void) {
+        isTeaching = true
+        var opened = false
+        let open: @MainActor () -> Void = { [weak self] in
+            guard let self, !opened, self.voiceResponseID == requestID else { return }
+            opened = true
+            self.remember(prompt: question, reply: reply)
+            self.lastStatus = reply
+            self.publishResponse(reply, kind: .answer)
+            self.screenInteraction.setPhase(.speaking)
+            onComplete?(reply, true)
+        }
+        lessons?.show(lesson, english: screenInteraction.language.hasPrefix("en"), voice: overlay.voiceSynthesizer.configuration, started: open) { [weak self] _ in
+            // Sem tela para abrir a aula, a resposta escrita ainda chega.
+            open()
+            guard let self, self.voiceResponseID == requestID else { return }
+            self.isTeaching = false
+            finished()
+        }
+    }
+
+    /// Uma falha ao escrever a aula não derruba a resposta: só o cancelamento passa.
+    private func lesson(for question: String) async throws -> Lesson? {
+        guard let engine = voiceEngine as? VoiceAnswerEngine else { return nil }
+        do { return try await engine.lesson(question, after: voiceHistory) } catch is CancellationError { throw CancellationError() } catch { try Task.checkCancellation(); return nil }
     }
 
     private func prepareCanvas(_ request: CanvasRequest, usesAudio: Bool, selection selectedRegion: ScreenSelection? = nil) async throws -> CanvasRequest {
@@ -784,6 +842,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
         voiceDeadlineTask?.cancel(); voiceDeadlineTask = nil
         overlay.voiceSynthesizer.stop()
         overlay.voiceSynthesizer.speaker = .sig
+        if isTeaching { isTeaching = false; lessons?.stop() }
         screenControls.cancelReview()
         dismissWeather()
         screenInteraction.dismissWeatherReceipt()

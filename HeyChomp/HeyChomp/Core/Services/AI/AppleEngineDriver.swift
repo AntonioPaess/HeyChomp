@@ -23,7 +23,7 @@ enum AppleEngineError: Error, Equatable {
       case .rateLimited(let limit): return .rateLimited(resetsAt: limit.resetDate)
       case .guardrailViolation, .refusal: return .refused
       case .timeout: return .timeout
-      case .unsupportedLanguageOrLocale: return .unavailable("O modelo da Apple não aceita este idioma.")
+      case .unsupportedLanguageOrLocale: return .unavailable(tr("O modelo da Apple não aceita este idioma.", "Apple's model doesn't support this language."))
       default: break
       }
     }
@@ -34,7 +34,7 @@ enum AppleEngineError: Error, Equatable {
   static func from(chain: [String]) -> AppleEngineError {
     if chain.contains(where: { $0.contains("SensitiveContentAnalysisML") }) {
       return .unavailable(
-        "O filtro de segurança da Apple não conseguiu rodar neste Mac. O Apple Intelligence ainda está sendo preparado.")
+        tr("O filtro de segurança da Apple não conseguiu rodar neste Mac. O Apple Intelligence ainda está sendo preparado.", "Apple's safety filter couldn't run on this Mac. Apple Intelligence is still being prepared."))
     }
     return .other(chain.last ?? "sem detalhe")
   }
@@ -119,7 +119,7 @@ struct SystemAppleTextGenerator: AppleTextGenerating {
     AsyncThrowingStream { continuation in
       guard #available(macOS 27.0, *) else {
         continuation.finish(
-          throwing: AppleEngineError.unavailable("O modelo da Apple exige o macOS 27 ou mais novo."))
+          throwing: AppleEngineError.unavailable(tr("O modelo da Apple exige o macOS 27 ou mais novo.", "Apple's model needs macOS 27 or later.")))
         return
       }
       let task = Task {
@@ -144,7 +144,7 @@ struct SystemAppleTextGenerator: AppleTextGenerating {
           case .networkFailure: continuation.finish(throwing: AppleEngineError.network)
           default:
             continuation.finish(
-              throwing: AppleEngineError.unavailable("O Private Cloud Compute não respondeu agora."))
+              throwing: AppleEngineError.unavailable(tr("O Private Cloud Compute não respondeu agora.", "Private Cloud Compute didn't answer just now.")))
           }
         } catch {
           continuation.finish(throwing: error is CancellationError ? error : AppleEngineError.from(error))
@@ -204,7 +204,7 @@ struct AppleEngineDriver: ProviderDriver {
       }
       return .failed(
         ProviderFailure(
-          cause: .contextLimit, message: "O pedido passou da janela de contexto do modelo da Apple.",
+          cause: .contextLimit, message: tr("O pedido passou da janela de contexto do modelo da Apple.", "The request is larger than the context window of Apple's model."),
           resetsAt: nil))
     }
   }
@@ -243,38 +243,38 @@ struct AppleEngineDriver: ProviderDriver {
         return .done(
           .failed(
             ProviderFailure(
-              cause: .usageLimit, message: "O limite de uso do Private Cloud Compute acabou por agora.",
+              cause: .usageLimit, message: tr("O limite de uso do Private Cloud Compute acabou por agora.", "The Private Cloud Compute usage limit is used up for now."),
               resetsAt: date)))
       case .network:
         return .done(
           .failed(
             ProviderFailure(
-              cause: .network, message: "Sem conexão com o Private Cloud Compute.", resetsAt: nil)))
+              cause: .network, message: tr("Sem conexão com o Private Cloud Compute.", "No connection to Private Cloud Compute."), resetsAt: nil)))
       case .rateLimited(let date):
         return .done(
           .failed(
-            ProviderFailure(cause: .rateLimit, message: "Muitos pedidos seguidos ao modelo da Apple.", resetsAt: date)))
+            ProviderFailure(cause: .rateLimit, message: tr("Muitos pedidos seguidos ao modelo da Apple.", "Too many requests in a row to Apple's model."), resetsAt: date)))
       case .timeout:
         return .done(
-          .failed(ProviderFailure(cause: .timeout, message: "O modelo da Apple demorou demais.", resetsAt: nil)))
+          .failed(ProviderFailure(cause: .timeout, message: tr("O modelo da Apple demorou demais.", "Apple's model took too long."), resetsAt: nil)))
       case .refused:
         return .done(
-          .failed(ProviderFailure(cause: .refusal, message: "O modelo da Apple recusou este pedido.", resetsAt: nil)))
+          .failed(ProviderFailure(cause: .refusal, message: tr("O modelo da Apple recusou este pedido.", "Apple's model declined this request."), resetsAt: nil)))
       case .other(let detail):
         return .done(
-          .failed(ProviderFailure(cause: .unknown, message: "Falha no modelo da Apple (\(detail)).", resetsAt: nil)))
+          .failed(ProviderFailure(cause: .unknown, message: tr("Falha no modelo da Apple (\(detail)).", "Apple's model failed (\(detail))."), resetsAt: nil)))
       }
     } catch {
       return .done(
         .failed(
           ProviderFailure(
-            cause: .unknown, message: "Falha no modelo da Apple.", resetsAt: nil)))
+            cause: .unknown, message: tr("Falha no modelo da Apple.", "Apple's model failed."), resetsAt: nil)))
     }
     if full.isEmpty {
       return .done(
         .failed(
           ProviderFailure(
-            cause: .startFailure, message: "O modelo da Apple não devolveu resposta.", resetsAt: nil)))
+            cause: .startFailure, message: tr("O modelo da Apple não devolveu resposta.", "Apple's model returned no answer."), resetsAt: nil)))
     }
     return .done(.finished(full))
   }
@@ -283,26 +283,26 @@ struct AppleEngineDriver: ProviderDriver {
 /// Estado real dos modelos da Apple neste Mac, em palavras para a tela.
 enum AppleModelStatus {
   static func modelProblem() -> String? {
-    guard #available(macOS 27.0, *) else { return "O modelo da Apple exige o macOS 27 ou mais novo." }
+    guard #available(macOS 27.0, *) else { return tr("O modelo da Apple exige o macOS 27 ou mais novo.", "Apple's model needs macOS 27 or later.") }
     switch SystemLanguageModel.default.availability {
     case .available: return nil
-    case .unavailable(.appleIntelligenceNotEnabled): return "Ligue o Apple Intelligence nos Ajustes do Sistema."
-    case .unavailable(.modelNotReady): return "O Mac ainda está preparando o modelo da Apple."
-    case .unavailable(.deviceNotEligible): return "Este Mac não tem o Apple Intelligence."
-    case .unavailable: return "O modelo da Apple não está disponível agora."
+    case .unavailable(.appleIntelligenceNotEnabled): return tr("Ligue o Apple Intelligence nos Ajustes do Sistema.", "Turn on Apple Intelligence in System Settings.")
+    case .unavailable(.modelNotReady): return tr("O Mac ainda está preparando o modelo da Apple.", "Your Mac is still preparing Apple's model.")
+    case .unavailable(.deviceNotEligible): return tr("Este Mac não tem o Apple Intelligence.", "This Mac doesn't have Apple Intelligence.")
+    case .unavailable: return tr("O modelo da Apple não está disponível agora.", "Apple's model isn't available right now.")
     }
   }
 
   static func pccProblem() -> String? {
-    guard #available(macOS 27.0, *) else { return "O Private Cloud Compute exige o macOS 27 ou mais novo." }
+    guard #available(macOS 27.0, *) else { return tr("O Private Cloud Compute exige o macOS 27 ou mais novo.", "Private Cloud Compute needs macOS 27 or later.") }
     let model = PrivateCloudComputeLanguageModel()
     switch model.availability {
     case .available: break
-    case .unavailable(.deviceNotEligible): return "Este Mac ou região não tem o Private Cloud Compute."
-    case .unavailable(.systemNotReady): return "O Private Cloud Compute ainda não está pronto. Confira o Apple Intelligence e a rede."
-    case .unavailable: return "O Private Cloud Compute não está disponível agora."
+    case .unavailable(.deviceNotEligible): return tr("Este Mac ou região não tem o Private Cloud Compute.", "This Mac or region doesn't have Private Cloud Compute.")
+    case .unavailable(.systemNotReady): return tr("O Private Cloud Compute ainda não está pronto. Confira o Apple Intelligence e a rede.", "Private Cloud Compute isn't ready yet. Check Apple Intelligence and your network.")
+    case .unavailable: return tr("O Private Cloud Compute não está disponível agora.", "Private Cloud Compute isn't available right now.")
     }
-    if case .limitReached = model.quotaUsage.status { return "O limite de uso do Private Cloud Compute acabou por agora." }
+    if case .limitReached = model.quotaUsage.status { return tr("O limite de uso do Private Cloud Compute acabou por agora.", "The Private Cloud Compute usage limit is used up for now.") }
     return nil
   }
 }

@@ -47,9 +47,9 @@ struct UnavailableModel: Equatable, Sendable {
 
 /// Gerador de chat sobre o motor de agentes (preferência `useAgentEngine`).
 @MainActor final class EngineChatGenerator: LocalChatGenerating {
-  static let expiredNotice = "Pedido expirou sem resposta."
+  static var expiredNotice: String { tr("Pedido expirou sem resposta.", "The request expired without an answer.") }
 
-  static let noProvider = "Nenhum provedor pronto. Abra Provedores."
+  static var noProvider: String { tr("Nenhum provedor pronto. Abra Provedores.", "No provider ready. Open AI models in Settings.") }
 
   let host: any EngineChatHosting
   private let center: EnginePermissionCenter
@@ -66,6 +66,8 @@ struct UnavailableModel: Equatable, Sendable {
   static var record: (@MainActor (_ use: GroupUse, _ persona: LocalChatPersona, _ request: String, _ answer: String, _ failed: Bool, _ from: String?, _ conversation: String?) -> Void)?
   /// Vazio: não registra. `""`: pedido direto da pessoa. Um id: quem passou o trabalho.
   var reports: String?
+  /// Como o registro escreve a resposta, quando ela não é texto para ler.
+  var tidy: ((String) -> String)?
   /// A conversa que o registro acompanha; no trabalho passado adiante, a de quem pediu.
   var conversation: String?
 
@@ -107,7 +109,7 @@ struct UnavailableModel: Equatable, Sendable {
     host.hasReadyProvider ? .available : .unavailable(Self.noProvider)
   }
   func refreshProviders() async { await host.refreshProviders() }
-  var modelName: String { "Motor de agentes" }
+  var modelName: String { tr("Motor de agentes", "Agent engine") }
   func modelOptions() async -> [ModelRef] { await host.modelOptions() }
   func unavailableModels() -> [UnavailableModel] { host.unavailableModels() }
 
@@ -169,7 +171,7 @@ struct UnavailableModel: Equatable, Sendable {
         onSnapshot(text)
         onGesture?(.answering)
       case .switched(let from, let to, let cause):
-        notes.append("\(TurnRunner.name(from)) não respondeu (\(Self.causeText(cause))). Quem respondeu foi \(TurnRunner.name(to)).")
+        notes.append(tr("\(TurnRunner.name(from)) não respondeu (\(Self.causeText(cause))). Quem respondeu foi \(TurnRunner.name(to)).", "\(TurnRunner.name(from)) didn't answer (\(Self.causeText(cause))). \(TurnRunner.name(to)) answered instead."))
       case .waiting(let reason, _):
         onSnapshot(reason)
       case .tool(let use): onGesture?(use.map { WorkGesture(tool: $0.name, agent: $0.agent) } ?? .thinking)
@@ -197,12 +199,12 @@ struct UnavailableModel: Equatable, Sendable {
     }
     try Task.checkCancellation()
     guard let final else {
-      throw LocalChatError.generationFailed("O motor encerrou sem resposta.")
+      throw LocalChatError.generationFailed(tr("O motor encerrou sem resposta.", "The engine ended without an answer."))
     }
     answeredModel = current
-    report(final, failed: false)
+    report(tidy?(final) ?? final, failed: false)
     let helpers = host.takeHelpers()
-    answeredBy = current.map { TurnRunner.name($0) + (helpers.isEmpty ? "" : ", com \(helpers.formatted(.list(type: .and).locale(Locale(identifier: "pt_BR"))))") }
+    answeredBy = current.map { TurnRunner.name($0) + (helpers.isEmpty ? "" : ", com \(helpers.formatted(.list(type: .and).locale(AppLanguage.locale)))") }
     if final.utf8.count > Self.maxAnswerBytes { notes.append(Self.cutNotice) }
     let answer = Self.clip(final)
     return notes.isEmpty ? answer : answer + "\n\n" + notes.joined(separator: "\n")
@@ -211,9 +213,12 @@ struct UnavailableModel: Equatable, Sendable {
   /// A conversa guarda até 16 KB por mensagem; sobra espaço para os avisos.
   static let maxAnswerBytes = 15_000
   static func heldNotice(_ names: [String]) -> String {
-    "Não mandei \(names.formatted(.list(type: .and).locale(Locale(identifier: "pt_BR")))) para esta IA: você anexou com uma IA privada. Anexe de novo se quiser mandar."
+    {
+      let list = names.formatted(.list(type: .and).locale(AppLanguage.locale))
+      return tr("Não mandei \(list) para esta IA: você anexou com uma IA privada. Anexe de novo se quiser mandar.", "I didn't send \(list) to this AI: you attached it for a private AI. Attach it again if you want to send it.")
+    }()
   }
-  static let cutNotice = "Resposta cortada: passou do tamanho que a conversa guarda."
+  static var cutNotice: String { tr("Resposta cortada: passou do tamanho que a conversa guarda.", "Answer cut: it was longer than the conversation can keep.") }
 
   static func clip(_ text: String) -> String {
     guard text.utf8.count > maxAnswerBytes else { return text }
@@ -235,19 +240,19 @@ struct UnavailableModel: Equatable, Sendable {
 
   private static func causeText(_ cause: FailureCause) -> String {
     switch cause {
-    case .usageLimit: "limite de uso"
-    case .noCredit: "sem crédito"
-    case .rateLimit: "limite de taxa"
-    case .overloaded: "provedor sobrecarregado"
-    case .authentication: "precisa entrar de novo"
-    case .network: "falha de rede"
-    case .timeout: "sem resposta a tempo"
-    case .startFailure: "falha ao iniciar"
-    case .refusal: "recusa"
-    case .outputLimit: "limite de saída"
-    case .contextLimit: "conversa grande demais"
-    case .notReady: "ainda não está pronto neste Mac"
-    case .unknown: "falha desconhecida"
+    case .usageLimit: tr("limite de uso", "usage limit")
+    case .noCredit: tr("sem crédito", "out of credit")
+    case .rateLimit: tr("limite de taxa", "rate limit")
+    case .overloaded: tr("provedor sobrecarregado", "provider overloaded")
+    case .authentication: tr("precisa entrar de novo", "needs you to sign in again")
+    case .network: tr("falha de rede", "network error")
+    case .timeout: tr("sem resposta a tempo", "no answer in time")
+    case .startFailure: tr("falha ao iniciar", "failed to start")
+    case .refusal: tr("recusa", "declined")
+    case .outputLimit: tr("limite de saída", "output limit")
+    case .contextLimit: tr("conversa grande demais", "conversation too long")
+    case .notReady: tr("ainda não está pronto neste Mac", "not ready on this Mac yet")
+    case .unknown: tr("falha desconhecida", "unknown error")
     }
   }
 }

@@ -203,7 +203,7 @@ struct CalendarView: View {
 
     private func eventRow(_ event: CalendarEventSummary) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Text(event.isAllDay ? String(localized: "All day") : event.startDate.formatted(date: .omitted, time: .shortened))
+            Text(event.isAllDay ? NSLocalizedString("All day", comment: "") : event.startDate.formatted(date: .omitted, time: .shortened))
                 .font(.system(size: 10, weight: .medium)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
                 .frame(width: compact ? 48 : 58, alignment: .leading).padding(.top, 3)
             RoundedRectangle(cornerRadius: 2).fill(eventColor(event)).frame(width: 2, height: 34)

@@ -69,7 +69,7 @@ extension LogicTests {
       let store = try TestDefaults(); defer { store.cleanup() }
       for (code, language) in [("pt_BR", CompanionIntroductionLanguage.portuguese), ("en_US", .english)] {
         store.value.set(code, forKey: "activation.voiceLanguage")
-        #expect(CompanionPreferences(defaults: store.value).introductionLanguage == language)
+        #expect(CompanionPreferences(defaults: store.value).language == language)
       }
     }
   }

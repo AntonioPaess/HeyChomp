@@ -170,7 +170,7 @@ struct FilesView: View {
                 if let problem = model.problems[folder.id] { Text(problem).font(.caption).foregroundStyle(CompanionStyle.muted) }
             }
             HStack {
-                Text("Recent files").font(.system(size: 11, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
+                Text(tr("Arquivos recentes", "Recent files")).font(.system(size: 11, weight: .semibold)).foregroundStyle(CompanionStyle.muted)
                 Spacer()
                 Button("Refresh") { model.refreshDownloads() }.buttonStyle(.plain).font(.caption)
                 if !model.recent.isEmpty { Button("Clear list") { model.clearDownloadHistory() }.buttonStyle(.plain).font(.caption) }

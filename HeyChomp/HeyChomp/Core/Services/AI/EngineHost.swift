@@ -487,13 +487,12 @@ import Foundation
   /// Modelo privado escolhido à mão e fora do ar: diz o motivo dele, não o geral.
   static func noPlanMessage(choice: ModelRef?, known: [DetectedProvider]) -> String {
     guard let choice, ModelRouter.privateProviders.contains(choice.provider) else { return noProviderMessage }
-    var reason = "Ele não está pronto ou está desligado em Modelos de IA."
+    var reason = tr("Ele não está pronto ou está desligado em Modelos de IA.", "It isn't ready, or it's turned off in AI models.")
     if case .unavailable(let message)? = known.first(where: { $0.id == choice.provider })?.availability { reason = message }
-    return "\(TurnRunner.name(choice)) não respondeu. \(reason) \(TurnRunner.stayedPrivate)"
+    return tr("\(TurnRunner.name(choice)) não respondeu. \(reason) \(TurnRunner.stayedPrivate)", "\(TurnRunner.name(choice)) didn't answer. \(reason) \(TurnRunner.stayedPrivate)")
   }
 
-  static let noProviderMessage =
-    "Nenhum provedor pronto para este pedido. Entre em uma conta em Ajustes, Modelos de IA, inicie o Ollama ou ative o Apple Intelligence."
+  static var noProviderMessage: String { tr("Nenhum provedor pronto para este pedido. Entre em uma conta em Ajustes, Modelos de IA, inicie o Ollama ou ative o Apple Intelligence.", "No provider ready for this request. Sign in to an account in Settings, AI models, start Ollama or turn on Apple Intelligence.") }
 
   private func finishTurn(_ finished: TurnRunner) async {
     activeTurns -= 1
@@ -656,11 +655,11 @@ extension EngineHost {
     sideDrivers[id] = nil
     await driver.shutdown()
     guard let answer else {
-      researchProblem = problem ?? "A pesquisa parou antes de terminar."
+      researchProblem = problem ?? tr("A pesquisa parou antes de terminar.", "The research stopped before finishing.")
       return false
     }
     guard let picks = ModelGuide.parse(answer, connected: connected) else {
-      researchProblem = "A resposta da pesquisa veio incompleta."
+      researchProblem = tr("A resposta da pesquisa veio incompleta.", "The research answer came back incomplete.")
       return false
     }
     researchProblem = nil
@@ -769,8 +768,7 @@ extension EngineHost {
 // MARK: Grupos
 
 extension EngineHost: GroupTurnRunning {
-  static let billedMessage =
-    "Este projeto tem limite de gasto, e o modelo escolhido é cobrado por chave de API, que o app ainda não mede. Escolha outro modelo para o bot ou tire o limite."
+  static var billedMessage: String { tr("Este projeto tem limite de gasto, e o modelo escolhido é cobrado por chave de API, que o app ainda não mede. Escolha outro modelo para o bot ou tire o limite.", "This project has a spending limit, and the chosen model is billed by API key, which the app doesn't measure yet. Choose another model for the bot or remove the limit.") }
 
   func groupTurn(_ turn: GroupTurn, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String {
     try await groupTurn(turn, center: .shared, watch: watch)
@@ -820,7 +818,7 @@ extension EngineHost: GroupTurnRunning {
     _ path: String, _ agent: AgentRef, center: EnginePermissionCenter, watch: @MainActor (GroupStep) -> Void
   ) async -> Bool {
     let request = ActionRequest(
-      agent: agent, tool: "project_folder", kind: .read, target: path, summary: "Ler os arquivos da pasta do projeto.",
+      agent: agent, tool: "project_folder", kind: .read, target: path, summary: tr("Ler os arquivos da pasta do projeto.", "Read the files in the project folder."),
       idempotencyKey: "folder-\(UUID().uuidString)", userInitiated: true, background: false, requestedAt: clock())
     switch await gate.check(request) {
     case .allow: return true

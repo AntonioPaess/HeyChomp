@@ -17,7 +17,7 @@ final class AdaGitHubViewModel: ObservableObject {
     private let account: GitHubAccount
     /// A pessoa já entrou no GitHub neste Mac: dá para conectar com um clique.
     let hasAccount: Bool
-    static let accountProblem = "Entre no GitHub neste Mac ou use um token."
+    static var accountProblem: String { tr("Entre no GitHub neste Mac ou use um token.", "Sign in to GitHub on this Mac or use a token.") }
 
     init(service: AdaGitHubContext? = nil, account: GitHubAccount = GitHubAccount()) {
         self.service = service; self.account = account

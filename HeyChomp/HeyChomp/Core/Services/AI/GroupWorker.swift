@@ -165,17 +165,17 @@ enum GroupHandoff {
         model.record(use, bot: job.member.ref.id, request: job.text, answer: said, failed: false, in: group)
         for pass in next {
           guard passes < Self.maxPasses else {
-            say("Parei aqui: este pedido já passou por \(Self.maxPasses) bots. Me diga se continuo.", by: author, .failed, in: group)
+            say(tr("Parei aqui: este pedido já passou por \(Self.maxPasses) bots. Me diga se continuo.", "I stopped here: this request already went through \(Self.maxPasses) bots. Tell me if I should go on."), by: author, .failed, in: group)
             break
           }
           passes += 1
           say(pass.text, by: author, .passed(to: pass.member.author), in: group)
-          if case .bot(let id) = author { model.note("passou trabalho para \(pass.member.name)", bot: id, in: group) }
+          if case .bot(let id) = author { model.note(tr("passou trabalho para \(pass.member.name)", "passed work to \(pass.member.name)"), bot: id, in: group) }
           queue.append(pass)
         }
       } catch {
         // Parado pela pessoa não é falha.
-        model.record(use, bot: job.member.ref.id, request: job.text, answer: Task.isCancelled ? "Parado por você." : error.localizedDescription, failed: true, in: group)
+        model.record(use, bot: job.member.ref.id, request: job.text, answer: Task.isCancelled ? tr("Parado por você.", "Stopped by you.") : error.localizedDescription, failed: true, in: group)
         if !Task.isCancelled { say(error.localizedDescription, by: author, .failed, in: group) }
       }
       model.setState(.free, for: job.member.ref.id)

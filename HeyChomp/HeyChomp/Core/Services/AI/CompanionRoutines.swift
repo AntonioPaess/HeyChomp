@@ -41,7 +41,7 @@ struct CompanionRoutine: Identifiable, Codable, Equatable, Sendable {
         self.defaults = defaults
         if let data = defaults?.data(forKey: key) {
             guard data.count <= 300_000, let values = try? JSONDecoder().decode([CompanionRoutine].self, from: data), values.count <= 20, values.allSatisfy(\.valid), Set(values.map(\.id)).count == values.count else {
-                storageValid = false; issue = "As rotinas salvas não puderam ser lidas. Os dados foram preservados."; return
+                storageValid = false; issue = tr("As rotinas salvas não puderam ser lidas. Os dados foram preservados.", "The saved routines couldn't be read. The data was kept."); return
             }
             items = values
         }

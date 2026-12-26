@@ -90,11 +90,11 @@ struct OpenAICompatibleDriver: ProviderDriver {
       case .finished:
         // Terminou sem [DONE]: com texto, vale como concluído; sem texto, é falha.
         if !full.isEmpty { return .finished(full) }
-        return .failed(Self.failure("Resposta vazia do provedor.", status: nil))
+        return .failed(Self.failure(tr("Resposta vazia do provedor.", "Empty response from the provider."), status: nil))
       case .toolCalls(let calls):
         guard let session else {
           if !full.isEmpty { return .finished(full) }
-          return .failed(Self.failure("Resposta vazia do provedor.", status: nil))
+          return .failed(Self.failure(tr("Resposta vazia do provedor.", "Empty response from the provider."), status: nil))
         }
         let calls = calls.enumerated().map { index, call -> PendingCall in
           var call = call
@@ -272,9 +272,9 @@ struct OpenAICompatibleDriver: ProviderDriver {
 
   private func transportFailure(_ error: Error) -> ProviderFailure {
     if let urlError = error as? URLError, urlError.code == .timedOut {
-      return Self.failure("Tempo esgotado ao falar com o provedor.", status: nil)
+      return Self.failure(tr("Tempo esgotado ao falar com o provedor.", "Timed out talking to the provider."), status: nil)
     }
-    return Self.failure("Falha de rede ao falar com o provedor.", status: nil)
+    return Self.failure(tr("Falha de rede ao falar com o provedor.", "Network error talking to the provider."), status: nil)
   }
 
   private static func failure(_ message: String, status: Int?) -> ProviderFailure {
@@ -284,7 +284,7 @@ struct OpenAICompatibleDriver: ProviderDriver {
   private static func errorText(_ error: Any) -> String {
     if let dict = error as? [String: Any], let message = dict["message"] as? String { return message }
     if let text = error as? String { return text }
-    return "Erro do provedor."
+    return tr("Erro do provedor.", "Provider error.")
   }
 
   private static func redact(_ text: String, key: String?) -> String {

@@ -26,7 +26,7 @@ struct GitHubTools: ToolProvider {
   var userInitiated: @Sendable (EngineToolSpec, String) -> Bool { base.userInitiated }
 
   /// Texto do cartão, em linguagem comum.
-  static func summary(_ name: String, _ arguments: [String: JSONValue], english: Bool = Locale.current.language.languageCode?.identifier == "en") -> String? {
+  static func summary(_ name: String, _ arguments: [String: JSONValue], english: Bool = AppLanguage.english) -> String? {
     guard names.contains(name) else { return nil }
     let title = english ? "Read from GitHub" : "Ler no GitHub"
     guard name == "github_read" else { return title + (english ? ": your account overview" : ": resumo da sua conta") }

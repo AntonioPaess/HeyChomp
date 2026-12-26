@@ -79,9 +79,9 @@ final class SystemCommandExecutor: ObservableObject {
 
         // 1. Destructive command detection -> requires Notch visual confirmation
         let destructivePatterns: [(keywords: [String], title: String, detail: String, key: String)] = [
-            (["esvaziar lixeira", "limpar lixeira", "empty trash"], "Esvaziar Lixeira", "Esta ação remove permanentemente os itens da Lixeira. Confirmar no Notch?", "empty-trash"),
-            (["apagar arquivos temporarios", "excluir rascunhos", "delete temp files", "apague os arquivos"], "Excluir Arquivos", "Operação destrutiva detectada. Confirme visualmente no Notch antes de prosseguir.", "delete-files"),
-            (["encerrar todos os apps", "fechar tudo", "force quit all"], "Encerrar Aplicativos", "Fechar aplicativos abertos pode descartar alterações não salvas.", "close-all-apps")
+            (["esvaziar lixeira", "limpar lixeira", "empty trash"], tr("Esvaziar Lixeira", "Empty Trash"), tr("Esta ação remove permanentemente os itens da Lixeira. Confirmar no Notch?", "This permanently removes the items in the Trash. Confirm in the Notch?"), "empty-trash"),
+            (["apagar arquivos temporarios", "excluir rascunhos", "delete temp files", "apague os arquivos"], tr("Excluir Arquivos", "Delete Files"), tr("Operação destrutiva detectada. Confirme visualmente no Notch antes de prosseguir.", "This deletes data. Confirm in the Notch before going on."), "delete-files"),
+            (["encerrar todos os apps", "fechar tudo", "force quit all"], tr("Encerrar Aplicativos", "Quit Apps"), tr("Fechar aplicativos abertos pode descartar alterações não salvas.", "Quitting open apps may discard unsaved changes."), "close-all-apps")
         ]
         for entry in destructivePatterns {
             if entry.keywords.contains(where: { normalized.contains($0) }) {
@@ -119,7 +119,7 @@ final class SystemCommandExecutor: ObservableObject {
         switch command {
         case .openApp(let name):
             let launched = try await appLauncher(name)
-            let summary = "Aplicativo \(launched) aberto"
+            let summary = tr("Aplicativo \(launched) aberto", "\(launched) opened")
             lastExecutionSummary = summary
             return .executed(summary: summary)
 
@@ -131,17 +131,17 @@ final class SystemCommandExecutor: ObservableObject {
         case .pressAccessibilityElement(let label):
             let pressed = axPresser(label)
             guard pressed else {
-                let summary = "Não consegui acionar o elemento “\(label)”. Confira o alvo e a permissão de acessibilidade."
+                let summary = tr("Não consegui acionar o elemento “\(label)”. Confira o alvo e a permissão de acessibilidade.", "I couldn't press “\(label)”. Check the target and the accessibility permission.")
                 lastExecutionSummary = summary
                 return .cancelled(summary: summary)
             }
-            let summary = "Ação de acessibilidade executada em “\(label)”"
+            let summary = tr("Ação de acessibilidade executada em “\(label)”", "Pressed “\(label)”")
             lastExecutionSummary = summary
             return .executed(summary: summary)
 
         case .destructiveAction(let title, let detail, let commandKey):
             guard sensitiveExecutor != nil else {
-                let summary = "A operação \(title) não está disponível neste build. Nenhuma alteração foi feita."
+                let summary = tr("A operação \(title) não está disponível neste build. Nenhuma alteração foi feita.", "\(title) isn't available in this build. Nothing was changed.")
                 lastExecutionSummary = summary
                 return .cancelled(summary: summary)
             }
@@ -151,7 +151,7 @@ final class SystemCommandExecutor: ObservableObject {
                 commandKey: commandKey
             )
             pendingConfirmation = confirmation
-            lastExecutionSummary = "Aguardando confirmação no Notch: \(title)"
+            lastExecutionSummary = tr("Aguardando confirmação no Notch: \(title)", "Waiting for confirmation in the Notch: \(title)")
             return .awaitingConfirmation(confirmation)
         }
     }
@@ -159,16 +159,16 @@ final class SystemCommandExecutor: ObservableObject {
     /// Confirms and runs the pending destructive operation from the Notch confirmation banner.
     func confirmPendingAction() -> SystemCommandExecutionResult {
         guard let pending = pendingConfirmation else {
-            return .cancelled(summary: "Nenhuma operação pendente")
+            return .cancelled(summary: tr("Nenhuma operação pendente", "Nothing pending"))
         }
         pendingConfirmation = nil
         guard sensitiveExecutor?(pending.commandKey) == true else {
-            let summary = "A operação não foi executada: \(pending.title)."
+            let summary = tr("A operação não foi executada: \(pending.title).", "Not done: \(pending.title).")
             lastExecutionSummary = summary
             return .cancelled(summary: summary)
         }
         confirmedCommandKeys.append(pending.commandKey)
-        let summary = "Confirmado e executado: \(pending.title)"
+        let summary = tr("Confirmado e executado: \(pending.title)", "Confirmed and done: \(pending.title)")
         lastExecutionSummary = summary
         return .executed(summary: summary)
     }
@@ -176,10 +176,10 @@ final class SystemCommandExecutor: ObservableObject {
     /// Cancels the pending destructive operation from the Notch confirmation banner.
     func cancelPendingAction() -> SystemCommandExecutionResult {
         guard let pending = pendingConfirmation else {
-            return .cancelled(summary: "Nenhuma operação pendente")
+            return .cancelled(summary: tr("Nenhuma operação pendente", "Nothing pending"))
         }
         pendingConfirmation = nil
-        let summary = "Operação cancelada com segurança: \(pending.title)"
+        let summary = tr("Operação cancelada com segurança: \(pending.title)", "Cancelled: \(pending.title)")
         lastExecutionSummary = summary
         return .cancelled(summary: summary)
     }
@@ -191,10 +191,10 @@ final class SystemCommandExecutor: ObservableObject {
             let config = NSWorkspace.OpenConfiguration()
             config.activates = true
             _ = try await NSWorkspace.shared.open([url], withApplicationAt: safariURL, configuration: config)
-            return "Abrindo \(url.host ?? url.absoluteString) no Safari"
+            return tr("Abrindo \(url.host ?? url.absoluteString) no Safari", "Opening \(url.host ?? url.absoluteString) in Safari")
         }
         _ = NSWorkspace.shared.open(url)
-        return "Abrindo \(url.host ?? url.absoluteString)"
+        return tr("Abrindo \(url.host ?? url.absoluteString)", "Opening \(url.host ?? url.absoluteString)")
     }
 
     static func defaultPressAXElement(_ targetLabel: String) -> Bool {

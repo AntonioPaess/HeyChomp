@@ -245,6 +245,17 @@ func rigEyePath(rect: CGRect, joy: Double) -> Path {
     p.addCurve(to:mix((0,0.5),(0,0.85)),control1:mix((0.22,1),(0.20,0.45)),control2:mix((0,0.78),(0,1)));p.closeSubpath();return p
 }
 
+/// As camadas do desenho aprovado, para quem pinta o personagem em 2D (a aula na tela).
+struct CompanionArtLayer { let image: CGImage; let x: Double, y: Double, width: Double, height: Double }
+func companionArtLayers(_ avatar: CompanionAvatar) -> [String: CompanionArtLayer] {
+    guard let art = CompanionIllustration.load(avatar) else { return [:] }
+    var layers: [String: CompanionArtLayer] = [:]
+    for name in ["body", "eye0", "eye1", "accent"] {
+        if let part = art[name] { layers[name] = CompanionArtLayer(image: part.image, x: part.x, y: part.y, width: part.width, height: part.height) }
+    }
+    return layers
+}
+
 // The atlas holds the approved illustration in unlit, transparent layers.
 // SceneKit only supplies transforms, draw order and the existing pose clock.
 private final class CompanionIllustration {

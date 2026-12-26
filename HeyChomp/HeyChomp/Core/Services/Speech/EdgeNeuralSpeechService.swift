@@ -13,10 +13,11 @@ enum NeuralSpeechError: Error { case invalidText, invalidResponse, tooLarge, noA
 /// Only spoken reply text is sent. No transcript history, screen image, cookies
 /// from a browser, API key, or development runtime is needed by this transport.
 actor EdgeNeuralSpeechService: NeuralSpeechProviding {
+    /// As vozes "Andrew" saíram em 25/12/2026: o serviço derruba a conexão, em português sempre.
     static func voice(for language: String, speaker: LocalChatPersona = .sig) -> String {
         if language.hasPrefix("en") {
             switch speaker {
-            case .sig: return "en-US-AndrewNeural"
+            case .sig: return "en-US-BrianNeural"
             case .rita: return "en-US-JennyNeural"
             case .ada: return "en-US-AriaNeural"
             case .gantt: return "en-US-GuyNeural"
@@ -30,7 +31,7 @@ actor EdgeNeuralSpeechService: NeuralSpeechProviding {
         case .ada: return "en-US-AvaMultilingualNeural"
         case .gantt: return "en-US-BrianMultilingualNeural"
         case .elinor: return "en-US-EmmaMultilingualNeural"
-        case .toni: return "en-US-AndrewMultilingualNeural"
+        case .toni: return "en-AU-WilliamMultilingualNeural"
         }
     }
     static func ssml(text: String, language: String, rate: Int, speaker: LocalChatPersona = .sig) -> String {

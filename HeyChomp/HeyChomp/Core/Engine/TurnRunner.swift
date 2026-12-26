@@ -29,14 +29,14 @@ enum EngineEvent: Codable, Sendable, Equatable {
 /// descansam, passa ferramentas pela tomada e confere a conclusão.
 actor TurnRunner {
   static let maxContinuations = 2
-  static let stayedPrivate = "O pedido não foi para outro modelo."
+  static var stayedPrivate: String { tr("O pedido não foi para outro modelo.", "The request did not go to another model.") }
   /// Esperas seguidas sem modelo pronto antes de desistir (protege contra um `sleep`
   /// que volta cedo e um relógio parado).
   static let maxWaits = 8
   /// Espera antes da nova tentativa curta no mesmo modelo (rede, timeout, falha ao iniciar).
   static let shortRetryDelay: Duration = .seconds(3)
-  static let expiredReason = "O pedido expirou: ninguém respondeu ao cartão em 30 min."
-  static let abandonedReason = "O pedido foi abandonado antes da resposta."
+  static var expiredReason: String { tr("O pedido expirou: ninguém respondeu ao cartão em 30 min.", "The request expired: nobody answered the card in 30 min.") }
+  static var abandonedReason: String { tr("O pedido foi abandonado antes da resposta.", "The request was abandoned before an answer.") }
   static let defaultIdleTimeout: Duration = .seconds(90)
 
   private let drivers: [ProviderID: any ProviderDriver]
@@ -244,10 +244,10 @@ actor TurnRunner {
         }
         ledger.record(failure, for: current, now: clock())
         if plan.exclusive {
-          return .failed("\(Self.name(current)) não respondeu. \(failure.message) \(Self.stayedPrivate)")
+          return .failed(tr("\(Self.name(current)) não respondeu. \(failure.message) \(Self.stayedPrivate)", "\(Self.name(current)) didn't answer. \(failure.message) \(Self.stayedPrivate)"))
         }
         guard switches < maxSwitches else {
-          return .failed("Muitas trocas de modelo neste turno. Tente de novo mais tarde.")
+          return .failed(tr("Muitas trocas de modelo neste turno. Tente de novo mais tarde.", "Too many model switches for this request. Try again later."))
         }
         switches += 1
         await settleUnconfirmed(unconfirmed, steps: &steps)
@@ -498,7 +498,7 @@ actor TurnRunner {
     guard let driver = drivers[input.model.provider] else {
       return .failed(
         ProviderFailure(
-          cause: .startFailure, message: "Sem driver para \(input.model.provider.rawValue).",
+          cause: .startFailure, message: tr("Sem driver para \(input.model.provider.rawValue).", "No driver for \(input.model.provider.rawValue)."),
           resetsAt: nil),
         produced: false, unconfirmed: [])
     }
@@ -650,14 +650,14 @@ actor TurnRunner {
       if let model = plan.modelForNewTurn(ledger: ledger, now: now) { return .model(model) }
       guard let until = ledger.earliestReturn(in: plan.order, now: now), until < .distantFuture else {
         return .stop(
-          "Nenhum modelo disponível: é preciso fazer login de novo no provedor. Entre na conta e tente outra vez.")
+          tr("Nenhum modelo disponível: é preciso fazer login de novo no provedor. Entre na conta e tente outra vez.", "No model available: you need to log in to the provider again. Sign in and try again."))
       }
       guard waits < Self.maxWaits else {
-        return .stop("Os modelos continuam em descanso. Tente de novo mais tarde.")
+        return .stop(tr("Os modelos continuam em descanso. Tente de novo mais tarde.", "The models are still resting. Try again later."))
       }
       waits += 1
       let first = plan.order.first { ledger.restingUntil($0, now: now) == until } ?? plan.primary
-      emit(.waiting(reason: "aguardando reset do \(Self.name(first)) às \(clockTime(until))", until: until))
+      emit(.waiting(reason: tr("aguardando reset do \(Self.name(first)) às \(clockTime(until))", "waiting for \(Self.name(first)) to reset at \(clockTime(until))"), until: until))
       await sleep(.seconds(max(0, until.timeIntervalSince(now))))
     }
   }
@@ -683,7 +683,7 @@ actor TurnRunner {
     case .openRouter: "OpenRouter"
     case .ollama: "Ollama"
     case .lmStudio: "LM Studio"
-    case .appleOnDevice: "Apple no aparelho"
+    case .appleOnDevice: tr("Apple no aparelho", "Apple on device")
     case .applePCC: "Apple Private Cloud"
     default: provider.rawValue
     }

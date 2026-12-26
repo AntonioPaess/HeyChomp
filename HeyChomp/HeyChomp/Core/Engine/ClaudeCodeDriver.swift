@@ -126,7 +126,7 @@ struct ClaudeCodeDriver: ProviderDriver {
     guard let mcp else { return await launch(input, mcpConfig: nil, emit: emit) }
     guard let config = Self.writeConfig(mcp, in: configDirectory) else {
       return Task.isCancelled
-        ? nil : .failed(Self.failure("Falha ao preparar as ferramentas do Claude Code."))
+        ? nil : .failed(Self.failure(tr("Falha ao preparar as ferramentas do Claude Code.", "Couldn't prepare Claude Code's tools.")))
     }
     if let tools = input.tools { await mcp.endpoint.bind(mcp.token, to: tools) }
     let outcome = await launch(input, mcpConfig: config.path, emit: emit)
@@ -202,7 +202,7 @@ struct ClaudeCodeDriver: ProviderDriver {
       // `claude -p` lê o stdin até o EOF.
       await handle.closeInput()
     } catch {
-      return .failed(failure("Falha de rede ao escrever no Claude Code."))
+      return .failed(failure(tr("Falha de rede ao escrever no Claude Code.", "Network error while writing to Claude Code.")))
     }
     var emitted = ""
     // O texto chega em pedaços e depois inteiro: o inteiro só vale se não veio em pedaços.
@@ -265,7 +265,7 @@ struct ClaudeCodeDriver: ProviderDriver {
     }
     return .failed(
       ProviderFailure(
-        cause: .network, message: "O Claude Code parou no meio do turno (falha de rede).",
+        cause: .network, message: tr("O Claude Code parou no meio do turno (falha de rede).", "Claude Code stopped midway (network error)."),
         resetsAt: nil))
   }
 
@@ -299,7 +299,7 @@ struct ClaudeCodeDriver: ProviderDriver {
   }
 
   static let unreadableImage = ProviderFailure(
-    cause: .unknown, message: "A imagem anexada não pôde ser lida. Anexe de novo.", resetsAt: nil)
+    cause: .unknown, message: tr("A imagem anexada não pôde ser lida. Anexe de novo.", "The attached image couldn't be read. Attach it again."), resetsAt: nil)
 
   /// Com imagem, uma mensagem em JSON de uma linha; sem imagem, só o texto.
   private static func message(_ input: DriverTurnInput) -> String? {
