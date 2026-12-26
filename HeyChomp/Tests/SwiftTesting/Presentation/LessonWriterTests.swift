@@ -48,7 +48,7 @@ extension LogicTests {
     }
 
     @Test("Resposta sem JSON, sem frases ou sem cartão bom não vira aula", arguments: [
-      "Não sei.", "{", "{}", #"{"frases":["só uma"],"pecas":[]}"#, #"{"frases":["uma","duas"],"pecas":[{"peca":"video","de":0,"o":{}}]}"#,
+      "Não sei.", #"{"fora":true}"#, "{", "{}", #"{"frases":["só uma"],"pecas":[]}"#, #"{"frases":["uma","duas"],"pecas":[{"peca":"video","de":0,"o":{}}]}"#,
       #"{"frases":["uma","duas"],"pecas":[{"peca":"tempo","de":9,"o":{}}]}"#, #"{"frases":["uma","duas"],"pecas":["x",3,null]}"#,
     ])
     func refuses(_ text: String) { #expect(LessonWriter.parse(text, question: "?") == nil) }
@@ -79,10 +79,15 @@ extension LogicTests {
     }
 
     @Test("Só pergunta de entender um assunto abre aula", arguments: [
-      ("Como funciona um terremoto?", true), ("Chomp, por que o céu é azul?", false), ("Por que o céu é azul?", true), ("o que é inflação", true), ("Me explica a fotossíntese", true),
+      ("Como funciona um terremoto?", true), ("Chomp, por que o céu é azul?", true), ("Por que o céu é azul?", true), ("o que é inflação", true), ("Me explica a fotossíntese", true),
       ("Quem foi Santos Dumont?", true), ("Onde fica o Butão?", true), ("How do airplanes fly?", true), ("What is recursion?", true), ("Qual a diferença entre vírus e bactéria?", true),
       ("O que tenho na agenda hoje?", false), ("Como foi meu sono?", false), ("Cria um lembrete para amanhã", false), ("O que é isso na tela?", false), ("Quanto gastei esse mês?", false),
       ("Abre o Safari", false), ("Oi tudo bem", false), ("What's on my calendar?", false), ("Como está o projeto?", false), ("Explica", false),
+      ("Como foi a queda do muro de Berlim", true), ("O que foi o 8 de janeiro aqui no Brasil", true), ("Me fale sobre a primavera árabe", true), ("Me fala sobre a série Emily em Paris", true),
+      ("Quem é Virgínia Fonseca", true), ("Me conta a história de Roma", true), ("Quando começou a Segunda Guerra?", true), ("Quais são os planetas?", true), ("Você sabe como nasce uma estrela?", true),
+      ("Eu queria saber sobre os vikings", true), ("E por que ela caiu?", true), ("O que foi o projeto Manhattan?", true), ("Quantos ossos tem o corpo humano?", true), ("Tell me about the Roman Empire", true),
+      ("Que horas são?", false), ("Quanto é 12 vezes 8?", false), ("Quem é você?", false), ("O que você consegue fazer?", false), ("Como vai você", false), ("Quanto custa um iPhone?", false),
+      ("Toca uma música", false), ("How are you?", false), ("Obrigado, Chomp", false),
     ])
     func wants(_ question: String, _ yes: Bool) { #expect(LessonWriter.wants(question) == yes) }
 

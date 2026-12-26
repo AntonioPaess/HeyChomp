@@ -737,7 +737,7 @@ final class SpatialAssistantCoordinator: ObservableObject {
     /// Uma falha ao escrever a aula não derruba a resposta: só o cancelamento passa.
     private func lesson(for question: String) async throws -> Lesson? {
         guard let engine = voiceEngine as? VoiceAnswerEngine else { return nil }
-        do { return try await engine.lesson(question) } catch is CancellationError { throw CancellationError() } catch { try Task.checkCancellation(); return nil }
+        do { return try await engine.lesson(question, after: voiceHistory) } catch is CancellationError { throw CancellationError() } catch { try Task.checkCancellation(); return nil }
     }
 
     private func prepareCanvas(_ request: CanvasRequest, usesAudio: Bool, selection selectedRegion: ScreenSelection? = nil) async throws -> CanvasRequest {

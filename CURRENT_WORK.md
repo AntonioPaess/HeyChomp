@@ -2,6 +2,15 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: a aula abre em qualquer jeito de perguntar, build 164, 26/12/2026
+
+- **Uso real do Antônio na 163:** "Onde fica Machu Picchu" e "Quem é Virgínia Fonseca" viraram aula no app, pelo motor. "Como foi a queda do muro", "O que foi o 8 de janeiro aqui no Brasil" e "Me fale sobre..." vieram só faladas: `LessonWriter.wants` aceitava poucas formas e barrava "aqui".
+- **Agora:** toda pergunta de assunto tenta a aula. Ficam de fora vida pessoal, hora, conta rápida, preço, clima e conversa fiada. A IA recusa (`{"fora":true}`) o que não conhece ou muda toda semana, e aí vem a resposta falada normal, que pode pesquisar.
+- **Continuação:** a aula recebe a conversa por voz anterior, então "e por que ela caiu?" faz sentido.
+- **Verificado:** cinco perguntas novas no Claude e no Codex: três viraram aula e duas foram recusadas, igual nos dois. Testes do Mac e Release 164 instalada.
+- **Limites:** pergunta recusada demora alguns segundos a mais. Pergunta feita a um especialista pelo nome continua só falada. Mensagem digitada continua sem aula.
+- **Próximo:** o Antônio testa por voz.
+
 ## Lote: um idioma só e a IA montando os cartões, build 163, 26/12/2026
 
 - **Um idioma (pedido do Antônio):** um seletor só, em Ajustes, Geral. Muda telas, fala, apresentação, aula, datas e números (`Shared/Models/AppLanguage.swift`, `CompanionPreferences.language`). Saiu o seletor da página Voz. Textos que ainda ficavam numa língua só foram traduzidos em cerca de 30 arquivos. As instruções internas para a IA continuam em português.

@@ -34,7 +34,7 @@ import Network
     team.reports = ""
     let teacher = EngineChatGenerator(host: EngineHost.shared) { _ in LessonWriter.instructions(AppLanguage.english) }
     teacher.reports = ""
-    teacher.tidy = { LessonWriter.parse($0, question: "")?.lines.map { $0.text(false) }.joined(separator: " ") ?? $0 }
+    teacher.tidy = { LessonWriter.parse($0, question: "")?.lines.map { $0.text(false) }.joined(separator: " ") ?? tr("Sem desenho desta vez: a resposta veio só falada.", "No drawing this time: the answer was spoken only.") }
     return VoiceAnswerEngine(
       apple: AppleLocalChatEngine(configuration: .init(mode: .onDevice), forVoice: true),
       team: team,
@@ -75,9 +75,9 @@ import Network
   }
 
   /// A pergunta respondida com fala e cartões. `nil`: segue a resposta normal.
-  func lesson(_ question: String) async throws -> Lesson? {
+  func lesson(_ question: String, after history: [LocalChatMessage] = []) async throws -> Lesson? {
     guard let teacher, await usesTeam() else { return nil }
-    let text = try await teacher.generate(history: [LocalChatMessage(role: .user, text: question)], persona: .sig) { _ in }
+    let text = try await teacher.generate(history: history + [LocalChatMessage(role: .user, text: question)], persona: .sig) { _ in }
     try Task.checkCancellation()
     return LessonWriter.parse(text, question: question)
   }
