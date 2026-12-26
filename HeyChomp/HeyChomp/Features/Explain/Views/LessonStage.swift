@@ -185,7 +185,7 @@ struct LessonSpace: Equatable {
         return lesson.bites.map { (beats[$0.line].start + $0.at * beats[$0.line].duration, CGPoint(x: box.minX + $0.x * box.width, y: box.minY + $0.y * high)) }
     }()
 
-    /// Ele pula de mordida em mordida, volta para a ilha satisfeito, e a equipe espia de baixo.
+    /// Ele pula de mordida em mordida, volta para a ilha satisfeito, e a equipe espia segurando a borda de baixo da tela.
     private func snack(_ g: GraphicsContext, _ t: Double, now: Double) {
         guard let first = bites.first, let final = bites.last else { return }
         let clamp = { (v: Double) in LessonMath.clamp(v) }, ease = LessonMath.ease, lerp = LessonMath.lerp
@@ -228,14 +228,15 @@ struct LessonSpace: Equatable {
         for (i, who) in Self.team.enumerated() {
             let up = ease(clamp((t - watching - Double(i) * 0.38) / 0.35)) * (1 - ease(clamp((t - length + 0.5) / 0.4)))
             guard up > 0 else { continue }
-            let x = seat(i), d = CGPoint(x: at.x - x, y: at.y - space.height), n = max(1, hypot(d.x, d.y))
-            LessonBrush.companion(g, who, x, space.height + 128 - 92 * up, 1.25, look: CGPoint(x: d.x / n, y: d.y / n), now: now)
+            // Quem fala balança para baixo: para cima abriria um vão na borda.
+            let talks = lesson.lines[line(at: t)].speaker == who
+            LessonBrush.peek(g, who, seat(i), space.height + (1 - up) * 150 + (talks ? 5 * abs(sin(t * 7)) : 0), 210)
         }
         // Cada um fala por um balão em cima dele, como na aula do buraco negro.
         for (i, line) in lesson.lines.enumerated() where line.speaker != lesson.owner {
             guard let place = Self.team.firstIndex(of: line.speaker) else { continue }
             let u = t - beats[i].start - lesson.lead(i) + 0.1, stays = beats[i].duration
-            if u > 0, u < stays { balloon(g, line.text(english), CGPoint(x: seat(place), y: space.height - 98), u, stays) }
+            if u > 0, u < stays { balloon(g, line.text(english), CGPoint(x: seat(place), y: space.height - 112), u, stays) }
         }
         // Quando alguém reclama, ele abre os olhos e encara.
         let speaker = lesson.lines[line(at: t)].speaker, accuser = landed ? Self.team.firstIndex(of: speaker) : nil

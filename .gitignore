@@ -69,3 +69,23 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Documentos internos: ficam só na máquina de quem desenvolve.
+# Exceção versionada: Design/Concepts/peeking-team-2026-11-16/bots-sem-fundo, usada para gerar os ícones.
+/HeyChomp/Design/
+/HeyChomp/Research/
+/HeyChomp/BUGS.md
+/HeyChomp/README.md
+/research_notes/
+/reports/
+/planning/
+/docs/superpowers/
+/docs/revisao-astra-*.md
+/docs/criterios-de-design-*.md
+/CURRENT_WORK.md
+/HANDOFF.md
+/KNOWN_ISSUES.md
+/RESEARCH_INDEX.md
+/ROADMAP*.md
+/CLAUDE.md
+/AGENTS.md

@@ -50,8 +50,10 @@ struct LessonTake: Sendable {
     }
 
     private nonisolated static func online(_ lines: [LessonLine], _ english: Bool, _ language: String, _ rate: Int, _ service: any NeuralSpeechProviding, all: Bool) async -> [[Float]?] {
+        // Sem falas, nada termina antes do prazo: sairia daqui só 14 segundos depois.
+        guard !lines.isEmpty else { return [] }
         // Poucos pedidos por vez: muitos juntos fazem o serviço recusar alguns.
-        await withTaskGroup(of: (Int, [Float]?).self) { group in
+        return await withTaskGroup(of: (Int, [Float]?).self) { group in
             var waiting = Array(lines.enumerated())[...]
             func next() {
                 guard let (i, line) = waiting.popFirst() else { return }

@@ -3,7 +3,7 @@ import SwiftUI
 /// Escolha do ícone do app: o Chomp é o padrão e qualquer agente pode aparecer.
 ///
 /// Muda só o ícone. O Chomp continua sendo o companheiro principal do app;
-/// a equipe não é um seletor de avatares para substituí-lo (ver `HeyChomp/README.md`).
+/// a equipe não é um seletor de avatares para substituí-lo (ver `README.md`).
 @MainActor
 @Observable
 final class AppIconPickerViewModel {

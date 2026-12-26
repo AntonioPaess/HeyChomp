@@ -148,6 +148,11 @@ enum LessonInk {
             } else { place(eye, dx: dx, dy: dy, squash: blink) }
         }
     }
+    /// A arte dos ícones: espiando. `y` é a borda em que o corpo encosta; os dedos passam dela.
+    static func peek(_ g: GraphicsContext, _ persona: LocalChatPersona, _ x: Double, _ y: Double, _ width: Double) {
+        let h = width * 340 / 480
+        g.draw(Image("Peek-\(persona.rawValue)"), in: CGRect(x: x - width / 2, y: y - h * 250 / 340, width: width, height: h))
+    }
     /// A estrela da faísca, parada, para marcar um item.
     static func star(_ g: GraphicsContext, _ x: Double, _ y: Double, _ r: Double) {
         guard r > 0, let accent = sprite(.sig).accent else { return }
