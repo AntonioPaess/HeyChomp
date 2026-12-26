@@ -153,7 +153,7 @@ struct AlertsSettingsPage: View {
                     Spacer(minLength: 0)
                     Stepper(en ? "Remind after" : "Avisar depois de", value: $nudges.thresholdMinutes, in: 20...120, step: 5).labelsHidden().disabled(!nudges.enabled)
                 }.opacity(nudges.enabled ? 1 : 0.5).frame(maxHeight: .infinity)
-                Text(en ? "Rita only reads how long since your last key or click. A 5-minute pause counts as a break." : "A Rita só lê há quanto tempo foi a última tecla ou clique. Uma pausa de 5 minutos conta como intervalo.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+                Text(en ? "Rita only reads how long since your last key or click. A 5-minute pause counts as a break, and so does walking with your iPhone linked." : "A Rita só lê há quanto tempo foi a última tecla ou clique. Uma pausa de 5 minutos conta como intervalo, e andar também, com o iPhone ligado.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).dashCard()
             PageCard(title: en ? "Task notifications" : "Avisos de tarefas", spacing: 8) {
                 VStack(spacing: 0) { ForEach([(CompanionNotificationModule.calendar, en ? "Calendar" : "Agenda"), (.files, en ? "Files" : "Arquivos"), (.downloads, "Downloads")], id: \.0) { module, name in

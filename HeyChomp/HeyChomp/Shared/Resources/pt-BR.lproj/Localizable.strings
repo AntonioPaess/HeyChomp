@@ -947,7 +947,7 @@
 "Start using Chomp" = "Começar a usar o Chomp";
 "%lld of 3" = "%lld de 3";
 "Step %lld of 3" = "Passo %lld de 3";
-"You've been sitting for %lld min" = "Você está sentado há %lld min";
+"%lld min at the Mac without a break" = "%lld min no Mac sem pausa";
 "No break since %@" = "Sem pausa desde %@";
 "Stand up" = "Levantar";
 "Later" = "Depois";

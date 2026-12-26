@@ -14,6 +14,8 @@ final class PhoneLinkViewModel: ObservableObject {
     @Published private(set) var offer: LinkPairing? { didSet { code = offer?.code } }
     private(set) var code: String?
     @Published private(set) var lastSeen: Date?
+    /// A última vez que o iPhone ou o relógio viram a pessoa andando ou de pé. Só na memória.
+    private(set) var movedAt: Date?
     @Published private(set) var phone: String { didSet { defaults.set(phone, forKey: Self.phoneKey) } }
     private static let phoneKey = "link.phone"
 
@@ -67,7 +69,7 @@ final class PhoneLinkViewModel: ObservableObject {
         server?.stop(); server = nil
         clearKey()
         health.erase()
-        phone = ""; lastSeen = nil; phase = .off
+        phone = ""; lastSeen = nil; movedAt = nil; phase = .off
     }
 
     private func listen(_ pairing: LinkPairing, answer: @escaping @Sendable (LinkRequest) async -> LinkReply?) async -> LinkServer? {
@@ -89,6 +91,7 @@ final class PhoneLinkViewModel: ObservableObject {
 
     private func reply(_ request: LinkRequest) -> LinkReply {
         lastSeen = .now
+        movedAt = request.movedAt
         let name = Self.short(request.device)
         if !name.isEmpty, phone != name { phone = name }
         // Apagar só vale quando apagou de fato; o iPhone repete até dar certo.

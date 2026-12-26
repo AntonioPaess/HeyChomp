@@ -79,6 +79,7 @@ final class AppModel {
         health.watchForNews()
         mac.onChange = { [weak self] in self?.publish() }
         mac.health = { [weak self] in self?.healthForMac }
+        mac.movedAt = { [weak self] in self?.health.movedAt }
         Task { await agenda.watchForChanges() }
     }
 
@@ -89,6 +90,8 @@ final class AppModel {
         await FocusLive.sync(focus)
         await agenda.reload()
         await health.reload()
+        await health.readMovement()
+        await planStands()
         publish()
         // Não segura quem chamou: o Mac pode estar longe.
         Task { await mac.sync(force: false) }
@@ -97,8 +100,24 @@ final class AppModel {
     /// O Saúde avisou de medida nova, com o app aberto ou fechado: relê e leva ao Mac, se ele estiver perto.
     private func passHealthOn() async {
         await health.reload()
-        publish()
-        if mac.isLinked, mac.sharesHealth { await mac.sync() }
+        await health.readMovement()
+        await planStands()
+        if mac.isLinked, mac.sharesHealth { await mac.sync(quiet: true) }
+    }
+
+    /// Com o app aberto, iPhone e Mac se conferem a cada meio minuto. Fechado, quem acorda o app é o iOS.
+    func keepUp() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(30))
+            guard !Task.isCancelled else { return }
+            await passHealthOn()
+            if mac.isLinked, !mac.sharesHealth { await mac.sync(quiet: true) }
+        }
+    }
+
+    /// Quem andou há pouco não recebe o próximo "que tal levantar".
+    private func planStands() async {
+        if profile.standReminders { await Alerts.stand(true, movedAt: health.movedAt) }
     }
 
     // MARK: Perfil
@@ -257,7 +276,7 @@ final class AppModel {
                 try Task.checkCancellation()
                 if case .agent(let agent) = speaker { thinkingAgent = agent }
                 // O treino que acabou agora também conta.
-                if helper == .rita { await health.reload() }
+                if helper == .rita { await health.reload(); await health.readMovement() }
                 let answer = try await TeamBrain.answer(text, instructions: instructions(for: worker, speaking: speaker), history: history + answers,
                                                         names: { [unowned self] in self.name(of: $0.speaker) }, tools: helper)
                 try Task.checkCancellation()
@@ -426,7 +445,9 @@ final class AppModel {
                 return lines.joined() + tr(" Você não recebeu sono, passos nem prontidão: esses dados não saem do iPhone, e o modelo do aparelho não está disponível agora. Se perguntarem, diga isso. Você não é médica: em sintoma ou dor, sugira procurar um profissional.",
                     " You were not given sleep, steps or readiness: that data never leaves the iPhone, and the on-device model isn't available right now. If asked, say so. You are not a doctor: for symptoms or pain, suggest seeing a professional.")
             }
-            lines += data.brief(aerobic: health.aerobic, pulse: health.pulse, weight: health.weight, AppLanguage.english)
+            lines += data.brief(aerobic: health.aerobic, pulse: health.pulse, weight: health.weight, facts: health.facts, AppLanguage.english)
+            if health.asksForMovement { lines.append(tr("Faltam dados do Fitness, como gasto em repouso e anéis: a pessoa libera em \"Completar os dados\", na sua página.", "Fitness data such as resting calories and rings is missing: the person allows it in \"Complete the data\" on your page.")) }
+            if let moved = health.movedAt { lines.append(tr("Andou ou ficou de pé pela última vez às \(Clock.time(moved)).", "Last walked or stood at \(Clock.time(moved)).")) }
             if !health.hasData { lines.append(tr("Você não tem dados do app Saúde.", "You have no data from the Health app.")) }
             return lines.joined(separator: "\n") + tr("\nVocê não é médica: em sintoma ou dor, sugira procurar um profissional.", "\nYou are not a doctor: for symptoms or pain, suggest seeing a professional.")
         case .elinor:
@@ -489,7 +510,7 @@ final class AppModel {
     private var healthForMac: HealthSnapshot? {
         guard health.hasData else { return nil }
         return HealthSnapshot(device: UIDevice.current.name, readAt: .now, timeZone: TimeZone.current.identifier, sleepGoal: profile.sleepGoalMinutes, stepGoal: profile.stepGoal,
-                              days: health.days, workouts: health.workouts, aerobic: health.aerobic, weight: health.weight)
+                              days: health.days, workouts: health.workouts, aerobic: health.aerobic, weight: health.weight, facts: health.facts)
     }
 
     private func vitals(_ now: Date) -> Vitals {

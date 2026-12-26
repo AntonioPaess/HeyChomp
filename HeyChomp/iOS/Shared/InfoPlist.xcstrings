@@ -59,13 +59,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rita reads sleep, steps, heart and workouts to show how you are doing. The data stays on your iPhone."
+            "value": "Rita reads sleep, steps, heart and workouts to show how you are doing. The data only leaves your iPhone if you link your Mac."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A Rita lê sono, passos, coração e treinos para mostrar como você está. Os dados ficam no iPhone."
+            "value": "A Rita lê sono, passos, coração e treinos para mostrar como você está. Os dados só saem do iPhone se você ligar o seu Mac."
           }
         }
       }
@@ -83,6 +83,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Para conversar com o HeyChomp do seu Mac, na mesma rede Wi-Fi, depois que você ligar os dois."
+          }
+        }
+      }
+    },
+    "NSMotionUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So Rita knows you are already walking and doesn't ask you to stand up."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para a Rita saber que você já está andando e não pedir para levantar."
           }
         }
       }

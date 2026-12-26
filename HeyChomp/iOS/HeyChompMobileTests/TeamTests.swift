@@ -500,8 +500,55 @@ struct RitaBriefTests {
 @MainActor struct SpeechProblemTests {
     @Test("Cada falha do microfone diz o que fazer") func reasons() {
         #expect(SpeechInput.explain(peak: 0, problem: "x 1110").contains(tr("som nenhum", "no sound")))
+        #expect(SpeechInput.explain(peak: 0, problem: nil, isShared: true).contains(tr("compartilhada", "shared")))
         #expect(SpeechInput.explain(peak: 0.004, problem: nil).contains(tr("baixo", "quiet")))
         #expect(SpeechInput.explain(peak: 0.3, problem: "kAF 1101").contains("1101"))
         #expect(SpeechInput.explain(peak: 0.3, problem: "kAF 1110").contains(tr("não entendi", "didn't understand")))
+    }
+}
+
+struct MovementTests {
+    private let now = Date(timeIntervalSince1970: 1_797_000_000)
+
+    @Test("Caminhada em curso vale agora; a que acabou vale quando parou") func motion() {
+        let start = now.addingTimeInterval(-1200), stop = now.addingTimeInterval(-300)
+        #expect(MotionService.end(of: [(start, true)], now: now) == now)
+        #expect(MotionService.end(of: [(start, true), (stop, false)], now: now) == stop)
+        #expect(MotionService.end(of: [(start, false)], now: now) == nil)
+    }
+
+    @Test("Mexer o braço não é andar") func steps() {
+        let walk = (start: now.addingTimeInterval(-600), end: now.addingTimeInterval(-540), value: 95.0), arm = (start: now.addingTimeInterval(-120), end: now.addingTimeInterval(-60), value: 3.0)
+        #expect(HealthService.lastWalk([walk, arm]) == walk.end)
+        #expect(HealthService.lastWalk([arm]) == nil)
+    }
+
+    @Test("Quem andou há pouco pula só o próximo aviso") func skips() throws {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
+        let at = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 14, minute: 40)))
+        #expect(Alerts.skippedStand(movedAt: at, now: at, calendar: calendar) == 14)
+        #expect(Alerts.skippedStand(movedAt: at.addingTimeInterval(-1800), now: at, calendar: calendar) == nil)
+        #expect(Alerts.skippedStand(movedAt: nil, now: at, calendar: calendar) == nil)
+        // Às 14h55 o próximo é o das 15h50, longe do último passo.
+        #expect(Alerts.skippedStand(movedAt: at.addingTimeInterval(900), now: at.addingTimeInterval(900), calendar: calendar) == nil)
+    }
+}
+
+struct EnergyTests {
+    @Test("O gasto do dia vem separado: treino, dia a dia, repouso e total") func split() {
+        let now = Date.now, today = Calendar.current.startOfDay(for: now)
+        var day = HealthDay(date: today); day.energy = 900; day.restingEnergy = 1300
+        let runs = [361, 225, 51].map { HealthWorkout(id: UUID(), activity: .running, start: today.addingTimeInterval(1), minutes: 30, calories: $0, source: "Apple Watch") }
+        let lines = HealthInsights(days: [day], workouts: runs, sleepGoal: 480, now: now).brief(facts: [HealthFact(kind: .moveGoal, value: 700, date: today), HealthFact(kind: .exercise, value: 90, date: today.addingTimeInterval(-86_400)), HealthFact(kind: .age, value: 25, date: today)])
+        #expect(lines.contains("Dessas, gastas em treinos: 637 kcal.") && lines.contains("Dessas, gastas no dia a dia, fora dos treinos: 263 kcal."))
+        #expect(lines.contains { $0.hasPrefix("Gasto total") && $0.contains("2200 kcal") } && lines.contains("Meta do anel Mover: 700 kcal.") && lines.contains("Idade: 25."))
+        // O exercício de ontem não é de hoje.
+        #expect(!lines.contains { $0.hasPrefix("Minutos de exercício") })
+    }
+
+    @Test("Um quadro antigo, sem os dados novos, ainda abre") func old() throws {
+        let sent = HealthSnapshot(device: "iPhone", readAt: .now, timeZone: "UTC", sleepGoal: 480, stepGoal: 8000)
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(sent)) as? [String: Any]); json["facts"] = nil
+        #expect(try JSONDecoder().decode(HealthSnapshot.self, from: JSONSerialization.data(withJSONObject: json)).facts == nil)
     }
 }

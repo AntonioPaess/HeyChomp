@@ -109,6 +109,9 @@ struct RitaView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         } else { connect }
+        if back == 0, app.health.asksForMovement {
+            EmptyCard(title: tr("Completar os dados da Rita", "Complete Rita's data"), text: tr("Faltam o gasto em repouso, os anéis, a distância, o tempo de pé e o movimento. Com eles a Rita soma o seu dia e para de mandar levantar quem já está andando.", "Resting calories, rings, distance, standing time and movement are missing. With them Rita adds up your day and stops telling you to stand when you're already walking."), action: tr("Completar os dados", "Complete the data")) { Task { await app.health.request() } }
+        }
         if back == 0 { FocusCard(); StandCard() }
     }
 
@@ -136,7 +139,7 @@ struct RitaView: View {
             } else if app.health.hasAsked {
                 EmptyCard(title: tr("Nada no app Saúde ainda", "Nothing in the Health app yet"), text: tr("Se você tem dados lá e eles não aparecem, abra Saúde, toque na sua foto, Apps, HeyChomp, e libere a leitura.", "If you have data there and it doesn't show up, open Health, tap your photo, Apps, HeyChomp, and allow reading."), action: tr("Tentar de novo", "Try again")) { Task { await app.health.reload() } }
             } else {
-                EmptyCard(title: tr("Ligue o app Saúde", "Connect the Health app"), text: tr("A Rita lê sono, passos, coração, peso e treinos. Ela não grava nada lá. Esses dados ficam no iPhone e no seu Watch, e não vão para a nuvem.", "Rita reads sleep, steps, heart, weight and workouts. She writes nothing there. This data stays on your iPhone and Watch, and never goes to the cloud."), action: tr("Escolher o que liberar", "Choose what to allow")) { Task { await app.health.request() } }
+                EmptyCard(title: tr("Ligue o app Saúde", "Connect the Health app"), text: tr("A Rita lê sono, passos, coração, peso e treinos. Ela não grava nada lá. Os dados ficam no iPhone e no seu Watch, e só saem se você ligar a saúde no seu Mac.", "Rita reads sleep, steps, heart, weight and workouts. She writes nothing there. The data stays on your iPhone and Watch, and only leaves if you turn on health for your Mac."), action: tr("Escolher o que liberar", "Choose what to allow")) { Task { await app.health.request() } }
             }
         }
     }
@@ -502,13 +505,16 @@ private struct StandCard: View {
             Toggle(isOn: Binding(get: { app.profile.standReminders }, set: set)) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr("Lembrar de levantar", "Remind me to stand up")).font(.callout)
-                    Text(denied ? tr("Libere Notificações nos Ajustes do iPhone.", "Allow Notifications in iPhone Settings.") : tr("De hora em hora, das 9h às 18h", "Every hour, from 9 AM to 6 PM")).font(.footnote).foregroundStyle(denied ? Palette.destructive : Palette.muted)
+                    Text(denied ? tr("Libere Notificações nos Ajustes do iPhone.", "Allow Notifications in iPhone Settings.") : tr("De hora em hora, das 9h às 18h, se você estiver parado", "Every hour, from 9 AM to 6 PM, if you are still")).font(.footnote).foregroundStyle(denied ? Palette.destructive : Palette.muted)
                 }
             }
             HStack {
                 Text(count == 0 ? tr("Ainda não levantou hoje", "You haven't stood up today") : count == 1 ? tr("Levantou 1 vez hoje", "Stood up once today") : tr("Levantou \(count) vezes hoje", "Stood up \(count) times today")).font(.subheadline).foregroundStyle(Palette.muted)
                 Spacer()
                 Button(tr("Levantei", "I stood up")) { app.archive.stands.append(.now) }.foregroundStyle(Palette.accent)
+            }
+            if let moved = app.health.movedAt {
+                Text(tr("Andou ou ficou de pé às \(Clock.time(moved))", "Walked or stood at \(Clock.time(moved))")).font(.footnote).foregroundStyle(Palette.muted)
             }
         }
         .card()

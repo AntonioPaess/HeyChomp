@@ -36,8 +36,8 @@ final class HealthViewModel: ObservableObject {
     /// O que a Rita recebe quando alguém pergunta de saúde.
     func brief(now: Date = .now) -> String {
         guard let snapshot else { return "Health: no data on this Mac. The user can link the iPhone in Settings, General, iPhone, and turn on health there. Never invent measurements." }
-        guard teamUses else { return "Health: this Mac has the user's health data, but the user has not allowed you to use it. Say so and point to the button \"Let Rita use it\" (in Portuguese \"Deixar a Rita usar\") under the health cards on Rita's page. Never invent measurements." }
-        let lines = snapshot.insights(now: now).brief(aerobic: snapshot.aerobic, weight: snapshot.weight, true)
+        guard teamUses else { return "Health: this Mac has the user's health data, but the user has not allowed you to use it. Say so and point to the \"Allow\" button (in Portuguese \"Permitir\") at the top of Rita's page. Never invent measurements." }
+        let lines = snapshot.insights(now: now).brief(aerobic: snapshot.aerobic, weight: snapshot.weight, facts: snapshot.facts ?? [], true)
         return "Health data from the user's \(snapshot.device), read \(snapshot.readAt.formatted(.iso8601)), shared by the user for this answer. Use only these numbers and never diagnose.\n" + lines.joined(separator: "\n")
     }
 

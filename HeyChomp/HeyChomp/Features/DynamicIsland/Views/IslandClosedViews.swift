@@ -211,7 +211,7 @@ struct IslandClosedView: View {
                 }
             }
         } else if let nudge = notch.ritaNudges.nudge {
-            row { AgentRingAvatar(persona: .rita, size: 22) } middle: { Text("You've been sitting for \(nudge.minutes) min").font(.system(size: 13, weight: .medium)).lineLimit(1) } right: {
+            row { AgentRingAvatar(persona: .rita, size: 22) } middle: { Text("\(nudge.minutes) min at the Mac without a break").font(.system(size: 13, weight: .medium)).lineLimit(1) } right: {
                 if cutout > 0 { Text(verbatim: "\(nudge.minutes) min").font(.system(size: 11.5, weight: .medium)).monospacedDigit() }
             }
         } else { rest }
@@ -325,7 +325,7 @@ struct IslandNudgeRow: View {
         if let nudge = nudges.nudge {
             HStack(spacing: 10) {
                 AgentRingAvatar(persona: .rita, size: 24)
-                Text("You've been sitting for \(nudge.minutes) min").font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
+                Text("\(nudge.minutes) min at the Mac without a break").font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
                 Button("Stand up") { nudges.standUp() }.buttonStyle(IslandActionStyle(primary: true, height: 26))
                 Button("Later") { nudges.later() }.buttonStyle(IslandActionStyle(height: 26))

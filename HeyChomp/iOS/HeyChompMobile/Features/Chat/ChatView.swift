@@ -223,7 +223,12 @@ struct MessageRow: View {
             if showsSpeaker { face }
             VStack(alignment: .leading, spacing: 8) {
                 if showsSpeaker { Text(name).font(.footnote).foregroundStyle(tint) }
-                Text(message.text).font(.body).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                ForEach(Array(ReplyTable.split(message.text).enumerated()), id: \.offset) { _, piece in
+                    switch piece {
+                    case .text(let text): Text(ReplyTable.shown(text)).font(.body).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    case .table(let table): ReplyTableView(table: table, size: 15, ink: Palette.ink, muted: Palette.muted, line: Palette.track, fill: Palette.card)
+                    }
+                }
                 ForEach(message.actions) { ActionCard(action: $0) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

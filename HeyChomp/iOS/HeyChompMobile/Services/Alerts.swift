@@ -37,14 +37,25 @@ enum Alerts {
         center.removePendingNotificationRequests(withIdentifiers: ids)
     }
 
-    /// De hora em hora, das 9h às 18h.
-    static func stand(_ on: Bool) async {
+    /// De hora em hora, das 9h às 18h. Quem se mexeu na última meia hora pula só o próximo aviso.
+    static func stand(_ on: Bool, movedAt: Date? = nil, now: Date = .now) async {
         await cancel(prefix: "levantar-")
         guard on else { return }
+        let skipped = skippedStand(movedAt: movedAt, now: now)
         for hour in 9...18 {
             var time = DateComponents(); time.hour = hour; time.minute = 50
-            add("levantar-\(hour)", title: tr("Que tal levantar 2 minutos?", "How about standing up for 2 minutes?"), body: tr("A Rita conta quantas vezes você levantou.", "Rita counts how many times you stood up."), trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: true), category: standCategory)
+            if hour == skipped, let next = Calendar.current.date(bySettingHour: hour, minute: 50, second: 0, of: now.addingTimeInterval(86_400)) {
+                time = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: next)
+            }
+            add("levantar-\(hour)", title: tr("Que tal levantar 2 minutos?", "How about standing up for 2 minutes?"), body: tr("Faz um tempo que não vejo você andar.", "I haven't seen you walk in a while."), trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: hour != skipped), category: standCategory)
         }
+    }
+
+    /// A hora do próximo aviso, se ele for tocar menos de meia hora depois do último passo.
+    nonisolated static func skippedStand(movedAt: Date?, now: Date, calendar: Calendar = .current) -> Int? {
+        guard let movedAt, let next = (0...1).compactMap({ calendar.date(byAdding: .hour, value: $0, to: now) }).compactMap({ calendar.date(bySettingHour: calendar.component(.hour, from: $0), minute: 50, second: 0, of: $0) }).first(where: { $0 > now }),
+              next.timeIntervalSince(movedAt) < 1800 else { return nil }
+        return calendar.component(.hour, from: next)
     }
 
     static func morning(_ on: Bool) {

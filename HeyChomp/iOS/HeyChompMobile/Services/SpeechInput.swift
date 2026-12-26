@@ -1,6 +1,7 @@
 import AVFoundation
 import Observation
 import Speech
+import UIKit
 
 /// Fala em texto. Só ouve entre `start` e `stop`, e usa o reconhecimento do aparelho quando ele existe.
 @MainActor
@@ -25,6 +26,7 @@ final class SpeechInput {
     /// Um por fala, criado só depois de abrir o som: o antigo guarda o formato de antes e pode ficar mudo.
     @ObservationIgnored private var engine: AVAudioEngine?
     @ObservationIgnored private var problem: String?
+    @ObservationIgnored private var reopened = 0
     @ObservationIgnored private var preparing: UUID?
     @ObservationIgnored private var sound: HeardSound?
     @ObservationIgnored private var recognizer: SFSpeechRecognizer?
@@ -65,28 +67,52 @@ final class SpeechInput {
             return
         }
         do {
-            let audio = AVAudioSession.sharedInstance()
-            try audio.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker])
-            // Sem isto o iPhone cala a vibração enquanto o microfone está aberto.
-            try? audio.setAllowHapticsAndSystemSoundsDuringRecording(true)
-            try audio.setActive(true, options: .notifyOthersOnDeactivation)
-            let sound = HeardSound(), engine = AVAudioEngine()
-            self.sound = sound; self.engine = engine; problem = nil
+            let sound = HeardSound()
+            self.sound = sound; problem = nil; reopened = 0
             transcript = ""; level = 0
-            let input = engine.inputNode, format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0 else { throw CocoaError(.featureUnsupported) }
-            Self.tap(input, format: format, sound: sound) { [weak self] value in Task { @MainActor in self?.level = value } }
-            engine.prepare()
-            try engine.start()
+            try openMicrophone(sound)
             startedAt = .now
             phase = .listening
             self.recognizer = recognizer
             recognize(onDevice: recognizer.supportsOnDeviceRecognition)
+            watchSilence(sound)
         } catch {
             finish()
             phase = .failed(tr("Não consegui abrir o microfone.", "I couldn't open the microphone."))
         }
     }
+
+    /// Só gravação, como no exemplo da Apple: pedir também o alto-falante troca a saída no meio da abertura
+    /// e o motor fica ligado sem entregar som.
+    private func openMicrophone(_ sound: HeardSound, mode: AVAudioSession.Mode = .measurement) throws {
+        let audio = AVAudioSession.sharedInstance()
+        try audio.setCategory(.record, mode: mode, options: .duckOthers)
+        // Sem isto o iPhone cala a vibração enquanto o microfone está aberto.
+        try? audio.setAllowHapticsAndSystemSoundsDuringRecording(true)
+        try audio.setActive(true, options: .notifyOthersOnDeactivation)
+        let engine = AVAudioEngine(), input = engine.inputNode, format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw CocoaError(.featureUnsupported) }
+        Self.tap(input, format: format, sound: sound) { [weak self] value in Task { @MainActor in self?.level = value } }
+        engine.prepare()
+        try engine.start()
+        self.engine = engine
+    }
+
+    /// O sistema às vezes troca a entrada e para o motor sem avisar o app. Reabre até duas vezes, cada uma de um jeito.
+    private func watchSilence(_ sound: HeardSound) {
+        Task { [weak self] in
+            for mode in [AVAudioSession.Mode.default, .voiceChat] {
+                try? await Task.sleep(for: .milliseconds(700))
+                guard let self, phase == .listening, self.sound === sound, sound.peak < Self.silence else { return }
+                engine?.inputNode.removeTap(onBus: 0); engine?.stop(); engine = nil
+                reopened += 1
+                try? openMicrophone(sound, mode: mode)
+            }
+        }
+    }
+
+    /// Um microfone aberto numa sala calada ainda passa disto; abaixo, não chegou som nenhum.
+    private static let silence: Float = 0.0008
 
     /// Primeiro o reconhecedor do aparelho. Se ele cair, vale o da Apple pela internet, já dito no
     /// pedido de permissão, com o som desde o começo.
@@ -115,21 +141,32 @@ final class SpeechInput {
     func finishListening() async -> String {
         guard phase == .listening, let sound else { return stop() }
         phase = .closing; level = 0; startedAt = nil
+        let engineRan = engine?.isRunning == true
         engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
         sound.end()
-        let peak = sound.peak
+        let peak = sound.peak, shared = UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.screen.isCaptured == true }
+        keepNote("pico \(peak), pedaços \(sound.count), motor \(engineRan), reaberto \(reopened)x, tela compartilhada \(shared)")
         for _ in 0..<100 where !isOver && phase == .closing { try? await Task.sleep(for: .milliseconds(60)) }
         guard phase == .closing else { return "" }
         let said = stop()
-        if said.isEmpty { phase = .failed(Self.explain(peak: peak, problem: problem)) }
+        if said.isEmpty { phase = .failed(Self.explain(peak: peak, problem: problem, isShared: shared)) }
         return said
     }
 
+    /// Números da última tentativa, sem som nem palavras, para achar o defeito no aparelho.
+    private func keepNote(_ text: String) {
+        let audio = AVAudioSession.sharedInstance(), inputs = audio.currentRoute.inputs.map { $0.portType.rawValue }.joined(separator: "+")
+        let note = "\(Date.now.formatted(.iso8601)) \(text), entrada \(inputs.isEmpty ? "nenhuma" : inputs), disponível \(audio.isInputAvailable), \(Int(audio.sampleRate)) Hz, outro som \(audio.isOtherAudioPlaying), categoria \(audio.category.rawValue)\n"
+        if let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first { try? Data(note.utf8).write(to: folder.appendingPathComponent("fala.txt")) }
+    }
+
     /// Cada motivo tem um conserto diferente, então cada um tem a sua frase.
-    static func explain(peak: Float, problem: String?) -> String {
-        // Um microfone aberto numa sala calada ainda passa disto; abaixo, outro app está com ele.
-        if peak < 0.0008 { return tr("O iPhone não me passou som nenhum. Encerre chamada ou compartilhamento de tela e tente de novo.", "The iPhone gave me no sound at all. End any call or screen sharing and try again.") }
+    static func explain(peak: Float, problem: String?, isShared: Bool = false) -> String {
+        if peak < silence {
+            return isShared ? tr("A tela deste iPhone está sendo compartilhada, e nesse modo ele não me passa som. Encerre o compartilhamento e tente de novo.", "This iPhone's screen is being shared, and in that mode it gives me no sound. Stop sharing and try again.")
+                : tr("O microfone abriu, mas não chegou som nenhum. Se outro app estiver ouvindo, feche-o e tente de novo.", "The microphone opened, but no sound at all came in. If another app is listening, close it and try again.")
+        }
         if peak < 0.01 { return tr("Ouvi muito baixo. Chegue mais perto, segure e fale.", "That was too quiet. Get closer, hold and talk.") }
         // 1110: o reconhecedor não achou fala no som.
         if let problem, !problem.hasSuffix(" 1110") { return tr("O reconhecimento de fala do iPhone falhou (\(problem)). Tente de novo.", "The iPhone's speech recognition failed (\(problem)). Try again.") }
@@ -178,6 +215,7 @@ private final class HeardSound: @unchecked Sendable {
     private var loudest: Float = 0
 
     var peak: Float { lock.withLock { loudest } }
+    var count: Int { lock.withLock { buffers.count } }
 
     func append(_ buffer: AVAudioPCMBuffer) {
         guard let copy = buffer.copy() as? AVAudioPCMBuffer else { return }

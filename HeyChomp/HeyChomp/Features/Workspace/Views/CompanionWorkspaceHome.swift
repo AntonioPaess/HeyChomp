@@ -1326,10 +1326,11 @@ private struct RitaBoard: View {
     var body: some View {
         let room = PageGrid.body(pageHeight, below: 98) - PageGrid.gap
         VStack(spacing: PageGrid.gap) {
+            if health.snapshot != nil, !health.teamUses { HealthInvite(model: health, en: en).cascade(0) }
             hero.frame(height: health.snapshot == nil ? max(230, room * 0.54) : 230).cascade(1)
             if let snapshot = health.snapshot { HealthBoard(model: health, snapshot: snapshot, en: en).cascade(2) }
             PageRow(height: health.snapshot == nil ? max(176, room * 0.46) : 200) { month; breaks }.cascade(3)
-            if health.snapshot == nil { Text(en ? "Sleep, workouts and heart are on your iPhone, from Apple Health. Coming to the Mac." : "Sono, treinos e coração estão no iPhone, lidos do Apple Saúde. No Mac, em breve.")
+            if health.snapshot == nil { Text(en ? "Sleep, workouts and heart are on your iPhone, from Apple Health. To see them here, link your iPhone in Settings, General, and turn on health there." : "Sono, treinos e coração estão no iPhone, lidos do Apple Saúde. Para ver aqui, ligue o iPhone em Ajustes, Geral, e ative a saúde nele.")
                 .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading) }
         }
     }
@@ -1381,7 +1382,7 @@ private struct RitaBoard: View {
                 Spacer(minLength: 0)
                 Stepper(en ? "Remind after" : "Avisar depois de", value: $nudges.thresholdMinutes, in: 20...120, step: 5).labelsHidden().disabled(!nudges.enabled)
             }.opacity(nudges.enabled ? 1 : 0.5).frame(maxHeight: .infinity)
-            Text(en ? "A 5-minute pause counts as a break." : "Uma pausa de 5 minutos já conta.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            Text(en ? "A 5-minute pause counts. Walking too, with your iPhone linked." : "Uma pausa de 5 minutos conta. Andar também, com o iPhone ligado.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
         }
     }
 }

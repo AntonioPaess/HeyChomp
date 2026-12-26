@@ -1365,8 +1365,8 @@ final class NotchWidgetViewModel: ObservableObject {
     }
 }
 
-/// Watches for long stretches of continuous use (no 5-minute pause in keyboard or mouse
-/// input) and raises Rita's "stand up" nudge. Local only: reads the system idle time.
+/// Watches for long stretches of continuous use (no 5-minute pause in keyboard or mouse input) and
+/// raises Rita's "stand up" nudge. Walking or standing seen by the linked iPhone also counts as a break.
 @MainActor final class RitaStandNudges: ObservableObject {
     struct Nudge: Equatable { let minutes: Int; let since: Date }
     @Published private(set) var nudge: Nudge?
@@ -1376,6 +1376,7 @@ final class NotchWidgetViewModel: ObservableObject {
     var idleSeconds: () -> TimeInterval = {
         CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
+    var movedAt: () -> Date? = { PhoneLinkViewModel.shared.movedAt }
     private let defaults: UserDefaults
     private var activeSince: Date?
     private var snoozedUntil: Date?
@@ -1401,11 +1402,16 @@ final class NotchWidgetViewModel: ObservableObject {
         guard enabled else { return }
         let idle = idleSeconds()
         if idle >= Self.pauseSeconds { activeSince = nil; nudge = nil; return }
-        let since = activeSince ?? now.addingTimeInterval(-idle)
+        var since = activeSince ?? now.addingTimeInterval(-idle)
+        if let moved = movedAt(), moved > since {
+            // Digitando na esteira ou numa mesa alta: já está de pé.
+            if now.timeIntervalSince(moved) < Self.pauseSeconds { activeSince = nil; nudge = nil; return }
+            since = moved
+        }
         activeSince = since
         if let snoozedUntil, now < snoozedUntil { return }
         let minutes = Int(now.timeIntervalSince(since) / 60)
-        if minutes >= thresholdMinutes { nudge = Nudge(minutes: minutes, since: since) }
+        nudge = minutes >= thresholdMinutes ? Nudge(minutes: minutes, since: since) : nil
     }
     /// "Levantar": the stretch starts over after a short grace period.
     func standUp() { nudge = nil; activeSince = nil; snoozedUntil = Date().addingTimeInterval(Self.pauseSeconds) }

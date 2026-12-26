@@ -21,6 +21,7 @@ struct MacView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Toggle(tr("Enviar saúde para a Rita do Mac", "Send health to Rita on the Mac"), isOn: $mac.sharesHealth).font(.callout).disabled(!app.health.hasData && !mac.sharesHealth)
                     Text(tr("Sono, passos, coração e treinos vão direto para o seu Mac. A Rita de lá só usa isso na conversa se você permitir no Mac. Ao desligar, o Mac apaga.", "Sleep, steps, heart and workouts go straight to your Mac. Rita only uses them in chat there if you allow it on the Mac. Turn it off and the Mac deletes them.")).font(.footnote).foregroundStyle(Palette.muted)
+                    if mac.sharesHealth, app.health.asksForMovement { Button(tr("Completar os dados do Fitness", "Complete the Fitness data")) { Task { await app.health.request(); await mac.sync() } }.foregroundStyle(Palette.accent) }
                 }
                 .card()
                 Button(tr("Desligar deste Mac", "Unlink this Mac")) { unlinks = true }.buttonStyle(.chompLargeNeutral)

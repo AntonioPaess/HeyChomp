@@ -20,6 +20,42 @@ extension LogicTests {
             #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
         }
 
+        @Test("Hora de levantar · andar com o iPhone ligado zera a conta e tira o aviso da tela")
+        func treadmill() throws {
+            let name = "nudge-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name)); defer { defaults.removePersistentDomain(forName: name) }
+            let nudges = RitaStandNudges(defaults: defaults)
+            var moved: Date?
+            nudges.idleSeconds = { 0 }; nudges.movedAt = { moved }; nudges.thresholdMinutes = 25
+            nudges.evaluate(now: now)
+            nudges.evaluate(now: now.addingTimeInterval(1600))
+            #expect(nudges.nudge?.minutes == 26)
+            moved = now.addingTimeInterval(1650)
+            nudges.evaluate(now: now.addingTimeInterval(1700))
+            #expect(nudges.nudge == nil)
+            // Parou de andar às 1650: só avisa 25 minutos depois disso.
+            nudges.evaluate(now: now.addingTimeInterval(2400))
+            nudges.evaluate(now: now.addingTimeInterval(3100))
+            #expect(nudges.nudge == nil)
+            nudges.evaluate(now: now.addingTimeInterval(3950))
+            #expect(nudges.nudge != nil)
+        }
+
+        @Test("Tabela da resposta · vira linhas e colunas, e o resto segue texto")
+        func table() throws {
+            let text = "Hoje:\n| Atividade | Duração | Gasto |\n|---|:---:|---|\n| Força (13:43) | 47 min | 361 kcal |\n| Corrida | 30 min | **225 kcal** |\n\nFim | sem tabela"
+            let pieces = ReplyTable.split(text)
+            guard pieces.count == 3, case .table(let table) = pieces[1] else { Issue.record("\(pieces)"); return }
+            #expect(pieces[0] == .text("Hoje:") && pieces[2] == .text("Fim | sem tabela"))
+            #expect(table.header == ["Atividade", "Duração", "Gasto"] && table.rows.count == 2 && table.rows[0][2] == "361 kcal")
+            #expect(!table.isNumeric(0) && table.isNumeric(1) && table.isNumeric(2))
+            let blocks = AgentMarkdown.parse(text)
+            #expect(blocks.count == 3); if case .table = blocks[1] {} else { Issue.record("Sem tabela no Mac") }
+            #expect(ReplyTable.split("```\n| a | b |\n|---|---|\n```").count == 1)
+            let renderer = ImageRenderer(content: AgentMarkdownView(markdown: text).frame(width: 420).padding(20).background(.black).environment(\.colorScheme, .dark)); renderer.scale = 2
+            let picture = CIImage(cgImage: try #require(renderer.cgImage))
+            try? CIContext().writePNGRepresentation(of: picture, to: FileManager.default.temporaryDirectory.appendingPathComponent("tabela.png"), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+        }
+
         @Test("A Rita só recebe a saúde com permissão, e apagar os dados tira as duas coisas")
         func permission() throws {
             let url = file(); defer { clean(url) }

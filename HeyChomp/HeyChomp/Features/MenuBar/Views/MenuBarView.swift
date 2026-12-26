@@ -203,7 +203,7 @@ struct RitaNudgeRow: View {
         if let nudge = nudges.nudge, bubble {
             HStack(spacing: 10) {
                 HStack(spacing: 8) {
-                    Text("You've been sitting for \(nudge.minutes) min").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Text("\(nudge.minutes) min at the Mac without a break").font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     Spacer(minLength: 4)
                     Button("Stand up") { nudges.standUp() }.buttonStyle(.plain).modifier(ChompPill(primary: true))
                     Button("Later") { nudges.later() }.buttonStyle(.plain).modifier(ChompPill())
@@ -224,7 +224,7 @@ struct RitaNudgeRow: View {
                 // Rita peeks over the card in the full layout, so her avatar only shows when compact.
                 if compact { AvatarView(persona: .rita, size: 24, speaking: true) }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("You've been sitting for \(nudge.minutes) min").font(WorkspaceTypography.body.weight(.semibold))
+                    Text("\(nudge.minutes) min at the Mac without a break").font(WorkspaceTypography.body.weight(.semibold))
                     if !compact {
                         Text("No break since \(nudge.since.formatted(date: .omitted, time: .shortened))")
                             .font(.system(size: 12)).foregroundStyle(CompanionStyle.ink.opacity(0.8))

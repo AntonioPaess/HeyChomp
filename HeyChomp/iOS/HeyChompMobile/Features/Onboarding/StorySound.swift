@@ -58,6 +58,8 @@ enum StorySound {
 
     private static func speak(_ text: String, who: Agent, rate: Float) async -> [Float] {
         let words = AVSpeechUtterance(string: text), synthesizer = AVSpeechSynthesizer()
+        // Só escreve em memória: não pode tomar o som do app enquanto a pessoa fala.
+        synthesizer.usesApplicationAudioSession = false
         words.voice = SpeechOutput.voice
         words.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * rate)
         // Uma voz só para todos: o tom separa quem fala.

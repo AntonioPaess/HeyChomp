@@ -39,6 +39,8 @@ struct LinkRequest: Codable, Sendable {
     var version = 1
     var device: String
     var health: HealthSnapshot?
+    /// A última vez que a pessoa andou ou ficou de pé. Só vai com a saúde ligada.
+    var movedAt: Date?
 }
 
 struct LinkReply: Codable, Sendable {

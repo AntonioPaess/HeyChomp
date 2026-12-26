@@ -83,6 +83,9 @@ struct AgentMarkdownView: View {
                     .textSelection(.enabled)
             }
 
+        case .table(let table):
+            ReplyTableView(table: table, size: 12.5, ink: textColor.opacity(0.92), muted: CompanionStyle.muted, line: CompanionStyle.separator, fill: CompanionStyle.surface).padding(.vertical, 4)
+
         case .rule:
             Divider().opacity(0.3)
         }

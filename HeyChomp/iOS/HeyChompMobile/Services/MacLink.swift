@@ -15,6 +15,8 @@ final class MacLink {
     var sharesHealth: Bool { didSet { UserDefaults.standard.set(sharesHealth, forKey: Self.healthKey); if !sharesHealth { owesErase = true }; Task { await sync() } } }
 
     @ObservationIgnored var health: @MainActor () -> HealthSnapshot? = { nil }
+    @ObservationIgnored var movedAt: @MainActor () -> Date? = { nil }
+    @ObservationIgnored private var isBusy = false
     @ObservationIgnored var onChange: @MainActor () -> Void = {}
     @ObservationIgnored private let file: JSONFile<MacUsage>
     @ObservationIgnored private var lastTry = Date.distantPast
@@ -49,17 +51,19 @@ final class MacLink {
     }
 
     /// Ao abrir o app e ao puxar a tela. Sem o Mac por perto, fica o último resumo, com a hora dele.
-    func sync(now: Date = .now, force: Bool = true) async {
-        guard let pairing, phase != .talking, !pairing.key.isEmpty, force || now.timeIntervalSince(lastTry) > 60 else { return }
-        lastTry = now; phase = .talking
+    /// `quiet`: a conferida de meio em meio minuto, que não mexe na tela enquanto procura.
+    func sync(now: Date = .now, force: Bool = true, quiet: Bool = false) async {
+        guard let pairing, !isBusy, phase != .talking, !pairing.key.isEmpty, force || now.timeIntervalSince(lastTry) > 60 else { return }
+        lastTry = now; isBusy = true; if !quiet { phase = .talking }
+        defer { isBusy = false }
         let sent = sharesHealth ? health() : owesErase ? HealthSnapshot(device: UIDevice.current.name, readAt: .now, timeZone: TimeZone.current.identifier, sleepGoal: 0, stepGoal: 0) : nil
         do {
-            let reply = try await DeviceLink.ask(LinkRequest(device: UIDevice.current.name, health: sent), pairing: pairing)
+            let reply = try await DeviceLink.ask(LinkRequest(device: UIDevice.current.name, health: sent, movedAt: sharesHealth ? movedAt() : nil), pairing: pairing)
             // Trocou ou desligou enquanto a resposta vinha.
             guard self.pairing == pairing else { return }
             if reply.tookHealth, !sharesHealth { owesErase = false }
             keep(reply)
-        } catch { if self.pairing == pairing { phase = .failed(Self.explain(error)) } }
+        } catch { if self.pairing == pairing, !quiet || phase == .talking { phase = .failed(Self.explain(error)) } }
     }
 
     func unlink() {
@@ -72,8 +76,12 @@ final class MacLink {
 
     private func keep(_ reply: LinkReply) {
         phase = .idle
-        if let new = reply.usage { usage = new; try? file.save(new) }
-        onChange()
+        guard let new = reply.usage else { return }
+        var same = new; same.updatedAt = usage?.updatedAt ?? new.updatedAt
+        let changed = same != usage
+        usage = new
+        // Só a hora mudou: nada a redesenhar no relógio nem a gravar.
+        if changed { try? file.save(new); onChange() }
     }
 
     private static func explain(_ error: any Error) -> String {
