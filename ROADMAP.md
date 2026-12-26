@@ -71,7 +71,7 @@ Em 25/12 o Antônio decidiu começar esta fase e deixar para depois as cinco tar
 **Um só.** Você pergunta "me explica buraco negro" e o Chomp explica desenhando na tela, com voz e traço juntos, sem precisar pedir o desenho. O desenho já existe, mas usa só o modelo local da Apple: precisa passar pelo motor. Referência de comportamento: Roamies (licença AGPL, recriar sem copiar código).
 - [ ] Funciona com pelo menos duas IAs: feito na 163, Claude e Codex escreveram aulas válidas em 20 de 20 provas finais de texto. Falta o Antônio ver no app
 - [ ] Fala e desenho no mesmo ritmo: pronto na aula do buraco negro (161) e, na 163, nas respostas da IA. Falta ouvir uma no app
-- [ ] Cinco perguntas diferentes saem bonitas, seguidas, sem retoque: vistas em imagem com dez perguntas em cada IA (163). Falta o Antônio fazer cinco por voz
+- [x] Cinco perguntas diferentes saem bonitas, seguidas, sem retoque: vistas em imagem com dez perguntas em cada IA (163). Na 164 o Antônio fez cinco por voz no app, seguidas de verdade (emus, Game of Thrones, shih tzu, guerra do balde, buracos negros), e confirmou que desenharam
 - [ ] Um momento disso no onboarding: a pessoa pergunta e vê o Chomp desenhar (pedido em 25/12): a aula do buraco negro, com o final que suga a tela, animação aprovada pelo Antônio na tela dele. Na 162 a pessoa pergunta por voz, em português ou inglês, e a aula vem com som. Falta o Antônio testar a pergunta pelo microfone
 - [x] Personagens vivos, vindos da fase 2 (build 159, 25/12): o gesto acompanha o que o agente faz de verdade (pensar, pesquisar, mexer em arquivo, agir, pedir licença, escrever), e o colega chamado aparece trabalhando. Falta o Antônio ver no uso
 
