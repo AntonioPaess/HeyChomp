@@ -81,7 +81,7 @@ Em 25/12 o Antônio decidiu começar esta fase e deixar para depois as cinco tar
 **Antes da fase 4 (decisão do Antônio em 26/12, para fazer em 27/12):**
 
 - [x] Bug da animação: a equipe aparecia cortada embaixo; agora usa a arte dos ícones, espiando na borda. E as aulas esperavam 14 segundos à toa antes de abrir (167)
-- [ ] Reescrever o README inteiro, que está muito desatualizado
+- [x] Reescrever o README inteiro, que está muito desatualizado
 - [ ] Tirar do GitHub a documentação desnecessária (lista para ele aprovar antes de apagar)
 
 ### Fase 4. No bolso

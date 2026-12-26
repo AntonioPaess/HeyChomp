@@ -10,9 +10,17 @@ Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabal
 - **Teste intermitente, sem causa achada:** "G32.16c handshake travado e cancelado" (`EngineCodexDriverTests`) falhou uma vez, após 30 s, com a Release compilando ao mesmo tempo. Depois passou na bateria inteira (561 + 404) e três vezes isolado. Pode ser uma corrida real no `CodexDriver` ao cancelar o início; investigar.
 - **Não verificado:** a animação no app instalado, por microfone.
 
+## Lote: README novo, 26/12/2026
+
+- **Feito:** `README.md` reescrito do zero a partir do código, com imagens novas em `docs/imagens/` (catálogo do projeto com dados de exemplo e quadros reais das animações, sem dado pessoal). Comando de compilação do README executado com sucesso; links conferidos.
+- **Limpeza da documentação:** lista montada e enviada ao Antônio. **Nada foi removido**; só remover depois do ok dele.
+- **Exposto hoje no repositório público:** `HeyChomp/Design/References/Widget/2026-10-05-212203.png` mostra e-mail e agenda dele. Remover o arquivo não o tira do histórico do Git.
+- **Não quebrar na limpeza:** `Tools/app-icon/generate_app_icons.py` lê `Design/Concepts/peeking-team-2026-11-16/bots-sem-fundo`; prévias antigas em `Tests/*Preview.swift` gravam em `Design/Concepts` e `Design/Validation`.
+- **Achado no app, não corrigido:** o cartão de permissão oferece "Sempre para este bot" também para apagar, enviar, publicar e Terminal (`EnginePermissionCard.swift`, `SimpleActionPolicy`). Depois desse toque, o bot não pergunta mais naquela ferramenta, o que contraria a decisão de sempre perguntar.
+
 ## Próximo passo
 
-PR 20 já está na `main` (`67de7be`). Antes da fase 4, nesta ordem: README reescrito, limpeza da documentação desnecessária do GitHub com lista aprovada por ele.
+PR 20 já está na `main` (`67de7be`). Antes da fase 4: ok do Antônio para a lista de documentos, remover, e PR para a `main` com autorização dele.
 
 ## Lote: easter egg da fome, builds 165 e 166, 26/12/2026
 
