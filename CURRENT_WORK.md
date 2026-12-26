@@ -17,6 +17,9 @@ Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabal
 - **Verificado na terceira versão:** cenas e galeria em 1300 e 400 pontos, sem erro novo no console e sem rolagem lateral. Não testado em iPhone físico nem em outro navegador.
 - **Buraco negro comparado:** a página mostra o antigo (tela inteira) e o novo (malha num cartão, mais dois padrões). Recomendação: antigo no onboarding, novo no dia a dia. Falta o Antônio decidir.
 - **Assunto fora da lista, primeira prova:** o texto de `prompt-teste.txt` com três perguntas novas (café, leilão, bocejo), no Claude Sonnet e no Codex: seis de seis respostas em JSON válido, na primeira tentativa. O Codex usou só padrões de texto; o Claude variou mais. Amostra pequena, e os fatos das respostas não foram conferidos em fonte.
+- **Aula do buraco negro com final surpresa (pedido do Antônio):** os cartões ganharam a luz caindo, o horizonte de eventos e o disco de luz. No fim, o buraco escapa do cartão, suga a mesa e a equipe, e todos caem de volta com tudo no lugar. Referência de ideia: a magia "Doom" do jogo Small Magic; nada de código, arte ou cor dele.
+- **No app, para esse final:** sugar uma foto da tela numa janela por cima, nunca mexer nas janelas reais. Precisa da permissão de Gravação de Tela (sem ela, suga só a gaveta e os personagens), Esc e clique interrompem, e respeita Reduzir Movimento. A decidir: com que frequência acontece.
+- **Desempenho no protótipo:** a sucção roda no mesmo ritmo da parte leve (cerca de 34 quadros por segundo no painel de teste). O último segundo, com o buraco crescendo, não foi medido.
 - **Próximo:** aprovação dos padrões pelo número. Depois, provar que duas IAs escolhem e preenchem bem os padrões em perguntas novas, antes de fazer os painéis em SwiftUI; em seguida voz no mesmo ritmo e o momento no onboarding.
 
 ## Lote: fim da fase 2, personagens e inglês, build 159, 25/12/2026
