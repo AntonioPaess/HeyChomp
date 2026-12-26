@@ -25,6 +25,7 @@ actor TurnRunner {
   /// Espera antes da nova tentativa curta no mesmo modelo (rede, timeout, falha ao iniciar).
   static let shortRetryDelay: Duration = .seconds(3)
   static let expiredReason = "O pedido expirou: ninguém respondeu ao cartão em 30 min."
+  static let defaultIdleTimeout: Duration = .seconds(90)
 
   private let drivers: [ProviderID: any ProviderDriver]
   private let gate: ActionGate
@@ -32,6 +33,12 @@ actor TurnRunner {
   private let clock: @Sendable () -> Date
   private let sleep: @Sendable (Duration) async -> Void
   private let contextWindow: @Sendable (ModelRef) -> Int
+  /// Silêncio máximo do driver entre eventos antes de a tentativa virar `.timeout`.
+  private let idleTimeout: Duration
+  /// Leitura de uso para a troca preventiva no início do turno.
+  private let usage: GatedUsage?
+  /// Fuso da hora mostrada no texto de espera.
+  private let timeZone: TimeZone
   private(set) var ledger: RestLedger
   private var permissionWaiters: [String: Waiter] = [:]
   private var nextWaiterToken: UInt64 = 0
@@ -58,7 +65,8 @@ actor TurnRunner {
     drivers: [ProviderID: any ProviderDriver], gate: ActionGate, judge: (any FinishJudge)?,
     clock: @Sendable @escaping () -> Date, sleep: @Sendable @escaping (Duration) async -> Void,
     contextWindow: @Sendable @escaping (ModelRef) -> Int = { _ in 32_768 },
-    ledger: RestLedger = RestLedger()
+    ledger: RestLedger = RestLedger(), idleTimeout: Duration = TurnRunner.defaultIdleTimeout,
+    usage: GatedUsage? = nil, timeZone: TimeZone = .current
   ) {
     self.drivers = drivers
     self.gate = gate
@@ -67,6 +75,9 @@ actor TurnRunner {
     self.sleep = sleep
     self.contextWindow = contextWindow
     self.ledger = ledger
+    self.idleTimeout = idleTimeout
+    self.usage = usage
+    self.timeZone = timeZone
   }
 
   nonisolated func run(
@@ -124,15 +135,17 @@ actor TurnRunner {
     instructions: String, workingDirectory: String?, emit: @Sendable (EngineEvent) -> Void
   ) async -> EngineEvent {
     var current: ModelRef
-    switch await pickModel(plan, emit: emit) {
+    // Uso lido só na fronteira do turno; as trocas dentro do turno seguem o registro.
+    let snapshot = await readUsage(plan.order)
+    switch await pickModel(plan, usage: snapshot, emit: emit) {
     case .model(let model): current = model
     case .stop(let message): return .failed(message)
     }
     emit(.started(current))
 
     var input = DriverTurnInput(
-      model: current, instructions: instructions, handoff: nil, userText: request.text,
-      workingDirectory: workingDirectory)
+      model: current, agent: request.agent, instructions: instructions, handoff: nil,
+      userText: request.text, workingDirectory: workingDirectory)
     var steps: [CompletedStep] = []
     var switches = 0
     var continuations = 0
@@ -163,7 +176,7 @@ actor TurnRunner {
         }
         continuations += 1
         input = DriverTurnInput(
-          model: current, instructions: instructions, handoff: nil,
+          model: current, agent: request.agent, instructions: instructions, handoff: nil,
           userText: "Continue: \(result.missing ?? "")", workingDirectory: workingDirectory)
 
       case .failed(let failure, let produced, let unconfirmed):
@@ -210,6 +223,51 @@ actor TurnRunner {
     }
   }
 
+  /// Leitura de uso do início do turno. Cancelar o turno devolve `nil` na hora, sem esperar
+  /// a leitura (que pode abrir um processo); a leitura solta termina sozinha no seu prazo.
+  func readUsage(_ models: [ModelRef]) async -> [ModelRef: [UsageWindow]]? {
+    guard let usage, !Task.isCancelled else { return nil }
+    let slot = UsageSlot()
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { (continuation: CheckedContinuation<[ModelRef: [UsageWindow]]?, Never>) in
+        slot.install(continuation)
+        Task { slot.resolve(await usage.snapshot(for: models)) }
+      }
+    } onCancel: {
+      slot.resolve(nil)
+    }
+  }
+
+  /// Entrega o resultado uma única vez, venha ele da leitura ou do cancelamento.
+  private final class UsageSlot: @unchecked Sendable {
+    typealias Reading = [ModelRef: [UsageWindow]]?
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Reading, Never>?
+    private var value: Reading = nil
+    private var done = false
+
+    func install(_ continuation: CheckedContinuation<Reading, Never>) {
+      let finished = lock.withLock { () -> Bool in
+        if done { return true }
+        self.continuation = continuation
+        return false
+      }
+      if finished { continuation.resume(returning: lock.withLock { value }) }
+    }
+
+    func resolve(_ reading: Reading) {
+      let pending = lock.withLock { () -> CheckedContinuation<Reading, Never>? in
+        guard !done else { return nil }
+        done = true
+        value = reading
+        let pending = continuation
+        continuation = nil
+        return pending
+      }
+      pending?.resume(returning: reading)
+    }
+  }
+
   /// Ferramenta liberada sem confirmação pode ter rodado: a repetição fica negada
   /// (todo tipo, leitura inclusive) e o passo entra como "em dúvida".
   private func settleUnconfirmed(_ unconfirmed: [ActionRequest], steps: inout [CompletedStep]) async {
@@ -240,9 +298,56 @@ actor TurnRunner {
     }
     var produced = false
     var unconfirmed: [ActionRequest] = []
-    for await event in driver.run(input) {
+    // Eventos do driver e avisos de silêncio chegam pelo mesmo canal. A guarda só corre
+    // enquanto se espera o próximo evento (não durante o cartão de permissão).
+    let (ticks, sink) = AsyncStream<Tick>.makeStream(bufferingPolicy: .unbounded)
+    let events = driver.run(input)
+    let forward = Task {
+      for await event in events { sink.yield(.event(event)) }
+      sink.yield(.end)
+    }
+    var watchdog: Task<Void, Never>?
+    // Sair da tentativa abandona o stream do driver (o driver encerra o processo).
+    defer {
+      watchdog?.cancel()
+      forward.cancel()
+      sink.finish()
+    }
+    var generation: UInt64 = 0
+    var iterator = ticks.makeAsyncIterator()
+    while true {
+      generation += 1
+      let current = generation
+      let sleep = self.sleep
+      let idle = idleTimeout
+      watchdog = Task {
+        await sleep(idle)
+        if !Task.isCancelled { sink.yield(.idle(current)) }
+      }
+      let tick = await iterator.next()
+      watchdog?.cancel()
+      watchdog = nil
       if Task.isCancelled { return .cancelled }
+      let event: DriverEvent
+      switch tick {
+      case nil, .end?:
+        return .failed(
+          ProviderFailure(cause: .unknown, message: "O modelo encerrou sem concluir o turno.", resetsAt: nil),
+          produced: produced, unconfirmed: unconfirmed)
+      case .idle(let stamp)?:
+        guard stamp == current else { continue }
+        return .failed(
+          ProviderFailure(
+            cause: .timeout,
+            message: "O modelo ficou \(idle.components.seconds) s sem responder.", resetsAt: nil),
+          produced: produced, unconfirmed: unconfirmed)
+      case .event(let next)?:
+        event = next
+      }
       switch event {
+      case .activity:
+        // Só prova que o driver está vivo: o laço reinicia o prazo de silêncio.
+        continue
       case .text(let text):
         produced = true
         emit(.text(text))
@@ -263,10 +368,13 @@ actor TurnRunner {
         return .failed(failure, produced: produced, unconfirmed: unconfirmed)
       }
     }
-    if Task.isCancelled { return .cancelled }
-    return .failed(
-      ProviderFailure(cause: .unknown, message: "O modelo encerrou sem concluir o turno.", resetsAt: nil),
-      produced: produced, unconfirmed: unconfirmed)
+  }
+
+  private enum Tick: Sendable {
+    case event(DriverEvent)
+    case end
+    /// Silêncio de `idleTimeout` na espera de número `generation`.
+    case idle(UInt64)
   }
 
   /// Devolve se a ferramenta foi liberada.
@@ -323,11 +431,19 @@ actor TurnRunner {
   }
 
   /// Modelo pronto do plano; se todos descansam, avisa e espera o primeiro voltar.
-  private func pickModel(_ plan: FallbackPlan, emit: @Sendable (EngineEvent) -> Void) async -> Pick {
+  /// Com `usage`, pula os modelos sem folga; se nenhum tem folga, vale só o registro
+  /// (falta de folga nunca vira "faça login de novo").
+  private func pickModel(
+    _ plan: FallbackPlan, usage: [ModelRef: [UsageWindow]]? = nil,
+    emit: @Sendable (EngineEvent) -> Void
+  ) async -> Pick {
     var waits = 0
     while true {
       if Task.isCancelled { return .stop(Self.cancelledMessage) }
       let now = clock()
+      if let usage, let model = plan.modelForNewTurn(ledger: ledger, usage: usage, now: now) {
+        return .model(model)
+      }
       if let model = plan.modelForNewTurn(ledger: ledger, now: now) { return .model(model) }
       guard let until = ledger.earliestReturn(in: plan.order, now: now), until < .distantFuture else {
         return .stop(
@@ -337,12 +453,43 @@ actor TurnRunner {
         return .stop("Os modelos continuam em descanso. Tente de novo mais tarde.")
       }
       waits += 1
-      emit(.waiting(reason: "Todos os modelos deste pedido estão em descanso.", until: until))
+      let first = plan.order.first { ledger.restingUntil($0, now: now) == until } ?? plan.primary
+      emit(.waiting(reason: "aguardando reset do \(Self.name(first)) às \(clockTime(until))", until: until))
       await sleep(.seconds(max(0, until.timeIntervalSince(now))))
     }
   }
 
-  private static func name(_ model: ModelRef) -> String {
-    "\(model.provider.rawValue)/\(model.model)"
+  /// Nome para o usuário: provedor e modelo, por exemplo "Codex (gpt-5)".
+  static func name(_ model: ModelRef) -> String {
+    "\(providerName(model.provider)) (\(model.model))"
+  }
+
+  static func providerName(_ provider: ProviderID) -> String {
+    switch provider {
+    case .codex: "Codex"
+    case .claudeCode: "Claude Code"
+    case .gemini: "Gemini"
+    case .grok: "Grok"
+    case .cursor: "Cursor"
+    case .opencode: "OpenCode"
+    case .openAI: "OpenAI"
+    case .anthropic: "Anthropic"
+    case .google: "Google"
+    case .xai: "xAI"
+    case .openRouter: "OpenRouter"
+    case .ollama: "Ollama"
+    case .lmStudio: "LM Studio"
+    case .appleOnDevice: "Apple no aparelho"
+    case .applePCC: "Apple Private Cloud"
+    default: provider.rawValue
+    }
+  }
+
+  /// Hora local "HH:mm" no fuso do executor.
+  private func clockTime(_ date: Date) -> String {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    let parts = calendar.dateComponents([.hour, .minute], from: date)
+    return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
   }
 }

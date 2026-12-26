@@ -86,5 +86,43 @@ extension LogicTests {
       ledger.record(failure(.outputLimit), for: codex, now: now)
       #expect(ledger.restingUntil(codex, now: now) == nil)
     }
+    @Test("G32.49 login refeito libera só o descanso de autenticação; sem fim não volta do disco")
+    func authenticationRelease() throws {
+      var ledger = RestLedger()
+      ledger.record(failure(.authentication), for: codex, now: now)
+      ledger.record(failure(.usageLimit, resetsAt: now.addingTimeInterval(7200)), for: claude, now: now)
+      ledger.record(failure(.authentication), for: ollama, now: now)
+      #expect(ledger.restingUntil(codex, now: now) == .distantFuture)
+
+      // Corte anterior ao início: ainda não libera.
+      ledger.releaseAuthentication(for: .codex, startedBefore: now.addingTimeInterval(-1))
+      #expect(ledger.restingUntil(codex, now: now) == .distantFuture)
+      ledger.releaseAuthentication(for: .codex)
+      #expect(ledger.restingUntil(codex, now: now) == nil)
+      // Limite de uso com horário real fica.
+      ledger.releaseAuthentication(for: .claudeCode)
+      #expect(ledger.restingUntil(claude, now: now) == now.addingTimeInterval(7200))
+
+      var loaded = try JSONDecoder().decode(RestLedger.self, from: JSONEncoder().encode(ledger))
+      #expect(loaded.restingUntil(ollama, now: now) == .distantFuture)
+      loaded.dropIndefiniteRests()
+      #expect(loaded.restingUntil(ollama, now: now) == nil)
+      #expect(loaded.restingUntil(claude, now: now) == now.addingTimeInterval(7200))
+
+      // Registro antigo, sem causa: o "sem fim" é reconhecido pela data.
+      var single = RestLedger()
+      single.record(failure(.authentication), for: codex, now: now)
+      var object = try #require(
+        JSONSerialization.jsonObject(with: JSONEncoder().encode(single)) as? [String: Any])
+      var entries = try #require(object["entries"] as? [[String: Any]])
+      entries[0].removeValue(forKey: "cause")
+      entries[0].removeValue(forKey: "since")
+      object["entries"] = entries
+      let legacy = try JSONSerialization.data(withJSONObject: object)
+      var old = try JSONDecoder().decode(RestLedger.self, from: legacy)
+      #expect(old.restingUntil(codex, now: now) == .distantFuture)
+      old.dropIndefiniteRests()
+      #expect(old.restingUntil(codex, now: now) == nil)
+    }
   }
 }

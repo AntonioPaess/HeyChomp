@@ -54,6 +54,9 @@ final class CompanionPreferences: ObservableObject {
     }
     @Published var widgetSize: WidgetSize { didSet { defaults.set(widgetSize.rawValue, forKey: "appearance.widgetSize") } }
     var avatar: CompanionAvatar { .sig }
+    /// Chat pelo motor de agentes (roteador, trocas e reserva). Desligado por padrão; vale a partir da próxima abertura do app.
+    static let useAgentEngineKey = "engine.useAgentEngine"
+    @Published var useAgentEngine: Bool { didSet { defaults.set(useAgentEngine, forKey: Self.useAgentEngineKey) } }
     @Published var onboardingComplete: Bool { didSet { defaults.set(onboardingComplete, forKey: "onboarding.completed.v1") } }
     private let defaults: UserDefaults
     var featureDefaults: UserDefaults { defaults }
@@ -86,6 +89,7 @@ final class CompanionPreferences: ObservableObject {
         islandGlass = defaults.object(forKey: "appearance.islandGlass") as? Bool ?? false
         widgetSize = defaults.string(forKey: "appearance.widgetSize").flatMap(WidgetSize.init(rawValue:)) ?? .medium
         onboardingComplete = defaults.bool(forKey: "onboarding.completed.v1")
+        useAgentEngine = defaults.bool(forKey: Self.useAgentEngineKey)
         hoverEnabled = defaults.object(forKey: "appearance.hover") as? Bool ?? true
         impactsEnabled = defaults.object(forKey: "appearance.impacts") as? Bool ?? false
         compactTimer = defaults.object(forKey: "appearance.compactTimer") as? Bool ?? true

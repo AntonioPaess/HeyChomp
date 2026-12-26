@@ -125,6 +125,30 @@ extension LogicTests {
       }
       #expect(reason.contains("já executada"))
     }
+
+    @Test("G32.48 chaves concluídas guardadas ficam nas 500 mais recentes")
+    func completedKeysBounded() async {
+      let gate = ActionGate(policy: SimpleActionPolicy(), state: state(), now: { self.t0 })
+      for index in 0..<600 { await gate.markCompleted("k\(index)") }
+      await gate.markCompleted("k599")
+      let snapshot = await gate.snapshot()
+      #expect(snapshot.completedKeys.count == ActionGate.maxCompletedKeys)
+      #expect(!snapshot.completedKeys.contains("k0"))
+      #expect(!snapshot.completedKeys.contains("k99"))
+      #expect(snapshot.completedKeys.contains("k100"))
+      #expect(snapshot.completedKeys.contains("k599"))
+      #expect(snapshot.completedOrder?.count == ActionGate.maxCompletedKeys)
+      #expect(await gate.check(request(.write, key: "k599")) == .deny("Ação já executada (chave k599)."))
+
+      // Estado antigo (sem ordem) continua valendo e passa a ser limitado.
+      let legacy = GateState(levels: [:], standingGrants: [], completedKeys: ["velha"])
+      let data = try! JSONEncoder().encode(legacy)
+      let decoded = try! JSONDecoder().decode(GateState.self, from: data)
+      #expect(decoded.completedOrder == nil)
+      let old = ActionGate(policy: SimpleActionPolicy(), state: decoded, now: { self.t0 })
+      await old.markCompleted("nova")
+      #expect(await old.snapshot().completedOrder == ["velha", "nova"])
+    }
   }
 
   private final class Clock: @unchecked Sendable {

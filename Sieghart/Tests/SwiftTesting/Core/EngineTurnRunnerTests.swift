@@ -58,6 +58,71 @@ extension LogicTests {
       }
     }
 
+    /// Driver que emite `prefix` e depois fica em silêncio, sem terminar o stream.
+    final class StallingDriver: ProviderDriver, @unchecked Sendable {
+      let provider: ProviderID
+      private let prefix: [DriverEvent]
+      private let lock = NSLock()
+      private var _inputs: [DriverTurnInput] = []
+      private var _open: [AsyncStream<DriverEvent>.Continuation] = []
+      private var _terminations = 0
+
+      init(_ provider: ProviderID, prefix: [DriverEvent] = []) {
+        self.provider = provider
+        self.prefix = prefix
+      }
+
+      var inputs: [DriverTurnInput] { lock.withLock { _inputs } }
+      var terminations: Int { lock.withLock { _terminations } }
+
+      func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
+        lock.withLock { _inputs.append(input) }
+        return AsyncStream { continuation in
+          for event in prefix { continuation.yield(event) }
+          continuation.onTermination = { [weak self] _ in
+            self?.lock.withLock { self?._terminations += 1 }
+          }
+          lock.withLock { _open.append(continuation) }
+        }
+      }
+
+      func toolResult(_ key: String, allowed: Bool) async {}
+    }
+
+    /// Controla as esperas de inatividade (90 s): fechadas, ficam penduradas até serem
+    /// canceladas (o evento chegou antes); cada permissão deixa uma passar na hora.
+    final class IdleSwitch: @unchecked Sendable {
+      private let lock = NSLock()
+      private var permits: Int
+      init(permits: Int = 0) { self.permits = permits }
+      func open(_ count: Int = 1) { lock.withLock { permits += count } }
+      func take() -> Bool {
+        lock.withLock {
+          guard permits > 0 else { return false }
+          permits -= 1
+          return true
+        }
+      }
+    }
+
+    static let idleTimeout: Duration = .seconds(90)
+
+    private static func idleAwareSleep(
+      _ duration: Duration, clock: ManualClock, idle: IdleSwitch
+    ) async {
+      guard duration == idleTimeout else {
+        clock.sleep(duration)
+        return
+      }
+      while !Task.isCancelled {
+        if idle.take() {
+          clock.sleep(duration)
+          return
+        }
+        try? await Task.sleep(for: .milliseconds(1))
+      }
+    }
+
     actor SequenceJudge: FinishJudge {
       private var answers: [String]
       private(set) var calls = 0
@@ -76,14 +141,34 @@ extension LogicTests {
     }
 
     private func makeRunner(
-      _ drivers: [ScriptedDriver], judge: (any FinishJudge)? = nil, ledger: RestLedger = RestLedger(),
-      clock: ManualClock? = nil, gate: ActionGate? = nil
+      _ drivers: [any ProviderDriver], judge: (any FinishJudge)? = nil, ledger: RestLedger = RestLedger(),
+      clock: ManualClock? = nil, gate: ActionGate? = nil, idle: IdleSwitch = IdleSwitch(),
+      usage: GatedUsage? = nil
     ) -> TurnRunner {
       let clock = clock ?? ManualClock(Self.t0)
       return TurnRunner(
-        drivers: Dictionary(uniqueKeysWithValues: drivers.map { ($0.provider, $0 as any ProviderDriver) }),
+        drivers: Dictionary(uniqueKeysWithValues: drivers.map { ($0.provider, $0) }),
         gate: gate ?? self.gate(), judge: judge, clock: { clock.now },
-        sleep: { clock.sleep($0) }, ledger: ledger)
+        sleep: { await Self.idleAwareSleep($0, clock: clock, idle: idle) }, ledger: ledger,
+        idleTimeout: Self.idleTimeout, usage: usage, timeZone: TimeZone(identifier: "UTC")!)
+    }
+
+    /// Fonte de uso com leituras fixas por provedor; conta as leituras.
+    final class FixedUsage: UsageSource, @unchecked Sendable {
+      private let lock = NSLock()
+      private let readings: [ProviderID: [UsageWindow]]
+      private let error: (any Error)?
+      private var _reads = 0
+      init(_ readings: [ProviderID: [UsageWindow]], error: (any Error)? = nil) {
+        self.readings = readings
+        self.error = error
+      }
+      var reads: Int { lock.withLock { _reads } }
+      func windows(for model: ModelRef) async throws -> [UsageWindow]? {
+        lock.withLock { _reads += 1 }
+        if let error { throw error }
+        return readings[model.provider]
+      }
     }
 
     private func request(_ text: String = "envie o relatório") -> RouteRequest {
@@ -377,6 +462,170 @@ extension LogicTests {
       #expect(input?.handoff?.contains("envie o relatório") == true)
       #expect(input?.handoff?.contains("parte 1") == true)
       #expect(events.last == .finished("parte 2", .done))
+    }
+
+    @Test("G32.02 driver sem eventos vira timeout")
+    func silentDriverTimesOut() async {
+      let codexDriver = StallingDriver(.codex)
+      let clock = ManualClock(Self.t0)
+      let runner = makeRunner([codexDriver], clock: clock, idle: IdleSwitch(permits: .max))
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
+      #expect(events.first == .started(codex))
+      if case .failed = events.last {} else { Issue.record("esperava .failed, veio \(events)") }
+      #expect(!events.contains { if case .text = $0 { return true } else { return false } })
+      // Timeout, nova tentativa curta no mesmo modelo, timeout de novo.
+      #expect(Array(clock.sleeps.prefix(3)) == [.seconds(90), .seconds(3), .seconds(90)])
+      #expect(clock.sleeps.filter { $0 == .seconds(3) }.count == 1)
+      #expect(codexDriver.inputs.count >= 2)
+      // Descanso de timeout registrado para o modelo.
+      #expect(
+        await runner.ledger.restingUntil(codex, now: clock.now) == clock.now.addingTimeInterval(600))
+      // Cada tentativa abandonada encerra o stream do driver.
+      #expect(codexDriver.terminations == codexDriver.inputs.count)
+    }
+
+    @Test("G32.03 driver que emite texto e depois trava também vira timeout")
+    func stallAfterTextTimesOut() async {
+      let codexDriver = StallingDriver(.codex, prefix: [.text("oi")])
+      let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("feito")]])
+      let clock = ManualClock(Self.t0)
+      let idle = IdleSwitch()
+      let runner = makeRunner([codexDriver, claudeDriver], clock: clock, idle: idle)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: [])
+      ) { event in
+        // Só depois de o texto chegar, o silêncio de 90 s acontece.
+        if event == .text("oi") { idle.open() }
+      }
+      #expect(
+        events == [
+          .started(codex), .text("oi"), .switched(from: codex, to: claude, cause: .timeout),
+          .started(claude), .finished("feito", .done),
+        ])
+      #expect(codexDriver.inputs.count == 1)
+      #expect(clock.sleeps == [.seconds(90)])
+      let input = claudeDriver.inputs.first
+      #expect(input?.handoff?.contains("envie o relatório") == true)
+      #expect(input?.agent == AgentRef(role: .bot, id: "bot1", project: nil))
+      #expect(codexDriver.terminations == 1)
+    }
+
+    @Test("G32.21 troca preventiva começa no reserva")
+    func preventiveSwitch() async {
+      let codexDriver = ScriptedDriver(.codex, [[.finished("não devia")]])
+      let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("reserva")]])
+      let source = FixedUsage([.codex: [UsageWindow(usedPercent: 90, windowMinutes: 300, resetsAt: nil)]])
+      let usage = GatedUsage(source: source, clock: { Self.t0 })
+      let runner = makeRunner([codexDriver, claudeDriver], usage: usage)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: []))
+      #expect(events == [.started(claude), .finished("reserva", .done)])
+      #expect(codexDriver.inputs.isEmpty)
+    }
+
+    @Test("G32.22 todos sem folga usa o registro de descanso")
+    func allExhaustedUsesLedger() async {
+      let codexDriver = ScriptedDriver(.codex, [[.finished("principal")]])
+      let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("não devia")]])
+      let full = [UsageWindow(usedPercent: 99, windowMinutes: 300, resetsAt: nil)]
+      let source = FixedUsage([.codex: full, .claudeCode: full])
+      let usage = GatedUsage(source: source, clock: { Self.t0 })
+      let runner = makeRunner([codexDriver, claudeDriver], usage: usage)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: []))
+      #expect(events == [.started(codex), .finished("principal", .done)])
+      #expect(!events.contains { if case .failed = $0 { return true } else { return false } })
+    }
+
+    @Test("G32.25 texto de espera nomeia modelo e hora")
+    func waitingNamesModelAndTime() async {
+      var ledger = RestLedger()
+      // t0 é 08:00 UTC; o reset fica às 14:00 UTC.
+      ledger.record(
+        ProviderFailure(cause: .usageLimit, message: "limit", resetsAt: Self.t0.addingTimeInterval(6 * 3600)),
+        for: codex, now: Self.t0)
+      let codexDriver = ScriptedDriver(.codex, [[.finished("voltei")]])
+      let runner = makeRunner([codexDriver], ledger: ledger)
+      let events = await collect(
+        runner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
+      guard case .waiting(let reason, _) = events.first else {
+        Issue.record("esperava .waiting, veio \(events)")
+        return
+      }
+      #expect(reason.contains("Codex"))
+      #expect(reason.contains("14:00"))
+      #expect(reason.hasPrefix("aguardando reset do "))
+      #expect(events.last == .finished("voltei", .done))
+    }
+    /// Driver que, `beats` vezes, deixa passar `gap` no relógio manual e emite só
+    /// `heartbeat` (ou nada); depois conclui.
+    final class PacedDriver: ProviderDriver, @unchecked Sendable {
+      let provider: ProviderID = .codex
+      private let clock: ManualClock
+      private let beats: Int
+      private let gap: Duration
+      private let heartbeat: Bool
+
+      init(clock: ManualClock, beats: Int, gap: Duration, heartbeat: Bool) {
+        self.clock = clock
+        self.beats = beats
+        self.gap = gap
+        self.heartbeat = heartbeat
+      }
+
+      func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
+        AsyncStream { continuation in
+          let task = Task { [clock, beats, gap, heartbeat] in
+            for _ in 0..<beats {
+              // Tempo real para o vigia do executor começar a contar antes do salto.
+              try? await Task.sleep(for: .milliseconds(30))
+              clock.sleep(gap)
+              if heartbeat { continuation.yield(.activity) }
+            }
+            try? await Task.sleep(for: .milliseconds(30))
+            continuation.yield(.finished("pronto"))
+            continuation.finish()
+          }
+          continuation.onTermination = { _ in task.cancel() }
+        }
+      }
+
+      func toolResult(_ key: String, allowed: Bool) async {}
+    }
+
+    /// Espera de silêncio que só termina quando o relógio manual andou `duration`
+    /// desde o início da espera.
+    private static func simulatedIdleSleep(_ duration: Duration, clock: ManualClock) async {
+      guard duration == idleTimeout else { return }
+      let start = clock.now
+      let limit = Double(duration.components.seconds)
+      while !Task.isCancelled {
+        if clock.now.timeIntervalSince(start) >= limit { return }
+        try? await Task.sleep(for: .milliseconds(1))
+      }
+    }
+
+    @Test("G32.41 sinal de vida zera o prazo de silêncio e não chega à interface")
+    func activityResetsIdle() async {
+      for heartbeat in [true, false] {
+        let clock = ManualClock(Self.t0)
+        // 5 × 60 s = 300 s de turno, bem acima do prazo de 90 s.
+        let driver = PacedDriver(clock: clock, beats: 5, gap: .seconds(60), heartbeat: heartbeat)
+        let runner = TurnRunner(
+          drivers: [.codex: driver], gate: gate(), judge: nil, clock: { clock.now },
+          sleep: { await Self.simulatedIdleSleep($0, clock: clock) },
+          idleTimeout: Self.idleTimeout, timeZone: TimeZone(identifier: "UTC")!)
+        let events = await collect(
+          runner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
+        if heartbeat {
+          #expect(events == [.started(codex), .finished("pronto", .done)])
+        } else {
+          // Controle: o mesmo ritmo sem sinal de vida estoura o prazo.
+          #expect(events.first == .started(codex))
+          #expect(events.last != .finished("pronto", .done))
+        }
+      }
     }
   }
 }

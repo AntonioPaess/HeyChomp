@@ -1,0 +1,114 @@
+import Foundation
+import FoundationModels
+
+/// Erros que o gerador da Apple entrega ao driver (o driver não conhece o FoundationModels).
+enum AppleEngineError: Error, Equatable {
+  case unavailable(String)
+  case contextWindowExceeded
+}
+
+/// Gera texto no modelo da Apple. Cada item do stream é o texto completo até agora.
+protocol AppleTextGenerating: Sendable {
+  func stream(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error>
+}
+
+/// Modelo no dispositivo (`SystemLanguageModel.default`). Private Cloud Compute fica desligado.
+struct SystemAppleTextGenerator: AppleTextGenerating {
+  init() {}
+
+  func stream(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error> {
+    AsyncThrowingStream { continuation in
+      guard #available(macOS 27.0, *) else {
+        continuation.finish(
+          throwing: AppleEngineError.unavailable("O modelo da Apple exige o macOS 27 ou mais novo."))
+        return
+      }
+      let task = Task {
+        let model = SystemLanguageModel.default
+        guard case .available = model.availability else {
+          continuation.finish(
+            throwing: AppleEngineError.unavailable(
+              "O modelo da Apple no dispositivo não está disponível. Confira o Apple Intelligence."))
+          return
+        }
+        do {
+          let session = LanguageModelSession(model: model, instructions: instructions)
+          for try await snapshot in session.streamResponse(to: prompt) {
+            try Task.checkCancellation()
+            continuation.yield(snapshot.content)
+          }
+          continuation.finish()
+        } catch let error as LanguageModelError {
+          if case .contextSizeExceeded = error {
+            continuation.finish(throwing: AppleEngineError.contextWindowExceeded)
+          } else {
+            continuation.finish(throwing: error)
+          }
+        } catch {
+          continuation.finish(throwing: error)
+        }
+      }
+      continuation.onTermination = { _ in task.cancel() }
+    }
+  }
+}
+
+/// Driver do modelo da Apple no dispositivo: converte snapshots em deltas de texto.
+struct AppleEngineDriver: ProviderDriver {
+  let provider: ProviderID = .appleOnDevice
+  private let generator: any AppleTextGenerating
+
+  init(generator: any AppleTextGenerating) { self.generator = generator }
+
+  func toolResult(_ key: String, allowed: Bool) async {}
+
+  func run(_ input: DriverTurnInput) -> AsyncStream<DriverEvent> {
+    let (stream, continuation) = AsyncStream<DriverEvent>.makeStream(bufferingPolicy: .unbounded)
+    let task = Task {
+      let terminal = await self.execute(input) { continuation.yield($0) }
+      continuation.yield(terminal)
+      continuation.finish()
+    }
+    continuation.onTermination = { _ in task.cancel() }
+    return stream
+  }
+
+  private func execute(_ input: DriverTurnInput, emit: @Sendable (DriverEvent) -> Void) async -> DriverEvent {
+    var system = input.instructions
+    if let handoff = input.handoff, !handoff.isEmpty { system += "\n\n" + handoff }
+    var full = ""
+    do {
+      for try await snapshot in generator.stream(instructions: system, prompt: input.userText) {
+        if Task.isCancelled {
+          return .failed(ProviderFailure(cause: .unknown, message: "Cancelado.", resetsAt: nil))
+        }
+        // Só cresce por prefixo; uma reescrita do início fica para o texto final.
+        if snapshot.hasPrefix(full) {
+          let delta = String(snapshot.dropFirst(full.count))
+          if !delta.isEmpty { emit(.text(delta)) }
+        }
+        full = snapshot
+      }
+    } catch let error as AppleEngineError {
+      switch error {
+      case .contextWindowExceeded:
+        return .failed(
+          ProviderFailure(
+            cause: .outputLimit, message: "O texto passou da janela de contexto do modelo da Apple.",
+            resetsAt: nil))
+      case .unavailable(let message):
+        return .failed(ProviderFailure(cause: .startFailure, message: message, resetsAt: nil))
+      }
+    } catch {
+      return .failed(
+        ProviderFailure(
+          cause: .unknown, message: "Falha no modelo da Apple no dispositivo.", resetsAt: nil))
+    }
+    if full.isEmpty {
+      return .failed(
+        ProviderFailure(
+          cause: .startFailure, message: "O modelo da Apple não devolveu resposta.", resetsAt: nil))
+    }
+    return .finished(full)
+  }
+}
