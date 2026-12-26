@@ -148,6 +148,17 @@ enum LessonInk {
             } else { place(eye, dx: dx, dy: dy, squash: blink) }
         }
     }
+    /// A arte dos ícones: espiando, com as mãos na borda. `y` é onde as mãos acabam.
+    static func peek(_ g: GraphicsContext, _ persona: LocalChatPersona, _ x: Double, _ y: Double, _ width: Double) {
+        let h = width * 340 / 480, hands = h * 274 / 340
+        var g = g
+        // O que a arte tem abaixo das mãos fica atrás da borda.
+        var seen = Path(CGRect(x: x - width / 2, y: y - hands, width: width, height: hands))
+        // O sinal de código da Ada começa entre as mãos.
+        if persona == .ada { seen = seen.subtracting(Path(CGRect(x: x - width * 0.18, y: y - h * 24 / 340, width: width * 0.36, height: h))) }
+        g.clip(to: seen)
+        g.draw(Image("Peek-\(persona.rawValue)"), in: CGRect(x: x - width / 2, y: y - hands, width: width, height: h))
+    }
     /// A estrela da faísca, parada, para marcar um item.
     static func star(_ g: GraphicsContext, _ x: Double, _ y: Double, _ r: Double) {
         guard r > 0, let accent = sprite(.sig).accent else { return }

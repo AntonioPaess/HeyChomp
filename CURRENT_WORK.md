@@ -2,6 +2,18 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: equipe espiando e aula sem espera, build 167, 26/12/2026
+
+- **Branch:** `correcao/easter-egg-e-espera`, a partir da `main` (`67de7be`). Sem PR ainda.
+- **Equipe cortada (gravação do Antônio):** o desenho escondia metade do corpo abaixo da borda. Por pedido dele, agora é a arte `Peek-` dos ícones, com as mãos na borda de baixo; quem fala balança e tem o balão em cima.
+- **17 segundos em "Pensando":** `LessonVoices.online` com lista vazia (aula sem gritos) só saía no prazo de 14 s. Atrasava toda aula da IA também. Medido com o serviço real: 16,6 s antes, 2,5 s depois. Teste novo em `LessonTests`.
+- **Teste intermitente, sem causa achada:** "G32.16c handshake travado e cancelado" (`EngineCodexDriverTests`) falhou uma vez, após 30 s, com a Release compilando ao mesmo tempo. Depois passou na bateria inteira (561 + 404) e três vezes isolado. Pode ser uma corrida real no `CodexDriver` ao cancelar o início; investigar.
+- **Não verificado:** a animação no app instalado, por microfone.
+
+## Próximo passo
+
+PR 20 já está na `main` (`67de7be`). Antes da fase 4, nesta ordem: README reescrito, limpeza da documentação desnecessária do GitHub com lista aprovada por ele.
+
 ## Lote: easter egg da fome, builds 165 e 166, 26/12/2026
 
 - **Pedido do Antônio, urgente:** pergunte por voz "Chomp, tá com fome?" (ou "are you hungry?"). Ele nega, come o cartão em nove mordidas, a equipe espia de baixo e ele volta para a ilha. Na 166 a equipe fala, cada um num balão em cima dele e com a própria voz: Gantt, "Eu ainda estava usando!"; Chomp, "Não conta pra Rita."; Rita, "Eu estou vendo, Chomp."

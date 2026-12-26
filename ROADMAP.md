@@ -78,6 +78,12 @@ Em 25/12 o Antônio decidiu começar esta fase e deixar para depois as cinco tar
 
 **Aqui sai o post no LinkedIn:** vídeo curto da equipe trabalhando e do desenho na tela.
 
+**Antes da fase 4 (decisão do Antônio em 26/12, para fazer em 27/12):**
+
+- [x] Bug da animação: a equipe aparecia cortada embaixo; agora usa a arte dos ícones, espiando na borda. E as aulas esperavam 14 segundos à toa antes de abrir (167)
+- [ ] Reescrever o README inteiro, que está muito desatualizado
+- [ ] Tirar do GitHub a documentação desnecessária (lista para ele aprovar antes de apagar)
+
 ### Fase 4. No bolso
 **Lançamento conjunto** (decisão do Antônio, 25/12/2026): Mac, iPhone e Watch saem juntos, porque os dados de saúde vêm do iPhone e do Watch. O motor com Claude Code, Codex e Antigravity só roda no Mac; iPhone e Watch usam os modelos da Apple até existir a ligação entre os aparelhos.
 - [ ] iPhone com a equipe, finanças e saúde no aparelho físico

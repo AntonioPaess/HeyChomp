@@ -55,6 +55,19 @@ extension LogicTests {
       #expect(await service.asked.isEmpty)
     }
 
+    private struct Voice: NeuralSpeechProviding {
+      let clip: Data
+      func audio(for text: String, language: String, rate: Int) async throws -> Data { clip }
+    }
+    @Test("Aula sem gritos abre assim que as falas ficam prontas, sem esperar o prazo da internet")
+    func noShouts() async throws {
+      // Um apito de 0,2 segundo em MP3, como o serviço manda.
+      let clip = try #require(Data(base64Encoded: "//MUxAACeDrAAUMAAXd3dziAYGBgbh6H//MUxAECgDrYAYsAAH+QQMKhJIGTzgAL//MUxAICwELZ4coAAj+mCEWApCKFpcFd//MUxAIC2DaIAAB2AQzomfm2Sqv6QdUA//MUxAEB4DcOgABWI0OAgwBbTpXV9Wp+//MUxAQC2DqEAAB2AVN0d4Ww1t0qAEOA//MUxAMB+DcOgABWI4cAUzUrAA4hmqAX//MUxAYCQDbB4ACeIcVmBgAOP6nkgCBO//MUxAgCaDbV4UoAAWACePIL38+QR5yo//MUxAkEUEK8AY8AAZ/QjSEvfH8CqkxB//MUxAIAAANIAcAAAE1FMy4xMDCqqqqq"))
+      let from = ContinuousClock.now, take = await LessonVoices.record(.snack(false), english: false, voice: .chomp, service: Voice(clip: clip))
+      #expect(take?.online == true && take?.lines.count == 6)
+      #expect(ContinuousClock.now - from < .seconds(6))
+    }
+
     @Test("A pergunta da aula é reconhecida como as pessoas falam, e outras não abrem a aula")
     func question() {
       for ask in ["Como funcionam os buracos negros?", "como funciona um buraco negro", "Me explica buraco negro", "how do black holes work", "BURACOS NEGROS"] { #expect(Lesson.blackHole.answers(ask)) }
