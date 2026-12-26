@@ -58,6 +58,7 @@ struct AccountSettingsView: View {
                 PageSetting(title: en ? "Download my data" : "Baixar meus dados", detail: exportStatus ?? (en ? "A .zip with what is saved on this Mac. Passwords and keys stay out." : "Um .zip com o que está salvo neste Mac. Senhas e chaves ficam de fora.")) {
                     Button(exporting ? (en ? "Preparing…" : "Preparando…") : (en ? "Download…" : "Baixar…"), action: export).buttonStyle(IslandActionStyle(height: 28)).disabled(exporting)
                 }.pageLine(first: true)
+                if let cloud = CloudSync.mac { CloudSetting(en: en, cloud: cloud).pageLine() }
                 ForEach(LegalDocument.allCases) { document in
                     PageSetting(title: document.title(english: en)) {
                         if let url = document.url { Button(en ? "Open" : "Abrir") { openURL(url) }.buttonStyle(IslandActionStyle(height: 28)) }

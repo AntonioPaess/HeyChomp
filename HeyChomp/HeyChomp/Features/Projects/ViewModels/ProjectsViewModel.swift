@@ -25,6 +25,8 @@ import Foundation
     var price: (@MainActor (ModelRef, TurnSpend) -> (usd: Decimal?, brl: Decimal?))?
     /// Busca de novo a tabela de preços e o câmbio; ligado pelo app.
     var recovery: AnyCancellable?
+    /// A pessoa apagou um projeto; ligado ao iCloud.
+    var onDelete: (@MainActor (String) -> Void)?
     var refreshPrices: (@MainActor () async -> Void)?
     @Published private(set) var refreshing = false
     @Published private(set) var refreshedAt: Date?
@@ -62,7 +64,24 @@ import Foundation
         selected = project.id
     }
 
+    /// Os projetos como vão para o iCloud, ou `nil` com o arquivo ilegível.
+    var cloudProjects: [CloudProject]? { file.isLocked ? nil : book.projects.map(\.cloud) }
+    /// O que chegou de outro aparelho. O que é só deste Mac (pasta, acesso, gastos, conversa) fica como está.
+    func takeCloud(_ keep: [CloudProject], removing: [String]) -> Bool {
+        for project in book.projects where removing.contains(project.id) { delete(project) }
+        for item in keep { for bot in project(item.id)?.bots ?? [] where !item.bots.contains(where: { $0.id == bot.id }) && writing[item.id] == .bot(bot.id) { engine?.stop(item.id) } }
+        change { book in
+            for item in keep {
+                if let at = book.projects.firstIndex(where: { $0.id == item.id }) { book.projects[at].take(item) }
+                else { var project = Project(id: item.id); project.take(item); book.projects.append(project) }
+            }
+        }
+        if selected == nil { selected = book.projects.first?.id }
+        return !saveFailed
+    }
+
     func delete(_ project: Project) {
+        onDelete?(project.id)
         engine?.stop(project.id)
         store.remove(messages(project.id).flatMap { $0.attachments ?? [] })
         drafts[project.id] = nil; attachments[project.id] = nil; notices[project.id] = nil

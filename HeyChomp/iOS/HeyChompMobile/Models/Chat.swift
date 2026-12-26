@@ -113,6 +113,11 @@ struct Bot: Codable, Identifiable, Hashable, Sendable {
     var trait: Trait
     /// Ausente nos bots criados antes desta versão.
     var role: Role?
+    /// A função escrita no Mac; vale no lugar da lista.
+    var customRole: String?
+    /// O modelo que ele usa quando trabalha no Mac. Ausente é o Automático.
+    var model: BotModelRef?
+    var title: String? { customRole ?? role?.title }
 
     /// As mesmas funções do Mac.
     enum Role: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -134,7 +139,7 @@ struct Bot: Codable, Identifiable, Hashable, Sendable {
         }
     }
 
-    static let colors: [UInt32] = [0x2F9BE0, 0x6E5BF5, 0xE0663A, 0xD6A23A, 0xD94F8C]
+    static let colors: [UInt32] = [0x2F9BE0, 0x2FB3A6, 0xE0663A, 0xD6A23A, 0xD94F8C]
 }
 
 struct Project: Codable, Identifiable, Hashable, Sendable {

@@ -5,13 +5,15 @@ import WidgetKit
 @MainActor
 @Observable
 final class AppModel {
-    var archive: TeamArchive { didSet { save(archive, to: archiveFile) } }
+    var archive: TeamArchive { didSet { save(archive, to: archiveFile); if archive.projects != oldValue.projects { cloud.touch() } } }
     var finance: FinanceBook { didSet { save(finance, to: financeFile); publish() } }
     private(set) var focus: FocusTimer { didSet { save(focus, to: focusFile) } }
 
     let agenda = AgendaService()
     let health = HealthService()
     let mac: MacLink
+    let cloud: CloudSync
+    var canReadArchive: Bool { !unread.contains(archiveFile.url) }
 
     /// Quem está pensando agora. Só uma resposta por vez.
     private(set) var thinking: Conversation.Kind?
@@ -29,6 +31,7 @@ final class AppModel {
     /// `folder` separa os arquivos dos testes e das prévias.
     init(folder: String = "") {
         mac = MacLink(folder: folder)
+        cloud = Self.cloud(folder)
         archiveFile = JSONFile(folder + "equipe")
         financeFile = JSONFile(folder + "financas")
         focusFile = JSONFile(folder + "foco")
@@ -84,6 +87,7 @@ final class AppModel {
         // O modelo de fala do idioma vem da Apple uma vez só; o relógio também usa.
         if profile.finishedOnboarding, ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { Task(priority: .utility) { await SpeechText.prepare() } }
         mac.onChange = { [weak self] in self?.publish() }
+        serveCloud()
         mac.health = { [weak self] in self?.healthForMac }
         mac.movedAt = { [weak self] in self?.health.movedAt }
         Task { await agenda.watchForChanges() }
@@ -114,12 +118,16 @@ final class AppModel {
     /// Com o app aberto, iPhone e Mac se conferem a cada meio minuto. Fechado, quem acorda o app é o iOS.
     func keepUp() async {
         while !Task.isCancelled {
+            await syncCloud()
             try? await Task.sleep(for: .seconds(30))
             guard !Task.isCancelled else { return }
             await passHealthOn()
             if mac.isLinked, !mac.sharesHealth { await mac.sync(quiet: true) }
         }
     }
+
+    /// Ao abrir, a cada meio minuto e ao sair do app.
+    func syncCloud() async { if PrivateCloud.isAvailable { await cloud.sync() } }
 
     /// Quem andou há pouco não recebe o próximo "que tal levantar".
     private func planStands() async {
@@ -370,6 +378,7 @@ final class AppModel {
     }
 
     func deleteProject(_ id: UUID) {
+        cloud.deleted(id.uuidString)
         clear(.project(id))
         project(id)?.bots.forEach { clear(.bot($0.id)) }
         archive.projects.removeAll { $0.id == id }
@@ -576,6 +585,9 @@ final class AppModel {
     func eraseEverything() throws {
         cancelReply()
         erased = true
+        // Desliga antes de esvaziar: apagar daqui não pode virar "apagar no Mac".
+        cloud.stop()
+        if PrivateCloud.isAvailable { Task { await cloud.turnOff(erasing: true) } }
         unread = []
         // A tela de confirmação ainda está aberta: a apresentação só volta em `restartOnboarding`.
         var empty = TeamArchive()

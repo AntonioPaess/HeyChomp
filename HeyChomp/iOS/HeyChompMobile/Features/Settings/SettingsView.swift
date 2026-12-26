@@ -53,6 +53,7 @@ struct SettingsView: View {
             }
             .buttonStyle(.hapticPlain)
             link(.mac) { ValueRow(title: "Mac", detail: tr("Uso de IA e saúde", "AI usage and health"), value: app.mac.isLinked ? tr("ligado", "linked") : "", tint: Palette.muted, opens: true) }
+            CloudCard(cloud: app.cloud)
             if let problem = TeamBrain.problem { Text(problem).font(.footnote).foregroundStyle(Palette.muted) }
             else { Text(tr("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.", "Conversations use Apple's model, on the iPhone itself. Nothing goes to a server.")).font(.footnote).foregroundStyle(Palette.muted) }
         }
@@ -73,6 +74,25 @@ struct SettingsView: View {
             }
         }))
         .font(.callout)
+    }
+}
+
+/// Projetos e bots no iCloud da pessoa.
+private struct CloudCard: View {
+    @ObservedObject var cloud: CloudSync
+    @State private var stopping = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("iCloud", isOn: Binding(get: { cloud.isOn }, set: { if $0 { cloud.turnOn() } else { stopping = true } })).font(.callout)
+            Text(cloud.status(AppLanguage.english)).font(.footnote).foregroundStyle(cloud.problem == .full || cloud.problem == .noAccount ? Palette.warning : Palette.muted)
+            Text(tr("Projetos e bots ficam iguais no iPhone e no Mac. Sua saúde nunca vai para o iCloud.", "Projects and bots stay the same on iPhone and Mac. Your health never goes to iCloud.")).font(.footnote).foregroundStyle(Palette.muted)
+        }
+        .card()
+        .confirmationDialog(tr("Parar de sincronizar projetos e bots?", "Stop syncing projects and bots?"), isPresented: $stopping, titleVisibility: .visible) {
+            Button(tr("Só neste iPhone", "Only on this iPhone")) { Task { await cloud.turnOff() } }
+            Button(tr("Apagar também do iCloud", "Also erase from iCloud"), role: .destructive) { Task { await cloud.turnOff(erasing: true) } }
+        } message: { Text(tr("Tudo continua salvo neste iPhone e no Mac.", "Everything stays saved on this iPhone and on your Mac.")) }
     }
 }
 

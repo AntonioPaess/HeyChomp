@@ -63,7 +63,7 @@ struct ProjectsPage: View {
         }
         .confirmationDialog(en ? "Delete “\(deleting?.name ?? "")”?" : "Apagar “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button(en ? "Delete project" : "Apagar projeto", role: .destructive) { if let deleting { model.delete(deleting) } }
-        } message: { Text(en ? "Its bots and group conversation go with it. The files in the folder stay." : "Os bots e a conversa do grupo vão junto. Os arquivos da pasta ficam.") }
+        } message: { Text(en ? "Its bots and group conversation go with it" + (CloudSync.mac?.isOn == true ? ", here and on your iPhone" : "") + ". The files in the folder stay." : "Os bots e a conversa do grupo vão junto" + (CloudSync.mac?.isOn == true ? ", aqui e no iPhone" : "") + ". Os arquivos da pasta ficam.") }
     }
 
     // MARK: Lista

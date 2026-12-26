@@ -81,7 +81,7 @@ private struct ProjectDeletion: ViewModifier {
         content.alert(tr("Apagar “\(project?.name ?? "")”?", "Delete “\(project?.name ?? "")”?"), isPresented: Binding(get: { project != nil }, set: { if !$0 { project = nil } }), presenting: project) { item in
             Button(tr("Apagar", "Delete"), role: .destructive) { router.path.removeAll(); app.deleteProject(item.id) }
             Button(tr("Cancelar", "Cancel"), role: .cancel) {}
-        } message: { _ in Text(tr("Os bots e as conversas dele também são apagados.", "Its bots and their chats are deleted too.")) }
+        } message: { _ in Text(tr(app.cloud.isOn ? "Os bots e as conversas dele também são apagados, aqui e no Mac." : "Os bots e as conversas dele também são apagados.", app.cloud.isOn ? "Its bots and their chats are deleted too, here and on your Mac." : "Its bots and their chats are deleted too.")) }
     }
 }
 
@@ -97,7 +97,7 @@ private struct BotDeletion: ViewModifier {
                 app.deleteBot(item.id)
             }
             Button(tr("Cancelar", "Cancel"), role: .cancel) {}
-        } message: { _ in Text(tr("A conversa com ele também é apagada.", "Your chat with it is deleted too.")) }
+        } message: { _ in Text(tr(app.cloud.isOn ? "A conversa com ele também é apagada. Ele sai do Mac também." : "A conversa com ele também é apagada.", app.cloud.isOn ? "Your chat with it is deleted too. It leaves the Mac as well." : "Your chat with it is deleted too.")) }
     }
 }
 
@@ -141,7 +141,7 @@ struct ProjectForm: View {
                             }
                         }
                         ForEach(team.bots) { bot in
-                            HStack(spacing: 12) { BotFace(bot, size: 38); ValueRow(title: bot.name, detail: bot.role?.title) }
+                            HStack(spacing: 12) { BotFace(bot, size: 38); ValueRow(title: bot.name, detail: bot.title) }
                         }
                     }
                 }
@@ -161,7 +161,7 @@ struct ProjectForm: View {
 
     private func save() {
         guard !trimmed.isEmpty else { return }
-        let name = String(trimmed.prefix(60)), about = String(about.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+        let name = String(trimmed.prefix(60)), about = String(about.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
         Haptics.success()
         dismiss()
         if let editing {
@@ -221,7 +221,7 @@ struct ProjectView: View {
             BotFace(bot, size: 48)
             VStack(alignment: .leading, spacing: 3) {
                 Text(bot.name).font(.headline.weight(.medium))
-                Text([bot.role?.title, answersText(app.answers(of: bot.id))].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(Palette.muted)
+                Text([bot.title, answersText(app.answers(of: bot.id))].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(Palette.muted)
                 Text(bot.job).font(.subheadline).foregroundStyle(Palette.muted).lineLimit(2)
             }
             Spacer(minLength: 0)
@@ -240,8 +240,15 @@ struct BotForm: View {
     @State private var job = ""
     @State private var color = Bot.colors[2]
     @State private var trait = Bot.Trait.glasses
-    @State private var role = Bot.Role.developer
+    @State private var role: Bot.Role? = .developer
+    @State private var model: BotModelRef?
 
+    /// O modelo escolhido continua na lista mesmo que o Mac não o tenha mais.
+    private var choices: [CloudOffer.Choice] {
+        let offered = app.cloud.offer?.models ?? []
+        guard let model, !offered.contains(where: { $0.ref == model }) else { return offered }
+        return [.init(ref: model, title: model.model)] + offered
+    }
     private var canCreate: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !job.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -271,13 +278,31 @@ struct BotForm: View {
                     HStack {
                         Text(tr("Função", "Role"))
                         Spacer()
-                        Picker(tr("Função", "Role"), selection: Binding(get: { role }, set: { role = $0; trait = $0.trait })) { ForEach(Bot.Role.allCases) { Text($0.title).tag($0) } }
+                        Picker(tr("Função", "Role"), selection: Binding(get: { role }, set: { role = $0; if let new = $0 { trait = new.trait } })) {
+                            if let custom = editing?.customRole { Text(custom).tag(Bot.Role?.none) }
+                            ForEach(Bot.Role.allCases) { Text($0.title).tag(Bot.Role?.some($0)) }
+                        }
                             .labelsHidden().tint(Palette.muted)
                     }
                     Divider()
                     TextField(tr("O que ele faz? Ex.: escreve roteiros curtos para vídeos de receita", "What does it do? E.g. writes short scripts for recipe videos"), text: $job, axis: .vertical).lineLimit(3...8)
                 }
                 .card()
+                if app.cloud.offer != nil || model != nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(tr("Modelo no Mac", "Model on the Mac"))
+                            Spacer()
+                            Picker(tr("Modelo no Mac", "Model on the Mac"), selection: $model) {
+                                Text(tr("Automático", "Automatic")).tag(BotModelRef?.none)
+                                ForEach(choices) { Text($0.title).tag(BotModelRef?.some($0.ref)) }
+                            }
+                            .labelsHidden().tint(Palette.muted)
+                        }
+                        Text(tr("É o que ele usa quando trabalha no Mac. A lista vem dos modelos que o seu Mac tem.", "It is what the bot uses when working on the Mac. The list comes from the models your Mac has.")).font(.footnote).foregroundStyle(Palette.muted)
+                    }
+                    .card()
+                }
                 Text(tr("Ele responde com o modelo da Apple, neste iPhone, e só conversa.", "It answers with Apple's model, on this iPhone, and only talks.")).font(.footnote).foregroundStyle(Palette.muted)
             }
             .buttonStyle(.hapticPlain)
@@ -289,15 +314,16 @@ struct BotForm: View {
         }
         .onAppear {
             guard let editing else { return }
-            name = editing.name; job = editing.job; color = editing.color; trait = editing.trait; role = editing.role ?? .developer
+            name = editing.name; job = editing.job; color = editing.color; trait = editing.trait; role = editing.customRole == nil ? editing.role ?? .developer : nil; model = editing.model
         }
     }
 
     private func save() {
         guard let index = app.archive.projects.firstIndex(where: { $0.id == projectID }) else { return }
         var bot = editing ?? Bot(name: "", job: "", color: color, trait: trait)
-        bot.name = String(name.trimmingCharacters(in: .whitespaces).prefix(40)); bot.job = String(job.trimmingCharacters(in: .whitespacesAndNewlines).prefix(600))
-        bot.color = color; bot.trait = trait; bot.role = role
+        bot.name = String(name.trimmingCharacters(in: .whitespaces).prefix(40)); bot.job = String(job.trimmingCharacters(in: .whitespacesAndNewlines).prefix(4000))
+        bot.color = color; bot.trait = trait; bot.model = model
+        if let role { bot.role = role; bot.customRole = nil }
         if let place = app.archive.projects[index].bots.firstIndex(where: { $0.id == bot.id }) { app.archive.projects[index].bots[place] = bot }
         else { app.archive.projects[index].bots.append(bot) }
         Haptics.success()
@@ -321,7 +347,7 @@ struct BotView: View {
                 VStack(spacing: 8) {
                     BotFace(bot, size: 110)
                     Text(bot.name).font(.title2)
-                    Text([bot.role?.title, app.project(of: id)?.name, answersText(app.answers(of: id))].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Palette.muted)
+                    Text([bot.title, app.project(of: id)?.name, answersText(app.answers(of: id))].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Palette.muted)
                 }
                 .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 6) {

@@ -550,3 +550,26 @@ struct EnergyTests {
         #expect(try JSONDecoder().decode(HealthSnapshot.self, from: JSONSerialization.data(withJSONObject: json)).facts == nil)
     }
 }
+
+@MainActor @Suite("Projetos no iCloud") struct ProjectCloudTests {
+    @Test("Vai e volta sem mudar, e o que o iPhone não mostra continua como veio") func roundTrip() throws {
+        let app = AppModel(folder: "teste-\(UUID().uuidString)-"), bot = UUID().uuidString
+        let mac = CloudProject(id: UUID().uuidString, name: "Site", about: "loja", bots: [CloudBot(id: bot, name: "Dev", job: "quality", role: "Guardião", trait: "phones", paint: "teal", brief: "testa tudo",
+                                                                                                         model: BotModelRef(provider: "codex", model: "gpt"), passesTo: ["*"], differsFrom: "", asksFirst: true)])
+        #expect(app.takeCloud([mac], removing: []))
+        let shown = try #require(app.archive.projects.first?.bots.first)
+        #expect(shown.title == "Guardião" && shown.trait == .headphones && shown.model?.model == "gpt")
+        #expect(app.cloudProjects([mac]) == [mac])
+        app.archive.projects[0].bots[0].name = "Ana"
+        var changed = mac; changed.bots[0].name = "Ana"
+        #expect(app.cloudProjects([mac]) == [changed])
+        // Os bots de fábrica também: depois de ir e voltar, nada mais a mandar.
+        app.archive.projects.append(Project(name: "Pronto", bots: StarterTeam.allCases.flatMap(\.bots), about: nil))
+        let sent = try #require(app.cloudProjects([changed]))
+        #expect(app.takeCloud(sent, removing: []) && app.cloudProjects(sent) == sent)
+        #expect(app.takeCloud([], removing: [mac.id]) && app.archive.projects.map(\.name) == ["Pronto"])
+        try app.eraseEverything()
+        #expect(!app.cloud.isOn)
+        UserDefaults.standard.removeObject(forKey: "cloud.off")
+    }
+}
