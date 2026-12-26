@@ -7,6 +7,9 @@ import Testing
   var steps: [GroupStep] = []
   var hangs = false
   private(set) var turns: [GroupTurn] = []
+  var allows = true
+  private(set) var confirmed: [ActionRequest] = []
+  func confirm(_ request: ActionRequest) async -> Bool { confirmed.append(request); return allows }
   func groupTurn(_ turn: GroupTurn, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String {
     turns.append(turn)
     steps.forEach(watch)
@@ -120,6 +123,102 @@ extension LogicTests {
       #expect(missing.map(\.name) == ["Designer", "QA"] && missing.allSatisfy { $0.access == .readAllowed })
       project.bots += missing
       #expect(project.sprints && ProjectTemplate.app.missing(in: project, false).isEmpty)
+    }
+
+    /// Uma equipe de app com ids iguais aos nomes.
+    private func team(_ model: ProjectsViewModel, _ edit: (inout [ProjectBot]) -> Void = { _ in }) -> Project {
+      var bots = ProjectTemplate.app.bots(false, access: .readAllowed)
+      for at in bots.indices { bots[at].id = bots[at].name }
+      edit(&bots)
+      let project = Project(name: "App", folder: "/tmp/x", bots: bots)
+      model.save(project)
+      return project
+    }
+
+    @Test("G33.170 na sprint, a tarefa só anda pela função: o Dev não manda no PO nem no CTO")
+    func flow() {
+      let (model, _, _, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      var project = team(model)
+      func to(_ name: String) -> Set<String> { Set(project.receivers(of: project.bots.first { $0.id == name }!).map(\.id)) }
+      #expect(to("PO") == ["CTO"] && to("CTO") == ["Designer", "Dev", "PO"] && to("Designer") == ["Dev"] && to("Dev") == ["QA"] && to("QA") == ["Dev", "CTO"])
+      #expect(project.rival(of: project.bots.first { $0.id == "QA" }!)?.id == "Dev")
+      // Função própria entra no projeto sem virar parte da sprint, e a escolha da pessoa vale sobre a da função.
+      project.bots.append(ProjectBot(id: "adv", name: "Advogada", role: "Direito digital"))
+      #expect(to("Dev") == ["QA", "adv"] && to("adv").count == 5)
+      project.bots[project.bots.firstIndex { $0.id == "Dev" }!].passesTo = []
+      #expect(to("Dev").isEmpty)
+      project.bots[project.bots.firstIndex { $0.id == "Dev" }!].passesTo = [ProjectBot.anyone]
+      #expect(to("Dev").count == 5)
+      // Trocar a função de quem testa desfaz a sprint: volta a valer qualquer colega.
+      project.bots[project.bots.firstIndex { $0.id == "QA" }!].role = "Revisora"
+      #expect(!project.sprints && to("PO").count == 5)
+    }
+
+    @Test("G33.171 projeto salvo antes das regras abre igual")
+    func oldProject() throws {
+      let old = #"{"id":"a","name":"CTO","job":"architecture","look":{"trait":"cap","paint":"blue"},"brief":"","access":"askAlways"}"#
+      let bot = try JSONDecoder().decode(ProjectBot.self, from: Data(old.utf8))
+      #expect(bot.duty == .architecture && bot.title(false) == "Arquitetura" && bot.passesTo == nil && bot.asksFirst == nil)
+    }
+
+    @Test("G33.172 pergunta volta para quem perguntou, com a tarefa, e não muda de dono")
+    func question() async {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = team(model)
+      runner.script = ["Dev": ["@CTO? posso usar SwiftData?\n@QA: teste", "@QA: pronto"], "CTO": ["Pode.\n@Designer: faça a tela"], "QA": ["Passou."]]
+      model.send("@Dev faça o login", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.map(\.agent.id) == ["Dev", "CTO", "Dev", "QA"])
+      #expect(runner.turns[1].instructions.contains("Isto é uma pergunta de Dev"))
+      #expect(runner.turns[2].text.contains("Pode.") && runner.turns[2].text.contains("faça o login"))
+      #expect(model.messages(project.id).contains { $0.kind == .asked(to: .bot("CTO")) })
+    }
+
+    @Test("G33.173 tarefa fora da regra vira pergunta; perguntas têm teto")
+    func blocked() async {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = team(model)
+      runner.script = ["Dev": Array(repeating: "@PO: faça você", count: 9), "PO": Array(repeating: "É sua.", count: 9)]
+      model.send("@Dev faça o login", in: project.id); await worker.finish(project.id)
+      let messages = model.messages(project.id)
+      #expect(!messages.contains { if case .passed = $0.kind { true } else { false } })
+      #expect(messages.filter { $0.kind == .asked(to: .bot("PO")) }.count == GroupWorker.maxQuestions && messages.last?.kind == .failed)
+    }
+
+    @Test("G33.174 quem espera o ok só passa a tarefa depois do cartão")
+    func waitsForMe() async {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = team(model) { $0[$0.firstIndex { $0.id == "Dev" }!].asksFirst = true }
+      runner.script = ["Dev": ["@QA: teste", "@QA: teste"], "QA": ["Passou."]]
+      runner.allows = false
+      model.send("@Dev vai", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.map(\.agent.id) == ["Dev"] && runner.confirmed.map(\.target) == ["QA"] && model.messages(project.id).last?.kind == .failed)
+      runner.allows = true
+      model.send("@Dev vai", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.map(\.agent.id) == ["Dev", "Dev", "QA"])
+      #expect(model.states["Dev"] == .free)
+    }
+
+    @Test("G33.175 PR novo: a Ada revisa com outra IA e o CTO recebe tudo de uma vez")
+    func adaReviews() async {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = team(model) { $0[$0.firstIndex { $0.id == "Dev" }!].model = ModelRef(provider: .claudeCode, model: "opus", account: nil) }
+      let pr = "https://github.com/dono/app/pull/12"
+      runner.script = ["Dev": ["Abri \(pr)\n@QA: teste"], "QA": ["@CTO: passou"], "ada": ["Falta um teste em Login.swift:10."], "CTO": ["Vale. O PR \(pr) espera o teste."]]
+      model.send("@Dev abra o PR", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.map(\.agent.id) == ["Dev", "QA", "ada", "CTO"])
+      #expect(runner.turns[1].avoids == .claudeCode && runner.turns[2].avoids == .claudeCode && runner.turns[3].avoids == nil)
+      #expect(runner.turns[2].agent.role == .ada && runner.turns[2].text.contains("number 12"))
+      #expect(runner.turns[3].text.contains("passou") && runner.turns[3].text.contains("Login.swift:10"))
+      // Falar de um PR que já estava na conversa não chama outra revisão.
+      runner.script = ["CTO": ["O PR \(pr) está bom."]]
+      model.send("@CTO e o PR?", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.last?.agent.id == "CTO")
+    }
+
+    @Test("G33.176 o mesmo fabricante não conta como outra IA")
+    func makers() {
+      #expect(ProviderID.codex.sameMaker(as: .openAI) && ProviderID.antigravity.sameMaker(as: .gemini) && !ProviderID.codex.sameMaker(as: .claudeCode))
+      #expect(PullRequestLink.all(in: "veja https://github.com/a/b/pull/7/files e http://x.com/a/b/pull/8").map(\.number) == [7])
     }
 
     @Test("G33.108 falha aparece como falha, e parar não inventa resposta")

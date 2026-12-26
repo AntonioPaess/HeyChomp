@@ -58,6 +58,18 @@ struct ProjectBot: Identifiable, Codable, Equatable, Sendable {
     /// `nil` é o Automático.
     var model: ModelRef?
     var access = AccessLevel.askAlways
+    /// A função escrita pela pessoa. Vazia, vale a da lista (`job`).
+    var role: String?
+    /// A quem ele passa tarefa (ids; `anyone` é qualquer colega). `nil` segue a função.
+    var passesTo: [String]?
+    /// O colega cuja IA ele não pode usar; "" é tanto faz. `nil` segue a função.
+    var differsFrom: String?
+    /// Espera a pessoa permitir antes de passar a tarefa adiante.
+    var asksFirst: Bool?
+    static let anyone = "*"
+    /// A função da lista; quem tem função própria não tem uma.
+    var duty: BotJob? { role == nil ? job : nil }
+    func title(_ en: Bool) -> String { role ?? job.title(en) }
 }
 
 /// Um pedido que um bot atendeu: o que foi pedido, quem respondeu e o que consumiu.
@@ -152,7 +164,33 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
     var runs: [BotRun]?
     var history: [BotRun] { runs ?? [] }
     /// Com quem planeja, quem faz e quem testa, a equipe trabalha em sprint.
-    var sprints: Bool { Set(bots.map(\.job)).isSuperset(of: [.product, .developer, .quality]) }
+    var sprints: Bool { Set(bots.compactMap(\.duty)).isSuperset(of: [.product, .developer, .quality]) }
+    func bot(_ duty: BotJob) -> ProjectBot? { bots.first { $0.duty == duty } }
+
+    /// Quem pode receber tarefa deste bot. Perguntar é livre; tarefa só anda por aqui.
+    func receivers(of bot: ProjectBot) -> [ProjectBot] {
+        let others = bots.filter { $0.id != bot.id }
+        if let chosen = bot.passesTo { return chosen.contains(ProjectBot.anyone) ? others : others.filter { chosen.contains($0.id) } }
+        guard sprints, let duty = bot.duty else { return others }
+        let flow: [BotJob]
+        switch duty {
+        case .product: flow = self.bot(.architecture) == nil ? [.design, .developer] : [.architecture]
+        case .architecture: flow = [.design, .developer, .product]
+        case .design: flow = [.developer]
+        case .developer: flow = [.quality]
+        case .quality: flow = [.developer, self.bot(.architecture) == nil ? .product : .architecture]
+        case .content, .research: return others
+        }
+        // Quem está fora do ritmo da sprint (pesquisa, conteúdo, função própria) pode ser chamado por todos.
+        let paced: Set<BotJob> = [.product, .architecture, .design, .developer, .quality]
+        return others.filter { other in other.duty.map { flow.contains($0) || !paced.contains($0) } ?? true }
+    }
+
+    /// O colega cuja IA este bot evita. Na sprint, quem testa não usa a IA de quem fez.
+    func rival(of bot: ProjectBot) -> ProjectBot? {
+        if let chosen = bot.differsFrom { return bots.first { $0.id == chosen && $0.id != bot.id } }
+        return sprints && bot.duty == .quality ? self.bot(.developer) : nil
+    }
     /// Só o que a tela de edição muda. Bots, atividade e consumo continuam os de agora.
     mutating func edit(from form: Project) {
         name = form.name; about = form.about; folder = form.folder; access = form.access; monthlyLimit = form.monthlyLimit
@@ -162,7 +200,7 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
 /// Uma fala dentro de um grupo.
 struct GroupMessage: Identifiable, Codable, Equatable, Sendable {
     enum Author: Codable, Equatable, Hashable, Sendable { case you, team(LocalChatPersona), bot(String) }
-    enum Kind: Codable, Equatable, Sendable { case said, passed(to: Author), summary, failed }
+    enum Kind: Codable, Equatable, Sendable { case said, passed(to: Author), asked(to: Author), summary, failed }
     var id = UUID().uuidString
     var author: Author
     var text: String

@@ -53,7 +53,7 @@ enum ProjectTemplate: String, CaseIterable, Sendable {
 
     /// Quem falta para o projeto ter a equipe deste modelo, sem mexer em quem já está.
     func missing(in project: Project, _ en: Bool) -> [ProjectBot] {
-        let jobs = Set(project.bots.map(\.job)), names = Set(project.bots.map { $0.name.lowercased() })
+        let jobs = Set(project.bots.compactMap(\.duty)), names = Set(project.bots.map { $0.name.lowercased() })
         return bots(en, access: project.access).filter { !jobs.contains($0.job) && !names.contains($0.name.lowercased()) }
     }
 

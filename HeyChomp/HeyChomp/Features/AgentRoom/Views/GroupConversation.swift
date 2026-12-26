@@ -84,7 +84,7 @@ struct GroupConversation: View {
         switch author {
         case .you: ""
         case .team(let person): CompanionTeamCopy.short(person, en: en)
-        case .bot(let id): model.project(group)?.bots.first { $0.id == id }?.job.title(en) ?? ""
+        case .bot(let id): model.project(group)?.bots.first { $0.id == id }?.title(en) ?? ""
         }
     }
 
@@ -114,7 +114,7 @@ struct GroupConversation: View {
                 VStack(spacing: 8) {
                     Text(isBoard ? (en ? "The whole team in one conversation" : "A equipe toda em uma conversa só") : (en ? "\(name), all together" : "\(name), todo mundo junto")).font(.system(size: 30, weight: .thin)).lineLimit(1).minimumScaleFactor(0.6)
                     Text(isBoard ? (en ? "You ask once, Chomp splits the work and brings it back together." : "Você pede uma vez, o Chomp divide o trabalho e junta tudo no fim.")
-                                 : (en ? "Call one with @ and they hand the work to each other." : "Chame um com @ e eles passam o trabalho entre si."))
+                                 : (en ? "Call one with @ and they hand the work to each other, by the rules you set." : "Chame um com @ e eles passam o trabalho entre si, pelas regras que você definiu."))
                         .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center)
                 }
             }
@@ -126,10 +126,11 @@ struct GroupConversation: View {
 
     @ViewBuilder private func message(_ message: GroupMessage) -> some View {
         switch message.kind {
-        case .passed(let to):
+        case .passed(let to), .asked(let to):
+            let asked = message.kind == .asked(to: to)
             HStack(spacing: 8) {
                 face(message.author, size: 20); Image(systemName: "arrow.right").font(.system(size: 10)); face(to, size: 20)
-                Text(verbatim: "\(who(message.author)) \(en ? "handed to" : "passou para") \(who(to)): \(message.text)").lineLimit(2)
+                Text(verbatim: "\(who(message.author)) \(asked ? (en ? "asked" : "perguntou a") : (en ? "handed to" : "passou para")) \(who(to)): \(message.text)").lineLimit(2)
             }.font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity).accessibilityElement(children: .combine)
         case .summary:
             VStack(alignment: .leading, spacing: 8) {

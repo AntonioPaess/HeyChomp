@@ -730,7 +730,7 @@ extension EngineHost {
 
   fileprivate func delegatedStream(
     _ request: RouteRequest, runner: TurnRunner, instructions: String,
-    transcript: [TranscriptEntry] = [], folder: String? = nil, avoidsBilled: Bool = false
+    transcript: [TranscriptEntry] = [], folder: String? = nil, avoidsBilled: Bool = false, avoids: ProviderID? = nil
   ) async -> AsyncStream<EngineEvent> {
     var router = ModelRouter(table: .default, triage: KeywordTriage(), overrides: [:], settings: settings)
     router.guide = guide
@@ -740,7 +740,12 @@ extension EngineHost {
       return AsyncStream { $0.yield(.failed(Self.billedMessage)); $0.finish() }
     }
     if Self.isBlind(request, usable) { return Self.failing(TurnAttachments.blindMessage) }
-    guard let plan = await router.plan(for: request, available: usable) else {
+    // A IA de quem fez fica de fora. Sem outra pronta, vale a mesma, e o grupo avisa.
+    let others = usable.filter { provider in avoids.map { !provider.id.sameMaker(as: $0) } ?? true }
+    var plan: FallbackPlan?
+    if avoids != nil, !Self.isBlind(request, others) { plan = await router.plan(for: request, available: others) }
+    if plan == nil { plan = await router.plan(for: request, available: usable) }
+    guard let plan else {
       let message = Self.noPlanMessage(choice: request.userChoice, known: detected)
       return AsyncStream { $0.yield(.failed(message)); $0.finish() }
     }
@@ -772,6 +777,14 @@ extension EngineHost: GroupTurnRunning {
 
   func groupTurn(_ turn: GroupTurn, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String {
     try await groupTurn(turn, center: .shared, watch: watch)
+  }
+
+  func confirm(_ request: ActionRequest) async -> Bool { await confirm(request, center: .shared) }
+
+  func confirm(_ request: ActionRequest, center: EnginePermissionCenter) async -> Bool {
+    await withTaskCancellationHandler { await center.ask(request).allow } onCancel: {
+      Task { @MainActor in center.expire(request.idempotencyKey) }
+    }
   }
 
   /// Um turno com drivers próprios: não segura a conversa individual nem espera por ela.
@@ -855,7 +868,7 @@ extension EngineHost: GroupTurnRunning {
   ) async -> AsyncStream<EngineEvent> {
     let events = await host.delegatedStream(
       RouteRequest(text: text, agent: turn.agent, isVoice: false, online: true, userChoice: turn.choice, work: turn.work, attached: turn.attached),
-      runner: runner, instructions: instructions, transcript: turn.transcript, folder: folder, avoidsBilled: turn.avoidsBilled)
+      runner: runner, instructions: instructions, transcript: turn.transcript, folder: folder, avoidsBilled: turn.avoidsBilled, avoids: turn.avoids)
     let watch = watch
     return AsyncStream { continuation in
       let task = Task { @MainActor in

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @MainActor private final class MeasuredGroup: GroupTurnRunning {
+  func confirm(_ request: ActionRequest) async -> Bool { true }
   var use = GroupUse()
   private(set) var turns = 0
   func groupTurn(_ turn: GroupTurn, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String {

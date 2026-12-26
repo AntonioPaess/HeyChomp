@@ -22,7 +22,7 @@ struct BotHistory: View {
                 BotFigure(look: bot.look, size: 104, mood: state.mood, animates: animates)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(verbatim: bot.name).font(.system(size: 30, weight: .thin)).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(verbatim: bot.job.title(en) + " · " + bot.access.name(en) + " · " + (bot.model.map(BotEditor.title) ?? (en ? "Automatic model" : "Modelo automático"))).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                    Text(verbatim: bot.title(en) + " · " + bot.access.name(en) + " · " + (bot.model.map(BotEditor.title) ?? (en ? "Automatic model" : "Modelo automático"))).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                     if !bot.brief.isEmpty { Text(verbatim: bot.brief).font(.system(size: 13)).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
                 }
                 Spacer(minLength: 12)

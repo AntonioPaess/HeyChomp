@@ -59,6 +59,7 @@ struct EnginePermissionCard: View {
     case ("add_reminder", .write): english ? "wants to create a reminder" : "quer criar um lembrete"
     case ("write_file", .write), ("edit_file", .write): english ? "wants to change a file" : "quer alterar um arquivo"
     case ("move_file", .write): english ? "wants to move a file" : "quer mover um arquivo"
+    case ("pass_task", .write): english ? "wants to hand the task on" : "quer passar a tarefa adiante"
     case ("delete_file", .delete): english ? "wants to delete a file" : "quer apagar um arquivo"
     default: nil
     }
@@ -76,6 +77,7 @@ struct EnginePermissionCard: View {
     case "mail": "e-mail"
     case "specialist_context": english ? "app data" : "dados do app"
     case "project_folder": english ? "the project folder" : "pasta do projeto"
+    case "pass_task": english ? "task for" : "tarefa para"
     case "ask_agent": english ? "questions to a teammate" : "perguntas a outro agente"
     case "read_screen", "screen_controls": english ? "screen reading" : "leitura da tela"
     case "screen_action": english ? "screen control" : "controle da tela"

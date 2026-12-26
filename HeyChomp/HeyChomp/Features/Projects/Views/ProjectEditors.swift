@@ -114,7 +114,7 @@ struct ProjectEditor: View {
                             BotRingAvatar(look: bot.look, size: 32)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: bot.name).font(.system(size: 13, weight: .medium))
-                                Text(verbatim: bot.job.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                                Text(verbatim: bot.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                             }.lineLimit(1)
                         }.help(bot.brief).accessibilityElement(children: .combine).accessibilityHint(bot.brief)
                     }
@@ -175,8 +175,8 @@ struct BotEditor: View {
                 Text(en ? "Spending, sending, deleting, publishing and Terminal commands always ask. A bot can't change its own access." : "Gastar, enviar, apagar, publicar e rodar comandos sempre perguntam. O bot não muda o próprio acesso.")
                     .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 Button(en ? "Cancel" : "Cancelar") { dismiss() }.buttonStyle(IslandActionStyle(height: 36)).keyboardShortcut(.cancelAction)
-                Button(isNew ? (en ? "Create bot" : "Criar bot") : (en ? "Save" : "Salvar")) { bot.name = name; save(bot); dismiss() }
-                    .buttonStyle(IslandActionStyle(primary: true, height: 36)).disabled(name.isEmpty || taken).keyboardShortcut(.defaultAction)
+                Button(isNew ? (en ? "Create bot" : "Criar bot") : (en ? "Save" : "Salvar")) { bot.name = name; bot.role = bot.role?.trimmingCharacters(in: .whitespacesAndNewlines); save(bot); dismiss() }
+                    .buttonStyle(IslandActionStyle(primary: true, height: 36)).disabled(name.isEmpty || taken || !hasDuty).keyboardShortcut(.defaultAction)
             }
         }
         .padding(26).frame(width: 860).background(Color(white: 0.055)).foregroundStyle(CompanionStyle.ink)
@@ -188,7 +188,7 @@ struct BotEditor: View {
             Spacer(minLength: 8)
             FollowingPointer(enabled: animates) { pointer in BotFigure(look: bot.look, size: 226, animates: animates, gaze: pointer) }
             Text(verbatim: name.isEmpty ? (en ? "No name yet" : "Ainda sem nome") : name).font(.system(size: 20, weight: .light)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 6)
-            Text(verbatim: bot.job.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).padding(.top, 3)
+            Text(verbatim: bot.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).padding(.top, 3)
             Spacer(minLength: 14)
             HStack(spacing: 7) { ForEach([LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni], id: \.self) { AgentRingAvatar(persona: $0, size: 32) } }
             Text(en ? "The family" : "A família").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).padding(.top, 8)
@@ -202,7 +202,13 @@ struct BotEditor: View {
             HStack(alignment: .top, spacing: 14) {
                 FormField(title: taken ? (en ? "Name (already used here)" : "Nome (já existe neste projeto)") : (en ? "Name" : "Nome")) { TextField("Dev Bot", text: $bot.name).textFieldStyle(.plain) }
                 FormField(title: en ? "Role" : "Função") {
-                    FormMenu(value: bot.job.title(en)) { ForEach(BotJob.allCases, id: \.self) { job in Button(job.title(en)) { bot.job = job; if !pickedTrait { bot.look.trait = job.trait } } } }
+                    HStack(spacing: 6) {
+                        TextField(en ? "Write or choose" : "Escreva ou escolha", text: duty).textFieldStyle(.plain)
+                        Menu {
+                            ForEach(BotJob.allCases, id: \.self) { job in Button(job.title(en)) { take(job) } }
+                        } label: { Image(systemName: "chevron.down").font(.system(size: 10)).foregroundStyle(CompanionStyle.muted).frame(width: 24, height: 24).contentShape(Rectangle()) }
+                            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel(en ? "Suggested roles" : "Funções sugeridas")
+                    }
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -233,8 +239,58 @@ struct BotEditor: View {
                 AccessPicker(level: $bot.access, en: en)
                 Text(verbatim: bot.access.explained(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
             }
+            if !others.isEmpty { rules }
         }
     }
+
+    // MARK: Quem passa tarefa a quem
+
+    private var others: [ProjectBot] { project.bots.filter { $0.id != bot.id } }
+    /// O projeto como fica com este bot salvo: a função muda a regra que ele segue sozinho.
+    private var after: Project {
+        var project = project
+        if let at = project.bots.firstIndex(where: { $0.id == bot.id }) { project.bots[at] = bot } else { project.bots.append(bot) }
+        return project
+    }
+    private var rules: some View {
+        let receivers = after.receivers(of: bot), rival = after.rival(of: bot)
+        let all = receivers.count == others.count
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 14) {
+                FormField(title: en ? "Hands tasks to" : "Passa tarefa para") {
+                    FormMenu(value: receivers.isEmpty ? (en ? "Nobody" : "Ninguém") : all ? (en ? "Any teammate" : "Qualquer colega") : receivers.map(\.name).joined(separator: ", ")) {
+                        Button(en ? "Any teammate" : "Qualquer colega") { bot.passesTo = [ProjectBot.anyone] }
+                        Button(en ? "Nobody" : "Ninguém") { bot.passesTo = [] }
+                        Divider()
+                        ForEach(others) { other in
+                            Toggle(other.name, isOn: Binding(get: { receivers.contains { $0.id == other.id } }, set: { on in
+                                bot.passesTo = others.map(\.id).filter { id in id == other.id ? on : receivers.contains { $0.id == id } }
+                            }))
+                        }
+                    }
+                }
+                FormField(title: en ? "Uses a different AI from" : "Usa IA diferente de") {
+                    FormMenu(value: rival?.name ?? (en ? "It doesn't matter" : "Tanto faz")) {
+                        Button(en ? "It doesn't matter" : "Tanto faz") { bot.differsFrom = "" }
+                        Divider()
+                        ForEach(others) { other in Button(other.name) { bot.differsFrom = other.id } }
+                    }
+                }
+            }
+            Toggle(en ? "Wait for my OK before handing on" : "Esperar o meu ok antes de passar", isOn: Binding(get: { bot.asksFirst == true }, set: { bot.asksFirst = $0 ? true : nil }))
+                .toggleStyle(.checkbox).font(.system(size: 13))
+            Text(en ? "Anyone can ask a question. The task stays with its owner." : "Perguntar é livre entre todos. A tarefa continua com o dono.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+        }
+    }
+
+    /// Escrever o nome de uma função da lista vale como escolhê-la; qualquer outro texto é uma função própria.
+    private var duty: Binding<String> {
+        Binding(get: { bot.title(en) }, set: { text in
+            if let job = BotJob.allCases.first(where: { $0.title(en).compare(text.trimmingCharacters(in: .whitespaces), options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) { take(job) } else { bot.role = text }
+        })
+    }
+    private func take(_ job: BotJob) { bot.job = job; bot.role = nil; if !pickedTrait { bot.look.trait = job.trait } }
+    private var hasDuty: Bool { bot.role.map { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? true }
     static func title(_ model: ModelRef) -> String { TurnRunner.providerName(model.provider) + (model.model == "default" ? "" : " · " + model.model) }
 
     private func trait(_ trait: BotLook.Trait) -> some View {

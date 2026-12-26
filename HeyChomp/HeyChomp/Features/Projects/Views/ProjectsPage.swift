@@ -140,7 +140,7 @@ struct ProjectsPage: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Menu {
                             Button(en ? "Edit project…" : "Editar projeto…") { sheet = .project(project) }
-                            if project.bots.contains(where: { $0.job == .developer }) {
+                            if project.bots.contains(where: { $0.duty == .developer }) {
                                 let missing = ProjectTemplate.app.missing(in: project, en)
                                 if !missing.isEmpty { Button((en ? "Complete the team: " : "Completar a equipe: ") + missing.map(\.name).joined(separator: ", ")) { for bot in missing { model.save(bot, in: project.id, entry: en ? "joined the project" : "entrou no projeto") } } }
                             }
@@ -167,7 +167,7 @@ struct ProjectsPage: View {
                     }
                     PageRow(height: max(250, area.size.height - 92 - grid.total - PageGrid.gap)) {
                         activity(project)
-                        ProjectUsageCard(model: model, usage: model.usage(project), names: Dictionary(project.bots.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }), limit: project.monthlyLimit, en: en) { sheet = .project(project) }.frame(width: max(290, min(440, area.size.width * 0.5)))
+                        ProjectUsageCard(model: model, usage: model.usage(project), names: Dictionary(project.bots.map { ($0.id, $0.name) } + [(LocalChatPersona.ada.rawValue, LocalChatPersona.ada.title)], uniquingKeysWith: { a, _ in a }), limit: project.monthlyLimit, en: en) { sheet = .project(project) }.frame(width: max(290, min(440, area.size.width * 0.5)))
                     }
                 }
             }.scrollIndicators(.hidden)
@@ -201,15 +201,15 @@ struct ProjectsPage: View {
                 Text(verbatim: bot.name).font(.system(size: grid.small ? 13 : 16, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).padding(.top, grid.small ? 2 : 6)
                 let mark = state.active ? CompanionStyle.accent : state == .waiting ? CompanionStyle.ink : CompanionStyle.muted
                 if grid.small {
-                    Text(verbatim: state == .free ? bot.job.title(en) : state.text(en)).font(.system(size: 11)).foregroundStyle(mark).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(verbatim: state == .free ? bot.title(en) : state.text(en)).font(.system(size: 11)).foregroundStyle(mark).lineLimit(1).minimumScaleFactor(0.85)
                 } else {
-                    Text(verbatim: bot.job.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(verbatim: bot.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 4)
                     Text(verbatim: state.text(en)).font(.system(size: 12)).foregroundStyle(mark).lineLimit(1)
                         .padding(.horizontal, 10).frame(height: 24).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
             }.padding(grid.small ? 10 : 14).frame(maxWidth: .infinity, maxHeight: .infinity).dashCard().contentShape(Rectangle())
-        }.buttonStyle(PressScale()).focusEffectDisabled().accessibilityLabel("\(bot.name), \(bot.job.title(en)), \(state.text(en))")
+        }.buttonStyle(PressScale()).focusEffectDisabled().accessibilityLabel("\(bot.name), \(bot.title(en)), \(state.text(en))")
             .contextMenu { Button(en ? "What it has done" : "O que ele já fez") { sheet = .history(bot, project) }; Button(en ? "Edit…" : "Editar…") { sheet = .bot(bot, project) }; Button(en ? "Remove bot" : "Remover bot", role: .destructive) { model.delete(bot, in: project.id) } }
     }
 
