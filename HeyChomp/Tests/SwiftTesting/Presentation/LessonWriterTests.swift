@@ -156,6 +156,8 @@ extension LogicTests {
         let lesson = Lesson.snack(en), take = LessonTake(lines: lesson.lines.map { _ in [Float](repeating: 0.2, count: Int(LessonTake.rate * 1.5)) })
         let stage = LessonStage(lesson: lesson, space: LessonSpace(screen: CGSize(width: 1512, height: 982), notchWidth: 185, notchHeight: 32), english: en, spoken: take.durations), cues = stage.cues
         #expect(cues.bites.count == 9 && zip(cues.bites, cues.bites.dropFirst()).allSatisfy { $0.at < $1.at } && cues.bites[8].at < stage.beats[3].start)
+        // A voz da Rita e a do Gantt saem do lado em que cada um está.
+        #expect(cues.lines.map(\.who) == [.sig, .sig, .sig, .gantt, .sig, .rita] && cues.lines[5].side < cues.lines[3].side && cues.lines[3].side < 0.3 && cues.lines[0].side == 0)
         let mix = LessonSoundtrack.render(cues, take)
         #expect(mix.left.allSatisfy { $0.isFinite && abs($0) < 1 })
         #expect(lesson.calm().bites.isEmpty && lesson.calm().lines.count == 1)

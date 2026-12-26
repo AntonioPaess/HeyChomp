@@ -2,12 +2,12 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
-## Lote: easter egg da fome, build 165, 26/12/2026
+## Lote: easter egg da fome, builds 165 e 166, 26/12/2026
 
-- **Pedido do Antônio, urgente:** pergunte por voz "Chomp, tá com fome?" (ou "are you hungry?"). Ele nega, come o cartão em nove mordidas, a equipe espia de baixo e ele volta para a ilha: "Não conta pra Rita."
+- **Pedido do Antônio, urgente:** pergunte por voz "Chomp, tá com fome?" (ou "are you hungry?"). Ele nega, come o cartão em nove mordidas, a equipe espia de baixo e ele volta para a ilha. Na 166 a equipe fala, cada um num balão em cima dele e com a própria voz: Gantt, "Eu ainda estava usando!"; Chomp, "Não conta pra Rita."; Rita, "Eu estou vendo, Chomp."
 - **Como é feito:** falas fixas, em `LessonSnack.swift`; não chama a IA, por escolha dele. Mesma aula, voz e janela das outras. O som das mordidas é calculado no app. Esc fecha.
 - **Não dispara com:** "estou com fome", "a Rita está com fome", "por que a gente sente fome". Mensagem digitada também não abre. Com Reduzir Movimento ele só nega, sem comer.
-- **Verificado:** oito quadros vistos em imagem, testes do Mac, Release 165 instalada.
+- **Verificado:** quadros vistos em imagem, falas gravadas em arquivo nos dois idiomas com a voz online, testes do Mac, Release 166 instalada.
 - **Não verificado:** a pergunta por microfone e o som das mordidas, que só o Antônio pode julgar.
 - **Git:** PR da fase 3 para a `main`, com autorização dele em 26/12.
 - **Falta na fase 3:** a pergunta do buraco negro por microfone na apresentação.

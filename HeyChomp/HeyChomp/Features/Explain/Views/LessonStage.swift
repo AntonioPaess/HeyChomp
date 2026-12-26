@@ -231,7 +231,16 @@ struct LessonSpace: Equatable {
             let x = seat(i), d = CGPoint(x: at.x - x, y: at.y - space.height), n = max(1, hypot(d.x, d.y))
             LessonBrush.companion(g, who, x, space.height + 128 - 92 * up, 1.25, look: CGPoint(x: d.x / n, y: d.y / n), now: now)
         }
-        LessonBrush.companion(g, .sig, at.x, at.y, size, now: now, sx: sx, sy: sy, happy: t > final.at + 0.35)
+        // Cada um fala por um balão em cima dele, como na aula do buraco negro.
+        for (i, line) in lesson.lines.enumerated() where line.speaker != lesson.owner {
+            guard let place = Self.team.firstIndex(of: line.speaker) else { continue }
+            let u = t - beats[i].start - lesson.lead(i) + 0.1, stays = beats[i].duration
+            if u > 0, u < stays { balloon(g, line.text(english), CGPoint(x: seat(place), y: space.height - 98), u, stays) }
+        }
+        // Quando alguém reclama, ele abre os olhos e encara.
+        let speaker = lesson.lines[line(at: t)].speaker, accuser = landed ? Self.team.firstIndex(of: speaker) : nil
+        let d = accuser.map { CGPoint(x: seat($0) - at.x, y: space.height - at.y) } ?? .zero, n = max(1, hypot(d.x, d.y))
+        LessonBrush.companion(g, .sig, at.x, at.y, size, look: CGPoint(x: d.x / n, y: d.y / n), now: now, sx: sx, sy: sy, happy: accuser == nil && t > final.at + 0.35)
         LessonBrush.spark(g, at.x + 28 * size, at.y - 79 * size, 9, now: now)
     }
 

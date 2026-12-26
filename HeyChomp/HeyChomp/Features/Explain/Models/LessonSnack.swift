@@ -13,7 +13,9 @@ extension Lesson {
                 line("Eu? Com fome? Imagina. Estou trabalhando.", "Me? Hungry? No way. I'm working.", extra: 0.6),
                 line("Só uma mordidinha.", "Just one little bite.", extra: 0.6),
                 line("Tá. Mais uma. E outra.", "Okay. One more. And another.", extra: 2.2),
-                line("Não conta pra Rita.", "Don't tell Rita.", extra: 0.4),
+                LessonLine(speaker: .gantt, pt: "Eu ainda estava usando!", en: "I was still using that!"),
+                line("Não conta pra Rita.", "Don't tell Rita."),
+                LessonLine(speaker: .rita, pt: "Eu estou vendo, Chomp.", en: "I can see you, Chomp.", extra: 0.6),
             ],
             parts: [LessonPart(card: .board(excuses), line: 0)],
             bites: [
