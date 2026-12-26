@@ -2,6 +2,15 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: fase 3, componentes de desenho para aprovação, 25/12/2026
+
+- **Git:** PR 19 na `main` (builds 153 a 159). `main`, `develop` e a branch nova `fase-3/explicar-desenhando` partem do mesmo ponto, 96fad0e.
+- **Feito:** protótipo em página, com 18 peças de desenho numeradas e três explicações montadas só com elas (buraco negro, céu azul, juros compostos). A faísca do Chomp é a ponta do lápis. Está em `HeyChomp/Design/Concepts/fase-3-explicar-desenhando/index.html`; cópia privada: https://claude.ai/artifact/3J175Gm8ZqeEmMJvsnigrJ
+- **Proposta para o app:** a IA não escreve ponto a ponto. Ela escreve um roteiro de frases e, em cada frase, quais peças entram, com posição e tamanho. O app desenha e segue o áudio que está tocando.
+- **Verificado:** a página no navegador, em 1200 e 400 pontos de largura, sem erro no console.
+- **Não verificado:** nada disso está no app. As três explicações foram escritas à mão; nenhuma IA gerou roteiro ainda. Não tem som. O risco da fase está aí.
+- **Próximo:** o Antônio aprova, muda ou tira peças pelo número. Só depois: peças aprovadas em SwiftUI, roteiro pelo motor com duas IAs, voz no mesmo ritmo, cinco perguntas seguidas e o momento no onboarding.
+
 ## Lote: fim da fase 2, personagens e inglês, build 159, 25/12/2026
 
 - **Personagens reagem ao trabalho real:** o motor avisa quando uma ferramenta começa e termina (`EngineEvent.tool`), e `WorkGesture` transforma isso em gesto e legenda na conversa e na ilha. Cada gesto dura no mínimo 0,9 s para dar tempo de ver. Quando o Chomp passa o pedido a um colega, é o colega que aparece trabalhando. Só comemora resposta entregue: antes comemorava até quando falhava.
