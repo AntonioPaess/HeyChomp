@@ -32,6 +32,7 @@ extension Tag {
     @Tag static var agentRoom: Self
     @Tag static var localChat: Self
     @Tag static var newCodexChat: Self
+    @Tag static var engine: Self
 }
 
 @MainActor final class TestDefaults {

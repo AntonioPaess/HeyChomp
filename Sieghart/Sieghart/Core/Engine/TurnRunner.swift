@@ -1,0 +1,348 @@
+import Foundation
+
+/// Eventos do turno para a interface. Todo turno termina com exatamente um
+/// `.finished` ou `.failed`.
+enum EngineEvent: Codable, Sendable, Equatable {
+  case started(ModelRef)
+  case text(String)
+  case switched(from: ModelRef, to: ModelRef, cause: FailureCause)
+  case waiting(reason: String, until: Date)
+  case permission(ActionRequest)
+  /// Ferramenta negada sem resposta do usuário (cartão em segundo plano que expirou).
+  case denied(ActionRequest, reason: String)
+  case finished(String, FinishVerdict)
+  case failed(String)
+}
+
+/// Executa um turno: escolhe o modelo, repassa os eventos do driver, troca de modelo
+/// em falha (com pacote de contexto se já houve trabalho), espera quando todos
+/// descansam, passa ferramentas pela tomada e confere a conclusão.
+actor TurnRunner {
+  static let maxContinuations = 2
+  /// Esperas seguidas sem modelo pronto antes de desistir (protege contra um `sleep`
+  /// que volta cedo e um relógio parado).
+  static let maxWaits = 8
+  /// Espera antes da nova tentativa curta no mesmo modelo (rede, timeout, falha ao iniciar).
+  static let shortRetryDelay: Duration = .seconds(3)
+  static let expiredReason = "O pedido expirou: ninguém respondeu ao cartão em 30 min."
+
+  private let drivers: [ProviderID: any ProviderDriver]
+  private let gate: ActionGate
+  private let judge: (any FinishJudge)?
+  private let clock: @Sendable () -> Date
+  private let sleep: @Sendable (Duration) async -> Void
+  private let contextWindow: @Sendable (ModelRef) -> Int
+  private(set) var ledger: RestLedger
+  private var permissionWaiters: [String: Waiter] = [:]
+  private var nextWaiterToken: UInt64 = 0
+
+  private struct PermissionAnswer: Sendable {
+    var allow: Bool
+    var always: Bool
+    var expired: Bool
+  }
+
+  private struct Waiter {
+    var token: UInt64
+    var continuation: CheckedContinuation<PermissionAnswer, Never>
+    /// Prazo do cartão de pedido em segundo plano.
+    var timer: Task<Void, Never>?
+
+    func resume(_ answer: PermissionAnswer) {
+      timer?.cancel()
+      continuation.resume(returning: answer)
+    }
+  }
+
+  init(
+    drivers: [ProviderID: any ProviderDriver], gate: ActionGate, judge: (any FinishJudge)?,
+    clock: @Sendable @escaping () -> Date, sleep: @Sendable @escaping (Duration) async -> Void,
+    contextWindow: @Sendable @escaping (ModelRef) -> Int = { _ in 32_768 },
+    ledger: RestLedger = RestLedger()
+  ) {
+    self.drivers = drivers
+    self.gate = gate
+    self.judge = judge
+    self.clock = clock
+    self.sleep = sleep
+    self.contextWindow = contextWindow
+    self.ledger = ledger
+  }
+
+  nonisolated func run(
+    _ request: RouteRequest, plan: FallbackPlan, transcript: [TranscriptEntry],
+    instructions: String = "", workingDirectory: String? = nil
+  ) -> AsyncStream<EngineEvent> {
+    AsyncStream { continuation in
+      let task = Task {
+        let terminal = await self.execute(
+          request, plan: plan, transcript: transcript, instructions: instructions,
+          workingDirectory: workingDirectory, emit: { _ = continuation.yield($0) })
+        continuation.yield(terminal)
+        continuation.finish()
+      }
+      continuation.onTermination = { _ in task.cancel() }
+    }
+  }
+
+  /// Resposta do usuário ao cartão de permissão da chave `key`.
+  func respond(_ key: String, allow: Bool, always: Bool) async {
+    permissionWaiters.removeValue(forKey: key)?.resume(
+      PermissionAnswer(allow: allow, always: always, expired: false))
+  }
+
+  /// Fim do descanso manual de um modelo (por exemplo, depois de entrar de novo na conta).
+  func release(_ model: ModelRef) {
+    ledger.release(model)
+  }
+
+  private func expirePermission(_ key: String, token: UInt64) {
+    guard permissionWaiters[key]?.token == token else { return }
+    permissionWaiters.removeValue(forKey: key)?.resume(
+      PermissionAnswer(allow: false, always: false, expired: true))
+  }
+
+  // MARK: Turn
+
+  private enum Pick {
+    case model(ModelRef)
+    case stop(String)
+  }
+
+  private enum Attempt {
+    /// `unconfirmed`: ferramentas liberadas sem `stepCompleted` correspondente.
+    case finished(String, unconfirmed: [ActionRequest])
+    case failed(ProviderFailure, produced: Bool, unconfirmed: [ActionRequest])
+    case cancelled
+  }
+
+  private static let cancelledMessage = "Turno cancelado."
+
+  /// Devolve o evento final; os demais saem por `emit`.
+  private func execute(
+    _ request: RouteRequest, plan: FallbackPlan, transcript: [TranscriptEntry],
+    instructions: String, workingDirectory: String?, emit: @Sendable (EngineEvent) -> Void
+  ) async -> EngineEvent {
+    var current: ModelRef
+    switch await pickModel(plan, emit: emit) {
+    case .model(let model): current = model
+    case .stop(let message): return .failed(message)
+    }
+    emit(.started(current))
+
+    var input = DriverTurnInput(
+      model: current, instructions: instructions, handoff: nil, userText: request.text,
+      workingDirectory: workingDirectory)
+    var steps: [CompletedStep] = []
+    var switches = 0
+    var continuations = 0
+    var producedInTurn = false
+    var lastAnswer: String?
+    /// Modelos que já tiveram a nova tentativa curta neste turno.
+    var retried: Set<ModelRef> = []
+    let maxSwitches = 2 * plan.order.count
+
+    while true {
+      if Task.isCancelled { return .failed(Self.cancelledMessage) }
+      switch await attempt(input, steps: &steps, emit: emit) {
+      case .cancelled:
+        return .failed(Self.cancelledMessage)
+
+      case .finished(let text, let unconfirmed):
+        producedInTurn = true
+        lastAnswer = text
+        // Liberada sem confirmação: a continuação não pode repeti-la.
+        await settleUnconfirmed(unconfirmed, steps: &steps)
+        ledger.recordSuccess(current)
+        guard let judge else { return .finished(text, .done) }
+        let result = await FinishCheck.run(
+          request: request.text, answer: text, steps: steps, judge: judge)
+        if Task.isCancelled { return .failed(Self.cancelledMessage) }
+        guard result.verdict == .continue, continuations < Self.maxContinuations else {
+          return .finished(text, result.verdict)
+        }
+        continuations += 1
+        input = DriverTurnInput(
+          model: current, instructions: instructions, handoff: nil,
+          userText: "Continue: \(result.missing ?? "")", workingDirectory: workingDirectory)
+
+      case .failed(let failure, let produced, let unconfirmed):
+        if produced { producedInTurn = true }
+        // Rede, timeout ou falha ao iniciar sem nada feito: uma nova tentativa curta no
+        // mesmo modelo antes de trocar. Com texto ou passo, troca direto (sem repetir efeitos).
+        if Self.retriesShortly(failure.cause), !produced, !retried.contains(current) {
+          retried.insert(current)
+          await sleep(Self.shortRetryDelay)
+          continue
+        }
+        guard failure.cause.switchesModel else {
+          return .failed("\(Self.name(current)) parou (\(failure.cause.rawValue)): \(failure.message)")
+        }
+        ledger.record(failure, for: current, now: clock())
+        guard switches < maxSwitches else {
+          return .failed("Muitas trocas de modelo neste turno. Tente de novo mais tarde.")
+        }
+        switches += 1
+        await settleUnconfirmed(unconfirmed, steps: &steps)
+        var next = plan.modelAfterFailure(of: current, ledger: ledger, now: clock())
+        if next == nil {
+          switch await pickModel(plan, emit: emit) {
+          case .model(let model): next = model
+          case .stop(let message): return .failed(message)
+          }
+        }
+        guard let next else { return .failed(Self.cancelledMessage) }
+        if next != current { emit(.switched(from: current, to: next, cause: failure.cause)) }
+        emit(.started(next))
+        if producedInTurn || !steps.isEmpty || continuations > 0 {
+          var summary = "Pedido original: \(request.text)"
+          if let lastAnswer { summary += "\nÚltima resposta: \(lastAnswer)" }
+          input.handoff = HandoffPack.build(
+            HandoffInput(
+              summary: summary, entries: transcript, openPlan: [], changedFiles: [], commands: [],
+              steps: steps, interrupted: (current, failure),
+              targetContextTokens: contextWindow(next)))
+        }
+        // Sem texto nem passo, o reserva recebe o mesmo pedido (com o pacote que já havia).
+        input.model = next
+        current = next
+      }
+    }
+  }
+
+  /// Ferramenta liberada sem confirmação pode ter rodado: a repetição fica negada
+  /// (todo tipo, leitura inclusive) e o passo entra como "em dúvida".
+  private func settleUnconfirmed(_ unconfirmed: [ActionRequest], steps: inout [CompletedStep]) async {
+    for request in unconfirmed {
+      await gate.markCompleted(request.idempotencyKey)
+      steps.append(
+        CompletedStep(
+          tool: request.tool,
+          summary:
+            "\(request.tool) — pode ter sido executado (sem confirmação); confira o estado antes de continuar",
+          idempotencyKey: request.idempotencyKey, hadEffect: true))
+    }
+  }
+
+  private static func retriesShortly(_ cause: FailureCause) -> Bool {
+    cause == .network || cause == .timeout || cause == .startFailure
+  }
+
+  private func attempt(
+    _ input: DriverTurnInput, steps: inout [CompletedStep], emit: @Sendable (EngineEvent) -> Void
+  ) async -> Attempt {
+    guard let driver = drivers[input.model.provider] else {
+      return .failed(
+        ProviderFailure(
+          cause: .startFailure, message: "Sem driver para \(input.model.provider.rawValue).",
+          resetsAt: nil),
+        produced: false, unconfirmed: [])
+    }
+    var produced = false
+    var unconfirmed: [ActionRequest] = []
+    for await event in driver.run(input) {
+      if Task.isCancelled { return .cancelled }
+      switch event {
+      case .text(let text):
+        produced = true
+        emit(.text(text))
+      case .toolRequest(let request):
+        if await handleTool(request, driver: driver, emit: emit) {
+          produced = true
+          unconfirmed.removeAll { $0.idempotencyKey == request.idempotencyKey }
+          unconfirmed.append(request)
+        }
+      case .stepCompleted(let step):
+        produced = true
+        steps.append(step)
+        unconfirmed.removeAll { $0.idempotencyKey == step.idempotencyKey }
+        if step.hadEffect { await gate.markCompleted(step.idempotencyKey) }
+      case .finished(let text):
+        return .finished(text, unconfirmed: unconfirmed)
+      case .failed(let failure):
+        return .failed(failure, produced: produced, unconfirmed: unconfirmed)
+      }
+    }
+    if Task.isCancelled { return .cancelled }
+    return .failed(
+      ProviderFailure(cause: .unknown, message: "O modelo encerrou sem concluir o turno.", resetsAt: nil),
+      produced: produced, unconfirmed: unconfirmed)
+  }
+
+  /// Devolve se a ferramenta foi liberada.
+  private func handleTool(
+    _ request: ActionRequest, driver: any ProviderDriver, emit: @Sendable (EngineEvent) -> Void
+  ) async -> Bool {
+    let key = request.idempotencyKey
+    switch await gate.check(request) {
+    case .allow:
+      await driver.toolResult(key, allowed: true)
+      return true
+    case .deny:
+      await driver.toolResult(key, allowed: false)
+      return false
+    case .ask:
+      let answer = await waitForAnswer(request, emit: emit)
+      await gate.answer(request, allow: answer.allow, always: answer.always)
+      if answer.expired { emit(.denied(request, reason: Self.expiredReason)) }
+      await driver.toolResult(key, allowed: answer.allow)
+      return answer.allow
+    }
+  }
+
+  /// Pedido do usuário espera a resposta; pedido em segundo plano expira em
+  /// `ActionGate.backgroundTimeout` e vira "negado".
+  private func waitForAnswer(
+    _ request: ActionRequest, emit: @Sendable (EngineEvent) -> Void
+  ) async -> PermissionAnswer {
+    let key = request.idempotencyKey
+    if Task.isCancelled { return PermissionAnswer(allow: false, always: false, expired: false) }
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { (continuation: CheckedContinuation<PermissionAnswer, Never>) in
+        nextWaiterToken += 1
+        let token = nextWaiterToken
+        var timer: Task<Void, Never>?
+        if request.background {
+          let sleep = self.sleep
+          // Criado depois de guardar o cartão: o prazo só corre quando o ator fica livre.
+          timer = Task {
+            await sleep(.seconds(ActionGate.backgroundTimeout))
+            if Task.isCancelled { return }
+            await self.expirePermission(key, token: token)
+          }
+        }
+        // Um cartão antigo com a mesma chave vira "negado".
+        permissionWaiters.updateValue(
+          Waiter(token: token, continuation: continuation, timer: timer), forKey: key)?
+          .resume(PermissionAnswer(allow: false, always: false, expired: false))
+        emit(.permission(request))
+      }
+    } onCancel: {
+      Task { await self.respond(key, allow: false, always: false) }
+    }
+  }
+
+  /// Modelo pronto do plano; se todos descansam, avisa e espera o primeiro voltar.
+  private func pickModel(_ plan: FallbackPlan, emit: @Sendable (EngineEvent) -> Void) async -> Pick {
+    var waits = 0
+    while true {
+      if Task.isCancelled { return .stop(Self.cancelledMessage) }
+      let now = clock()
+      if let model = plan.modelForNewTurn(ledger: ledger, now: now) { return .model(model) }
+      guard let until = ledger.earliestReturn(in: plan.order, now: now), until < .distantFuture else {
+        return .stop(
+          "Nenhum modelo disponível: é preciso fazer login de novo no provedor. Entre na conta e tente outra vez.")
+      }
+      guard waits < Self.maxWaits else {
+        return .stop("Os modelos continuam em descanso. Tente de novo mais tarde.")
+      }
+      waits += 1
+      emit(.waiting(reason: "Todos os modelos deste pedido estão em descanso.", until: until))
+      await sleep(.seconds(max(0, until.timeIntervalSince(now))))
+    }
+  }
+
+  private static func name(_ model: ModelRef) -> String {
+    "\(model.provider.rawValue)/\(model.model)"
+  }
+}
