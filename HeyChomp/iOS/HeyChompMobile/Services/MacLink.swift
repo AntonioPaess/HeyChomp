@@ -105,12 +105,12 @@ private extension MacUsage {
             let bars = (0..<(days == 1 ? 24 : days)).map { Int64((($0 * 5 + 3) % 9) * 4_200_000 / (place + 1)) }, total = bars.reduce(0, +)
             return Pane(days: days, provider: name, tokens: total, cost: "R$ \(total / 900_000),40", start: today.addingTimeInterval(Double(1 - days) * 86_400), bars: bars, costs: bars.map(Double.init),
                         shares: [Rank(name: names[0], tokens: total / 2), Rank(name: names[1], tokens: total * 2 / 5), Rank(name: names[2], tokens: total / 10)],
-                        models: [Rank(name: "Claude Opus 5.5", tokens: total / 3), Rank(name: "GPT-5.6", tokens: total / 4)], projects: [Rank(name: "site-da-clinica", tokens: total / 2), Rank(name: "app", tokens: total / 5)])
+                        models: ["Claude Opus 5.5", "GPT-5.6", "Claude Sonnet 5.5", "Claude Haiku 5.5", "Gemini 4 Argon", "GPT-OSS 120B", "Gemini 3.8 Flash"].enumerated().map { Rank(name: $0.element, tokens: total / Int64($0.offset + 3)) }, projects: [Rank(name: "site-da-clinica", tokens: total / 2), Rank(name: "app", tokens: total / 5)])
         } }
         return MacUsage(updatedAt: .now.addingTimeInterval(-300), month: .now, total: "R$ 68,40", answers: 61, groups: [
             Group(id: "p", name: "Site da clínica", value: "R$ 51,10", part: 0.75, answers: 36, limit: "R$ 100", limitPart: 0.51, bots: bots, models: models, days: (0..<26).map { Double(($0 * 7) % 5) }, jobs: jobs),
             Group(id: "equipe", name: "", value: "R$ 17,30", part: 0.25, answers: 25, limit: nil, limitPart: nil, bots: [Share(name: "Chomp", value: "R$ 17,30", part: 1, answers: 25, tokens: 300_000, id: "c")], models: [models[1]], days: (0..<26).map { Double(($0 * 3) % 4) }, jobs: []),
-        ], limits: [Limit(provider: "Claude Code", minutes: 300, scope: nil, used: 0.42, resetsAt: .now.addingTimeInterval(7200)), Limit(provider: "Claude Code", minutes: 10_080, scope: nil, used: 0.81, resetsAt: .now.addingTimeInterval(200_000)), Limit(provider: "Codex", minutes: 300, scope: nil, used: 0.12, resetsAt: .now.addingTimeInterval(9000))], panes: panes, working: [Work(provider: "Claude Code", project: "site-da-clinica")], readAt: .now.addingTimeInterval(-240))
+        ], limits: [Limit(provider: "Claude Code", minutes: 300, scope: nil, used: 0.42, resetsAt: .now.addingTimeInterval(7200)), Limit(provider: "Claude Code", minutes: 10_080, scope: nil, used: 0.81, resetsAt: .now.addingTimeInterval(200_000)), Limit(provider: "Codex", minutes: 300, scope: nil, used: 0.12, resetsAt: .now.addingTimeInterval(9000))] + ["Gemini 4 Argon", "Gemini 3.8 Flash", "Claude Opus", "GPT-OSS 120B"].enumerated().map { Limit(provider: "Antigravity", minutes: nil, scope: $0.element, used: Double($0.offset) / 10, resetsAt: nil) }, panes: panes, working: [Work(provider: "Claude Code", project: "site-da-clinica")], readAt: .now.addingTimeInterval(-240))
     }
 }
 #endif

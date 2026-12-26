@@ -153,7 +153,7 @@ extension MacUsage {
                 return [1, 7, 30].map { days in
                     let since = calendar.date(byAdding: .day, value: 1 - days, to: today) ?? today
                     let sum = UsagePeriodSummary(points: points, days: days, today: today, calendar: calendar) { ai.estimate($0, provider: $1) }
-                    func rank(_ name: (AIUsagePoint) -> String) -> [Rank] { UsagePeriodSummary.ranking(points, since: since, limit: 6, name: name).map { Rank(name: $0.0, tokens: $0.1) } }
+                    func rank(_ name: (AIUsagePoint) -> String) -> [Rank] { UsagePeriodSummary.ranking(points, since: since, limit: 40, name: name).map { Rank(name: $0.0, tokens: $0.1) } }
                     return Pane(days: days, provider: provider?.title, tokens: sum.total, cost: sum.costUSD.map { units.money(Decimal($0), from: .usd) }, start: since,
                                 bars: (days > 1 ? sum.byDay : UsagePeriodSummary.byHour(points, today: today, calendar: calendar)).map(\.1), costs: sum.costByDay,
                                 shares: sum.byProvider.map { Rank(name: $0.0.title, tokens: $0.1) },

@@ -8,6 +8,9 @@ struct UsageView: View {
     @AppStorage("usage.days") private var days = 7
     @State private var provider: String?
     @State private var picked: Date?
+    /// Cartões abertos por inteiro. Fechados, mostram os primeiros.
+    @State private var opened: Set<String> = []
+    private static let short = 5
 
     private var usage: MacUsage? { app.mac.usage }
 
@@ -34,8 +37,8 @@ struct UsageView: View {
                 bars(pane)
                 shares(everyone)
                 limits(usage)
-                ranking(tr("Modelos", "Models"), pane.models)
-                ranking(tr("Projetos", "Projects"), pane.projects)
+                ranking(tr("Modelos", "Models"), pane.models, of: "models")
+                ranking(tr("Projetos", "Projects"), pane.projects, of: "projects")
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "terminal").foregroundStyle(Palette.muted)
                     Text(working(usage).isEmpty ? tr("Nenhum agente rodando no Mac", "No agent running on the Mac") : working(usage).map { "\($0.provider) · \($0.project)" }.joined(separator: "\n")).font(.subheadline)
@@ -143,7 +146,8 @@ struct UsageView: View {
     }
 
     @ViewBuilder private func limits(_ usage: MacUsage) -> some View {
-        let shown = usage.limits.filter { provider == nil || $0.provider == provider }
+        // O que está mais perto de acabar vem primeiro: é o que não pode ficar escondido.
+        let all = usage.limits.filter { provider == nil || $0.provider == provider }.sorted { $0.used > $1.used }, shown = first(all, of: "limits")
         if !shown.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 CardTitle(title: tr("Limites dos planos", "Plan limits"))
@@ -155,23 +159,41 @@ struct UsageView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+                more(all.count, of: "limits")
             }
             .card()
         }
     }
 
-    private func ranking(_ title: String, _ rows: [MacUsage.Rank]) -> some View {
+    private func first<Item>(_ items: [Item], of card: String) -> [Item] { opened.contains(card) ? items : Array(items.prefix(Self.short)) }
+
+    @ViewBuilder private func more(_ count: Int, of card: String) -> some View {
+        if count > Self.short {
+            let open = opened.contains(card)
+            Button { withAnimation(Motion.page) { if open { opened.remove(card) } else { opened.insert(card) } } } label: {
+                HStack(spacing: 6) {
+                    Text(open ? tr("Ver menos", "Show less") : tr("Ver mais \(count - Self.short)", "Show \(count - Self.short) more"))
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2.weight(.semibold))
+                }
+                .font(.subheadline).foregroundStyle(Palette.accent).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.hapticPlain)
+        }
+    }
+
+    private func ranking(_ title: String, _ rows: [MacUsage.Rank], of card: String) -> some View {
         let top = Double(max(rows.first?.tokens ?? 1, 1))
         return VStack(alignment: .leading, spacing: 14) {
             CardTitle(title: title, trailing: rows.isEmpty ? nil : "tokens")
             if rows.isEmpty { Text(tr("Nada neste período.", "Nothing in this period.")).font(.subheadline).foregroundStyle(Palette.muted) }
-            ForEach(rows) { row in
+            ForEach(first(rows, of: card)) { row in
                 VStack(spacing: 6) {
                     HStack { Text(row.name).lineLimit(1).truncationMode(.middle); Spacer(minLength: 8); Text(UsageWords.compact(row.tokens)).monospacedDigit().foregroundStyle(Palette.muted) }.font(.subheadline)
                     ProgressTrack(progress: Double(row.tokens) / top, tint: .white.opacity(0.5))
                 }
                 .accessibilityElement(children: .combine)
             }
+            more(rows.count, of: card)
         }
         .card()
     }
@@ -180,13 +202,14 @@ struct UsageView: View {
     private func insideApp(_ usage: MacUsage) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             CardTitle(title: tr("Bots do HeyChomp", "HeyChomp bots"), trailing: "\(usage.total) \(tr("no mês", "this month"))")
-            ForEach(usage.groups) { group in
+            ForEach(first(usage.groups, of: "groups")) { group in
                 Button { router.push(.usageGroup(group.id)) } label: {
                     HStack { Text(UsageWords.name(group)).font(.subheadline); Spacer(); Text(group.value).font(.subheadline).monospacedDigit().foregroundStyle(Palette.muted); Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.muted) }
                         .frame(minHeight: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.hapticPlain)
             }
+            more(usage.groups.count, of: "groups")
         }
         .card()
     }
