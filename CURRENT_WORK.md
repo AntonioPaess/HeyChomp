@@ -15,6 +15,8 @@ Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabal
 - **Terceira versão (pedido do Antônio: menos cara de Jarvis, mais cara do app):** cartões na gaveta lateral de 360 pontos, fala na ilha do notch, quem explica é o personagem do assunto. Paleta, raio, régua do Timer, números finos e visor da Captura vêm do app. São 16 padrões (novos: conta, código, movimento, ideias ligadas, é como se fosse) e 6 desenhos prontos (rede neural, aprender com o erro, atenção, motor, sistema solar, DNA). O globo usa contornos e fronteiras da Natural Earth, domínio público, e para na coordenada.
 - **Easter egg proposto:** "Chomp, tá com fome?" e ele come o cartão enquanto a equipe espia. O do criador continua sem decisão.
 - **Verificado na terceira versão:** cenas e galeria em 1300 e 400 pontos, sem erro novo no console e sem rolagem lateral. Não testado em iPhone físico nem em outro navegador.
+- **Buraco negro comparado:** a página mostra o antigo (tela inteira) e o novo (malha num cartão, mais dois padrões). Recomendação: antigo no onboarding, novo no dia a dia. Falta o Antônio decidir.
+- **Assunto fora da lista, primeira prova:** o texto de `prompt-teste.txt` com três perguntas novas (café, leilão, bocejo), no Claude Sonnet e no Codex: seis de seis respostas em JSON válido, na primeira tentativa. O Codex usou só padrões de texto; o Claude variou mais. Amostra pequena, e os fatos das respostas não foram conferidos em fonte.
 - **Próximo:** aprovação dos padrões pelo número. Depois, provar que duas IAs escolhem e preenchem bem os padrões em perguntas novas, antes de fazer os painéis em SwiftUI; em seguida voz no mesmo ritmo e o momento no onboarding.
 
 ## Lote: fim da fase 2, personagens e inglês, build 159, 25/12/2026

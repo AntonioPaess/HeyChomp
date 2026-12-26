@@ -19,6 +19,9 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 16px}
 .tabs button{padding:0 14px;min-height:40px;border-radius:10px;background:#111113;color:var(--muted);box-shadow:inset 0 0 0 1px #ffffff12;font-size:14px}
 .tabs button[aria-pressed=true]{color:var(--ink);background:#2c2c30;box-shadow:inset 0 0 0 1px #ffffff3d}
+.grupos{margin:28px 0 16px}.grupos .tabs{margin:0 0 14px}.tabs span{flex:0 0 100%;font-size:13px;color:var(--muted)}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:20px 0 8px}.par canvas{display:block;width:100%;border-radius:10px;margin-bottom:10px}.par h3{margin:0 0 10px}
+@media(max-width:640px){.par{gap:12px}.par p{font-size:14px}}
 .stage{position:relative;background:#050506;border:1px solid var(--line);border-radius:18px;overflow:hidden}
 .stage canvas{display:block;width:100%;aspect-ratio:1280/720}
 .say{position:absolute;left:17%;right:5%;bottom:5.2%;min-height:3em;display:flex;align-items:center;font-size:clamp(17px,2.1vw,25px);line-height:1.35;text-wrap:pretty}
@@ -49,16 +52,32 @@ li{margin:8px 0}
 <h1>A equipe explica desenhando</h1>
 <p class="lead">Você pergunta, a fala sai do notch e os cartões entram na gaveta do app, um por frase. Quem explica é quem entende do assunto, e a faísca do Chomp é a caneta.</p>
 
-<div class="tabs" id="tabs" role="group" aria-label="Assunto"></div>
+<div class="grupos" id="tabs" role="group" aria-label="Assunto"></div>
 <div class="stage"><canvas id="stage" role="img" aria-label="Simulação do desenho na tela"></canvas><div class="say" id="say"></div></div>
 <div class="bar"><button id="play">Tocar</button><button id="again">Do começo</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posição na explicação"><output id="time"></output></div>
 <p class="note">Sem som aqui. O tempo de cada frase imita a fala (cerca de 2,6 palavras por segundo). No app, o traço segue o áudio que está tocando de verdade.</p>
 <details><summary>O que a IA escreve para isto acontecer</summary><p class="muted" style="margin:8px 0 12px">Quem explica, a frase e um padrão preenchido. Posição, cor e desenho são do app.</p><pre id="json"></pre></details>
 
+<h2>Buraco negro: antigo e novo</h2>
+<div class="par">
+<div><h3>Antigo, tela inteira</h3><div id="velho"></div><p class="muted">Impressiona mais. A tela some e a malha afunda. Foi desenhado à mão e só serve para este assunto.</p></div>
+<div><h3>Novo, nos cartões</h3><div id="novo"></div><p class="muted">Explica mais em menos espaço, e o seu trabalho continua à vista. A malha virou um cartão; os outros dois são padrões.</p></div>
+</div>
+<p>Minha escolha: o antigo no onboarding, o novo no dia a dia.</p>
+<h2>E se o assunto não estiver aqui?</h2>
+<p>A IA não procura um desenho do assunto. Ela quebra a resposta em duas ou três frases e escolhe o cartão pelo tipo de informação:</p>
+<ul>
+<li><b>Tem etapas?</b> Como funciona.</li>
+<li><b>Tem datas?</b> Linha do tempo.</li>
+<li><b>É uma escolha entre dois?</b> Lado a lado.</li>
+<li><b>É difícil de imaginar?</b> É como se fosse.</li>
+<li><b>Nada disso?</b> Pontos principais, que serve para tudo.</li>
+</ul>
+<p class="note">Testei com três perguntas que não estavam preparadas, no Claude e no Codex. As seis respostas vieram no formato certo. Três estão nos botões acima, sem retoque.</p>
 <h2>16 padrões, para qualquer assunto</h2>
 <p class="muted">A IA escolhe e preenche. Me diga pelo número o que mudar ou tirar.</p>
 <div class="grid" id="grid"></div>
-<h2>6 desenhos prontos</h2>
+<h2>7 desenhos prontos</h2>
 <p class="muted">Entram quando o assunto pede. Dá para somar outros sem mexer nos padrões.</p>
 <div class="grid" id="grid2"></div>
 
@@ -70,7 +89,7 @@ li{margin:8px 0}
 <li><b>O visor da Captura</b> marca o que já está na sua tela.</li>
 <li><b>A cor vem dos personagens.</b> Nos cartões, só o verde do Chomp, no que importa agora.</li>
 </ul>
-<p class="note">Exemplos escritos à mão. Datas e números de Pelé e do Muro conferidos na Wikipédia em 25/12/2026. Mapa: Natural Earth, domínio público.</p>
+<p class="note">Fora as três perguntas da IA, os exemplos foram escritos à mão. Raios do buraco negro: raio de Schwarzschild, arredondado. Datas e números de Pelé e do Muro conferidos na Wikipédia em 25/12/2026. Mapa: Natural Earth, domínio público.</p>
 </main>
 <script>
 {const C={ink:'#f5f5f7',mint:'#3edc9a',ambar:'#f2a63b',azul:'#5fb4e8',coral:'#ff6b5e',cinza:'#8a8a93'};
@@ -167,10 +186,10 @@ function globo(g,cx,cy,R,lat,lon,det=1){const a=lat*.0174533,b=lon*.0174533,ca=M
 const coord=(v,a,b)=>Math.abs(v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'° '+(v>=0?a:b);
 /* Cartões. A IA só preenche o conteúdo; tamanho, lugar e desenho são do app. */
 const M=16,TOP=44;
-const NOME={pessoa:'Quem é',tempo:'Linha do tempo',pontos:'Pontos principais',passos:'Como funciona',compara:'Lado a lado',numeros:'Em números',barras:'Tamanhos',curva:'Ao longo do tempo',partes:'Por dentro',lugar:'Onde fica',conta:'Conta',codigo:'Código',corpo:'Movimento',ideias:'Ideias ligadas',analogia:'É como se fosse',rede:'Rede neural',gradiente:'Aprender com o erro',atencao:'Atenção',motor:'Motor a quatro tempos',sistema:'Sistema solar',dna:'DNA'};
+const NOME={pessoa:'Quem é',tempo:'Linha do tempo',pontos:'Pontos principais',passos:'Como funciona',compara:'Lado a lado',numeros:'Em números',barras:'Tamanhos',curva:'Ao longo do tempo',partes:'Por dentro',lugar:'Onde fica',conta:'Conta',codigo:'Código',corpo:'Movimento',ideias:'Ideias ligadas',analogia:'É como se fosse',rede:'Rede neural',gradiente:'Aprender com o erro',atencao:'Atenção',motor:'Motor a quatro tempos',sistema:'Sistema solar',dna:'DNA',espaco:'Espaço curvo'};
 const LW=w=>w-M*2,soma=(L,f)=>L.reduce((a,v)=>a+f(v),0);
 const hP=(s,w)=>alt(s,LW(w)-24,14)+11,hS=(s,w)=>Math.max(30,alt(s,LW(w)-34,14)+12),hM=(m,w)=>Math.max(22,alt(m[1],LW(w)-62,14))+10,hC=s=>(s.t.some(q=>q.f)?46:28)+(s.n?18:0)+10,hA=(q,w)=>Math.max(alt(q[0],104,14,600),alt(q[1],LW(w)-146,14))+18;
-const ALT={pessoa:(o,w)=>TOP+Math.max(110,54+alt(o.oque,LW(w)-94,14)+14),tempo:(o,w)=>TOP+62+soma(o.marcos,m=>hM(m,w))+4,pontos:(o,w)=>TOP+(o.titulo?alt(o.titulo,LW(w),19,300)+12:0)+soma(o.itens,s=>hP(s,w))+5,passos:(o,w)=>TOP+soma(o.itens,s=>hS(s,w))+4,compara:o=>TOP+42+o.linhas.length*38+6,numeros:(o,w)=>TOP+34+Math.max(...o.itens.map((q,i)=>alt(q[1],LW(w)/o.itens.length-(i?18:8),12)))+14,barras:o=>TOP+o.itens.length*48+4,curva:()=>TOP+158,partes:()=>TOP+158,lugar:()=>236,conta:o=>TOP+soma(o.passos,hC)+4,codigo:o=>TOP+o.linhas.length*18+24+(o.saida?34:12),corpo:()=>TOP+170,ideias:()=>TOP+190,analogia:(o,w)=>TOP+soma(o.itens,q=>hA(q,w))+4,rede:()=>TOP+182,gradiente:()=>TOP+160,atencao:()=>TOP+146,motor:()=>TOP+190,sistema:()=>TOP+176,dna:()=>TOP+150,marca:()=>34};
+const ALT={pessoa:(o,w)=>TOP+Math.max(110,54+alt(o.oque,LW(w)-94,14)+14),tempo:(o,w)=>TOP+62+soma(o.marcos,m=>hM(m,w))+4,pontos:(o,w)=>TOP+(o.titulo?alt(o.titulo,LW(w),19,300)+12:0)+soma(o.itens,s=>hP(s,w))+5,passos:(o,w)=>TOP+soma(o.itens,s=>hS(s,w))+4,compara:o=>TOP+42+o.linhas.length*38+6,numeros:(o,w)=>TOP+34+Math.max(...o.itens.map((q,i)=>alt(q[1],LW(w)/o.itens.length-(i?18:8),12)))+14,barras:o=>TOP+o.itens.length*48+4,curva:()=>TOP+158,partes:()=>TOP+158,lugar:()=>236,conta:o=>TOP+soma(o.passos,hC)+4,codigo:o=>TOP+o.linhas.length*18+24+(o.saida?34:12),corpo:()=>TOP+170,ideias:()=>TOP+190,analogia:(o,w)=>TOP+soma(o.itens,q=>hA(q,w))+4,rede:()=>TOP+182,gradiente:()=>TOP+160,atencao:()=>TOP+146,motor:()=>TOP+190,sistema:()=>TOP+176,dna:()=>TOP+150,espaco:()=>TOP+196,marca:()=>34};
 const mono=(g,s,x,y,p,cor,peso)=>escreve(g,s,x,y,999,12.5,p,{fam:MONO,cor,peso});
 const D={
 pessoa(g,o,r,p,t){const x=r.x+M,y=r.y+TOP,k=clamp(p*3);g.save();g.globalAlpha*=k;g.beginPath();g.roundRect(x,y,78,94,10);g.clip();g.fillStyle='#29292d';g.fillRect(x,y,78,94);g.fillStyle='#4b4b52';g.beginPath();g.arc(x+39,y+38,17,0,7);g.fill();g.beginPath();g.ellipse(x+39,y+95,32,33,0,0,7);g.fill();g.restore();const X=x+94,W=LW(r.w)-94;let tip=escreve(g,o.nome,X,y-4,W,30,part(p,0,3,.2),{peso:200});tip=escreve(g,o.datas,X,y+36,W,12,part(p,1,3,.2),{cor:UI.muted})||tip;return escreve(g,o.oque,X,y+54,W,14,part(p,2,3,.2),{cor:UI.corpo})||tip},
@@ -197,6 +216,7 @@ atencao(g,o,r,p,t){const gap=7,ws=o.palavras.map(s=>larg(s,14,500)),tot=soma(ws,
 motor(g,o,r,p,t){const cx=r.x+M+62,top=r.y+TOP+12,W=62,ra=22,l=62,th=(p<1?p*4:t*.5)%2*6.283,fa=Math.floor(th/3.1416)%4,cyM=top+146,py=cyM-(ra*Math.cos(th)+Math.sqrt(l*l-(ra*Math.sin(th))**2)),mx=cx+ra*Math.sin(th),my=cyM-ra*Math.cos(th),q=(th%3.1416)/3.1416;g.save();g.globalAlpha*=clamp(p*5);const gas=[['#ffffff',.10],['#ffffff',.10+.22*q],['#3edc9a',.55*(1-q)],['#ffffff',.16*(1-q)]][fa];g.save();g.globalAlpha*=gas[1];caixa(g,cx-W/2+3,top+4,W-6,Math.max(0,py-14-top-4),3,gas[0]);g.restore();if(fa===2&&q<.45&&FAISCA.width){const s=26*(1-q*1.6);g.drawImage(FAISCA,cx-s/2,top+2,s,s*1.13)}g.strokeStyle='#8a8a93';g.lineWidth=5;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(cx-W/2,top+86);g.lineTo(cx-W/2,top);g.lineTo(cx+W/2,top);g.lineTo(cx+W/2,top+86);g.stroke();[[-15,fa===0],[15,fa===3]].forEach(([d,ab])=>{const y=top+(ab?9:1);fio(g,cx+d,top-12+(ab?8:0),cx+d,y,'#d8d8de',3);fio(g,cx+d-8,y+1,cx+d+8,y+1,ab?UI.mint:'#d8d8de',4)});g.strokeStyle='#3a3a40';g.lineWidth=9;g.beginPath();g.arc(cx,cyM,ra+1,0,7);g.stroke();fio(g,cx,py,mx,my,'#a8a8b0',8);caixa(g,cx-W/2+4,py-13,W-8,27,5,'#d8d8de');fio(g,cx-W/2+6,py-6,cx+W/2-6,py-6,'#8a8a93',2);bola(g,cx,py+3,4,'#161618');bola(g,mx,my,6,UI.mint);bola(g,cx,cyM,4,'#d8d8de');g.restore();const x=r.x+M+142;let y=r.y+TOP+6;[['Admissão','entra ar com combustível'],['Compressão','o pistão aperta a mistura'],['Explosão','a faísca empurra o pistão'],['Escape','a fumaça sai']].forEach((s,i)=>{const on=i===fa,v=p<1?clamp(p*4-i):1;g.save();g.globalAlpha*=clamp(v*3);caixa(g,x,y,2.5,30,1.2,on?UI.mint:'#4b4b52');g.restore();escreve(g,s[0],x+12,y-2,160,14,v,{peso:500,cor:on?UI.ink:UI.muted});escreve(g,s[1],x+12,y+16,180,12,v,{cor:UI.muted});y+=43});return p<1?[mx,my]:null},
 sistema(g,o,r,p,t){const cx=r.x+r.w/2,cy=r.y+TOP+72,Q=[['Mercúrio',.241,26,2.6],['Vênus',.615,44,4],['Terra',1,64,4.4],['Marte',1.881,84,3.4],['Júpiter',11.86,112,8.5],['Saturno',29.46,142,7]];const h=g.createRadialGradient(cx,cy,2,cx,cy,30);h.addColorStop(0,'#f4ecd8cc');h.addColorStop(1,'#f4ecd800');g.save();g.globalAlpha*=clamp(p*4);g.fillStyle=h;g.beginPath();g.arc(cx,cy,30,0,7);g.fill();g.restore();let tip=null,rot=null;const pl=[];Q.forEach((q,i)=>{const k=ease(part(p,i,Q.length,.4));if(k<=0)return;g.strokeStyle='#ffffff26';g.lineWidth=1;g.beginPath();g.ellipse(cx,cy,q[2],q[2]*.47,0,-1.57,-1.57+6.283*k);g.stroke();const a=i*1.9+t*1.5/q[1],X=cx+Math.cos(a)*q[2],Y=cy+Math.sin(a)*q[2]*.47;if(k<1)tip=[cx+Math.cos(-1.57+6.283*k)*q[2],cy+Math.sin(-1.57+6.283*k)*q[2]*.47];pl.push([Y,()=>{g.save();g.globalAlpha*=k;const on=i===(o.destaque??2);bola(g,X,Y,q[3],on?UI.mint:['#8a8a93','#d8d8de','','#a8a8b0','#c9c4b8','#b0aca2'][i]);if(i===5){g.strokeStyle='#d8d8de99';g.lineWidth=1.6;g.beginPath();g.ellipse(X,Y,12,4,-.35,0,7);g.stroke()}g.restore();if(on)rot=[q[0],X,Y,k]}])});pl.push([cy,()=>bola(g,cx,cy,10*clamp(p*5),'#f4ecd8')]);pl.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]());if(rot){const w=larg(rot[0],12,500)+12;g.save();g.globalAlpha*=rot[3];caixa(g,rot[1]-w/2,rot[2]+9,w,18,6,'#161618e0');g.restore();escreve(g,rot[0],rot[1],rot[2]+10,90,12,rot[3],{al:'center',peso:500})}escreve(g,'As voltas seguem o ritmo real. As distâncias, não.',r.x+M,r.y+r.h-25,LW(r.w),12,clamp(p*3-2),{cor:UI.muted});return tip},
 dna(g,o,r,p,t){const x=r.x+M+4,w=LW(r.w)-8,cy=r.y+TOP+54,A=40,f=(u,s)=>cy+Math.sin(u*9.5+t*.9+s*3.1416)*A,z=(u,s)=>Math.cos(u*9.5+t*.9+s*3.1416),N=22;for(let i=0;i<N*p;i++){const u=(i+.5)/N,X=x+u*w,a=f(u,0),b=f(u,1),m=(a+b)/2,v=.25+.5*Math.abs(Math.sin(u*9.5+t*.9)),on=i%4===0;fio(g,X,a,X,m,on?UI.mint:`rgba(216,216,222,${v})`,3);fio(g,X,m,X,b,on?'#2a9468':`rgba(142,142,150,${v})`,3)}[0,1].forEach(s=>{for(let i=0;i<90*p;i++){const u=i/90,q=.5+.5*z(u,s);g.strokeStyle=`rgba(245,245,247,${.3+.7*q})`;g.lineWidth=2.5+3*q;g.lineCap='round';g.beginPath();g.moveTo(x+u*w,f(u,s));g.lineTo(x+(u+1/90)*w,f(u+1/90,s));g.stroke()}});escreve(g,'Quatro letras em pares: A com T, C com G.',r.x+M,r.y+r.h-25,LW(r.w),12,clamp(p*3-2),{cor:UI.muted});return p<1?[x+p*w,f(p,0)]:null},
+espaco(g,o,r,p,t){const cx=r.x+r.w/2,cy=r.y+TOP+50,k=ease(clamp(p*2-.7)),N=15,V=11,W=110,poco=(x,z)=>98*k/(1+((x*x+z*z*1.1)/.085)),pt=(x,z)=>{const e=1+.34*z;return[cx+x*W*e,cy+z*40+poco(x,z)]};let tip=null;const linha=(f,k2)=>{let L=null;for(let i=0;i<=120*k2;i++){const [x,z]=f(i/60-1),a=pt(x,z);if(L){const v=clamp(1-Math.hypot(x,z)*.75);g.strokeStyle=`rgba(245,245,247,${.16+.5*v})`;g.lineWidth=.8+.7*v;g.beginPath();g.moveTo(...L);g.lineTo(...a);g.stroke()}L=a}if(k2>0&&k2<1)tip=L};for(let j=0;j<V;j++){const z=j/(V-1)*2-1;linha(u=>[u,z],part(clamp(p*2.6),j,V,.6))}for(let j=0;j<N;j++){const x=j/(N-1)*2-1;linha(u=>[x,u],part(clamp(p*2.6),j,N,.6))}const b=pt(0,0);if(k>0){bola(g,b[0],b[1]-3,9*k,'#000');g.strokeStyle=UI.mint;g.lineWidth=1.6;g.globalAlpha*=k;g.beginPath();g.arc(b[0],b[1]-3,9*k,0,7);g.stroke();if(p>=1){const u=calm?.2:t*.22%1,q=1-u,a=1+u*u*26,x=Math.cos(a)*.8*q,z=Math.sin(a)*.8*q,c=pt(x,z);bola(g,c[0],c[1]-3,3.4*clamp(q*5),UI.mint)}}escreve(g,o.nota||'O ponto verde cai em espiral e não volta.',r.x+M,r.y+r.h-25,LW(r.w),12,clamp(p*3-2),{cor:UI.muted});return tip},
 /* O visor da Captura, em volta do que já está na tela. */
 marca(g,o,r,p,t){const k=ease(clamp(p*1.6)),d=(1-k)*22,x=r.x-d,y=r.y-d,w=r.w+2*d,h=r.h+2*d,c=11;if(o.texto)escreve(g,o.texto,r.x+r.w/2,r.y+r.h/2-11,r.w,18,1,{al:'center',peso:500});g.save();g.globalAlpha*=k;caixa(g,x,y,w,h,8,'#3edc9a17');g.strokeStyle=UI.mint;g.lineWidth=3;g.lineCap='round';g.beginPath();[[x,y,1,1],[x+w,y,-1,1],[x+w,y+h,-1,-1],[x,y+h,1,-1]].forEach(([a,b,i,j])=>{g.moveTo(a,b+j*c);g.quadraticCurveTo(a,b,a+i*c,b)});g.stroke();g.restore();return p<1?[x+w,y+h/2]:null}
 };
@@ -269,6 +289,16 @@ const R=[
  'Tá. Mais uma. E outra.',
  'Não conta pra Rita.'],pecas:[
  {peca:'pontos',de:0,o:{titulo:'Motivos para eu não comer este cartão',itens:['Ainda estou usando','A Rita disse que faz mal','Tem gente olhando']}}]},
+{nome:'Me explica buraco negro',aba:'Buraco negro, nos cartões',dono:'sig',janela:'Física moderna',frases:[
+ 'É muita massa num ponto minúsculo. O espaço em volta afunda.',
+ 'Perto dele existe uma beira. Quem passa dela não volta, nem a luz.',
+ 'Para a Terra virar um, ela teria que caber numa bolinha de nove milímetros de raio.'],pecas:[
+ {peca:'espaco',de:0,entra:[0,1],o:{}},
+ {peca:'analogia',de:1,o:{itens:[['Espaço','um lençol esticado'],['Muita massa','uma bola que afunda o lençol'],['A beira','a queda da cachoeira: passou, não volta']]}},
+ {peca:'numeros',de:2,o:{itens:[[9,'milímetros: a Terra virando buraco negro'],[3,'quilômetros: o Sol virando buraco negro']]}}]},
+{"nome": "Por que o café tira o sono?", "aba": "Por que o café tira o sono?", "ia": "Claude", "janela": "Pergunta qualquer", "dono": "rita", "frases": ["Ao longo do dia, o cérebro acumula adenosina, uma substância que dá sono.", "A cafeína se parece com ela e ocupa o lugar dela, então o aviso de cansaço não chega.", "E o efeito demora a passar: em média, metade da cafeína ainda está no corpo após umas 5 horas."], "pecas": [{"peca": "analogia", "de": 0, "o": {"itens": [["Adenosina", "aviso de bateria fraca"], ["Receptor", "a tela que mostra o aviso"], ["Cafeína", "adesivo tapando a tela"]]}}, {"peca": "passos", "de": 1, "o": {"itens": ["Você toma o café", "A cafeína chega ao cérebro", "Ela ocupa os receptores de adenosina", "O sinal de sono fica bloqueado"]}}, {"peca": "numeros", "de": 2, "o": {"itens": [[5, "horas para cair pela metade (média)", "~"]]}}]},
+{"nome": "Como funciona um leilão?", "aba": "Como funciona um leilão?", "ia": "Claude", "janela": "Pergunta qualquer", "dono": "elinor", "frases": ["Num leilão, as pessoas disputam um item, e em geral leva quem oferece mais.", "No formato inglês o preço sobe; no holandês, começa alto e vai caindo.", "Antes de dar um lance, leia o edital e defina seu limite."], "pecas": [{"peca": "passos", "de": 0, "o": {"itens": ["O item é anunciado com as regras", "Abre com um lance inicial", "Os participantes dão lances", "O tempo acaba ou ninguém cobre", "O vencedor paga e recebe o item"]}}, {"peca": "compara", "de": 1, "o": {"lados": ["Inglês", "Holandês"], "linhas": [["Preço", "Começa baixo e sobe", "Começa alto e cai"], ["Quem age", "Vários dão lances", "O primeiro que aceita"], ["Quem vence", "O maior lance", "Quem para a queda"]]}}, {"peca": "pontos", "de": 2, "o": {"titulo": "Antes do lance", "itens": ["Leia o edital até o fim", "Confira o estado do item", "Some taxas e comissão do leiloeiro", "Defina um teto e não passe dele"]}}]},
+{"nome": "Por que a gente boceja quando vê alguém bocejar?", "aba": "Por que a gente boceja quando vê alguém bocejar?", "ia": "Codex", "janela": "Pergunta qualquer", "dono": "rita", "frases": ["Ver alguém bocejar pode ativar uma resposta automática de imitação.", "O motivo exato ainda não é conhecido; atenção e vínculos sociais podem influenciar."], "pecas": [{"peca": "passos", "de": 0, "o": {"itens": ["Você vê alguém bocejar", "Seu cérebro percebe o gesto", "Você pode bocejar também"]}}, {"peca": "pontos", "de": 1, "o": {"titulo": "O que pode influenciar", "itens": ["Atenção ao gesto", "Vínculos sociais", "O motivo exato ainda é estudado"]}}]},
 
 {nome:'Buraco negro, no onboarding',frases:[
  'Imagina o espaço como um lençol bem esticado.',
@@ -329,8 +359,8 @@ function legenda(){
   const n=(T-S.t[b].a)*2.6;[...say.firstChild.children].forEach((s,i)=>s.classList.toggle('on',i<n));
   seek.value=T/S.total*1000;const mm=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0');timeO.textContent=mm(T)+' de '+mm(S.total)}
 function setOn(v){on=v;playB.textContent=v?'Pausar':'Tocar'}
-function choose(i,auto){S=R[i];cam=null;document.querySelector('.stage').classList.toggle('lado',!!S.dono);T=auto?0:Math.max(0,S.t[0].d-.4);shown=-1;[...tabs.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));document.getElementById('json').textContent=S.egg?'Segredo do Chomp: resposta fixa, sem gastar IA.':S.dono?'quem: '+DONO[S.dono][0]+'\n\n'+S.frases.map((f,b)=>'fala: "'+f+'"\n'+S.pecas.filter(q=>q.de===b).map(q=>'cartão: '+(NOME[q.peca]||'Marcar na tela')+'\n'+JSON.stringify(q.o,null,1).replace(/\n\s{2,}/g,' ').replace(/\n\s?\]/g,' ]')).join('\n')).join('\n\n'):'Único desenho de tela inteira, feito para o onboarding. Não passa por aqui.';setOn(auto);frame(-1)}
-const tabs=document.getElementById('tabs');R.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.nome;b.onclick=()=>choose(i,true);tabs.append(b)});
+function choose(i,auto){S=R[i];cam=null;document.querySelector('.stage').classList.toggle('lado',!!S.dono);T=auto?0:Math.max(0,S.t[0].d-.4);shown=-1;BT.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));document.getElementById('json').textContent=S.egg?'Segredo do Chomp: resposta fixa, sem gastar IA.':S.dono?(S.ia?'Escrito pelo '+S.ia+' na primeira tentativa, sem retoque meu.\n\n':'')+'quem: '+DONO[S.dono][0]+'\n\n'+S.frases.map((f,b)=>'fala: "'+f+'"\n'+S.pecas.filter(q=>q.de===b).map(q=>'cartão: '+(NOME[q.peca]||'Marcar na tela')+'\n'+JSON.stringify(q.o,null,1).replace(/\n\s{2,}/g,' ').replace(/\n\s?\]/g,' ]')).join('\n')).join('\n\n'):'Único desenho de tela inteira, feito para o onboarding. Não passa por aqui.';setOn(auto);frame(-1)}
+const tabs=document.getElementById('tabs');const GR=['Perguntas prontas','Buraco negro, novo e antigo','Assunto fora da lista, escrito por uma IA'].map(n=>{const d=document.createElement('div');d.className='tabs';d.innerHTML='<span>'+n+'</span>';tabs.append(d);return d});const BT=R.map((s,i)=>{const b=document.createElement('button');b.textContent=s.aba||s.nome;b.onclick=()=>{choose(i,true);document.querySelector('.stage').scrollIntoView({block:'nearest',behavior:calm?'auto':'smooth'})};GR[s.ia?2:s.nome.includes('uraco negro')?1:0].append(b);return b});
 playB.onclick=()=>{if(T>=S.total)T=0;setOn(!on)};document.getElementById('again').onclick=()=>{T=0;frame(-1);setOn(true)};seek.oninput=()=>{setOn(false);T=seek.value/1000*S.total;frame(-1)};
 
 const G=[
@@ -356,12 +386,15 @@ const PR=[
 ['atencao','Atenção','Como o ChatGPT e o Claude ligam uma palavra à outra. Pesos ilustrativos.',{palavras:['A','bola','furou','porque','era','velha'],foco:5,pesos:[.05,.66,.12,.05,.12,0],nota:'O que era velha? A linha grossa aponta a bola.'}],
 ['motor','Motor a quatro tempos','Pistão, válvulas e a faísca do Chomp na explosão.',{}],
 ['sistema','Sistema solar','Cada planeta no ritmo real. O destaque muda com a pergunta.',{}],
-['dna','DNA','Biologia, herança, genética.',{}]];
+['dna','DNA','Biologia, herança, genética.',{}],
+['espaco','Espaço curvo','A malha do buraco negro antigo, agora num cartão. Gravidade, relatividade.',{}]];
 const seen=new Set(),io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?seen.add(e.target):seen.delete(e.target)));
 const cards=[...G.map((q,i)=>[q,i+1,'grid']),...PR.map((q,i)=>[q,G.length+i+1,'grid2'])].map(([q,n,onde],i)=>{const d=document.createElement('div');d.innerHTML='<canvas role="img"></canvas><h3><i>'+n+'</i>'+q[1]+'</h3><p>'+q[2]+'</p>';const c=d.firstChild,h=q[0]==='marca'?90:ALT[q[0]](q[3],332);c.style.aspectRatio='332/'+h;c.setAttribute('aria-label',q[1]+': '+q[2]);document.getElementById(onde).append(d);io.observe(c);return{c,g:c.getContext('2d'),q,h,o:i*.4}});
 function card(e,t){const k=size(e.c,332,e.h/332);K=k/Math.min(devicePixelRatio||1,2);const c=e.g;c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,332,e.h);const viva=PR.includes(e.q)||e.q[0]==='corpo',cyc=viva?16:10,u=calm?8:(t+e.o)%cyc,p=clamp((u-.2)/3.6),m=e.q[0]==='marca',w=m?larg(e.q[3].texto,18,500)+26:332;c.globalAlpha=calm?1:clamp((cyc-u)*2);const tip=cartao(c,e.q[0],e.q[3],m?{x:166-w/2,y:28,w,h:34}:{x:0,y:0,w:332,h:e.h},p,u,ease(clamp(u/.35)));c.globalAlpha=1;if(tip)faisca(c,tip[0],tip[1],8,t)}
 function loop(ms){const now=ms/1000,dt=Math.min(.05,now-last||0);last=now;if(on){T+=dt;if(T>=S.total){T=S.total;setOn(false)}}if(on||trail.length||(S.dono&&!calm))frame(dt);if(!calm)cards.forEach(e=>seen.has(e.c)&&card(e,now));requestAnimationFrame(loop)}
 window.__go=(i,t)=>{choose(i,false);T=t;frame(-1)};window.__s=R;
+const foto=(i,fs,id)=>fs.forEach(f=>{__go(i,f*R[i].total);const c=document.createElement('canvas');const n=S.dono&&innerWidth>640,sx=n?cv.width*.705:0,sw=n?cv.width*.295:cv.width,sh=n?cv.height:S.dono?cv.height*.82:cv.height;c.width=sw;c.height=sh;c.getContext('2d').drawImage(cv,sx,0,sw,sh,0,0,sw,sh);document.getElementById(id).append(c)});
+Promise.all([...Object.values(GENTE).flatMap(q=>[q.corpo,...q.olhos.map(o=>o[0])]),FAISCA].map(m=>m.decode().catch(()=>0))).then(()=>{const a=R.findIndex(s=>!s.dono),b=R.findIndex(s=>s.aba&&!s.ia);foto(a,[.3,.55,.8],'velho');foto(b,innerWidth>640?[1]:[.32,1],'novo');choose(0,!calm)});
 choose(0,!calm);if(calm)requestAnimationFrame(()=>cards.forEach(e=>card(e,5)));addEventListener('resize',()=>{frame(-1);if(calm)cards.forEach(e=>card(e,5))});requestAnimationFrame(loop);}
 </script>
 </body>
