@@ -12,11 +12,63 @@ extension LogicTests {
     @Test("A aula do buraco negro dura menos de um minuto nas duas línguas e cada cartão tem a sua frase", arguments: [false, true])
     func pace(_ en: Bool) {
       let lesson = Lesson.blackHole, beats = lesson.beats(en)
-      #expect(lesson.length(en) < 60 && beats.count == lesson.lines.count)
+      #expect(beats[beats.count - 1].end < 58 && beats.count == lesson.lines.count)
       #expect(zip(beats, beats.dropFirst()).allSatisfy { abs($0.end - $1.start) < 0.001 })
       #expect(lesson.parts.allSatisfy { lesson.lines.indices.contains($0.line) })
       #expect(lesson.lines.filter { $0.speaker != .sig }.map(\.speaker) == [.rita, .gantt], "Só os dois falam por balão")
       #expect(lesson.lines.allSatisfy { !$0.pt.contains(":") || $0.speaker == .sig }, "O balão já mostra quem fala")
+    }
+
+    /// Uma fala de mentira: um tom com a duração pedida.
+    private func tone(_ seconds: Double) -> [Float] { (0..<Int(seconds * LessonTake.rate)).map { Float(sin(Double($0) * 0.08)) * 0.3 } }
+
+    @Test("Com voz, nenhuma frase começa antes de a anterior terminar, e a trilha tem o tamanho da aula")
+    func voiced() {
+      let lesson = Lesson.blackHole
+      var take = LessonTake(lines: lesson.lines.indices.map { tone(1.5 + Double($0 % 4) * 1.6) })
+      for line in lesson.shouts { take.shouts[line.speaker] = tone(1) }
+      let stage = LessonStage(lesson: lesson, space: space, english: false, spoken: take.durations), cues = stage.cues
+      for (i, next) in cues.lines.dropFirst().enumerated() { #expect(cues.lines[i].at + take.durations[i] < next.at) }
+      #expect(cues.flights.count == 6 && cues.landings.count == 6 && cues.flights.allSatisfy { $0.at > cues.sucks && $0.at < cues.returns })
+      #expect(cues.lines.last!.at > cues.landings[0].at, "O Chomp pousa antes de falar")
+      #expect(cues.landings.allSatisfy { $0.at > cues.returns && $0.at < cues.length })
+      let mix = LessonSoundtrack.render(cues, take), n = mix.left.count
+      #expect(n == Int(stage.length * LessonTake.rate) && mix.right.count == n)
+      #expect(mix.left.allSatisfy { $0.isFinite && abs($0) < 1 })
+      func loud(_ from: Double, _ to: Double) -> Float { mix.left[Int(from * LessonTake.rate)..<Int(to * LessonTake.rate)].reduce(0) { max($0, abs($1)) } }
+      #expect(loud(0, 0.4) == 0 && loud(cues.returns - 1, cues.returns - 0.2) > 0.2)
+      #expect(loud(cues.returns + 0.02, cues.returns + 0.2) < 0.2, "Um respiro quando ele engole tudo")
+      #expect(LessonSoundtrack.wav(mix).count == 44 + n * 4)
+    }
+
+    private actor Service: NeuralSpeechProviding {
+      private(set) var asked: [LocalChatPersona] = []
+      func audio(for text: String, language: String, rate: Int) async throws -> Data { throw NeuralSpeechError.noAudio }
+      func audio(for text: String, language: String, rate: Int, speaker: LocalChatPersona) async throws -> Data { asked.append(speaker); throw NeuralSpeechError.noAudio }
+    }
+    @Test("Voz desligada em Ajustes não grava nem pede nada")
+    func muted() async {
+      var voice = SigVoiceConfiguration.chomp; voice.enabled = false
+      let service = Service()
+      #expect(await LessonVoices.record(.blackHole, english: false, voice: voice, service: service) == nil)
+      #expect(await service.asked.isEmpty)
+    }
+
+    @Test("A pergunta da aula é reconhecida como as pessoas falam, e outras não abrem a aula")
+    func question() {
+      for ask in ["Como funcionam os buracos negros?", "como funciona um buraco negro", "Me explica buraco negro", "how do black holes work", "BURACOS NEGROS"] { #expect(Lesson.blackHole.answers(ask)) }
+      for ask in ["Quanto espaço livre tem no meu Mac?", "tapa o buraco da rua", "quadro negro", ""] { #expect(!Lesson.blackHole.answers(ask)) }
+    }
+
+    @Test("Na apresentação, a pergunta falada abre a aula e não vira pedido à IA; outra pergunta segue o caminho normal")
+    func spokenQuestion() throws {
+      let f = try PresentationFixture(); defer { f.cleanup() }
+      let voice = try f.activation(); var asked: [String] = []
+      voice.answersFirst = { asked.append($0); return Lesson.blackHole.answers($0) }
+      voice.executeVoiceCommand("como funcionam os buracos negros")
+      #expect(asked.count == 1 && !voice.isVoiceBusy && !voice.voicePresented && voice.transcript.isEmpty)
+      voice.executeVoiceCommand("inicia o foco em 20 minutos")
+      #expect(asked.count == 2 && f.assistant.isRunning && f.assistant.focusMinutes == 20)
     }
 
     @Test("Com Reduzir Movimento a aula termina antes de o buraco escapar")

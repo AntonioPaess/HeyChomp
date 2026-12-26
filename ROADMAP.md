@@ -70,9 +70,9 @@ Em 25/12 o Antônio decidiu começar esta fase e deixar para depois as cinco tar
 
 **Um só.** Você pergunta "me explica buraco negro" e o Chomp explica desenhando na tela, com voz e traço juntos, sem precisar pedir o desenho. O desenho já existe, mas usa só o modelo local da Apple: precisa passar pelo motor. Referência de comportamento: Roamies (licença AGPL, recriar sem copiar código).
 - [ ] Funciona com pelo menos duas IAs
-- [ ] Fala e desenho no mesmo ritmo
+- [ ] Fala e desenho no mesmo ritmo: pronto na aula do buraco negro (161). Falta nas respostas da IA
 - [ ] Cinco perguntas diferentes saem bonitas, seguidas, sem retoque
-- [ ] Um momento disso no onboarding: a pessoa pergunta e vê o Chomp desenhar (pedido em 25/12): a aula do buraco negro, com o final que suga a tela, está no app na 160. Falta o Antônio testar. Ainda sem voz, e a pergunta é fixa
+- [ ] Um momento disso no onboarding: a pessoa pergunta e vê o Chomp desenhar (pedido em 25/12): a aula do buraco negro, com o final que suga a tela, animação aprovada pelo Antônio na tela dele. Na 161 a pessoa pergunta por voz e a aula vem com som. Falta ele ouvir
 - [x] Personagens vivos, vindos da fase 2 (build 159, 25/12): o gesto acompanha o que o agente faz de verdade (pensar, pesquisar, mexer em arquivo, agir, pedir licença, escrever), e o colega chamado aparece trabalhando. Falta o Antônio ver no uso
 
 **Aqui sai o post no LinkedIn:** vídeo curto da equipe trabalhando e do desenho na tela.

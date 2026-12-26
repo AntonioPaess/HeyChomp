@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// A apresentação em catorze passos. A IA e as permissões vêm antes de "Fale comigo":
+/// A apresentação em treze passos. A IA e as permissões vêm antes de "Fale comigo":
 /// sem elas não há resposta de verdade para mostrar.
 enum OnboardingStep: Int, CaseIterable, Sendable {
-    case welcome, name, team, place, likes, connect, access, voice, talk, explain, approval, autonomy, project, ready
+    case welcome, name, team, place, likes, connect, access, voice, talk, approval, autonomy, project, ready
 }
 
 @MainActor

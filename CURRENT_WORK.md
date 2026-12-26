@@ -2,6 +2,18 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: fase 3, aula com voz e pergunta falada no onboarding, build 161, 25/12/2026
+
+- **Pedido do Antônio:** depois das três frases de voz, "Agora pergunte: como funcionam os buracos negros?", e a resposta é a aula na tela. Com voz do Chomp, da Rita e do Gantt, gritos e som de sucção. A animação da 160 está aprovada na tela dele.
+- **Onboarding:** "Fale comigo" e "Eu explico desenhando" viraram um passo só (13 passos). A pergunta falada ou escrita sobre buraco negro abre a aula, mesmo sem IA conectada. Qualquer outra pergunta vai para a IA de verdade. O gancho é `ActivationController.answersFirst`, ligado só enquanto o passo está na tela.
+- **Voz (`LessonVoices`):** grava as nove falas antes de abrir, com as mesmas vozes do app. A duração real de cada fala manda no ritmo do desenho e da legenda. Sem internet, ou com uma fala faltando, a aula inteira usa a voz do Mac. Com a voz desligada em Ajustes, fica só a legenda.
+- **Efeitos (`LessonSoundtrack`):** ronco, vento, pedaços passando, gritos que caem de tom, baque de cada um ao pousar. Tudo calculado no app, sem som de terceiros. A trilha é uma gravação só, montada com os tempos do desenho.
+- **Fala final:** o Chomp fala por balão, em cima dele, depois de pousar; a ilha do notch se recolhe (crítica do Antônio).
+- **Defeito encontrado e corrigido:** o serviço de voz derruba a conexão com as vozes "Andrew". Em português era a do Toni, que falhava sempre e caía na voz do Mac; em inglês, a do Chomp, que falhava às vezes. Trocadas por William (Toni) e Brian (Chomp em inglês).
+- **Verificado:** 950 testes no Mac; trilhas gravadas em arquivo nas duas línguas com as vozes certas e os seis gritos (47 s em português, 42 s em inglês); final e passo novo vistos em imagem; internet travada cai na voz do Mac em 16 s; Release 161 assinada e instalada.
+- **Não verificado:** ninguém ouviu ainda. Volume, gritos e efeitos são julgamento do Antônio. A pergunta por microfone foi testada só com texto entrando no lugar da fala. Voz nova do Toni também não foi ouvida.
+- **Limite:** a aula continua fixa, escrita à mão. A IA ainda não monta cartões no app.
+
 ## Lote: fase 3, aula do buraco negro dentro do app, build 160, 25/12/2026
 
 - **Decisão do Antônio:** a aula nos cartões com o final surpresa é a animação do onboarding. Substitui a versão antiga de tela inteira.

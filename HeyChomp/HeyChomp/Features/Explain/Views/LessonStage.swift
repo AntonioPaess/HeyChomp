@@ -19,15 +19,16 @@ struct LessonSpace: Equatable {
 /// O filme da aula: tudo depende só do tempo, menos a faísca, que persegue o traço.
 @MainActor final class LessonStage {
     let lesson: Lesson, space: LessonSpace, english: Bool, beats: [LessonBeat], length: Double
+    private let spoken: [Double]
     /// A mesa e a gaveta, em ladrilhos. Sem eles, o buraco suga só o fundo escuro.
     private(set) var tiles: [Image] = []
     static let columns = 20, rows = 12
     private var pen: CGPoint?, trail: [CGPoint] = [], last = -1.0
     private let layout: [(part: LessonPart, y: Double, height: Double)]
 
-    init(lesson: Lesson, space: LessonSpace, english: Bool) {
-        self.lesson = lesson; self.space = space; self.english = english
-        beats = lesson.beats(english); length = lesson.length(english)
+    init(lesson: Lesson, space: LessonSpace, english: Bool, spoken: [Double] = []) {
+        self.lesson = lesson; self.space = space; self.english = english; self.spoken = spoken
+        beats = lesson.beats(english, spoken: spoken); length = (beats.last?.end ?? 0) + 1.2
         var y = 0.0
         layout = lesson.parts.map { part in
             let h = LessonCards.height(part.card, width: space.drawer.width - 28, en: english)
@@ -42,6 +43,27 @@ struct LessonSpace: Equatable {
     /// Antes daqui a mesa de verdade aparece por baixo; daqui em diante, os ladrilhos.
     var sucks: Double { start(2) - 1.2 }
     var returns: Double { start(4) }
+    /// Quando o buraco sai do cartão.
+    private var leavesCard: Double { escapes + 0.45 * (start(1) - escapes) }
+    private func flight(_ who: LocalChatPersona) -> Double { who == .sig ? start(3) + 0.35 : start(2) + (Self.flights[who] ?? 1) }
+    private static let falls = [0, 0.3, 0.5, 0.15, 0.85, 0.65]
+    private func landingX(_ i: Int) -> Double { space.width * (0.1 + 0.115 * Double(i)) }
+
+    /// Os mesmos tempos do desenho, para a trilha de som.
+    var cues: LessonCues {
+        func side(_ x: Double) -> Double { x / space.width * 2 - 1 }
+        func place(_ who: LocalChatPersona) -> Double { Self.team.firstIndex(of: who).map { side(seat($0)) } ?? side(home.x) }
+        var cues = LessonCues(length: length, lines: lesson.lines.enumerated().map { i, line in
+            .init(at: beats[i].start + lesson.lead(i), who: line.speaker, side: line.speaker != lesson.owner ? place(line.speaker) : lesson.escape != nil && i == lesson.lines.count - 1 ? side(landingX(0)) : 0)
+        })
+        guard lesson.escape != nil else { return cues }
+        let everyone = [.sig] + Self.team
+        cues.escapes = leavesCard; cues.sucks = start(2) - 0.7; cues.returns = returns
+        cues.flights = everyone.map { .init(at: flight($0), who: $0, side: place($0)) }
+        cues.landings = everyone.enumerated().map { i, who in .init(at: returns + 0.75 + Self.falls[i] + 0.55, who: who, side: side(landingX(i))) }
+        cues.flip = cues.landings.last.map { $0.at + 1.3 }
+        return cues
+    }
     func line(at t: Double) -> Int { beats.lastIndex { t >= $0.start } ?? 0 }
 
     func setDesktop(_ image: CGImage?) {
@@ -87,8 +109,8 @@ struct LessonSpace: Equatable {
     private var home: CGPoint { CGPoint(x: space.width / 2 - 212, y: top + 65) }
 
     /// Cresce do notch com quem explica e a frase de agora.
-    private func island(_ g: GraphicsContext, _ t: Double) {
-        let k = LessonMath.ease(LessonMath.clamp(t / 0.45)), w = LessonMath.lerp(max(120, space.notchWidth / space.scale), 524, k), h = LessonMath.lerp(max(4, top), top + 76, k)
+    private func island(_ g: GraphicsContext, _ t: Double, open: Double = 1) {
+        let k = LessonMath.ease(LessonMath.clamp(t / 0.45)) * open, w = LessonMath.lerp(max(120, space.notchWidth / space.scale), 524, k), h = LessonMath.lerp(max(4, top), top + 76, k)
         let x = space.width / 2 - w / 2, q = 14 * k, r = min(h / 2, LessonMath.lerp(12, 26, k))
         var shade = g; shade.addFilter(.shadow(color: .black.opacity(0.6 * k), radius: 13))
         shade.fill(Path { p in
@@ -101,7 +123,8 @@ struct LessonSpace: Equatable {
         LessonBrush.write(g, english ? "esc closes" : "esc fecha", x + w - 18, h - 20, 90, 10, color: LessonInk.muted.opacity(0.8), align: .trailing)
         // Quem não é o dono da aula fala por um balão, de onde está.
         guard text.speaker == lesson.owner else { return }
-        let words = text.text(english).split(separator: " "), said = Int((t - beat.start) * 2.6) + 1
+        let words = text.text(english).split(separator: " "), voice = spoken.indices.contains(i) && spoken[i] > 0 ? spoken[i] : nil
+        let said = Int((t - beat.start - (voice == nil ? 0 : lesson.lead(i))) * (voice.map { Double(words.count) / $0 } ?? 2.6)) + 1
         let size = 17.0, left = x + 104, room = w - 104 - 22
         let lines = LessonBrush.lines(text.text(english), room, size, .medium)
         var index = 0, y = top + 10 + (lines.count == 1 ? 11 : 0)
@@ -127,7 +150,7 @@ struct LessonSpace: Equatable {
         g.stroke(Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 22, style: .continuous), with: .color(.white.opacity(0.1)), lineWidth: 1)
         var tip: CGPoint?
         var inside = g; inside.clip(to: Path(CGRect(x: rect.minX, y: rect.minY + head, width: rect.width, height: max(0, h - head - 1))))
-        let escaped = t >= escapes + 0.45 * (start(1) - escapes) && t < returns
+        let escaped = t >= leavesCard && t < returns
         for item in shown {
             let beat = beats[item.part.line], r = CGRect(x: box.minX + 14, y: box.minY + head + item.y - scroll, width: box.width - 28, height: item.height)
             guard r.maxY > box.minY else { continue }
@@ -170,7 +193,7 @@ struct LessonSpace: Equatable {
         let W = space.width, H = space.height, center = CGPoint(x: W / 2, y: H * 0.53), floor = H - 12, size = 0.95
         let all = CGRect(x: -20, y: -20, width: W + 40, height: H + 40)
         guard t < returns else { comeback(context, t - returns, t, now: now, center: center, floor: floor, size: size, all: all); return }
-        let out = beats[escape].start + 0.45 * beats[escape].duration, m = ease(clamp((t - out) / 1.8)), from = cage
+        let out = leavesCard, m = ease(clamp((t - out) / 1.8)), from = cage
         let hole = CGPoint(x: lerp(from.x, center.x, m), y: lerp(from.y, center.y, m) - sin(m * .pi) * 40)
         let grow = clamp((t - start(1)) / (returns - 1 - start(1))), swell = clamp((t - returns + 0.75) / 0.75)
         let radius = lerp(33, lerp(58, 150, grow), m) * (1 + 0.03 * sin(t * 9) * m) + pow(swell, 3) * W
@@ -202,17 +225,17 @@ struct LessonSpace: Equatable {
         }
         for (i, who) in Self.team.enumerated() {
             let rise = ease(clamp((t - start(1) + 0.25 - Double(i) * 0.14) / 0.4))
-            if rise > 0 { person(g, who, CGPoint(x: seat(i), y: floor + (1 - rise) * 110 * size), size, leaves: start(2) + (Self.flights[who] ?? 1), t, now, hole, grow) }
+            if rise > 0 { person(g, who, CGPoint(x: seat(i), y: floor + (1 - rise) * 110 * size), size, leaves: flight(who), t, now, hole, grow) }
         }
         for (i, line) in lesson.lines.enumerated() where line.speaker != lesson.owner {
             guard let place = Self.team.firstIndex(of: line.speaker) else { continue }
-            let late = i == escape + 1 ? 0.35 : 0, stays = min(beats[i].duration + 0.4, line.speaker == .gantt ? 2.9 : .infinity), u = t - beats[i].start - late
+            let late = lesson.lead(i) - 0.1, stays = min(beats[i].duration + 0.4, line.speaker == .gantt ? 2.9 : .infinity), u = t - beats[i].start - late
             if u > 0, u < stays { balloon(g, line.text(english), CGPoint(x: seat(place), y: floor - 86 * size), u, stays) }
         }
         // Antes de escapar, quem desenha o buraco é o cartão.
         if t >= out { LessonBrush.blackHole(g, hole.x, hole.y, radius, now: now, grains: Int(460 * min(1, pow(150 / radius, 1.5)))) }
         island(g, t)
-        let leaves = start(3) + 0.35
+        let leaves = flight(.sig)
         person(g, .sig, home, 0.88, leaves: leaves, t, now, hole, grow)
         if t < leaves { LessonBrush.spark(g, home.x + 28 * 0.88, home.y - 79 * 0.88, 9, now: now) }
         if swell > 0.72 { g.fill(Path(all), with: .color(.black.opacity((swell - 0.72) / 0.28))) }
@@ -253,15 +276,18 @@ struct LessonSpace: Equatable {
             g.fill(dark, with: .color(.black), style: FillStyle(eoFill: true))
             if r > 0 { g.stroke(circle(r), with: .color(LessonInk.amber), lineWidth: 16); g.stroke(circle(max(0, r - 8)), with: .color(Color(.sRGB, red: 1, green: 0.953, blue: 0.855)), lineWidth: 6) }
         }
-        island(g, t)
-        let delays = [0, 0.3, 0.5, 0.15, 0.85, 0.65]
+        // Ele caiu com os outros: a ilha se recolhe e a fala sai do balão, em cima dele.
+        if u < 0.7 { island(g, t, open: 1 - LessonMath.ease(clamp((u - 0.2) / 0.45))) }
         for (i, who) in ([.sig] + Self.team).enumerated() {
-            let falls = 0.75 + delays[i], a = clamp((u - falls) / 0.55), d = u - falls - 0.55, wobble = d > 0 ? exp(-d * 6) * sin(d * 20) : 0
+            let falls = 0.75 + Self.falls[i], a = clamp((u - falls) / 0.55), d = u - falls - 0.55, wobble = d > 0 ? exp(-d * 6) * sin(d * 20) : 0
             guard u >= falls else { continue }
-            let y = LessonMath.lerp(-60, floor, a * a), flipped = who == .toni ? 1 - LessonMath.ease(clamp((d - 1.3) / 0.4)) : 0, x = space.width * (0.1 + 0.115 * Double(i))
+            let y = LessonMath.lerp(-60, floor, a * a), flipped = who == .toni ? 1 - LessonMath.ease(clamp((d - 1.3) / 0.4)) : 0, x = landingX(i)
             LessonBrush.companion(g, who, x, y - 88 * size * flipped, size, look: CGPoint(x: 0, y: a < 1 ? -1 : 0), now: now,
                                   turn: (a < 1 ? (1 - a) * (i % 2 == 1 ? 5 : -5) : 0) + .pi * flipped, sx: 1 + 0.28 * wobble, sy: 1 - 0.28 * wobble, happy: d > 0.4)
             if who == .sig, a >= 1 { LessonBrush.spark(g, x + 28 * size, y - 84 * size, 9, now: now) }
+        }
+        if let i = lesson.lines.indices.last, u > lesson.lead(i) - 0.1 {
+            balloon(g, lesson.lines[i].text(english), CGPoint(x: landingX(0), y: floor - 100 * size), u - lesson.lead(i) + 0.1, .infinity)
         }
     }
 }

@@ -27,6 +27,8 @@ final class ActivationController: ObservableObject {
     @Published private(set) var voicePermissionIssue: VoiceCaptureFailure?
     var voicePermissionSettingsURL: URL? { (voicePermissionIssue ?? conversation.permissionIssue)?.permissionSettingsURL }
     @Published private(set) var transcript = ""
+    /// Quem está com a vez na apresentação pode atender o pedido falado; `true` encerra ali.
+    var answersFirst: ((String) -> Bool)?
     /// Se o último pedido falado terminou com resposta; `nil` enquanto ouve ou pensa.
     @Published private(set) var voiceAnswered: Bool?
     @Published private(set) var isListening = false
@@ -713,6 +715,7 @@ final class ActivationController: ObservableObject {
         isExecutingVoiceCommand = false
         voicePresented = true
         let heard = VoiceVocabulary.fix(text)
+        if answersFirst?(heard) == true { cancelVoiceCommand(); return }
         transcript = heard
         let text = VoiceAddressNormalization.request(heard)
         notch.spatialAssistant.responseLanguage = voiceLanguage.replacingOccurrences(of: "_", with: "-")

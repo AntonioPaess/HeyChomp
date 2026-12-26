@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 @preconcurrency import ScreenCaptureKit
 import SwiftUI
 
@@ -20,14 +21,48 @@ private final class LessonPanel: NSPanel {
 @MainActor final class LessonPlayer: ObservableObject {
     static let shared = LessonPlayer()
     @Published private(set) var isPlaying = false
+    /// Gravando as falas antes de abrir a aula.
+    @Published private(set) var isPreparing = false
+    private var audio: AVAudioPlayer?
+    private var recording: (key: String, task: Task<LessonTake?, Never>)?
+
+    /// Adianta as falas enquanto a pessoa ainda lê o passo. Pode ser chamado mais de uma vez.
+    func prepare(_ lesson: Lesson, english: Bool, voice: SigVoiceConfiguration) {
+        let key = "\(english)|\(voice.enabled)|\(voice.voiceIdentifier ?? "")|\(voice.rate)|\(lesson.title.pt)"
+        guard recording?.key != key else { return }
+        recording?.task.cancel()
+        recording = (key, Task { await LessonVoices.record(lesson, english: english, voice: voice) })
+    }
     private var panel: LessonPanel?, run: Task<Void, Never>?, finished: (@MainActor @Sendable (Bool) -> Void)?
 
     /// `finished` recebe se a aula foi até o fim.
-    func play(_ lesson: Lesson, english: Bool, calm: Bool, over window: NSWindow? = nil, finished: (@MainActor @Sendable (Bool) -> Void)? = nil) {
-        guard !isPlaying, let screen = window?.screen ?? NSApp.keyWindow?.screen ?? NSScreen.main else { return }
+    func play(_ lesson: Lesson, english: Bool, calm: Bool, voice: SigVoiceConfiguration, over window: NSWindow? = nil, finished: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+        guard !isPlaying, !isPreparing else { return }
+        prepare(lesson, english: english, voice: voice)
+        isPreparing = true
+        run = Task { [weak self] in
+            let take = await self?.recording?.task.value
+            guard let self, !Task.isCancelled else { return }
+            // Gravação sem a voz de sempre não fica guardada: da próxima vez, tenta a internet de novo.
+            if voice.voiceIdentifier == SigVoiceCatalog.antonio, take?.online != true { recording = nil }
+            let shown = calm ? lesson.calm() : lesson
+            await start(shown, english: english, calm: calm, take: take, volume: voice.volume, over: window, finished: finished)
+        }
+    }
+
+    private func start(_ lesson: Lesson, english: Bool, calm: Bool, take: LessonTake?, volume: Float, over window: NSWindow?, finished: (@MainActor @Sendable (Bool) -> Void)?) async {
+        guard let screen = window?.screen ?? NSApp.keyWindow?.screen ?? NSScreen.main else { isPreparing = false; return }
         let notch = NotchGeometry(screen: screen, compact: true)
         let space = LessonSpace(screen: screen.frame.size, notchWidth: notch.cutoutWidth, notchHeight: notch.cutoutHeight)
-        let stage = LessonStage(lesson: calm ? lesson.calm() : lesson, space: space, english: english), began = Date()
+        let stage = LessonStage(lesson: lesson, space: space, english: english, spoken: take?.durations ?? [])
+        if let take {
+            let cues = stage.cues
+            let track = await Task.detached(priority: .userInitiated) { LessonSoundtrack.wav(LessonSoundtrack.render(cues, take)) }.value
+            guard !Task.isCancelled else { return }
+            audio = try? AVAudioPlayer(data: track); audio?.volume = volume; audio?.prepareToPlay()
+        }
+        isPreparing = false
+        let began = Date().addingTimeInterval(0.08)
         let panel = LessonPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false; panel.hidesOnDeactivate = false; panel.isReleasedWhenClosed = false
         // Acima da ilha de verdade, que fica no mesmo lugar da ilha da aula.
@@ -42,6 +77,7 @@ private final class LessonPanel: NSPanel {
             if space.closeButton.contains(point) || Date().timeIntervalSince(began) >= stage.escapes { self?.stop() }
         }
         self.panel = panel; self.finished = finished; isPlaying = true
+        if let audio { audio.play(atTime: audio.deviceCurrentTime + 0.08) }
         panel.makeKeyAndOrderFront(nil)
         run = Task { [weak self, weak panel] in
             do {
@@ -60,7 +96,10 @@ private final class LessonPanel: NSPanel {
     func stop() { close(completed: false) }
 
     private func close(completed: Bool) {
+        if isPreparing { run?.cancel(); run = nil; isPreparing = false; audio = nil; return }
         guard isPlaying, let panel else { return }
+        if let audio { audio.setVolume(0, fadeDuration: 0.25); Task { try? await Task.sleep(for: .milliseconds(300)); audio.stop() } }
+        audio = nil
         run?.cancel(); run = nil; isPlaying = false; self.panel = nil
         let done = finished; finished = nil
         panel.ignoresMouseEvents = true
