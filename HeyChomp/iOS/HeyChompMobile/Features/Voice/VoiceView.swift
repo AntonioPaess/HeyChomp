@@ -5,6 +5,7 @@ struct VoiceView: View {
     let kind: Conversation.Kind
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isSceneCaptured) private var isShared
     @State private var speech = SpeechInput()
     @State private var output = SpeechOutput()
     @State private var answer: String?
@@ -31,6 +32,7 @@ struct VoiceView: View {
             }
             .frame(maxHeight: 170)
             if case .failed(let reason) = speech.phase { Text(reason).font(.subheadline).foregroundStyle(Palette.destructive).multilineTextAlignment(.center) }
+            else if isShared, answer == nil, speech.transcript.isEmpty { Text(SpeechInput.sharedNotice).font(.subheadline).foregroundStyle(Palette.warning).multilineTextAlignment(.center) }
             Spacer()
             HStack(spacing: 34) {
                 if speech.phase == .listening {

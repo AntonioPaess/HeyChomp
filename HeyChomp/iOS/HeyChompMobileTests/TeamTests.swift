@@ -1,7 +1,6 @@
 import AVFoundation
 import Foundation
 import Network
-import Speech
 import Testing
 @testable import HeyChompMobile
 
@@ -406,7 +405,6 @@ struct WatchSoundTests {
     @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SPEECH_FILE"] != nil), .timeLimit(.minutes(1)))
     func hears() async throws {
         let audio = try Data(contentsOf: URL(filePath: ProcessInfo.processInfo.environment["SPEECH_FILE"]!)).dropFirst(44)
-        _ = await withCheckedContinuation { done in SFSpeechRecognizer.requestAuthorization { @Sendable in done.resume(returning: $0) } }
         let ear = WatchEar(), id = UUID(), size = 8_000
         var parts = stride(from: audio.startIndex, to: audio.endIndex, by: size).map { Data(audio[$0..<min($0 + size, audio.endIndex)]) }
         let last = parts.removeLast()
@@ -499,11 +497,11 @@ struct RitaBriefTests {
 
 @MainActor struct SpeechProblemTests {
     @Test("Cada falha do microfone diz o que fazer") func reasons() {
-        #expect(SpeechInput.explain(peak: 0, problem: "x 1110").contains(tr("som nenhum", "no sound")))
-        #expect(SpeechInput.explain(peak: 0, problem: nil, isShared: true).contains(tr("compartilhada", "shared")))
+        #expect(SpeechInput.explain(peak: 0, problem: nil).contains(tr("som nenhum", "no sound")))
+        #expect(SpeechInput.explain(peak: 0, problem: nil, isShared: true).contains("Device Hub"))
         #expect(SpeechInput.explain(peak: 0.004, problem: nil).contains(tr("baixo", "quiet")))
         #expect(SpeechInput.explain(peak: 0.3, problem: "kAF 1101").contains("1101"))
-        #expect(SpeechInput.explain(peak: 0.3, problem: "kAF 1110").contains(tr("não entendi", "didn't understand")))
+        #expect(SpeechInput.explain(peak: 0.3, problem: nil).contains(tr("não entendi", "didn't understand")))
     }
 }
 

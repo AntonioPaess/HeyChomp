@@ -77,6 +77,12 @@ final class AppModel {
         health.onChange = { [weak self] in self?.publish() }
         health.onNews = { [weak self] in await self?.passHealthOn() }
         health.watchForNews()
+        #if DEBUG
+        // `-hearFile nome.wav`: transcreve um arquivo do aparelho, sem abrir o microfone.
+        if let name = UserDefaults.standard.string(forKey: "hearFile") { Task { await SpeechText.review(name) } }
+        #endif
+        // O modelo de fala do idioma vem da Apple uma vez só; o relógio também usa.
+        if profile.finishedOnboarding, ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { Task(priority: .utility) { await SpeechText.prepare() } }
         mac.onChange = { [weak self] in self?.publish() }
         mac.health = { [weak self] in self?.healthForMac }
         mac.movedAt = { [weak self] in self?.health.movedAt }

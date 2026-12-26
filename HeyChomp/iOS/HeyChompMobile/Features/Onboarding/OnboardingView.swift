@@ -226,6 +226,7 @@ private struct TalkStep: View {
     let onStory: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(\.isSceneCaptured) private var isShared
     @State private var speech = SpeechInput()
     @State private var typed = ""
     @State private var writes = false
@@ -245,6 +246,7 @@ private struct TalkStep: View {
                 Text(tr("funciona até sem internet", "works even offline")).font(.footnote).foregroundStyle(Palette.muted)
                 if !speech.transcript.isEmpty { Text("“\(speech.transcript)”").font(.title3).multilineTextAlignment(.center) }
                 if case .failed(let reason) = speech.phase { Text(reason).font(.subheadline).foregroundStyle(Palette.destructive).multilineTextAlignment(.center) }
+                else if isShared, !writes { Text(SpeechInput.sharedNotice).font(.subheadline).foregroundStyle(Palette.warning).multilineTextAlignment(.center) }
                 Spacer()
                 if writes {
                     HStack {
@@ -276,7 +278,12 @@ private struct TalkStep: View {
         .padding(.horizontal, 20).padding(.bottom, 14)
         .onChange(of: isHolding) { _, holds in if holds { begin() } else { release() } }
         .onChange(of: speech.phase) { _, phase in if phase == .listening { Haptics.press() } }
-        .task { StorySound.prepare(calm: calm) }
+        .task {
+            // Pede antes do primeiro toque: assim o aviso do sistema não toma o dedo do botão.
+            if !SpeechInput.isAllowed, !SpeechInput.wasDenied { _ = await SpeechInput.requestAccess() }
+            StorySound.prepare(calm: calm)
+            await SpeechText.prepare()
+        }
         .onDisappear { speech.stop() }
     }
 
