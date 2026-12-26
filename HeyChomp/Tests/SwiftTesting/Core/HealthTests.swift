@@ -18,6 +18,21 @@ extension LogicTests {
             #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
         }
 
+        /// O texto do código pode sair com os campos em outra ordem: vale o par, não o texto.
+        @Test("Ligação com o iPhone · todo código mostrado liga", .timeLimit(.minutes(1)))
+        func pairs() async throws {
+            for round in 0..<8 {
+                let url = file(), name = "link-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name)); defer { clean(url); defaults.removePersistentDomain(forName: name) }
+                let mac = PhoneLinkViewModel(health: HealthViewModel(url: url), defaults: defaults, saveKey: { _ in true }, clearKey: {})
+                mac.showCode()
+                let pairing = try #require(mac.code.flatMap(LinkPairing.init(code:)))
+                var reply: LinkReply?
+                for _ in 0..<4 where reply == nil { reply = try? await DeviceLink.ask(LinkRequest(device: "iPhone"), pairing: pairing, timeout: .seconds(5)) }
+                #expect(reply != nil && mac.phase == .on && mac.code == nil, "rodada \(round)")
+                mac.unlink()
+            }
+        }
+
         @Test("Uso para o iPhone · mesmas contas do Mac, por projeto, bot e modelo, sem a resposta")
         func usage() throws {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("uso-\(UUID())"); defer { try? FileManager.default.removeItem(at: folder) }

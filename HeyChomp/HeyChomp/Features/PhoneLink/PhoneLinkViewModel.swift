@@ -10,7 +10,9 @@ final class PhoneLinkViewModel: ObservableObject {
     enum Phase: Equatable { case off, showing, on, failed }
 
     @Published private(set) var phase = Phase.off
-    @Published private(set) var code: String?
+    /// O par à mostra. Guardado em vez do texto: gerar o texto de novo pode trocar a ordem dos campos.
+    @Published private(set) var offer: LinkPairing? { didSet { code = offer?.code } }
+    private(set) var code: String?
     @Published private(set) var lastSeen: Date?
     @Published private(set) var phone: String { didSet { defaults.set(phone, forKey: Self.phoneKey) } }
     private static let phoneKey = "link.phone"
@@ -42,7 +44,7 @@ final class PhoneLinkViewModel: ObservableObject {
     func showCode() {
         hideCode()
         guard let pairing = LinkPairing.make(mac: Self.macName) else { phase = .failed; return }
-        code = pairing.code; phase = .showing
+        offer = pairing; phase = .showing
         expiry = Task {
             pending = await listen(pairing) { [weak self] in await self?.accept($0, pairing) }
             guard !Task.isCancelled else { pending?.stop(); pending = nil; return }
@@ -55,7 +57,7 @@ final class PhoneLinkViewModel: ObservableObject {
     func hideCode() {
         expiry?.cancel(); expiry = nil
         pending?.stop(); pending = nil
-        code = nil
+        offer = nil
         if phase != .off { phase = server == nil ? .off : .on }
     }
 
@@ -75,10 +77,11 @@ final class PhoneLinkViewModel: ObservableObject {
 
     /// O primeiro pedido com a chave do código na tela: é o iPhone que acabou de ler.
     private func accept(_ request: LinkRequest, _ pairing: LinkPairing) -> LinkReply? {
-        if code == pairing.code {
+        if offer == pairing {
+            guard let pending else { return nil }
             guard saveKey(pairing) else { hideCode(); phase = .failed; return nil }
-            server?.stop(); server = pending; pending = nil
-            expiry?.cancel(); expiry = nil; code = nil
+            server?.stop(); server = pending; self.pending = nil
+            expiry?.cancel(); expiry = nil; offer = nil
             phone = Self.short(request.device); phase = .on
         }
         return reply(request)
@@ -153,10 +156,11 @@ struct PhoneLinkSetting: View {
         .onChange(of: open) { if !open { link.hideCode() } }
     }
 
+    /// Uma linha só: as linhas deste cartão têm altura fixa.
     private var detail: String {
-        if link.phase == .failed { return en ? "Could not open the link. Check Local Network in System Settings, Privacy." : "Não consegui abrir a ligação. Confira Rede Local em Ajustes do Sistema, Privacidade." }
-        guard !link.phone.isEmpty else { return en ? "See AI spending and limits on your iPhone. Same Wi-Fi, no server." : "Veja gastos e limites de IA no iPhone. Mesma rede Wi-Fi, sem servidor." }
-        return link.phone + (link.lastSeen.map { (en ? ", seen at " : ", visto às ") + $0.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) } ?? "")
+        if link.phase == .failed { return en ? "Could not open the link" : "Não consegui abrir a ligação" }
+        guard !link.phone.isEmpty else { return en ? "AI spending and limits, on your phone" : "Gastos e limites de IA no celular" }
+        return link.lastSeen.map { (en ? "Linked, seen at " : "Ligado, visto às ") + $0.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) } ?? (en ? "Linked" : "Ligado")
     }
 
     private var sheet: some View {
@@ -168,6 +172,9 @@ struct PhoneLinkSetting: View {
                     .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             } else if link.phase == .on {
                 Text(en ? "\(link.phone) is linked." : "\(link.phone) está ligado.").font(.system(size: 14, weight: .medium))
+            } else if link.phase == .failed {
+                Text(en ? "Allow HeyChomp in System Settings, Privacy & Security, Local Network, and try again." : "Libere o HeyChomp em Ajustes do Sistema, Privacidade e Segurança, Rede Local, e tente de novo.")
+                    .font(.system(size: 13)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(en ? "The code expired. Close and try again." : "O código venceu. Feche e tente de novo.").font(.system(size: 13))
             }
