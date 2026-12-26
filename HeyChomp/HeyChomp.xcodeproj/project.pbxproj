@@ -835,6 +835,8 @@
 		CB2918C9A8C64A3D34F3B393 /* LessonWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0CA2158952F0E6209501C93 /* LessonWriter.swift */; };
 		C8ECBC1762E502B07D0A9772 /* LessonBoards.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A9454EB7F38F0263B08EAE /* LessonBoards.swift */; };
 		CE699AED20EA3928C666856C /* LessonWriterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25906002DF34345FC6819A1 /* LessonWriterTests.swift */; };
+		C9C1C58AAAD3C87977CD6CF3 /* LessonSnack.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE027CC18A53D8BA94998424 /* LessonSnack.swift */; };
+		C38908CB9B2877B6C50E3A48 /* LessonSnack.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE027CC18A53D8BA94998424 /* LessonSnack.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1340,6 +1342,7 @@
 		C0CA2158952F0E6209501C93 /* LessonWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonWriter.swift; sourceTree = "<group>"; };
 		C5A9454EB7F38F0263B08EAE /* LessonBoards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonBoards.swift; sourceTree = "<group>"; };
 		C25906002DF34345FC6819A1 /* LessonWriterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonWriterTests.swift; sourceTree = "<group>"; };
+		CE027CC18A53D8BA94998424 /* LessonSnack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonSnack.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -2794,6 +2797,7 @@
 			children = (
 				CFA0C738F7238455BC8D0C54 /* Lesson.swift */,
 				C1D79071B4CA80C5A0A4492C /* LessonBoard.swift */,
+				CE027CC18A53D8BA94998424 /* LessonSnack.swift */,
 				CC8FCDB78AFDE16068006380 /* LessonWorld.swift */,
 			);
 		};
@@ -3116,6 +3120,7 @@
 				B63F0CB6DCA1132E156C6D95 /* NotchWidgetView.swift in Sources */,
 				C9D4957308E50982C2359313 /* Lesson.swift in Sources */,
 				CA90DB22E24D6C1B1F4683CD /* LessonBoard.swift in Sources */,
+				C9C1C58AAAD3C87977CD6CF3 /* LessonSnack.swift in Sources */,
 				C5BFD84331FA53A34CE4E5AF /* LessonWorld.swift in Sources */,
 				CCB418E886077EFF78F8450B /* LessonSoundtrack.swift in Sources */,
 				C54AD3686B52119E0919137C /* LessonVoices.swift in Sources */,
@@ -3448,6 +3453,7 @@
 				C86A97DB77C29D74962B7201 /* NotchWidgetView.swift in Sources */,
 				C65D23037790895B3A94EBE2 /* Lesson.swift in Sources */,
 				C1ED5E6E71423019118B86A9 /* LessonBoard.swift in Sources */,
+				C38908CB9B2877B6C50E3A48 /* LessonSnack.swift in Sources */,
 				CBBB91EC1EABE277E8D3E286 /* LessonWorld.swift in Sources */,
 				CECA210FC335B644E2B709D6 /* LessonSoundtrack.swift in Sources */,
 				C3616D382637C7A855CB2935 /* LessonVoices.swift in Sources */,

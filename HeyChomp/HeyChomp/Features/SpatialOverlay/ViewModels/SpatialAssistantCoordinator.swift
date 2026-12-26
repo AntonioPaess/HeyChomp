@@ -439,6 +439,18 @@ final class SpatialAssistantCoordinator: ObservableObject {
         let canvasRequest = CanvasRequest.parse(trimmed)
         let request = SearchVoiceParser.requestText(trimmed)
         guard !SearchVoiceParser.hasNegatedIntent(request) else { return .notSpatialIntent }
+        if lessons != nil, Lesson.asksForSnack(trimmed) {
+            cancelVoiceResponse()
+            let lesson = Lesson.snack(isEnglish), id = voiceResponseID
+            screenInteraction.language = responseLanguage
+            screenInteraction.setPhase(.thinking)
+            lastStatus = isEnglish ? "Hungry? Me?" : "Fome? Eu?"
+            show(lesson, reply: lesson.lines.map { $0.text(isEnglish) }.joined(separator: " "), question: trimmed, requestID: id, onComplete: onAsyncComplete) { [weak self] in
+                guard let self, self.voiceResponseID == id else { return }
+                self.screenInteraction.finishResponse()
+            }
+            return .handledAsync
+        }
         if let reply = guidanceCommand(trimmed, usesAudio: true) {
             return .handledImmediate(status: reply, closeWidget: false)
         }

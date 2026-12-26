@@ -74,6 +74,7 @@ Em 25/12 o Antônio decidiu começar esta fase e deixar para depois as cinco tar
 - [x] Cinco perguntas diferentes saem bonitas, seguidas, sem retoque: vistas em imagem com dez perguntas em cada IA (163). Na 164 o Antônio fez cinco por voz no app, seguidas de verdade (emus, Game of Thrones, shih tzu, guerra do balde, buracos negros), e confirmou que desenharam
 - [ ] Um momento disso no onboarding: a pessoa pergunta e vê o Chomp desenhar (pedido em 25/12): a aula do buraco negro, com o final que suga a tela, animação aprovada pelo Antônio na tela dele. Na 162 a pessoa pergunta por voz, em português ou inglês, e a aula vem com som. Falta o Antônio testar a pergunta pelo microfone
 - [x] Personagens vivos, vindos da fase 2 (build 159, 25/12): o gesto acompanha o que o agente faz de verdade (pensar, pesquisar, mexer em arquivo, agir, pedir licença, escrever), e o colega chamado aparece trabalhando. Falta o Antônio ver no uso
+- [x] Easter egg: "Chomp, tá com fome?" e ele come o cartão (165, pedido do Antônio em 26/12). Falta ele ouvir
 
 **Aqui sai o post no LinkedIn:** vídeo curto da equipe trabalhando e do desenho na tela.
 

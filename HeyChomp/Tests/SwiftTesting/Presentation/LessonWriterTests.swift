@@ -144,6 +144,30 @@ extension LogicTests {
       #expect(replies.count == 1)
     }
 
+    @Test("A brincadeira da fome abre só quando a pergunta é para o Chomp", arguments: [
+      ("Chomp, tá com fome?", true), ("tá com fome", true), ("Você está com fome, Chomp?", true), ("Chomp are you hungry", true), ("Tu tá com muita fome?", true),
+      ("Estou com fome", false), ("A Rita está com fome?", false), ("Por que a gente fica com fome?", false), ("Tá com fome de quê o leão?", false), ("", false),
+    ])
+    func hungry(_ heard: String, _ yes: Bool) { #expect(Lesson.asksForSnack(heard) == yes) }
+
+    @Test("Ele come o cartão inteiro antes da última fala, sem chamar a IA, e com som em cada mordida")
+    func snack() async throws {
+      for en in [false, true] {
+        let lesson = Lesson.snack(en), take = LessonTake(lines: lesson.lines.map { _ in [Float](repeating: 0.2, count: Int(LessonTake.rate * 1.5)) })
+        let stage = LessonStage(lesson: lesson, space: LessonSpace(screen: CGSize(width: 1512, height: 982), notchWidth: 185, notchHeight: 32), english: en, spoken: take.durations), cues = stage.cues
+        #expect(cues.bites.count == 9 && zip(cues.bites, cues.bites.dropFirst()).allSatisfy { $0.at < $1.at } && cues.bites[8].at < stage.beats[3].start)
+        let mix = LessonSoundtrack.render(cues, take)
+        #expect(mix.left.allSatisfy { $0.isFinite && abs($0) < 1 })
+        #expect(lesson.calm().bites.isEmpty && lesson.calm().lines.count == 1)
+      }
+      let host = TeacherHost("x"), board = Board(), coordinator = coordinator(host, board); defer { coordinator.cancelVoiceResponse() }
+      var reply = ""
+      if case .handledAsync = coordinator.tryHandleVoiceCommand("Chomp, tá com fome?", onAsyncComplete: { text, _ in reply = text }) {} else { Issue.record("não abriu") }
+      #expect(board.shown.count == 1 && !board.shown[0].bites.isEmpty && host.instructions.isEmpty && coordinator.isTeaching)
+      board.started?(); board.finished?(true)
+      #expect(!reply.isEmpty && !coordinator.isTeaching)
+    }
+
     @Test("Se a IA não devolver uma aula, a pessoa ouve a resposta normal; pergunta sobre a vida dela nem tenta")
     func fallsBack() async throws {
       let host = TeacherHost("não consigo", "O café bloqueia o sono."), board = Board(), first = coordinator(host, board); defer { first.cancelVoiceResponse() }

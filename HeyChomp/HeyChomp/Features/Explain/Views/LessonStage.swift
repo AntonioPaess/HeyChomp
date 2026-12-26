@@ -58,6 +58,7 @@ struct LessonSpace: Equatable {
         var cues = LessonCues(length: length, lines: lesson.lines.enumerated().map { i, line in
             .init(at: beats[i].start + lesson.lead(i), who: line.speaker, side: line.speaker != lesson.owner ? place(line.speaker) : lesson.escape != nil && i == lesson.lines.count - 1 ? side(landingX(0)) : 0)
         })
+        cues.bites = bites.map { .init(at: $0.at, who: .sig, side: side($0.point.x)) }
         guard lesson.escape != nil else { return cues }
         let everyone = [.sig] + Self.team
         cues.escapes = leavesCard; cues.sucks = start(2) - 0.7; cues.returns = returns
@@ -93,6 +94,7 @@ struct LessonSpace: Equatable {
         var g = context
         g.scaleBy(x: space.scale, y: space.scale)
         if t >= escapes { finale(g, t, now: now); last = t; return }
+        if let first = bites.first, t >= first.at - 0.5 { snack(g, t, now: now); last = t; return }
         let tip = drawerBox(g, t, now: now), open = LessonMath.ease(LessonMath.clamp(t / 0.45))
         island(g, t)
         let feet = home, spark = CGPoint(x: feet.x + 28 * 0.88, y: feet.y - 79 * 0.88), goal = tip ?? spark
@@ -174,6 +176,63 @@ struct LessonSpace: Equatable {
         guard let last = layout.last else { return CGPoint(x: space.width / 2, y: space.height / 2) }
         let box = space.drawer, scroll = max(0, 52 + last.y + last.height + 10 - box.height)
         return LessonCards.diskCenter(CGRect(x: box.minX + 14, y: box.minY + 48 + last.y - scroll, width: box.width - 28, height: last.height))
+    }
+
+    // MARK: a fome do Chomp
+
+    private(set) lazy var bites: [(at: Double, point: CGPoint)] = {
+        let box = space.drawer, high = min(box.height, 62 + (layout.last.map { $0.y + $0.height } ?? 0))
+        return lesson.bites.map { (beats[$0.line].start + $0.at * beats[$0.line].duration, CGPoint(x: box.minX + $0.x * box.width, y: box.minY + $0.y * high)) }
+    }()
+
+    /// Ele pula de mordida em mordida, volta para a ilha satisfeito, e a equipe espia de baixo.
+    private func snack(_ g: GraphicsContext, _ t: Double, now: Double) {
+        guard let first = bites.first, let final = bites.last else { return }
+        let clamp = { (v: Double) in LessonMath.clamp(v) }, ease = LessonMath.ease, lerp = LessonMath.lerp
+        if t < final.at + 0.25 {
+            LessonBrush.fade(g, 1 - clamp((t - final.at) / 0.25)).drawLayer { layer in
+                _ = drawerBox(layer, t, now: now)
+                layer.blendMode = .destinationOut
+                for (i, bite) in bites.enumerated() where t >= bite.at {
+                    for j in 0..<9 { let a = Double(j) * 0.698 + Double(i); LessonBrush.dot(layer, bite.point.x + cos(a) * 46, bite.point.y + sin(a) * 46, 30, .black) }
+                    LessonBrush.dot(layer, bite.point.x, bite.point.y, 56, .black)
+                }
+            }
+        }
+        // Migalhas.
+        for (i, bite) in bites.enumerated() {
+            let u = t - bite.at
+            guard u > 0, u < 0.9 else { continue }
+            for j in 0..<9 {
+                let a = LessonMath.noise(Double(i * 9 + j)) * 6.28, v = 60 + 90 * LessonMath.noise(Double(i + j))
+                LessonBrush.box(LessonBrush.fade(g, 1 - u / 0.9), CGRect(x: bite.point.x + cos(a) * v * u * 1.6, y: bite.point.y + sin(a) * v * u + 260 * u * u, width: 5, height: 5), 1.5, j % 4 == 0 ? LessonInk.mint : Color(white: 0.24))
+            }
+        }
+        island(g, t)
+        var at = home, size = 0.88, sx = 1.0, sy = 1.0, from = (at: first.at - 0.5, point: home), landed = true
+        for bite in bites {
+            let goal = CGPoint(x: bite.point.x, y: bite.point.y + 30)
+            if t < bite.at {
+                let quick = min(0.34, bite.at - from.at), k = ease(clamp((t - bite.at + quick) / quick)), jumps = k > 0 && k < 1
+                at = CGPoint(x: lerp(from.point.x, goal.x, k), y: lerp(from.point.y, goal.y, k) - sin(k * .pi) * 46)
+                size = 1.05; sx = jumps ? 0.92 : 1.08; sy = jumps ? 1.1 : 0.9; landed = false
+                break
+            }
+            from = (bite.at, goal)
+        }
+        if landed {
+            let k = ease(clamp((t - from.at - 0.35) / 0.6))
+            at = CGPoint(x: lerp(from.point.x, home.x, k), y: lerp(from.point.y, home.y, k) - sin(k * .pi) * 60); size = lerp(1.05, 0.88, k)
+        }
+        let watching = beats[min(beats.count - 1, 2)].start + 0.5
+        for (i, who) in Self.team.enumerated() {
+            let up = ease(clamp((t - watching - Double(i) * 0.38) / 0.35)) * (1 - ease(clamp((t - length + 0.5) / 0.4)))
+            guard up > 0 else { continue }
+            let x = seat(i), d = CGPoint(x: at.x - x, y: at.y - space.height), n = max(1, hypot(d.x, d.y))
+            LessonBrush.companion(g, who, x, space.height + 128 - 92 * up, 1.25, look: CGPoint(x: d.x / n, y: d.y / n), now: now)
+        }
+        LessonBrush.companion(g, .sig, at.x, at.y, size, now: now, sx: sx, sy: sy, happy: t > final.at + 0.35)
+        LessonBrush.spark(g, at.x + 28 * size, at.y - 79 * size, 9, now: now)
     }
 
     // MARK: o final

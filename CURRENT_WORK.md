@@ -2,6 +2,16 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: easter egg da fome, build 165, 26/12/2026
+
+- **Pedido do Antônio, urgente:** pergunte por voz "Chomp, tá com fome?" (ou "are you hungry?"). Ele nega, come o cartão em nove mordidas, a equipe espia de baixo e ele volta para a ilha: "Não conta pra Rita."
+- **Como é feito:** falas fixas, em `LessonSnack.swift`; não chama a IA, por escolha dele. Mesma aula, voz e janela das outras. O som das mordidas é calculado no app. Esc fecha.
+- **Não dispara com:** "estou com fome", "a Rita está com fome", "por que a gente sente fome". Mensagem digitada também não abre. Com Reduzir Movimento ele só nega, sem comer.
+- **Verificado:** oito quadros vistos em imagem, testes do Mac, Release 165 instalada.
+- **Não verificado:** a pergunta por microfone e o som das mordidas, que só o Antônio pode julgar.
+- **Git:** PR da fase 3 para a `main`, com autorização dele em 26/12.
+- **Falta na fase 3:** a pergunta do buraco negro por microfone na apresentação.
+
 ## Lote: a aula abre em qualquer jeito de perguntar, build 164, 26/12/2026
 
 - **Uso real do Antônio na 163:** "Onde fica Machu Picchu" e "Quem é Virgínia Fonseca" viraram aula no app, pelo motor. "Como foi a queda do muro", "O que foi o 8 de janeiro aqui no Brasil" e "Me fale sobre..." vieram só faladas: `LessonWriter.wants` aceitava poucas formas e barrava "aqui".

@@ -9,6 +9,7 @@ struct LessonCues: Sendable {
     var escapes: Double?, sucks = 0.0, returns = 0.0
     var flights: [Cue] = [], landings: [Cue] = []
     var flip: Double?
+    var bites: [Cue] = []
 }
 
 /// A trilha inteira da aula numa gravação só: falas, gritos e efeitos já no lugar certo.
@@ -37,6 +38,19 @@ enum LessonSoundtrack {
             // Os efeitos abaixam enquanto alguém fala.
             for i in max(0, from - 2400)..<max(max(0, from - 2400), min(count, from + clip.count + 2400)) { duck[i] = 0.42 }
         }
+
+        // Cada mordida é uma fileira de estalos bem curtos; no fim, ele engole.
+        for (k, cue) in cues.bites.enumerated() {
+            for crack in 0..<5 {
+                var seed = UInt64(k * 31 + crack + 3), low = 0.0
+                burst(cue.at + Double(crack) * 0.026 + 0.012 * LessonMath.noise(Double(k + crack)), 0.05, cue.side) { t in
+                    let noise = white(&seed); low += 0.45 * (noise - low)
+                    return (low * 0.5 + (noise - low) * 0.12) * exp(-t * 85) * (crack == 0 ? 1 : 0.65)
+                }
+            }
+            burst(cue.at, 0.09, cue.side) { t in 0.2 * sin(2 * .pi * 120 * t) * exp(-t * 45) }
+        }
+        if let last = cues.bites.last { burst(last.at + 0.42, 0.2, last.side) { t in 0.22 * sin(2 * .pi * (420 * t - 780 * t * t)) * sin(.pi * t / 0.2) } }
 
         if let escapes = cues.escapes {
             hole(cues, escapes, duck, count, add)

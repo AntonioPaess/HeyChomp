@@ -36,6 +36,9 @@ struct LessonBeat: Sendable, Equatable {
     var end: Double { start + duration }
 }
 
+/// Uma mordida: em que ponto da frase, e onde na gaveta (de 0 a 1).
+struct LessonBite: Sendable, Equatable { let line: Int, at: Double, x: Double, y: Double }
+
 struct Lesson: Sendable, Equatable {
     let title: LessonPair
     var owner: LocalChatPersona = .sig
@@ -45,6 +48,8 @@ struct Lesson: Sendable, Equatable {
     var shouts: [LessonLine] = []
     /// A frase em que o buraco negro escapa do cartão. Sem ela, a aula só termina.
     var escape: Int?
+    /// As mordidas do Chomp no cartão. Vazio em toda aula séria.
+    var bites: [LessonBite] = []
 
     /// O respiro antes da voz: a gaveta entrando, ou o balão aparecendo.
     /// No fim, o Chomp só fala depois de cair e pousar.
@@ -72,6 +77,7 @@ struct Lesson: Sendable, Equatable {
 
     /// Com Reduzir Movimento a aula para antes do final que suga a tela.
     func calm() -> Lesson {
+        if let first = bites.first { return Lesson(title: title, owner: owner, lines: Array(lines.prefix(first.line)), parts: parts.filter { $0.line < first.line }) }
         guard let escape else { return self }
         return Lesson(title: title, owner: owner, lines: Array(lines.prefix(escape)), parts: parts.filter { $0.line < escape }, escape: nil)
     }
