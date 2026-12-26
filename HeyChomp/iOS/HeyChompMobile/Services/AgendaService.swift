@@ -1,0 +1,122 @@
+import EventKit
+import Observation
+
+/// Calendário e Lembretes do iPhone, para o Gantt. Lê e cria; nunca apaga o que não criou.
+@MainActor
+@Observable
+final class AgendaService {
+    struct Reminder: Identifiable, Hashable, Sendable {
+        var id: String
+        var title: String
+        var due: Date?
+    }
+
+    private(set) var events: [DayEvent] = []
+    private(set) var reminders: [Reminder] = []
+    private(set) var calendarAccess = EKEventStore.authorizationStatus(for: .event)
+    private(set) var reminderAccess = EKEventStore.authorizationStatus(for: .reminder)
+
+    @ObservationIgnored private let store = EKEventStore()
+    @ObservationIgnored var onChange: @MainActor () -> Void = {}
+
+    var canReadCalendar: Bool { calendarAccess == .fullAccess }
+    var canUseReminders: Bool { reminderAccess == .fullAccess }
+
+    /// Mudou algo no app Calendário ou Lembretes: lê de novo.
+    func watchForChanges() async {
+        for await _ in NotificationCenter.default.notifications(named: .EKEventStoreChanged).map({ _ in () }) { await reload() }
+    }
+
+    func requestCalendar() async {
+        _ = try? await store.requestFullAccessToEvents()
+        await reload()
+    }
+
+    func requestReminders() async {
+        _ = try? await store.requestFullAccessToReminders()
+        await reload()
+    }
+
+    /// Hoje e os próximos 13 dias.
+    func reload() async {
+        calendarAccess = EKEventStore.authorizationStatus(for: .event)
+        reminderAccess = EKEventStore.authorizationStatus(for: .reminder)
+        let today = Calendar.current.startOfDay(for: .now)
+        guard let end = Calendar.current.date(byAdding: .day, value: 14, to: today) else { return }
+        events = canReadCalendar ? store.events(matching: store.predicateForEvents(withStart: today, end: end, calendars: nil)).map {
+            DayEvent(id: "\($0.eventIdentifier ?? $0.calendarItemIdentifier)-\($0.startDate.timeIntervalSince1970)", title: $0.title ?? "Sem título", start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay, location: $0.location?.split(whereSeparator: \.isNewline).first.map(String.init))
+        }
+        .sorted { ($0.start, $0.title) < ($1.start, $1.title) } : []
+        reminders = canUseReminders ? await openReminders(until: end) : []
+        onChange()
+    }
+
+    private func openReminders(until end: Date) async -> [Reminder] {
+        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: end, calendars: nil)
+        return await withCheckedContinuation { continuation in
+            store.fetchReminders(matching: predicate) { items in
+                let list = (items ?? []).map { item in
+                    Reminder(id: item.calendarItemIdentifier, title: item.title ?? "Sem título", due: item.dueDateComponents.flatMap { Calendar.current.date(from: $0) })
+                }
+                continuation.resume(returning: list.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) })
+            }
+        }
+    }
+
+    func events(on day: Date) -> [DayEvent] {
+        guard let interval = Calendar.current.dateInterval(of: .day, for: day) else { return [] }
+        return events.filter { $0.start < interval.end && $0.end > interval.start }
+    }
+
+    // MARK: Criar e desfazer
+
+    enum Failure: LocalizedError {
+        case noAccess(String), noCalendar
+        var errorDescription: String? {
+            switch self {
+            case .noAccess(let app): "Sem acesso a \(app). Libere em Ajustes do iPhone, HeyChomp."
+            case .noCalendar: "Não achei onde salvar. Confira o app Calendário."
+            }
+        }
+    }
+
+    func createEvent(title: String, start: Date, minutes: Int) async throws -> String {
+        if calendarAccess == .notDetermined { await requestCalendar() }
+        guard canReadCalendar else { throw Failure.noAccess("Calendário") }
+        guard let calendar = store.defaultCalendarForNewEvents else { throw Failure.noCalendar }
+        let event = EKEvent(eventStore: store)
+        event.title = title; event.startDate = start; event.endDate = start.addingTimeInterval(Double(minutes) * 60); event.calendar = calendar
+        try store.save(event, span: .thisEvent)
+        await reload()
+        return event.eventIdentifier
+    }
+
+    func createReminder(title: String, date: Date?) async throws -> String {
+        if reminderAccess == .notDetermined { await requestReminders() }
+        guard canUseReminders else { throw Failure.noAccess("Lembretes") }
+        guard let list = store.defaultCalendarForNewReminders() else { throw Failure.noCalendar }
+        let item = EKReminder(eventStore: store)
+        item.title = title; item.calendar = list
+        if let date {
+            item.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            item.addAlarm(EKAlarm(absoluteDate: date))
+        }
+        try store.save(item, commit: true)
+        await reload()
+        return item.calendarItemIdentifier
+    }
+
+    func complete(_ reminder: Reminder) async throws {
+        guard let item = store.calendarItem(withIdentifier: reminder.id) as? EKReminder else { return }
+        item.isCompleted = true
+        try store.save(item, commit: true)
+        await reload()
+    }
+
+    /// Só para o que o app acabou de criar.
+    func remove(createdID: String) async throws {
+        if let event = store.event(withIdentifier: createdID) { try store.remove(event, span: .thisEvent) }
+        else if let item = store.calendarItem(withIdentifier: createdID) as? EKReminder { try store.remove(item, commit: true) }
+        await reload()
+    }
+}

@@ -1,0 +1,127 @@
+import Foundation
+
+/// Contas da Rita. Regra própria do app, explicada na tela; não é diagnóstico.
+struct HealthInsights: Sendable {
+    /// Do mais antigo para hoje, sem buracos.
+    var days: [HealthDay]
+    var workouts: [HealthWorkout]
+    var sleepGoal: Int
+    var now: Date
+    var calendar: Calendar = .current
+
+    var today: HealthDay? { days.last { calendar.isDate($0.date, inSameDayAs: now) } }
+
+    struct Part: Hashable, Sendable {
+        enum Kind: String, Sendable { case sleep, variability, restingHeart }
+        var kind: Kind
+        var value: Double
+        /// A meta de sono ou a média da própria pessoa.
+        var reference: Double
+        /// De 0 a 100. Igual à média da pessoa dá 80.
+        var score: Double
+
+        func title(_ en: Bool = false) -> String {
+            switch kind {
+            case .sleep: en ? "Sleep" : "Sono"
+            case .variability: en ? "Heart rate variability" : "Variabilidade do coração"
+            case .restingHeart: en ? "Resting heart rate" : "Coração em repouso"
+            }
+        }
+        /// Para linha estreita: o nome curto e só o número. A comparação fica no `detail`.
+        func short(_ en: Bool = false) -> (name: String, value: String) {
+            let number = Int(value.rounded())
+            return switch kind {
+            case .sleep: (title(en), HealthText.span(number))
+            case .variability: (en ? "Variability" : "Variabilidade", "\(number) ms")
+            case .restingHeart: (en ? "Resting heart" : "Em repouso", "\(number) bpm")
+            }
+        }
+        func detail(_ en: Bool = false) -> String {
+            let value = Int(value.rounded()), reference = Int(reference.rounded())
+            switch kind {
+            case .sleep: return "\(HealthText.span(value)) \(en ? "of" : "de") \(HealthText.span(reference))"
+            case .variability: return "\(value) ms, \(en ? "your average is" : "sua média é") \(reference)"
+            case .restingHeart: return "\(value) bpm, \(en ? "your average is" : "sua média é") \(reference)"
+            }
+        }
+    }
+
+    /// Dias de histórico exigidos antes de comparar alguém com a própria média.
+    static let baselineDays = 7
+
+    var readinessParts: [Part] {
+        guard let today else { return [] }
+        let past = days.filter { $0.date < calendar.startOfDay(for: now) }.suffix(28)
+        var parts: [Part] = []
+        if let sleep = today.sleepMinutes, sleepGoal > 0 {
+            parts.append(Part(kind: .sleep, value: Double(sleep), reference: Double(sleepGoal), score: min(100, Double(sleep) / Double(sleepGoal) * 100)))
+        }
+        if let value = today.variability, let mean = Self.mean(past.compactMap(\.variability)) {
+            parts.append(Part(kind: .variability, value: value, reference: mean, score: clamp(80 + (value / mean - 1) * 200)))
+        }
+        if let value = today.restingHeart, let mean = Self.mean(past.compactMap(\.restingHeart)) {
+            parts.append(Part(kind: .restingHeart, value: value, reference: mean, score: clamp(80 - (value / mean - 1) * 400)))
+        }
+        return parts
+    }
+
+    /// Média simples das partes. Exige pelo menos duas: uma só não diz nada sobre prontidão.
+    var readiness: Int? {
+        let parts = readinessParts
+        return parts.count < 2 ? nil : Int((parts.reduce(0) { $0 + $1.score } / Double(parts.count)).rounded())
+    }
+
+    func readinessPhrase(_ en: Bool = false) -> String? {
+        readiness.map {
+            $0 >= 80 ? (en ? "ready to train" : "pronto para treinar")
+                : $0 >= 60 ? (en ? "good for light training" : "dá para treinar leve") : (en ? "better to rest" : "melhor descansar")
+        }
+    }
+
+    struct Comparison: Hashable, Sendable {
+        var current: Double
+        var previous: Double?
+        var change: Int? { previous.flatMap { $0 > 0 ? Int(((current / $0 - 1) * 100).rounded()) : nil } }
+    }
+
+    /// Média dos últimos 7 dias do calendário contra os 7 anteriores.
+    func week(_ value: (HealthDay) -> Double?) -> Comparison? {
+        let both = lastDays(14), recent = both.suffix(7).compactMap { $0 }.compactMap(value), older = both.prefix(7).compactMap { $0 }.compactMap(value)
+        guard !recent.isEmpty else { return nil }
+        return Comparison(current: recent.reduce(0, +) / Double(recent.count), previous: older.isEmpty ? nil : older.reduce(0, +) / Double(older.count))
+    }
+
+    /// Os últimos dias do calendário até hoje, com `nil` onde não há leitura: dado velho não parece de hoje.
+    func lastDays(_ count: Int) -> [HealthDay?] {
+        let today = calendar.startOfDay(for: now)
+        return (0..<count).reversed().map { back in
+            calendar.date(byAdding: .day, value: -back, to: today).flatMap { day in days.last { calendar.isDate($0.date, inSameDayAs: day) } }
+        }
+    }
+
+    func workouts(lastDays count: Int) -> [HealthWorkout] {
+        guard let start = calendar.date(byAdding: .day, value: 1 - count, to: calendar.startOfDay(for: now)) else { return [] }
+        return workouts.filter { $0.start >= start }
+    }
+
+    var trainingWeek: Comparison {
+        let recent = workouts(lastDays: 7).reduce(0) { $0 + $1.minutes }, both = workouts(lastDays: 14).reduce(0) { $0 + $1.minutes }
+        return Comparison(current: Double(recent), previous: both > recent ? Double(both - recent) : nil)
+    }
+
+    private static func mean(_ values: [Double]) -> Double? {
+        values.count < baselineDays ? nil : values.reduce(0, +) / Double(values.count)
+    }
+
+    private func clamp(_ value: Double) -> Double { min(100, max(0, value)) }
+
+    /// Minutos dormidos sem contar duas vezes quando iPhone e Watch registram a mesma noite.
+    static func union(_ intervals: [DateInterval]) -> TimeInterval {
+        var total: TimeInterval = 0, end = Date.distantPast
+        for item in intervals.sorted(by: { $0.start < $1.start }) where item.end > end {
+            total += item.end.timeIntervalSince(max(item.start, end))
+            end = item.end
+        }
+        return total
+    }
+}

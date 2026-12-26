@@ -1,9 +1,9 @@
 ### Task 6: Servidor MCP local para as CLIs
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/MCPToolEndpoint.swift`, `Sieghart/Sieghart/Core/Services/AI/LocalMCPServer.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/MCPToolEndpoint.swift`, `HeyChomp/HeyChomp/Core/Services/AI/LocalMCPServer.swift`
 - Modify: `Core/Engine/CodexDriver.swift`, `Core/Engine/ClaudeCodeDriver.swift`, `Core/Engine/ChildEnvironment.swift`, `Core/Services/AI/EngineHost.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineMCPTests.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineMCPTests.swift`
 
 **Interfaces:**
 - Produces:

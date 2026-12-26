@@ -2,17 +2,25 @@
 
 > **Checkpoint de 30/11/2026 (Claude).** Este bloco prevalece. O bloco de 17/11 logo abaixo continua válido como descrição do que foi feito; as pendências dele foram atualizadas aqui.
 
+## Estado em 01/12 (noite) — visual Gelo
+
+- **02/12:** Hoje e Uso de IA aprovados; visual premium aplicado no resto do app (ferramentas, painéis, Equipe, Ajustes, ilha). PR para a main aberto a partir de `design/visual-gelo`.
+- **Atualização (madrugada):** "Gelo" virou o visual premium: fundo preto liso, vidro, destaque menta, sem modo claro. Hoje e Uso de IA refeitos na estrutura do app de referência (barra lateral de vidro flutuante, barra de topo, painel 2×2, cartão que abre no lugar). Aguardando aprovação antes das outras telas.
+- Trabalho na branch `design/visual-gelo` (worktree `.claude/worktrees/heychomp-visual-gelo`). O checkout principal é da sessão do motor de agentes (`feature/motor-de-agentes`).
+- Lote 1 aplicado: tokens Gelo no `DesignSystem.swift`, `wash()` monocromático em todas as views, cor do agente só no anel, barra lateral discreta, gráficos em gelo, widget ~15% menor. Testes 528/528. Aguardando aceite do usuário na prévia.
+- PCC: entitlement pronto em `HeyChomp.PrivateCloud.entitlements`; o portal ainda não libera a capacidade para `com.heychomp.mac`.
+
 ## Estado em 01/12
 
 - **Ícone do Mac:** "Espiando" (Chomp, versão escura) no `AppIcon.appiconset` do `ProviderAssets.xcassets`. Build **126** instalado com Keep Awake preservado; reversão em `~/Library/Application Support/HeyChomp-reversao/HeyChomp-125.zip`.
-- **Direção visual escolhida: A · Gelo** (maquetes em `Sieghart/Design/Concepts/redesign-minimalista-2026-12-01/`, referência em `referencia-minimalista-2026-12-01/`). Grafite azulado, um só destaque azul-gelo (#A9D4F5 escuro / #3D7FB5 claro), cartões de vidro com borda fina sobre textura de gelo bem suave, números grandes em fonte fina, gráficos finos monocromáticos. Personagens são a única cor; a cor do agente fica só no anel do avatar. Ainda não aplicado no código.
+- **Direção visual escolhida: A · Gelo** (maquetes em `HeyChomp/Design/Concepts/redesign-minimalista-2026-12-01/`, referência em `referencia-minimalista-2026-12-01/`). Grafite azulado, um só destaque azul-gelo (#A9D4F5 escuro / #3D7FB5 claro), cartões de vidro com borda fina sobre textura de gelo bem suave, números grandes em fonte fina, gráficos finos monocromáticos. Personagens são a única cor; a cor do agente fica só no anel do avatar. Ainda não aplicado no código.
 - Testes: 517/525 por causa do node do Homebrew quebrado (K26).
 
 ## Estado em 30/11
 
 - **Redesign fechado e aceito** pelo usuário na prévia, em claro e escuro.
 - **GitHub:** tudo enviado para `design/heychomp-redesign-2026-11-11` (último commit de código `e4c0eba`, mais o commit deste handoff). PR [#12](https://github.com/AntonioPaess/HeyChomp/pull/12) atualizado e mergeable.
-- **PR [#13](https://github.com/AntonioPaess/HeyChomp/pull/13) (iPhone):** continua com base na branch de design, mas agora **tem conflito** em `CURRENT_WORK.md` e `Sieghart/Sieghart/Features/Clipboard/Views/ClipboardHistoryView.swift` (o commit `e4deafd` do #13 e o `925a39a` daqui mexem no mesmo trecho). Resolver na branch do #13 (merge da branch de design nela), não aqui.
+- **PR [#13](https://github.com/AntonioPaess/HeyChomp/pull/13) (iPhone):** continua com base na branch de design, mas agora **tem conflito** em `CURRENT_WORK.md` e `HeyChomp/HeyChomp/Features/Clipboard/Views/ClipboardHistoryView.swift` (o commit `e4deafd` do #13 e o `925a39a` daqui mexem no mesmo trecho). Resolver na branch do #13 (merge da branch de design nela), não aqui.
 - **App instalado:** `/Applications/HeyChomp.app` é o **build 125** com o redesign (Debug, time `JZ8TU3BZ38`, mesma identidade do 124). Keep Awake preservado: sem limite, tela acordada, segurado pelo 125.
 - **Reversão para o 124:** `~/Library/Application Support/HeyChomp-reversao/HeyChomp-124.zip`. Para voltar: `hold-awake-during-update.py prepare`, fechar o app, descompactar e instalar com `install-current-app.sh`, abrir com `launch-current-app.sh --resume-keep-awake-session`.
 - **Build assinado para instalar:** `xcodebuild ... -configuration Debug CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=JZ8TU3BZ38 CODE_SIGN_IDENTITY=<identidade "Apple Development: Antônio Jose ... (B36WJSPFL8)"> CURRENT_PROJECT_VERSION=<n> build`. Um build ad-hoc é recusado por `check-update-identity.sh`.
@@ -36,14 +44,14 @@
 - **PRs abertos:**
   - [#12](https://github.com/AntonioPaess/HeyChomp/pull/12): redesign do Mac → `main`. Ainda não tem os commits acima.
   - [#13](https://github.com/AntonioPaess/HeyChomp/pull/13): app do iPhone, empilhado no #12. Branch `claude/heychomp-mobile-design-b7c10c`, num worktree próprio em `.claude/worktrees/heychomp-mobile-design-b7c10c`, feito por outra sessão. Não mexer nele daqui.
-- **App instalado:** `/Applications/HeyChomp.app` **não** tem este redesign. Instalar só com pedido, pelo `Sieghart/Tools/launch-current-app.sh` (LaunchServices) e com o fluxo de Keep Awake preservado (`python3 Sieghart/Tools/hold-awake-during-update.py prepare` → instalar → abrir com `--resume-keep-awake-session`).
+- **App instalado:** `/Applications/HeyChomp.app` **não** tem este redesign. Instalar só com pedido, pelo `HeyChomp/Tools/launch-current-app.sh` (LaunchServices) e com o fluxo de Keep Awake preservado (`python3 HeyChomp/Tools/hold-awake-during-update.py prepare` → instalar → abrir com `--resume-keep-awake-session`).
 - **Prévia de design:** `/private/tmp/heychomp-workspace-redesign/HeyChomp Inicio.app`. Usa dados fictícios. `/private/tmp` pode ser apagado.
-- **Fora do Git, de propósito:** `Sieghart/Design/Concepts/peeking-team-2026-11-16/bots-sem-fundo.zip`.
+- **Fora do Git, de propósito:** `HeyChomp/Design/Concepts/peeking-team-2026-11-16/bots-sem-fundo.zip`.
 
 ## Como compilar, testar e ver
 
 ```bash
-cd Sieghart
+cd HeyChomp
 xcodebuild -project HeyChomp.xcodeproj -scheme HeyChomp -configuration Debug -derivedDataPath <dd> build
 xcodebuild -project HeyChomp.xcodeproj -scheme HeyChomp-Checks -derivedDataPath <dd> test   # 525 testes
 SOURCE_BUNDLE=<dd>/Build/Products/Debug/HeyChomp.app bash Design/Workflow/handoff-design-2026-11-11/build-review.sh
@@ -57,7 +65,7 @@ open "/private/tmp/heychomp-workspace-redesign/HeyChomp Inicio.app"
 - **Faísca do cursor:** `--no-cursor-companion` desliga a faísca na prévia.
 - **Edição:** os arquivos estão em CRLF. Edite preservando CRLF.
 - **Arquivos novos:** evite. O `project.pbxproj` não usa grupos sincronizados; um `.swift` novo precisa ser registrado no projeto à mão.
-- **Traduções pt-BR:** `Sieghart/Sieghart/Shared/Resources/pt-BR.lproj/Localizable.strings`. Valide com `plutil -lint`.
+- **Traduções pt-BR:** `HeyChomp/HeyChomp/Shared/Resources/pt-BR.lproj/Localizable.strings`. Valide com `plutil -lint`.
 
 ## Papéis dos agentes (definidos pelo usuário em 16/11)
 
@@ -167,8 +175,8 @@ Depois, o usuário autorizou seguir com o redesign e lembrou que a animação an
 
 ## Feito: bots e clima
 
-- Os seis novos retratos e animações foram integrados ao build 124 instalado. A janela real mostrou os novos personagens e o histórico existente. Os detalhes e tentativas estão em `CURRENT_WORK.md`; código principal em `Sieghart/Sieghart/Shared/Components/Companion/` e `Features/DynamicIsland/Views/`.
-- Correções finais de clima: retirado o braço que parecia outra mão; sombra de contato no corpo; gotas com novo movimento e transparência; neve contínua sobre o contorno; congelamento progressivo da pintura com dois olhos. `Sieghart/Tools/WeatherSurfaceQA.swift` e `render-weather-surface.sh` usam recursos reais.
+- Os seis novos retratos e animações foram integrados ao build 124 instalado. A janela real mostrou os novos personagens e o histórico existente. Os detalhes e tentativas estão em `CURRENT_WORK.md`; código principal em `HeyChomp/HeyChomp/Shared/Components/Companion/` e `Features/DynamicIsland/Views/`.
+- Correções finais de clima: retirado o braço que parecia outra mão; sombra de contato no corpo; gotas com novo movimento e transparência; neve contínua sobre o contorno; congelamento progressivo da pintura com dois olhos. `HeyChomp/Tools/WeatherSurfaceQA.swift` e `render-weather-surface.sh` usam recursos reais.
 - Evidência anterior: build passou; 30 testes em 14 suítes passaram; checagem no catálogo real constatou pixels azulados 250→4648 e olhos creme 197→191 entre 0 e 10 s em −16°C. Houve exportação de 9×288 quadros e dos dois temas. A pasta de visualizações deste chat contém `clima-superficie-corrigida` com vídeo silencioso, comparações e manifesto. São fixtures; não são medições de desempenho, clima real ou notch físico.
 - **Keep Awake:** ao instalar o 124 a reabertura desativou uma sessão anteriormente sem limite com tela ligada. A sessão foi restaurada na UI e então confirmada ativa. Esse é um registro histórico, não garantia do estado atual em 11/11. Antes de qualquer nova instalação, verificar e preservar o estado real e o fluxo de retomada; não assumir que `guard finish` sozinho preserva a sessão.
 
@@ -176,13 +184,13 @@ Depois, o usuário autorizou seguir com o redesign e lembrou que a animação an
 
 A primeira fatia, ainda sem aceite do usuário, foi implementada nestes arquivos:
 
-1. `Sieghart/Sieghart/Features/Workspace/Views/WorkspaceView.swift`: navegação nativa `NavigationSplitView`/lista lateral, título e ações na barra; fallback para renderização de catálogo. A navegação e as ações existentes devem continuar funcionando.
-2. `Sieghart/Sieghart/Features/Workspace/Views/CompanionWorkspaceHome.swift`: boas-vindas, Chomp em destaque, ação de conversa, equipe com retratos maiores e sem cartões decorativos permanentes, histórico pesquisável em linhas, rotinas e estados vazios. Preserva fluxo de conversas, ações e armazenamento existentes.
-3. `Sieghart/Sieghart/Shared/Components/DesignSystem.swift`: superfícies mais planas e hierarquia comum das telas. O comportamento de superfície fora do workspace, incluindo widget/clima, foi preservado. A mudança afeta componentes compartilhados: revisar todas as abas, não só o Início.
+1. `HeyChomp/HeyChomp/Features/Workspace/Views/WorkspaceView.swift`: navegação nativa `NavigationSplitView`/lista lateral, título e ações na barra; fallback para renderização de catálogo. A navegação e as ações existentes devem continuar funcionando.
+2. `HeyChomp/HeyChomp/Features/Workspace/Views/CompanionWorkspaceHome.swift`: boas-vindas, Chomp em destaque, ação de conversa, equipe com retratos maiores e sem cartões decorativos permanentes, histórico pesquisável em linhas, rotinas e estados vazios. Preserva fluxo de conversas, ações e armazenamento existentes.
+3. `HeyChomp/HeyChomp/Shared/Components/DesignSystem.swift`: superfícies mais planas e hierarquia comum das telas. O comportamento de superfície fora do workspace, incluindo widget/clima, foi preservado. A mudança afeta componentes compartilhados: revisar todas as abas, não só o Início.
 
 Build candidato **125 arm64 ad hoc** passou em 10/11. Não é o build universal instalado nem uma autorização para substituir o app principal. Foram gerados catálogos com 16 abas × dois temas, antes e depois, com dados de teste. Há limitações do `ImageRenderer`: a barra lateral é fallback e alguns controles AppKit aparecem como barras amarelas; só a janela nativa permite revisar esses controles. Capturas do Início em claro e escuro foram copiadas para a pasta de visualizações `handoff-design-2026-11-11`; não incluem conversas pessoais.
 
-Prévia isolada compilada: `/private/tmp/heychomp-workspace-redesign/HeyChomp Inicio.app`, com dados fictícios, sem modelo real e com voz indisponível. **Ainda não foi aberta nem testada interativamente**. `/private/tmp` pode ser limpo. As fontes e script usados para montá-la foram copiados para [handoff-design-2026-11-11](Sieghart/Design/Workflow/handoff-design-2026-11-11/); são evidência de continuidade, não um pacote portátil pronto: o script contém caminhos absolutos temporários e depende dos recursos de um build. Revise esses caminhos antes de reutilizar. Não lançar o executável principal diretamente; usar o bundle e a ferramenta de interface apropriada.
+Prévia isolada compilada: `/private/tmp/heychomp-workspace-redesign/HeyChomp Inicio.app`, com dados fictícios, sem modelo real e com voz indisponível. **Ainda não foi aberta nem testada interativamente**. `/private/tmp` pode ser limpo. As fontes e script usados para montá-la foram copiados para [handoff-design-2026-11-11](HeyChomp/Design/Workflow/handoff-design-2026-11-11/); são evidência de continuidade, não um pacote portátil pronto: o script contém caminhos absolutos temporários e depende dos recursos de um build. Revise esses caminhos antes de reutilizar. Não lançar o executável principal diretamente; usar o bundle e a ferramenta de interface apropriada.
 
 ## Em andamento: animação antiga do onboarding
 
@@ -191,7 +199,7 @@ O problema foi confirmado no código: para ilustrações novas, `CompanionGreeti
 - `Shared/Components/Companion/CompanionGreetingRig.swift`: recupera a linha do tempo original de queda, aceno, partículas e halo sobre a pintura nova; usa mãos pintadas do Chomp.
 - `Shared/Components/Companion/CompanionTeamArrival.swift`: mantém a formação da equipe e evita rotação de profundidade indevida para ilustrações; atualiza cenas estáticas de prévia.
 - `Features/Onboarding/Views/CompanionOnboardingView.swift`: passa idioma escolhido, oferece “Repetir apresentação” e reinicia ao voltar à primeira etapa ou reabilitar movimento.
-- `Sieghart/Tools/OnboardingSurfaceQA.swift`: verificação com recursos de produção. Em 10/11 passou para seis ilustrações, mãos pintadas, queda/anel/aceno, replay, Reduzir Movimento e exportação de 373 quadros em 31 s. A taxa de exportação de 12 quadros/s não mede FPS ao vivo. Pranchas `sequencia-claro.png` e `sequencia-escuro.png` foram copiadas para as visualizações do handoff. Inspecionar também a apresentação com texto e movimento na janela real; as pranchas são cenas isoladas, não demonstram a UI inteira.
+- `HeyChomp/Tools/OnboardingSurfaceQA.swift`: verificação com recursos de produção. Em 10/11 passou para seis ilustrações, mãos pintadas, queda/anel/aceno, replay, Reduzir Movimento e exportação de 373 quadros em 31 s. A taxa de exportação de 12 quadros/s não mede FPS ao vivo. Pranchas `sequencia-claro.png` e `sequencia-escuro.png` foram copiadas para as visualizações do handoff. Inspecionar também a apresentação com texto e movimento na janela real; as pranchas são cenas isoladas, não demonstram a UI inteira.
 - Build 125 passou após a alteração. Seleção dirigida passou **19 testes em 9 suítes**, incluindo onboarding, formação, conversas e apresentação da equipe: `/private/tmp/heychomp-workspace-redesign/contracts.log` e `contracts.xcresult`. Os testes hostless usam fallback sem o catálogo real; por isso a verificação adicional de recursos é necessária.
 
 ## Próximos passos, em ordem
@@ -221,7 +229,7 @@ Esta lista reflete as skills registradas na continuidade disponível, sem presum
 
 Estado de continuidade em **05/11/2026**, horário de Recife. Este repositório é a fonte principal; não é necessário ter o histórico do chat ou o Obsidian para retomar.
 
-**Estado histórico em 05/11.** Build **123** universal instalado como `/Applications/HeyChomp.app`. Projeto, targets e esquemas HeyChomp. Chomp é o nome público do antigo Sieg. O ID de desenvolvimento `com.sieghart.app` e a assinatura foram preservados. Histórico e biblioteca conferidos. O usuário rejeitou `com.chompindev.chomp` para distribuição, e o ID definitivo permanece em aberto. O Private Cloud Compute está preparado no código e ausente na assinatura instalada. O 119 passou em Keep Awake, clima (Recife → Lisboa) e OCR de imagem importada. CarPlay e MVVM geraram diagramas reais por texto no 123. Janela correta, recorte físico, consistência semântica dos diagramas e voz física ainda aguardam aceite. [Relatório da rodada 119](Sieghart/Design/Workflow/chomp-rename-acceptance-2026-11-05.md).
+**Estado histórico em 05/11.** Build **123** universal instalado como `/Applications/HeyChomp.app`. Projeto, targets e esquemas HeyChomp. Chomp é o nome público do antigo Sieg. O ID de desenvolvimento `com.sieghart.app` e a assinatura foram preservados. Histórico e biblioteca conferidos. O usuário rejeitou `com.chompindev.chomp` para distribuição, e o ID definitivo permanece em aberto. O Private Cloud Compute está preparado no código e ausente na assinatura instalada. O 119 passou em Keep Awake, clima (Recife → Lisboa) e OCR de imagem importada. CarPlay e MVVM geraram diagramas reais por texto no 123. Janela correta, recorte físico, consistência semântica dos diagramas e voz física ainda aguardam aceite. [Relatório da rodada 119](HeyChomp/Design/Workflow/chomp-rename-acceptance-2026-11-05.md).
 
 **Snapshot publicado no GitHub:** [feature/sieghart-claude-handoff-2026-10-23](https://github.com/AntonioPaess/Sieghart/tree/feature/sieghart-claude-handoff-2026-10-23). O commit de código e pesquisa `cf9a118e97fe63d52340f9c9c76266da69e725dc` foi confirmado no remoto em 24/10/2026; este checkpoint documental complementa a entrega. O bloqueio anterior de disco/iCloud está registrado como histórico em `CURRENT_WORK.md`.
 
@@ -230,7 +238,7 @@ Estado de continuidade em **05/11/2026**, horário de Recife. Este repositório 
 1. [Trabalho atual](CURRENT_WORK.md): checkpoint vivo, tarefa em andamento e próximo passo.
 2. [Bugs e validações pendentes](KNOWN_ISSUES.md): distingue corrigido em teste, comprovado no Mac e ainda não validado.
 3. [Índice de pesquisa e REA](RESEARCH_INDEX.md): dossiês de aplicativos, evidências preservadas e limites das análises.
-4. [Fluxo de desenvolvimento](Sieghart/Design/Workflow/README.md), [direção do produto](Sieghart/Design/product-direction-2026-10-11.md) e [auditoria do roadmap](Sieghart/Design/Workflow/sprint-roadmap-audit-2026-10-18.md).
+4. [Fluxo de desenvolvimento](HeyChomp/Design/Workflow/README.md), [direção do produto](HeyChomp/Design/product-direction-2026-10-11.md) e [auditoria do roadmap](HeyChomp/Design/Workflow/sprint-roadmap-audit-2026-10-18.md).
 
 Os relatórios datados são históricos. Um teste aprovado num relatório antigo não supera um bug posterior relatado pelo usuário. `CURRENT_WORK.md` e `KNOWN_ISSUES.md` indicam a situação mais recente.
 
@@ -249,15 +257,15 @@ HeyChomp é um app macOS nativo, com widget/notch, Home, conversas e ferramentas
 
 ## Continuação local posterior ao snapshot
 
-Na branch `feature/sieghart-product-continuation-2026-10-23`, a apresentação dos READMEs foi atualizada e foram corrigidos desenho + explicação digitada, contexto de tela da Ada, prioridade do canvas e cancelamento por evento antigo do atalho. Build **107** universal compilado/verificado, instalado e aberto em `/Applications/Sieghart.app` após autorização; plano rápido completo **380 funções / 1156 invocações** aprovado. A cópia de outra worktree foi encerrada normalmente. Keep Awake passou a desativado antes do encerramento; esse estado e o prazo salvo foram preservados, sem timer novo. Sem commit/push dessas mudanças. [Relatório de 27/10](Sieghart/Design/Workflow/sieg-screen-and-drawing-2026-10-27.md) e `CURRENT_WORK.md` conservam o estado e a próxima ação.
+Na branch `feature/sieghart-product-continuation-2026-10-23`, a apresentação dos READMEs foi atualizada e foram corrigidos desenho + explicação digitada, contexto de tela da Ada, prioridade do canvas e cancelamento por evento antigo do atalho. Build **107** universal compilado/verificado, instalado e aberto em `/Applications/Sieghart.app` após autorização; plano rápido completo **380 funções / 1156 invocações** aprovado. A cópia de outra worktree foi encerrada normalmente. Keep Awake passou a desativado antes do encerramento; esse estado e o prazo salvo foram preservados, sem timer novo. Sem commit/push dessas mudanças. [Relatório de 27/10](HeyChomp/Design/Workflow/sieg-screen-and-drawing-2026-10-27.md) e `CURRENT_WORK.md` conservam o estado e a próxima ação.
 
-Em 28/10, build **108** instalado e aberto com referências naturais à tela, pedidos explicação → diagrama e filtro AX do próprio chat. Seleção dirigida passou **224 funções/684 invocações**. A sessão de Keep Awake ativada pelo usuário foi preservada com proteção real de tela e o mesmo término, 28/10 às 11:43:43 em Recife. [Relatório e limites de 28/10](Sieghart/Design/Workflow/sieg-natural-screen-2026-10-28.md). A tentativa de preparar fonte externa no TextEdit falhou na ferramenta de interface; qualidade do modelo/diagrama real continua pendente. Sem commit/push.
+Em 28/10, build **108** instalado e aberto com referências naturais à tela, pedidos explicação → diagrama e filtro AX do próprio chat. Seleção dirigida passou **224 funções/684 invocações**. A sessão de Keep Awake ativada pelo usuário foi preservada com proteção real de tela e o mesmo término, 28/10 às 11:43:43 em Recife. [Relatório e limites de 28/10](HeyChomp/Design/Workflow/sieg-natural-screen-2026-10-28.md). A tentativa de preparar fonte externa no TextEdit falhou na ferramenta de interface; qualidade do modelo/diagrama real continua pendente. Sem commit/push.
 
-Fechamento posterior: build **110** universal instalado e aberto em 28/10, superando o 109 intermediário. Seleção dirigida passou **193 funções/594 invocações**, incluindo confirmação/recuperação de asserções nativas, retomada, cancelamento de leitura e apresentação. Assinatura pessoal Apple Development, time JZ8TU3BZ38; o instalador impede retorno acidental a ad hoc/outro time. Guard confirmou proteção e preservou o término **28/10 às 23:55:47**, sem timer novo. Esse prazo é histórico. [Fechamento, evidências e comparação visual](Sieghart/Design/Workflow/sieg-design-comparison-2026-10-29.md).
+Fechamento posterior: build **110** universal instalado e aberto em 28/10, superando o 109 intermediário. Seleção dirigida passou **193 funções/594 invocações**, incluindo confirmação/recuperação de asserções nativas, retomada, cancelamento de leitura e apresentação. Assinatura pessoal Apple Development, time JZ8TU3BZ38; o instalador impede retorno acidental a ad hoc/outro time. Guard confirmou proteção e preservou o término **28/10 às 23:55:47**, sem timer novo. Esse prazo é histórico. [Fechamento, evidências e comparação visual](HeyChomp/Design/Workflow/sieg-design-comparison-2026-10-29.md).
 
 Teste real de leitura no 108 alcançou a recuperação de permissão, sem validar classe/modelo/diagrama. O usuário orientou continuar no design/código, portanto não repetir automaticamente pedidos de desbloqueio/permissão. Catálogo atual com **32 renders das 16 abas**, em dois temas, dados isolados. Home/Aparência antes/depois foram conferidas; isso não conclui auditoria HIG ou aceite de todos os estados. Sem áudio físico, commit/push ou agentes/worktrees adicionais.
 
-Lote anterior em 29/10: build **112** instalado/aberto, mesma assinatura, **214 funções/694 invocações** na seleção dirigida. Edição natural dos blocos do desenho, resolução de nomes com separadores, recusa de ambiguidades e preservação de comandos de janela/código/configurações. Classe com um único membro observado não exige preenchimento inventado. Keep Awake estava desativado e assim foi preservado, sem sessão nova. [Relatório, evidências e limites](Sieghart/Design/Workflow/sieg-canvas-revision-2026-10-29.md). O ESP32 está no chat separado `01a187f4-9692-7332-b2f1-1d0a87e44a66`, restrito à pasta irmã SiegESP32.
+Lote anterior em 29/10: build **112** instalado/aberto, mesma assinatura, **214 funções/694 invocações** na seleção dirigida. Edição natural dos blocos do desenho, resolução de nomes com separadores, recusa de ambiguidades e preservação de comandos de janela/código/configurações. Classe com um único membro observado não exige preenchimento inventado. Keep Awake estava desativado e assim foi preservado, sem sessão nova. [Relatório, evidências e limites](HeyChomp/Design/Workflow/sieg-canvas-revision-2026-10-29.md). O ESP32 está no chat separado `01a187f4-9692-7332-b2f1-1d0a87e44a66`, restrito à pasta irmã SiegESP32.
 
 ## Estado entregue no snapshot de 24/10
 
@@ -267,17 +275,17 @@ Nesta etapa foram corrigidos: interpretação de Keep Awake com duração/tela l
 
 Relatórios essenciais recentes:
 
-- [Recuperação de intenção, OCR e Keep Awake](Sieghart/Design/Workflow/sieg-intent-and-awake-recovery-2026-10-23.md).
-- [Abertura, transições e navegação](Sieghart/Design/Workflow/sieg-opening-polish-2026-10-22.md).
-- [Padrão visual das 16 abas](Sieghart/Design/Workflow/sieg-premium-design-2026-10-22.md).
-- [Finalização das animações climáticas](Sieghart/Design/Workflow/sieg-weather-finish-2026-10-22.md).
-- [Crash de voz e regra de lançamento](Sieghart/Design/Workflow/sieg-voice-launch-crash-2026-10-22.md).
-- [Produto integrado e limites dos especialistas](Sieghart/Design/Workflow/sieg-product-completion-2026-10-21.md).
-- [Mapa de comportamento HeyClicky](Sieghart/Design/Workflow/heyclicky-behavior-gap-2026-10-20.md), histórico, com atualizações posteriores indicadas no próprio arquivo.
+- [Recuperação de intenção, OCR e Keep Awake](HeyChomp/Design/Workflow/sieg-intent-and-awake-recovery-2026-10-23.md).
+- [Abertura, transições e navegação](HeyChomp/Design/Workflow/sieg-opening-polish-2026-10-22.md).
+- [Padrão visual das 16 abas](HeyChomp/Design/Workflow/sieg-premium-design-2026-10-22.md).
+- [Finalização das animações climáticas](HeyChomp/Design/Workflow/sieg-weather-finish-2026-10-22.md).
+- [Crash de voz e regra de lançamento](HeyChomp/Design/Workflow/sieg-voice-launch-crash-2026-10-22.md).
+- [Produto integrado e limites dos especialistas](HeyChomp/Design/Workflow/sieg-product-completion-2026-10-21.md).
+- [Mapa de comportamento HeyClicky](HeyChomp/Design/Workflow/heyclicky-behavior-gap-2026-10-20.md), histórico, com atualizações posteriores indicadas no próprio arquivo.
 
 ## Mapa de código
 
-Os caminhos abaixo são relativos a `Sieghart/Sieghart/`:
+Os caminhos abaixo são relativos a `HeyChomp/HeyChomp/`:
 
 | Assunto | Entrada principal |
 | --- | --- |
@@ -297,13 +305,13 @@ Os caminhos abaixo são relativos a `Sieghart/Sieghart/`:
 | Animações climáticas aprovadas | `Features/DynamicIsland/Views/CompanionWeatherScene.swift`, `Shared/Components/Companion/CompanionWeatherCharacter.swift` |
 | Chat persistente e encaminhamento | `Features/AgentRoom/ViewModels/LocalChatViewModel.swift` |
 
-Testes: `Sieghart/Tests/SwiftTesting/`, fixtures em `Tests/Support/`, testes do guard em `Tests/Python/test_update_awake_guard.py`.
+Testes: `HeyChomp/Tests/SwiftTesting/`, fixtures em `Tests/Support/`, testes do guard em `Tests/Python/test_update_awake_guard.py`.
 
 ## Compilar, testar e abrir
 
 Requer o SDK e o macOS compatíveis com as APIs Apple utilizadas; o modelo AFM 3 depende de macOS 27 e Apple Intelligence elegível/pronto. Não substituir silenciosamente esse motor por respostas fixas.
 
-Na pasta `Sieghart/`:
+Na pasta `HeyChomp/`:
 
 ```sh
 python3 Tools/run-swift-tests.py --plan fast --output /tmp/sieg-validation-unique --derived-data /tmp/sieg-validation-dd
@@ -338,4 +346,4 @@ Antes de alterar uma área, registrar em `CURRENT_WORK.md` a intenção, arquivo
 
 Não depender de prever o fim dos tokens ou da cota. Esses checkpoints são parte da entrega. No fim do trabalho, qualquer outra IA deve conseguir responder: o que mudou, por quê, como foi verificado, o que ainda não funciona e qual é o primeiro próximo passo.
 
-Conferência de PCC em 03/11: build 115 sem entitlement gerenciado nas duas arquiteturas assinadas. Código preparado, acesso cloud indisponível; conta/App ID/perfis não verificados. [Estado e ativação](Sieghart/Design/Workflow/apple-private-cloud-setup-2026-11-03.md). Os READMEs distinguem modo local e nuvem.
+Conferência de PCC em 03/11: build 115 sem entitlement gerenciado nas duas arquiteturas assinadas. Código preparado, acesso cloud indisponível; conta/App ID/perfis não verificados. [Estado e ativação](HeyChomp/Design/Workflow/apple-private-cloud-setup-2026-11-03.md). Os READMEs distinguem modo local e nuvem.

@@ -28,7 +28,7 @@
   - Commits só locais; o controlador decide o push.
   - Mensagens em português, sem coautoria de IA nem "Generated with".
   - Não incluir `CURRENT_WORK.md`, `RESEARCH_INDEX.md`, `research_notes/` nem o `bots-sem-fundo.zip` (trabalho de outro chat).
-- **Arquivos.** Novos `.swift` podem ser LF. Depois de criá-los, rode `python3 Sieghart/Tools/update-project-sources.py`: só esse script altera o `project.pbxproj`.
+- **Arquivos.** Novos `.swift` podem ser LF. Depois de criá-los, rode `python3 HeyChomp/Tools/update-project-sources.py`: só esse script altera o `project.pbxproj`.
 - **Imports.** Nada em `Core/Engine/` importa SwiftUI, AppKit, FoundationModels, Security ou Network.
 - **Tipos da fronteira.** `Codable`, `Sendable` e `Equatable`. A exceção é `ToolSession`, que é um ator e compara por identidade.
 - **Testes.**
@@ -70,9 +70,9 @@
 ### Task 1: Catálogo de ferramentas e sessão por turno
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/ToolCatalog.swift`
-- Modify: `Sieghart/Sieghart/Core/Engine/ProviderDriver.swift`, `Sieghart/Sieghart/Core/Engine/TurnRunner.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineToolTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/ToolCatalog.swift`
+- Modify: `HeyChomp/HeyChomp/Core/Engine/ProviderDriver.swift`, `HeyChomp/HeyChomp/Core/Engine/TurnRunner.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineToolTests.swift`
 
 **Interfaces:**
 - Consumes: `ActionGate`, `ActionRequest`, `ActionKind`, `CompletedStep`, `TranscriptEntry`, `SecretRedactor`, o mecanismo de `.permission` e `respond` já existente no `TurnRunner`.
@@ -128,9 +128,9 @@
 ### Task 2: Conversa e persona chegam ao modelo
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/ConversationWindow.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/ConversationWindow.swift`
 - Modify: `ProviderDriver.swift`, `OpenAICompatibleDriver.swift`, `ClaudeCodeDriver.swift`, `CodexDriver.swift` (em `Core/Engine/`), `Core/Services/AI/AppleEngineDriver.swift`, `Core/Services/AI/EngineChatGenerator.swift`, `Core/Services/AI/EngineHost.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineConversationTests.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineConversationTests.swift`
 
 **Interfaces:**
 - Consumes: `TranscriptEntry`, `HandoffPack.budget(contextTokens:)`, `SecretRedactor`.
@@ -162,9 +162,9 @@
 ### Task 3: Ferramentas do Mac para todos os provedores
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Services/AI/MacToolCatalog.swift`
+- Create: `HeyChomp/HeyChomp/Core/Services/AI/MacToolCatalog.swift`
 - Modify: `Core/Services/AI/EngineHost.swift`, que passa `MacToolCatalog` como `tools` ao `TurnRunner`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineMacToolsTests.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineMacToolsTests.swift`
 
 **Interfaces:**
 - Consumes: `ToolProvider`, `ToolExecutor`, `EngineToolSpec`, e a execução que já existe em `SpatialAssistantCoordinator.executeModelTool(_:query:minutes:original:)`. É a mesma usada pelo `SiegDesktopBridge`, que já aplica a regra de pedido explícito do Keep Awake.
@@ -207,8 +207,8 @@
 ### Task 4: Function calling no driver compatível com OpenAI
 
 **Files:**
-- Modify: `Sieghart/Sieghart/Core/Engine/OpenAICompatibleDriver.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineOpenAIDriverTests.swift`
+- Modify: `HeyChomp/HeyChomp/Core/Engine/OpenAICompatibleDriver.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineOpenAIDriverTests.swift`
 
 **Interfaces:**
 - Consumes: `DriverTurnInput.tools`.
@@ -231,8 +231,8 @@
 ### Task 5: Ferramentas no modelo da Apple
 
 **Files:**
-- Modify: `Sieghart/Sieghart/Core/Services/AI/AppleEngineDriver.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineAppleDriverTests.swift`
+- Modify: `HeyChomp/HeyChomp/Core/Services/AI/AppleEngineDriver.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineAppleDriverTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -256,9 +256,9 @@
 ### Task 6: Servidor MCP local para as CLIs
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/MCPToolEndpoint.swift`, `Sieghart/Sieghart/Core/Services/AI/LocalMCPServer.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/MCPToolEndpoint.swift`, `HeyChomp/HeyChomp/Core/Services/AI/LocalMCPServer.swift`
 - Modify: `Core/Engine/CodexDriver.swift`, `Core/Engine/ClaudeCodeDriver.swift`, `Core/Engine/ChildEnvironment.swift`, `Core/Services/AI/EngineHost.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineMCPTests.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineMCPTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -297,9 +297,9 @@
 ### Task 7: Modelos de cada provedor e ajustes do motor
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/ModelCatalog.swift`, `Sieghart/Sieghart/Core/Engine/EngineSettings.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/ModelCatalog.swift`, `HeyChomp/HeyChomp/Core/Engine/EngineSettings.swift`
 - Modify: `Core/Engine/ModelRouter.swift`, `Core/Services/AI/EngineHost.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineModelCatalogTests.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineModelCatalogTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -335,9 +335,9 @@
 ### Task 8: Cartão de permissão e escolha de modelo na conversa
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Services/AI/EnginePermissionCenter.swift`, `Sieghart/Sieghart/Features/AgentRoom/Views/EnginePermissionCard.swift`, `Sieghart/Sieghart/Features/AgentRoom/Views/EngineModelPicker.swift`
+- Create: `HeyChomp/HeyChomp/Core/Services/AI/EnginePermissionCenter.swift`, `HeyChomp/HeyChomp/Features/AgentRoom/Views/EnginePermissionCard.swift`, `HeyChomp/HeyChomp/Features/AgentRoom/Views/EngineModelPicker.swift`
 - Modify: `Core/Services/AI/EngineChatGenerator.swift`, `Features/AgentRoom/ViewModels/LocalChatViewModel.swift` e a view que mostra a conversa e o campo de mensagem (`LocalChatPrompt.swift`)
-- Test: `Sieghart/Tests/SwiftTesting/Core/EnginePermissionTests.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EnginePermissionTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -368,9 +368,9 @@
 ### Task 9: Tela Provedores
 
 **Files:**
-- Create: `Sieghart/Sieghart/Features/Providers/ViewModels/ProvidersViewModel.swift`, `Sieghart/Sieghart/Features/Providers/Views/ProvidersView.swift`
+- Create: `HeyChomp/HeyChomp/Features/Providers/ViewModels/ProvidersViewModel.swift`, `HeyChomp/HeyChomp/Features/Providers/Views/ProvidersView.swift`
 - Modify: `Features/Workspace/ViewModels/WorkspaceViewModel.swift` (`AppSection.providers = "Providers"`, título em português "Provedores", no grupo do Chomp, depois de `.settings`), `Features/Workspace/Views/WorkspaceView.swift` (o `case .providers` mostra `ProvidersView`), `Shared/Resources/pt-BR.lproj` se as strings da barra lateral vierem de lá
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineProvidersScreenTests.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineProvidersScreenTests.swift`
 
 **Interfaces:**
 - Consumes: `EngineHost.refresh()`, `providers`, `models()`, `settings`, `update(_:)`, `KeychainEngineSecrets`, `CompanionPreferences.useAgentEngineKey`.
@@ -409,7 +409,7 @@
 **Files:**
 - Modify: `Core/Engine/EngineIO.swift`, `Core/Services/AI/EngineHost.swift`, `Core/Services/AI/EngineChatGenerator.swift`, `Features/AgentRoom/ViewModels/LocalChatViewModel.swift`, `App/ResidentAppDelegate.swift`, e `Tests/SwiftTesting/Core/EngineHostTests.swift` (títulos G32.33 repetidos viram G32.33b e G32.33c)
 - Create: `docs/superpowers/checklists/motor-clis-reais.md`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineHostTests.swift`, `Sieghart/Tests/SwiftTesting/Core/EngineIOTests.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineHostTests.swift`, `HeyChomp/Tests/SwiftTesting/Core/EngineIOTests.swift`
 
 **Interfaces e regras:**
 - **Um host só.** `EngineHost.shared`, @MainActor e preguiçoso. `EngineChatGenerator.production()`, `ProvidersViewModel` e o encerramento usam esse host.

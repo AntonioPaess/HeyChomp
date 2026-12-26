@@ -4,7 +4,7 @@
 
 **Goal:** Construir o núcleo do motor de agentes do HeyChomp sem nenhuma dependência de rede, de microfone ou de provedor real. São os tipos, a detecção de provedores, o fallback, a troca preventiva, o pacote de contexto, o roteador, a tomada de permissões e a verificação de conclusão, todos coordenados por um executor de turnos e testados com drivers simulados.
 
-**Architecture:** Código Swift puro em `Sieghart/Sieghart/Core/Engine/`, dentro do target do app, sem importar SwiftUI nem AppKit. A fronteira com o app são tipos `Codable` e `Sendable`, para que a etapa 2 leve tudo para um serviço em segundo plano trocando só o transporte. Cada responsabilidade fica num arquivo. Provedores reais (Codex, Claude, ACP, OpenAI-compatível, Apple), o catálogo de ferramentas, a voz e as telas ficam para os planos seguintes. Este plano entrega o protocolo `ProviderDriver` que esses planos implementam.
+**Architecture:** Código Swift puro em `HeyChomp/HeyChomp/Core/Engine/`, dentro do target do app, sem importar SwiftUI nem AppKit. A fronteira com o app são tipos `Codable` e `Sendable`, para que a etapa 2 leve tudo para um serviço em segundo plano trocando só o transporte. Cada responsabilidade fica num arquivo. Provedores reais (Codex, Claude, ACP, OpenAI-compatível, Apple), o catálogo de ferramentas, a voz e as telas ficam para os planos seguintes. Este plano entrega o protocolo `ProviderDriver` que esses planos implementam.
 
 **Tech Stack:** Swift 6 com concorrência estrita, Foundation, Swift Testing. Sem pacotes externos.
 
@@ -12,10 +12,10 @@
 
 ## Global Constraints
 
-- **Arquivos:** CRLF. Edite preservando CRLF. Depois de criar `.swift` novos, rode `python3 Sieghart/Tools/update-project-sources.py` para registrá-los no `project.pbxproj`. Só ele altera o pbxproj.
+- **Arquivos:** CRLF. Edite preservando CRLF. Depois de criar `.swift` novos, rode `python3 HeyChomp/Tools/update-project-sources.py` para registrá-los no `project.pbxproj`. Só ele altera o pbxproj.
 - **Imports:** nada em `Core/Engine/` importa SwiftUI, AppKit ou FoundationModels.
 - **Tipos da fronteira:** `Codable`, `Sendable` e `Equatable`.
-- **Testes:** Swift Testing, em `extension LogicTests { @Suite(.tags(.engine)) struct … }`, com títulos "G31.NN …" (a numeração G31 está livre). Adicione `@Tag static var engine: Self` em `Sieghart/Tests/Support/TestSupport.swift`.
+- **Testes:** Swift Testing, em `extension LogicTests { @Suite(.tags(.engine)) struct … }`, com títulos "G31.NN …" (a numeração G31 está livre). Adicione `@Tag static var engine: Self` em `HeyChomp/Tests/Support/TestSupport.swift`.
 - **Sem rede, sem microfone e sem processos externos reais nos testes.** Tempo, sistema de arquivos e processos entram por protocolos injetáveis.
 - **Comando de testes:** `cd Sieghart && xcodebuild -project HeyChomp.xcodeproj -scheme HeyChomp-Checks -derivedDataPath /private/tmp/claude-501/s/087132125590/scratchpad/dd test 2>&1 | grep -E "Test run with|TEST SUCCEEDED|TEST FAILED|error:"`. Passou se aparecer `TEST SUCCEEDED` e a contagem for 528 mais os testes novos.
 - **Commits:** em português, sem coautoria de IA, na branch `feature/motor-de-agentes`. Atualize `CURRENT_WORK.md` (uma linha) a cada commit.
@@ -40,10 +40,10 @@
 ### Task 1: Tipos da fronteira e classificação de falhas
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/EngineTypes.swift`
-- Create: `Sieghart/Sieghart/Core/Engine/FailureClassifier.swift`
-- Modify: `Sieghart/Tests/Support/TestSupport.swift` (tag `engine`)
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineFailureTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/EngineTypes.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/FailureClassifier.swift`
+- Modify: `HeyChomp/Tests/Support/TestSupport.swift` (tag `engine`)
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineFailureTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -73,14 +73,14 @@
   - `@Test("G31.03 tipos da fronteira fazem ida e volta em JSON")`: codifica e decodifica `ModelRef(provider: .ollama, model: "qwen3:14b", account: nil)` e `ProviderFailure(cause: .usageLimit, message: "x", resetsAt: Date(timeIntervalSince1970: 1_800_000_000))` e compara com `==`.
 - [ ] **Step 2: Run tests.** Rode o comando de testes. Esperado: erro de compilação "cannot find 'FailureClassifier'".
 - [ ] **Step 3: Implement.** Os tipos e o classificador, pelas regras do teste: status primeiro, depois palavras-chave sem diferenciar maiúsculas (inglês e português: "limite de uso", "sem crédito", "tempo esgotado").
-- [ ] **Step 4: Register sources and run tests.** Rode `python3 Sieghart/Tools/update-project-sources.py` e depois o comando de testes. Esperado: `TEST SUCCEEDED`.
+- [ ] **Step 4: Register sources and run tests.** Rode `python3 HeyChomp/Tools/update-project-sources.py` e depois o comando de testes. Esperado: `TEST SUCCEEDED`.
 - [ ] **Step 5: Commit.** `git commit -m "feat(motor): tipos da fronteira e classificação de falhas"`.
 
 ### Task 2: Detecção de provedores instalados
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/ProviderCatalog.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineCatalogTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/ProviderCatalog.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineCatalogTests.swift`
 
 **Interfaces:**
 - Consumes: `ProviderID`, `ProviderCapabilities` (Task 1).
@@ -120,8 +120,8 @@
 ### Task 3: Descanso dos modelos e escolha do reserva
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/RestLedger.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineFallbackTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/RestLedger.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineFallbackTests.swift`
 
 **Interfaces:**
 - Consumes: `ModelRef`, `ProviderFailure`, `FailureCause` (Task 1).
@@ -161,8 +161,8 @@
 ### Task 4: Troca preventiva e ritmo de leitura de uso
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/UsageHeadroom.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineUsageTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/UsageHeadroom.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineUsageTests.swift`
 
 **Interfaces:**
 - Consumes: `ModelRef` (Task 1), `FallbackPlan` e `RestLedger` (Task 3).
@@ -193,8 +193,8 @@
 ### Task 5: Pacote de contexto da troca
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/HandoffPack.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineHandoffTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/HandoffPack.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineHandoffTests.swift`
 
 **Interfaces:**
 - Consumes: `ModelRef`, `ProviderFailure` (Task 1).
@@ -221,9 +221,9 @@
 ### Task 6: Roteador por tipo de tarefa
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/ModelRouter.swift`
-- Create: `Sieghart/Sieghart/Resources/Engine/routing-table.json`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineRouterTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/ModelRouter.swift`
+- Create: `HeyChomp/HeyChomp/Resources/Engine/routing-table.json`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineRouterTests.swift`
 
 **Interfaces:**
 - Consumes: `ModelRef`, `AgentRef`, `DetectedProvider` (Tasks 1 e 2), `FallbackPlan` (Task 3).
@@ -259,8 +259,8 @@
 ### Task 7: Tomada de permissões (`ActionGate`) e regra simples
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/ActionGate.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineGateTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/ActionGate.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineGateTests.swift`
 
 **Interfaces:**
 - Consumes: `AgentRef` (Task 1).
@@ -292,8 +292,8 @@
 ### Task 8: Verificação de conclusão
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/FinishCheck.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineFinishCheckTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/FinishCheck.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineFinishCheckTests.swift`
 
 **Interfaces:**
 - Consumes: `CompletedStep` (Task 5).
@@ -321,9 +321,9 @@
 ### Task 9: Executor de turnos com drivers simulados
 
 **Files:**
-- Create: `Sieghart/Sieghart/Core/Engine/ProviderDriver.swift`
-- Create: `Sieghart/Sieghart/Core/Engine/TurnRunner.swift`
-- Test: `Sieghart/Tests/SwiftTesting/Core/EngineTurnRunnerTests.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/ProviderDriver.swift`
+- Create: `HeyChomp/HeyChomp/Core/Engine/TurnRunner.swift`
+- Test: `HeyChomp/Tests/SwiftTesting/Core/EngineTurnRunnerTests.swift`
 
 **Interfaces:**
 - Consumes: tudo acima.

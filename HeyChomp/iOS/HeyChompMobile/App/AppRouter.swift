@@ -1,0 +1,44 @@
+import SwiftUI
+
+enum Route: Hashable {
+    case agent(Agent)
+    case chat(Conversation.Kind)
+    case spending, commitments, accounts
+    case project(UUID)
+    case bot(UUID)
+    case account, deleteAccount, appIcon, mac
+}
+
+enum Sheet: Identifiable, Hashable {
+    case newProject
+    case newBot(project: UUID)
+    case request(UUID)
+
+    var id: Self { self }
+}
+
+/// Navegação do app num único lugar.
+@MainActor
+@Observable
+final class AppRouter {
+    enum Tab: String, CaseIterable { case today = "Hoje", chats = "Conversas", projects = "Projetos", settings = "Ajustes" }
+
+    var tab = Tab.today
+    var path: [Route] = []
+    var sheet: Sheet?
+    /// Conversa por voz em tela cheia.
+    var voice: Conversation.Kind?
+
+    func push(_ route: Route) { path.append(route) }
+    func popToRoot() { path.removeAll() }
+
+    /// Endereços dos widgets: heychomp://agente/rita e heychomp://hoje.
+    func open(_ url: URL) {
+        guard url.scheme == "heychomp" else { return }
+        sheet = nil; voice = nil; path = []; tab = .today
+        if url.host() == "agente", let agent = Agent(rawValue: url.lastPathComponent) { path = [.agent(agent)] }
+        if url.host() == "conversa", let agent = Agent(rawValue: url.lastPathComponent) { path = [.chat(.agent(agent))] }
+    }
+}
+
+extension Conversation.Kind: Identifiable { var id: Self { self } }

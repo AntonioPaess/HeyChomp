@@ -2,12 +2,474 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: onboarding com o login da Apple, chat de design, 25/12/2026
+
+Pedido do Antônio de 25/12, pelo chat do motor. Base `d3d6f72` (151); ainda não instalado.
+
+- **Login na abertura**, como no iPhone: "Continuar com a Apple" e "Usar sem conta". Entrar leva direto ao nome. Quem já entrou, ou usa a versão sem login (DMG), vê só "Começar". Cancelar não é erro: a linha embaixo do botão muda (`signInNote`).
+- **Nome:** uma pergunta só, "Como você quer ser chamado?", com o nome grande no lugar da caixa e do balão. O nome sugerido vem da Apple ou do usuário do Mac, diz de onde veio e nunca troca o que a pessoa escreveu (`suggestName`).
+- **Botão:** `AppleSignInButton` usa o botão oficial do AppKit, porque o `SignInWithAppleButton` do SwiftUI não passa de 30 pontos de altura no Mac.
+- **iPhone:** mesmos textos e mesma tela do nome. Mostra cancelamento e erro, que antes não apareciam, e usa só o primeiro nome, sem trocar o que já estava escrito.
+- **Verificado:** 906 testes no Mac e 28 no iPhone; app do Mac compila; cada estado desenhado em pt e en com contas falsas; iPhone visto no simulador. **Não conferido:** login real com a Apple pelo botão novo, no Mac e no iPhone.
+- **Aprovado pelo Antônio em 25/12**, pelas imagens de cada estado.
+- **Próximo:** o chat do motor junta e instala; depois, um login de verdade no Mac e no iPhone.
+
+## Lote: Hoje novo junto, perfil com iniciais, build 151, 25/12/2026
+
+- **Hoje novo e saúde preparada** do chat de design (`23337d0`) entraram aqui, com autorização do Antônio.
+- **Perfil volta às iniciais:** ele não quis a foto da conta do Mac (um Memoji). A Apple não dá aos apps a foto do iCloud.
+- **Passo do nome do onboarding:** o Antônio achou feio. O redesenho, com o login da Apple, foi para o chat de design.
+- **Fase 1:** o Antônio viu a troca de IA no limite e testou a etapa de voz com o microfone; as duas passaram.
+- **Verificado:** 904 testes no Mac e 28 no iPhone; Hoje visto em imagem depois da junção; instalada, sem relatório de falha. **Não conferido:** a janela instalada, na tela.
+- **Próximo:** cinco tarefas reais; revisão do Astra.
+- **Reversão:** `HeyChomp-150.zip` e `dados-antes-151.zip`.
+
+## Lote: entrar com a Apple ligado, build 150, 25/12/2026
+
+- **Fim do onboarding não abre mais o widget** (pedido do Antônio).
+- **Entrar com a Apple ligado**, com autorização dele: botão opcional no passo do nome e em Ajustes > Conta. `AppleSignInSetup.isReady` agora depende só da capacidade. A assinatura registrou a capacidade nos App IDs `com.heychomp.mac` e `com.heychomp.ios`.
+- **Função que revoga ainda não publicada:** o login da Vercel neste Mac venceu e a chave `.p8` só o Antônio cria. Até lá, apagar a conta apaga os dados e ensina a remover o login nos Ajustes. **Obrigatória antes de outra pessoa usar o app.**
+- **Verificado:** 896 testes, 5 da função, Mac e iPhone assinados com a capacidade, passo do nome visto em imagem; instalada, sem relatório de falha. **Não conferido:** login real com a Apple.
+- **Próximo:** juntar o Hoje novo (`23337d0`, branch `claude/distracted-payne-03e60e`), se o Antônio autorizar. Conflitos previstos: `CURRENT_WORK.md`, `ROADMAP.md` e `project.pbxproj`.
+- **Reversão:** `HeyChomp-149.zip` e `dados-antes-150.zip`.
+
+## Lote: GitHub da Ada, Biblioteca, fim da apresentação, build 149, 25/12/2026
+
+Pedidos do Antônio de 25/12.
+
+- **GitHub da Ada em todos os modelos** (`GitHubTools`): resumo da conta e leitura de commits, issues, PR com as mudanças, arquivos e pastas. Só leitura; vale também para os bots de projeto. O transporte recusa qualquer outro endereço.
+- **Conectar:** página da Ada > Conectar GitHub. Usa a conta em que ele já entrou neste Mac pelo `gh` e guarda no Keychain; token colado continua como saída. O modelo nunca vê o token. **Falta o Antônio clicar.**
+- **Projeto HeyChomp** dentro do app agora aponta para esta pasta (era `~/Documents/ChatGPT/MyDude`). Só esse campo mudou.
+- **Apresentação do time no widget removida**, do app e do código: tocava ao fim do onboarding e a cada abertura. O ajuste "Saudação ao abrir" só servia a ela e saiu. O fim do onboarding abre o widget direto. A gravação do Antônio já tinha sumido do disco: o defeito que ele viu depois da animação não foi reproduzido.
+- **Foto e nome da conta do Mac** (`PersonPhoto`) no passo do nome, na barra de cima e em Ajustes > Conta. Entrar com a Apple segue desligado: ver a fase 4 do ROADMAP.
+- **Página do Gantt:** Lembretes com a altura de Hoje; "Mais N na agenda" quando há mais de seis.
+- **Biblioteca:** apagar um, os filtrados ou tudo, com confirmação. Vai para o Lixo com nome legível. Tarefa apagada não volta: antes, o histórico regravava tudo ao abrir (`deleted.json`).
+- **Verificado:** 896 testes; iPhone compila; Ada leu o GitHub real com o Claude Code (21 s) e o Chomp repassou a ela (27 s), sem token no registro; instalada, aberta, sem relatório de falha, 13 resultados da Biblioteca intactos. **Não conferido:** Codex e Antigravity com o GitHub; a janela instalada, na tela.
+- **Reversão:** `HeyChomp-148.zip` e `dados-antes-149.zip`.
+
+## Lote: Hoje padrão e saúde preparada no Mac, chat de design, 25/12/2026
+
+Pedido do Antônio de 25/12: arrumar o Hoje padrão e deixar a saúde organizada para quando os dados chegarem. Hoje editável continua no Congelado. Base `f9e4bc8` (148); ainda não instalado.
+
+- **Hoje:** a cena grande só aparece com pedido esperando resposta; trabalho, foco e repouso viram uma faixa. O próximo compromisso vem primeiro, com o resto do dia ao lado quando há espaço. Foco e Entregas sem nada em 7 dias viram uma linha clicável. Em cartão estreito some o gráfico (`DayFigure`), que vazava pela borda.
+- **Saúde comum aos dois apps** (`HeyChomp/Shared/Health`): modelo e contas da Rita saíram da pasta do iPhone. O treino guarda o tipo, não o nome em português. A média de 7 dias segue o calendário, então leitura velha não conta como desta semana.
+- **Saúde no Mac** (`HealthViewModel`): um arquivo em `Health/health.json`, só para o usuário, coberto por "Baixar meus dados" e "Apagar conta"; quadro atrasado é ignorado e quadro vazio limpa. O bloco do Hoje e os três cartões da Rita só aparecem com dado recebido, com hora da leitura e "Apagar deste Mac".
+- **Não existe ainda:** a ligação entre iPhone e Mac (nada chama `receive`), nem saúde na conversa da Rita. iCloud é proibido para saúde (App Store 5.1.3 ii) e o Mac não lê o app Saúde (`isHealthDataAvailable` deu falso no macOS 27.0.1). ROADMAP corrigido.
+- **Verificado:** 905 testes no Mac e 28 no iPhone; os dois apps compilam; telas desenhadas fora do app com dados de teste, em 1050x800 e 1440x900, pt e en. **Não conferido:** app instalado, dado real de saúde, iPhone físico.
+- **Aprovado pelo Antônio em 25/12**, vendo a prévia aberta no Mac com dados de exemplo.
+- **Próximo:** chat do motor junta e instala. O Hoje editável é o primeiro da fila e só começa quando o Antônio tirar do Congelado.
+
+## Lote: pasta HeyChomp, ensaio do limite, próximo compromisso, build 148, 25/12/2026
+
+- **A pasta do projeto agora é `HeyChomp/`** (código em `HeyChomp/HeyChomp/`, pesquisa em `HeyChomp/Research/`, entitlements `HeyChomp*.entitlements`). O nome antigo fica em `LegacyName.swift`, nos scripts de instalação que reconhecem versões velhas, nas sementes de identificador de `update-project-sources.py` e nos registros históricos. As outras branches ainda têm a pasta antiga: o Git reconhece a mudança ao juntar, mas conferir.
+- **Ensaio do limite** (`LimitDrill`): Ajustes > Modelos de IA > Simular limite. A próxima tentativa falha como limite de uso; troca, descanso (1 min) e resposta são os de verdade. Com IA real, Claude Code "chegou ao limite" e o Codex respondeu em 5 s, com o aviso na resposta. **Falta o Antônio ver na janela.**
+- **Próximo compromisso** ignora evento de dia inteiro: Natal aparecia como "00:00" no Hoje, na Equipe e no widget. Achado pelo chat de design.
+- **Sobras de teste:** 44.414 arquivos de preferências foram para o Lixo, com OK do Antônio. As preferências antigas `com.sieghart.app` ficaram.
+- **Achados, sem correção:** (1) o GitHub da Ada não está conectado e, mesmo conectado, só o modelo da Apple tem a ferramenta; no motor (Claude Code, Codex, Antigravity) ela não existe. (2) O projeto HeyChomp dentro do app aponta para `~/Documents/ChatGPT/MyDude`, cópia de outubro e parcialmente só no iCloud.
+- **Verificado:** 897 testes; iPhone compila; instalada, aberta, sem relatório de falha.
+- **Reversão:** `HeyChomp-147.zip` e `dados-antes-148.zip`.
+
+## Lote: nome antigo fora, Hoje sem invadir, boneco apoiado, build 147, 25/12/2026
+
+Pedidos do Antônio de 25/12, testando a 146.
+
+- **"Hoje" invadia "Lembretes" no mês:** a 146 só rolava com mais de 5 itens; com 5 vazava. Agora mostra tudo se cabe e rola se não cabe, e quem tem mais itens fica com o espaço. Visto com 5 e 8 compromissos e com 7 lembretes, no mês e na semana.
+- **Sieghart virou HeyChomp** no código, nos textos, nas preferências e na pasta de dados (`~/Library/Application Support/HeyChomp`). Só `LegacyName.swift` ainda cita o nome antigo, para trazer os dados. "sig" é o identificador interno do Chomp nas conversas salvas e fica.
+- A pasta do projeto trocou de nome na 148.
+- **Boneco apoiado** (`ChompMark`) ao lado do nome, com a arte do ícone.
+- **Rita passava pergunta dela para a Ada:** uma regra trocava de pessoa ao ler "algoritmo", "classe" ou "função". Agora só o Chomp distribui por assunto; em outra conversa, só chamando pelo nome.
+- **Testes não sujam mais o Mac:** cada rodada deixava arquivos vazios em `~/Library/Preferences`; agora usam a pasta temporária.
+- **Verificado:** 895 testes; iPhone compila; os 25 arquivos de dados chegaram idênticos à pasta nova. **Não conferido:** a janela instalada, na tela.
+- **Reversão:** `HeyChomp-146.zip` e `dados-antes-147.zip`. A 146 lê a pasta com o nome antigo: ao voltar, renomear `HeyChomp` para `Sieghart`.
+- **Próximo:** provar a troca de IA no limite; mais cinco tarefas reais; revisão do Astra.
+
+## Lote: agenda, filtro, uso do Antigravity e Terminal dos bots, build 146, 25/12/2026
+
+Pedidos do Antônio de 25/12, testando a 145.
+
+- **Gantt muda evento de dia inteiro** (`all_day`, `CalendarViewModel.edit`): não havia como tirar o dia inteiro, e a confirmação só olhava o dia, então dizia "mudado" sem ter mudado. Agora confere dia inteiro, início e fim.
+- **Consulta repetida depois de mudar algo lê de novo** (`ToolSession.changes`): a mesma leitura no mesmo pedido devolvia a resposta de antes de apagar.
+- **Filtro da Agenda** (`AgendaSettings`): calendários por conta, com mostrar/esconder todos, e avisos em outra aba.
+- **Visão do mês:** a lista de Hoje encolhe e rola dentro do cartão, sem invadir Lembretes.
+- **Uso do mês:** respostas de antes da medição aparecem como "Não medido", nunca R$ 0. O consumo antigo do Codex voltou do registro dele (`recoverTeam`); o do Claude Code não existe em lugar nenhum.
+- **Antigravity com valor:** o motor ignorava o consumo do fim do turno e a tabela não tinha os modelos atuais. Preços oficiais de Carbon, Neon, Helium e Hydrogen (25/12/2026) entraram no app; não se atualizam sozinhos. O nível de raciocínio no nome não muda o preço. As respostas antigas foram preenchidas pelo histórico local (`recover`).
+- **Bots apagam (Lixo), movem, criam pasta e rodam comandos** (`FolderTools`, `ProjectCommand`): comando roda na pasta do projeto, com o ambiente sem chaves, até 2 min (máximo 15), e nada fica rodando depois. Pergunta sempre, até em "Liberado", porque um comando pode apagar, enviar ou sair da pasta.
+- **Verificado:** 892 testes; iPhone compila; com IA real, Sonnet (14 s) e Neon (56 s) criaram, renomearam, rodaram comando e apagaram; Gantt mudou e apagou num calendário de teste; consumo do Neon igual ao registro do Antigravity. **Não conferido:** calendário real do Antônio, evento recorrente ou com convidados, comando longo pelo app.
+- **Reversão:** `HeyChomp-145.zip` e `dados-antes-146.zip`.
+- **Próximo:** Antônio retestar; revisão do Astra; dez tarefas reais.
+
+## Lote: arquivos, agenda, voz que faz, página do Chomp, build 145, 25/12/2026
+
+Pedidos do Antônio de 25/12, testando a 144.
+
+- **Bots criam, editam e abrem arquivos** (`FolderTools`): não havia ferramenta de escrita. Só dentro da pasta do projeto (nem `..`, nem atalho, nem `.git`), com cartão de permissão; trocar um arquivo manda o antigo para o Lixo; não abre o que executa. Limite de ações por pedido subiu de 12 para 40. Comandos do Terminal pelo Claude continuam fora.
+- **Gantt cria, muda e apaga eventos** (`CalendarTools`): o cartão mostra nome e horário, e o app confere com o evento real antes de mexer. Apagar pergunta mesmo em "Liberado"; mudar evento com convidados vale como envio. Só mexe nos calendários marcados na Agenda.
+- **Agenda lida até o fim:** o Gantt recebia só 12 eventos contados do domingo, e dependia da semana aberta na Agenda. Agora são 14 dias a partir de hoje, e o texto diz até onde a lista vai.
+- **Voz faz em vez de explicar:** com o modelo da Apple pronto, a voz ia para ele, que não repassa de verdade. Agora a IA conectada responde primeiro; o modelo do Mac fica para quando não há IA ou internet.
+- **"Sieg"** saiu das instruções dos modelos e do histórico de voz salvo. O exemplo da apresentação virou uma pergunta rápida.
+- **Página do Chomp:** uso do mês, quem cuidou do quê com custo, atividade, repasses reais (`BotRun.from`, `ProjectBook.team`). O cartão antigo de Repasses listava conversas abertas direto com o especialista. Conversas de antes da 145 entram uma vez, sem valor, ao abrir a página. "Em andamento" mostra só o que roda ou parou há menos de um dia.
+- **Shift+Enter** quebra a linha em todos os campos de conversa; o campo do widget cresce.
+- **Verificado:** 882 testes; app do iPhone compila; com IA real: arquivo criado e editado (Sonnet 11 s, Neon 30 s), pedido da voz com Gantt e Rita (30 s, sem áudio), três mudanças na agenda (20 s, calendário de teste). **Não conferido:** microfone, calendário real do Antônio, evento que se repete ou com convidados no EventKit de verdade. Reversão: `HeyChomp-144.zip` e `dados-antes-145.zip`.
+- **Próximo:** Antônio retestar; revisão do código pelo Astra (só leitura); dez tarefas reais.
+
+## Lote: aviso no canto, atualizar, etapa de voz, moeda e medidas, build 144, 25/12/2026
+
+Pedidos do Antônio de 25/12.
+
+- **Aviso preso no canto superior direito** (erro da 143): com a bolha, o cartão ficava invisível mas o lugar dele ainda valia para o mouse, e encostar no canto o abria. Agora só conta o que está na tela (`cardOnScreen`); espiar abre ao lado da bolha; no canto só aparecem pedido e falha, com botão de fechar. O pedido fechado continua em Aprovações.
+- **Atualizar em "Uso do mês"**, no projeto e em cada bot: busca preços e câmbio e dá valor ao que ficou sem preço. O que já tinha valor não muda.
+- **"O que pesa"** separa volume de preço: "custou 4,8× a média dos outros bots: processou 2,6× mais tokens e o modelo custa 1,9× mais por token".
+- **Etapa de voz** (`VoiceLesson`, `VoiceVocabulary`, `OnboardingVoice`), depois de IA e permissões: três frases, microfone só após "Começar" e só durante cada frase, áudio nunca guardado. Aprende o que o reconhecedor troca nos nomes; palavra comum só vira nome quando a pessoa chama alguém. Vale na voz e no ditado; dá para esquecer. Usa o reconhecimento de fala da Apple, não um modelo de IA. O Antônio recusou o anel colorido: a Siri era referência de função, não de visual.
+- **Moeda e medidas** (`DisplayUnits`, Ajustes › Geral): real, dólar, euro ou libra em Projetos e Uso de IA; °C ou °F no clima; a equipe recebe a escolha para responder em kg ou libra. Sem cotação, o valor fica na moeda de origem. Elinor continua em real, que é a moeda das contas.
+- **Roadmap:** alfa com amigos na fase 1; fase 5 com o que os boards têm e o app não (Cofre primeiro).
+- **Verificado:** 867 testes, app do iPhone compila, telas conferidas fora do app. **Não conferido:** microfone de verdade, aviso com o app em uso, troca de moeda no app instalado. Reversão: `HeyChomp-143.zip` e `dados-antes-144.zip`.
+- **Próximo:** dez tarefas reais; decidir o destino do Feedback.
+
+## Lote: Projetos por dentro, fundo branco e avisos, build 143, 25/12/2026
+
+Pedidos do Antônio de 25/12 (voz e dois vídeos).
+
+- **Consumo medido:** `TurnSpend`. O Claude Code informa modelo, tokens e valor de tabela em dólar; o Codex informa os tokens, e o preço vem do catálogo do app. Conferido com as duas IAs reais. Outros modelos aparecem como "sem preço", fora da soma. Real = dólar × câmbio que o app já baixava. É valor de referência, não cobrança.
+- **Limite do projeto:** agora é um freio. Ao chegar nele os bots param e dizem por quê. Com limite, seguem sem usar modelos por chave de API.
+- **Ficha do bot** (clique no cartão): o que faz agora, uso do mês, modelos, "o que pesa" (só do que foi medido), histórico por data ou por custo, Editar e Apagar. Guarda os últimos 1.000 pedidos por projeto; começa vazio, porque antes nada era medido.
+- **Página:** cartões encolhem com a equipe (`BotGrid`), lista recolhe para uma faixa, pasta abre no Finder. O acesso dos bots novos saiu da página e fica em Editar projeto.
+- **Modelos prontos** (`ProjectTemplate`): App ou site, Conteúdo, Validar uma ideia, Clientes e vendas, Estudos. Baseados em guias do OpenBot, lançamento do Grok Bot, coletânea OpenClaw e relatos no Hacker News, NVIDIA e dev.to. Reddit, X e YouTube não abriram direto na busca. "Estudos" é escolha nossa: quase não aparece nas fontes.
+- **Fundo branco:** a cena 3D aparecia antes do primeiro quadro pronto. O retrato fica por baixo até ela desenhar. Medido em janela real, 1.964 leituras: antes, 462 células vazias; agora, 0. O branco em si não se repetiu no teste, nem no jeito antigo.
+- **Avisos:** com a bolha, quem terminou aparece nela, pula com gesto próprio e espera até 60 s; o clique abre a conversa. Pedido de aprovação e falha viram cartão no alto à direita. No notch nada mudou.
+- **Verificado:** 855 testes, app do iPhone compila, 28 testes do iPhone. **Não conferido:** o aviso com o app instalado em uso, um grupo real de bots na 143. Reversão: `HeyChomp-142.zip` e `dados-antes-143.zip`.
+- A hora na Atividade saía "12:2"; agora "12:02" (instalado na 144).
+- **Próximo:** o Antônio testar Projetos com um pedido real; decidir a etapa de voz do onboarding.
+
+## Lote: widget, voz, idioma e bots, build 142, 25/12/2026
+
+Pedido: vídeo do Antônio testando a 141, e "tem que pegar o idioma padrão do aparelho".
+
+- **Widget abrindo no meio da tela:** a tela "Onde você quer o Chomp?" abria o painel no mesmo clique, ancorado no lugar antigo. Agora só muda de lugar; e `reveal()` aplica o lugar novo antes de posicionar o painel. "Cursor" passa a aparecer já no primeiro onboarding. Conferido com janelas reais nos cinco lugares.
+- **Voz sem resposta:** a voz só usava o modelo local da Apple, que responde `modelNotReady` neste Mac. `VoiceAnswerEngine`: Apple quando pronta; senão a IA conectada, com resposta curta. Só o texto final é falado. Sem IA, diz o que falta. O texto lido da tela continua só no modelo da Apple. Respondeu de verdade em 10 s, sem áudio no teste.
+- **Tela "fale comigo":** só diz "Boa" quando a resposta chega; se falha, avisa.
+- **Idioma:** aparelho em português (BR ou PT) abre em pt-BR; qualquer outro, em inglês. A escolha feita no app vale mais.
+- **Bots:** nunca houve limite. A apresentação oferece as seis funções, e o cartão "Novo bot" fica sempre na grade.
+- **Hoje:** "Chat with Gantt" aparece como "Conversa com Gantt".
+- **Verificado:** 845 testes. **Não conferido:** áudio falado e microfone. Reversão: `HeyChomp-141.zip` e `dados-antes-142.zip`.
+- **Próximo:** build 143, Projetos (histórico por bot, gasto por modelo, cartões que encolhem, modelos prontos).
+
+## Lote: onboarding novo no Mac, build 141, 25/12/2026
+
+Pedido: "o onboarding novo (as telas novas e o fluxo novo) feito na aba de design". Não estava implementado no Mac; o app usava o de quatro missões.
+
+- **Fonte:** boards `MacOnboarding`, `2`, `3` e `MacPermissoes` da proposta de design (artifact de 23/12).
+- **Passos (`OnboardingStep`):** boas-vindas, nome, equipe, lugar, gostos, IA e agenda, permissões, fale comigo, exemplo de permissão, autonomia, projeto, pronto. Volta ao mesmo passo se o macOS reabrir o app.
+- **Diferenças do board, de propósito:** IA e permissões vêm antes de falar, porque sem IA não há resposta. No lugar de "31 arquivos em 4 pastas", a resposta é real. Saíram o QR de pareamento e o resumo das 8h (não existem). As teclas são o atalho real (⌃⌥V). O nível do meio chama "Ler sozinha, perguntar para mudar", que é o que ele faz.
+- **Gostos (`AboutPerson`):** nome e escolhas entram nas instruções da IA; a tela avisa. Mudam em Ajustes › Conta; "Baixar meus dados" e "Apagar conta" cobrem.
+- **Níveis:** rever a apresentação não troca níveis escolhidos um a um.
+- **Conferido:** 12 telas em janela real de teste; pergunta digitada respondida pelo Claude Code em 3 a 4 s. 840 testes; G16.08 (OCR da Apple) falhou uma vez com a máquina cheia, erro `e5rt` do sistema, e passou nas duas repetições.
+- **Não conferido:** falar pelo microfone, ligar permissões de verdade, arrastar o ícone para os Ajustes, app instalado.
+- Reversão: `HeyChomp-140.zip` e `dados-antes-141.zip`.
+
+## Lote: menção, anexos, ditado e menu do chat, build 140, 25/12/2026
+
+Pedido: @ sem autocomplete nem clique; menu de três pontos fora do padrão; grupo sem imagem, áudio e transcrição; fundo claro atrás dos personagens.
+
+- **@ no grupo:** lista flutuante com clique, setas, Tab/Return e Esc. E-mail não é menção.
+- **Anexos (grupo e individual):** imagem, áudio, PDF e texto pelo "+", arrastando ou com ⌘V; até 6. Áudio é transcrito no Mac (macOS 26) e a IA recebe só o texto. Imagem vai a Claude Code, Codex, Antigravity e APIs; Apple e modelos locais recusam com aviso. Conteúdo de arquivo vai como dado, sem segredos. Guardados em `HeyChomp/Attachments` (0600), apagados com a conversa.
+- **Documento no individual** agora passa pelo motor (antes dependia do modelo da Apple, que não está pronto neste Mac).
+- **Ditado no grupo:** o mesmo botão do individual. Microfone não foi testado.
+- **Três pontos:** `ConversationMenu`, com a equipe, as conversas e apagar com confirmação.
+- **Personagens:** saiu o disco de luz de trás em todos os movimentos. O vídeo enviado não pôde ser aberto (arquivo temporário já apagado): a correção vem da reprodução.
+- **Onboarding antigo:** a última missão conecta uma IA e liga o motor. Será trocado pelo novo.
+- **IA real:** as três leram o texto de uma imagem (9 a 14 s); m4a e opus transcritos; no grupo, Elinor cruzou documento e imagem em 7 s.
+- 836 testes. **Não conferido:** janela real. Reversão: `HeyChomp-139.zip` e `dados-antes-140.zip`.
+
+## Lote: grupos, Projetos e bots funcionando, build 139, 25/12/2026
+
+Pedido: a aba Conversas do design era melhor (cada agente separado e em grupo) e Projetos tem que existir; a animação dos olhos dos bots era exagerada.
+
+- **Grupos com motor (`GroupWorker`):** Diretoria: sem @ responde o Chomp, que passa trabalho aos especialistas à vista de todos e resume; com @ respondem só os chamados, em ordem, e um lê o outro. Turnos com drivers próprios: não travam a conversa individual. Dá para parar.
+- **Bots de projeto:** usam a pasta, a função, o modelo e o acesso escolhidos. Passam trabalho com uma linha `@Nome: pedido`, no máximo quatro vezes por pedido. Em "Só perguntar", pedem até para ler a pasta. Sem "Sempre para este bot": o acesso se muda no projeto.
+- **Limite de gasto:** o app não mede chave de API; projeto com limite não usa modelo cobrado assim.
+- **Limitação:** pelo Claude Code, os bots leem a pasta, mas não alteram arquivos. Alterar, só pelo Codex, com permissão; não ensaiado.
+- **Olhos:** não seguem mais o mouse nem andam de um lado para o outro. O corpo inclina um pouco, como o do Chomp, e a piscada é mais rara.
+- **Conversas:** continuam selecionar, arquivar e apagar várias.
+- **Ensaio com IA real (Claude Code):** agenda passada ao Gantt, 18 s; Rita e Elinor chamadas com @, 12 s; dois bots lendo uma pasta e passando trabalho, 16 s.
+- **Não conferido:** janela real e movimento dos olhos.
+- Reversão: `HeyChomp-138.zip` e `dados-antes-139.zip`.
+
+## Lote: design junto com o motor e correções, build 138, 25/12/2026
+
+Pedido: "Junta e corrige". Branch `integracao/design-e-motor`, merge de `ac15d4a` (chat de design). `main` intocada.
+
+- **Junção:** ficaram a Agenda, o Uso de IA e o clima do motor; Hoje, Sistema, Áudio, Timers, Conta e o widget novo do design.
+- **Widget:** todo formato abre em "Agora". Na bolha, no cursor e na barra de menus, a conversa fica na aba ao lado; na gaveta, embaixo. O relógio não corta mais na gaveta. O rosto do cursor ganhou disco mais claro e contorno.
+- **Projetos e grupos:** escondidos na 138; voltaram na 139, com motor.
+- **Janela:** saiu o vão extra no topo. **Idioma:** instalação nova segue o idioma do Mac; o estado do foco segue o do app.
+- **Keep Awake:** agora dentro de "Timers e Keep Awake"; G38.03 atualizado.
+- **Conferido:** 822 testes; Hoje, Conversas, Uso de IA, Timers, Sistema, Áudio, Agenda e os cinco formatos vistos em imagem de teste, com dados de exemplo. O pacote de testes não leva a arte nem as traduções: personagem verde e textos em inglês ali não são defeito do app.
+- **Não conferido:** janela e widget reais, animações, bolha e cursor em uso.
+- Reversão: `HeyChomp-137.zip` e `dados-antes-138.zip`.
+- **Próximo passo:** o Antônio olha a 138 e aprova ou aponta; depois, passagem de trabalho e permissões na janela real.
+
+## Lote: crítica do build 131 e referências, 24/12/2026 (noite)
+
+Mesma branch, **sem commit, sem push, sem `main`.**
+
+- **Barra lateral:** saiu o buraco antes de Ajustes.
+- **Uso de IA:** refeita em grade única, com filtro por IA e período, barras por hora em "Hoje", limites em barras. Rótulos do gráfico desenhados à mão no meio da barra.
+- **Agenda:** página nova (`AgendaPage.swift`), Semana e Mês, sete dias, dia escolhido e lembretes; junta eventos repetidos de duas contas.
+- **Sistema:** rede que o macOS não informa aparece como "Indisponível"; memória, watts e bateria corrigidos.
+- **Testes instáveis:** G32.24 e o motor do host usavam relógio que não espera, e o limite de 90 s disputava corrida com a resposta; agora a espera é real. G06.03 dá até 2 s para o sistema recolher o processo encerrado.
+- **Referências do usuário** (quatro vídeos e FounderOS): critérios em `docs/criterios-de-design-2026-12-24.md`, enviados ao chat de design. Nenhuma skill de terceiros instalada.
+- **Personagens em símbolos (ASCII):** estudo em `HeyChomp/Design/Concepts/ascii-2026-12-24/estudo.html`. O usuário rejeitou e logo depois gostou; quer talvez como padrão, com troca para a arte atual. **Não decidido, não implementado.** Grande funciona; a 64 pt ou menos perde o rosto.
+- **Controle do iPhone pelo Mac:** só no Congelado do roadmap.
+- **Hoje:** o cartão do resumo leva direto à página; saiu a ampliação com o X em cima do ícone.
+- **Clima na barra de cima:** tocar ou parar o mouse abre a cena animada do Chomp. A cena usava o modelo 3D antigo; agora usa a pintura aprovada (cachecol no frio). O modelo 3D do clima ficou sem uso na tela, só nos testes: remover depois.
+- **Críticas do usuário repassadas ao design:** widget sem a aba Equipe e personagens menores, sem corte; telas vazias (Timers, Keep Awake, Conta, Áudio, Conversas) são prioridade.
+- **Pedido ainda não feito:** resumo do dia escrito pela IA.
+- **Build 132 instalada:** 780 de 781 testes na rodada final; G16.08 (OCR da Apple) falhou com erro do sistema e passou repetido. Ainda tem o Chomp 3D no clima. Reversão: `HeyChomp-131.zip` e `dados-antes-132.zip`.
+- **Build 133 (Chomp pintado no clima):** **instalada e aberta**, 781 testes passando. Não conferido na janela real: abrir o clima, tocar nos cartões de Hoje, Agenda e Uso de IA com dados reais.
+
+- **Claude Code e Antigravity no motor (25/12):** ensaio com o motor real: resposta, memória ("meu número é 42"), ferramenta do app, permissão aceita e negada. Claude em 2 a 3 s; Antigravity em 10 a 15 s, já no modelo rápido.
+- **Claude Code:** achado dentro do app Claude; login conferido por `claude auth status`; texto em pedaços; sem ajustes, plugins nem MCP pessoais; só busca na web e ferramentas do app.
+- **Antigravity (`AntigravityDriver`, `agy acp` 1.5.22):** os ajustes pessoais dele liberam ler a pasta do usuário sem perguntar, e `--settings` não segura. Por isso roda em `sandbox-exec`, sem acesso a arquivos pessoais; comandos próprios são negados. Um processo por turno: manter vivo entre turnos economizaria uns 4 s.
+- **Entrar na conta pelo app:** botão "Entrar" em Ajustes, Modelos de IA (Codex, Claude Code, Antigravity). A ferramenta abre o navegador; o app não vê senha nem token. Provado que as três abrem a página sem terminal; **o ciclo completo pelo botão não foi feito**, porque as contas já estão abertas.
+- **Vídeo de painéis (25/12):** critérios em `docs/criterios-de-design-2026-12-24.md`. As skills oferecidas no vídeo não foram instaladas.
+- **Build 134 instalada e aberta:** 789 testes. Reversão: `HeyChomp-133.zip` e `dados-antes-134.zip`.
+
+- **Widget do design (25/12):** direção aprovada pelo usuário ("Está, pode seguir"). Commit ainda não autorizado.
+- **Ensaio da junção com o design (só cópia, nada aplicado):** mesma base `da1114e`; 82 arquivos aqui, 61 lá, 12 em comum. Conflitos de código em três: `AgentRoomView` (manter a seleção em lote daqui e os grupos de lá), `WorkspaceViewModel` (vale a lista de lá, sem Keep Awake separado), `WorkspaceView` (vale `TodayPage` e o layout de Ajustes de lá; conferir que clima e cartões diretos seguem). `project.pbxproj`: gerar de novo pelo script. O design ainda está editando: repetir o ensaio quando ele parar.
+
+- **Escolha de modelo (25/12, build 135 instalada, 795 testes):** o seletor da conversa lista os modelos da conta: Codex (`model/list`), Antigravity (`agy models`, nível médio de cada um) e Claude Code (Opus, Sonnet, Haiku; o Fable pede crédito pago e ficou fora). Responderam pelo motor: Astra 6.3, Sol 6.2, Terra 6.1, Opus, Sonnet, Haiku, Neon e Carbon.
+- **Apple, Private Cloud, Ollama e LM Studio** aparecem sempre; fora do ar, apagados com o motivo. O modelo da Apple ainda responde `modelNotReady` neste Mac. Ollama e LM Studio não estão instalados: o menu leva ao site oficial. A escolha fica guardada por conversa. **Não visto na janela real:** o controle de tela não encontra o app.
+- **Commit e push autorizados pelo usuário em 25/12** ("pode commitar o que foi feito e dar push"). `main` intocada.
+
+- **Seletor de modelo redesenhado (25/12, build 136):** painel próprio, IA à esquerda e modelos à direita, versões antigas recolhidas. Visto em imagem gerada pelo código. O print do Antônio (11:47) mostra Claude Code e Antigravity respondendo na janela.
+- **Próximo no motor:** provar um agente passando trabalho a outro e a troca de IA no limite.
+
+- **Autorização permanente do usuário (25/12, "Pode, sempre"):** commit e push a cada versão testada, sem tocar na `main`.
+
+- **Um agente passa trabalho a outro (25/12, build 137):** `ask_agent` roda o especialista pelo motor (`EngineHost.consult`), em turno próprio, com a pergunta formulada pelo Chomp, os dados e a permissão do especialista. Antes caía no modelo local da Apple e falhava sempre. Especialista não chama especialista. Escolha privada (Mac ou Apple) vale também para ele. Lembrete e pausa usam dados estruturados, não mais o texto original.
+- **Ensaio real, com agenda de mentira:** "vê minha agenda, monta dois blocos de foco e me lembra às 8h30" funcionou com Claude (35 s) e Codex (52 s): Gantt leu e criou o lembrete, Rita montou os blocos. Repetido com a memória de modelos: no automático (53 s), Chomp no Gemini Helium, Gantt no GPT-6 Luna, Rita no Gemini Helium; Antigravity escolhido à mão, 76 s, também até o fim.
+- **Memória de modelos (`ModelGuide`, `Engine/engine-models.json`):** pedido do usuário, "não deve ser fixo". Ordem por tipo de trabalho, vinda de pesquisa na web pelo Claude Code (Sonnet), semanal ou com modelo novo, mais as falhas e o tempo medidos neste Mac. Só nomes de modelos e medidas saem do app. API paga fica fora. Aparece em Ajustes, Modelos de IA. Duas pesquisas reais: a primeira não valeu (resposta recusada, causa não registrada na época), a segunda valeu em 48 s. Várias fontes são blogs e algumas avaliam a versão 5.5, não a 5.6.
+- **Pedido novo, no Congelado:** memória da equipe por projeto, visível e apagável, com Obsidian opcional.
+
+- **Build 137 instalada e aberta:** 806 testes. Reversão: `HeyChomp-136.zip` e `dados-antes-137.zip`.
+
+**Próximo passo:** ver a delegação na janela real; juntar o trabalho do chat de design; troca de IA no limite.
+
+## Lote: ditado, conversas em lote, Uso de IA leve e menos ferramentas, 24/12/2026 (tarde)
+
+Pedidos do usuário por texto e por voz. Mesma branch, **sem commit, sem push, sem `main`.**
+
+- **Private Cloud:** a resposta que o usuário viu foi do Codex. O PCC já aparece disponível, mas toda pergunta falha: o filtro de segurança da Apple roda no Mac e depende do modelo local, que ainda não está pronto. Não contornar o filtro. O usuário vai reiniciar o Mac depois.
+- **Escolha privada é exclusiva:** Private Cloud, modelo da Apple no aparelho, Ollama e LM Studio, escolhidos à mão, respondem sozinhos ou dizem o motivo. Nada segue para outro modelo. A resposta mostra "Respondido por".
+- **Ditado:** microfone na caixa de texto, com `SpeechTranscriber` da Apple, no aparelho. Escreve no rascunho e nunca envia. O caminho antigo derrubaria o app (áudio no formato errado) e perdia frases: corrigido. Whisper não foi testado.
+- **Conversas:** sem o limite de 20 (teto de segurança de 500), selecionar várias, selecionar tudo, apagar e arquivar em lote, ver arquivadas.
+- **Uso de IA:** a tela refazia as contas de todos os registros dezenas de vezes por quadro, no fio principal. Agora calcula uma vez e guarda. Totais e limites a cada 10 minutos ou no botão; checagem leve a cada 15 s para a ilha saber quem trabalha.
+- **App instalado passa a ser Release (otimizado);** até o 130 era Debug.
+- **Ferramentas:** ficaram Uso de IA, Agenda, Timers, Keep Awake, Sistema e Áudio. Janelas, Tela e energia, Biblioteca, Captura e Área de transferência saíram do menu e da busca (`AppSection.parked`); o código fica.
+- **Hoje:** o cartão de tarefa só aparece com tarefa rodando agora. A tarefa pausada do CarPlay continua no quadro do Chomp.
+- **Testes novos:** G33.74 a G33.77, G37.01 a G37.06, G38.01 a G38.05. 777 testes no Mac e 28 no iPhone, todos passando (na primeira rodada, com a máquina muito carregada, G06.03 e G33.28 falharam; passaram na repetição completa). **Instalado:** build **131**. Reversão: `HeyChomp-130.zip` e `dados-antes-131.zip`. **Não verificado:** microfone real, telas novas na janela real, ganho de fluidez sentido no uso.
+- **Design:** cobrado pela segunda vez (widgets e telas novas dos boards), com tabela board por board.
+
+**Próximo passo:** seguir a fase 1 do `ROADMAP.md` (escopo congelado pelo usuário). O roadmap antigo virou `ROADMAP-arquivo-2026-10-19.md`.
+
+## Lote: motor com IA real, Private Cloud Compute e recursos guardados, 24/12/2026
+
+Autorizado pelo usuário ("Pode começar" e, sobre o PCC, "eu posso logar no apple developer e você coloca o Private Cloud no app também, iphone, mac e watch"). Branch local `integracao/design-e-motor`, sobre `da1114e`. **Sem commit, sem push, sem `main`.**
+
+- **Motor com IA real:** o app acha o Codex que vem no ChatGPT.app. Ensaio com o host de verdade (codex-cli 0.179): resposta, memória ("meu número é 42"), ferramenta do app por MCP, e arquivo criado só quando permitido. **Corrigido:** o Codex pergunta antes de chamar ferramenta MCP (`mcpServer/elicitation/request`) e o motor recusava; agora autoriza só o servidor `heychomp`, e a permissão real segue na `ToolSession`.
+- **Private Cloud Compute no portal (equipe JZ8TU3BZ38):** registrados `com.heychomp.mac`, `com.heychomp.ios` e `com.heychomp.ios.watchkitapp` com a capacidade. O Xcode criou os perfis e, ao assinar o iPhone, o identificador dos widgets (`com.heychomp.ios.widgets`).
+- **PCC no código:** Mac, provedor `applePCC` com driver próprio, limite de uso e grupo "Na nuvem privada da Apple"; iPhone, PCC primeiro e aparelho como reserva (a Rita fica no aparelho quando ele responde); Watch, `WatchBrain` responde sozinho sem o iPhone por perto, só conversa. Exige sistema 27.
+- **Assinar o Mac com PCC:** `CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates CODE_SIGN_ENTITLEMENTS=HeyChomp/HeyChomp.PrivateCloud.entitlements`. Sem o perfil, o macOS mata o app ao abrir; por isso a chave não está no arquivo padrão.
+- **PCC ainda não respondeu:** um programa provisório com o mesmo perfil abriu e leu a janela de 32.768 tokens, mas este Mac devolve `systemNotReady` (e `modelNotReady` no modelo local). Suspeitos, não confirmados: Siri em `fr-FR` com o sistema em pt-BR, e 11 GB livres no disco.
+- **Corrigido:** modelo da Apple não pronto aparecia como "Pronto" e atrasava a primeira resposta.
+- **Papéis novos** nas instruções e no contexto: Elinor lê as finanças salvas com os totais calculados; Gantt tem diário e arquivos; Rita, foco da semana; Toni, assistente pessoal; Chomp, as ferramentas do Mac.
+- **Recursos guardados** (`ParkedFeatures.visible = false`): gestos de impacto, ajuste fino de mouse e rolagem, clique de três dedos, Dock/maximizar/encerrar/Spaces, Bluetooth e Música, rotinas e trabalho em etapas. O código fica; o que estiver ligado continua visível. Nenhum estava ligado neste Mac e não havia valor do macOS para devolver.
+- **Verificado:** 762 testes no Mac (novos G33.68 a G33.73) e 28 no iPhone; iPhone e Watch assinam para aparelho real com PCC.
+- **Instalado:** build **130**, motor ligado (`engine.useAgentEngine`). Reversão: `HeyChomp-129.zip` e `dados-antes-130.zip`. A sessão antiga de Keep Awake estava salva como ativa, mas sem proteger nada (não religa ao abrir); o app a encerrou ao fechar. **O Keep Awake está desligado.**
+- **Não verificado:** conversa na janela real, PCC respondendo, iPhone e Watch físicos, voz.
+- **Falta:** cartão de permissão na ilha com "Ler tudo"; "Modelos de IA" em inglês; trocar a voz online antes de publicar; estúdio de animação e barra lateral antiga continuam no código.
+- **Próximo passo:** deixar o Apple Intelligence pronto, testar o PCC, pitacos do usuário, commit e `main`.
+
+## 25/12/2026: oito correções e painéis (chat de design, commit `ac15d4a`, junto na 138)
+
+O usuário respondeu "Está, pode seguir" ao rumo do widget. Isso não autoriza commit nem aprova as outras telas.
+
+- **Widget:** no máximo quatro atalhos, sem recurso congelado, com o nome ao passar o mouse; Aprovações mostra um pedido inteiro e "mais N"; "na agenda" e "no Terminal" no lugar dos nomes internos; uma linha por pessoa; Silêncio diz até que hora e tem "Voltar a avisar".
+- **Timer:** tempos prontos entre os modos e a régua. **Ajustes:** Geral, Avisos e Teclado usam a altura da janela; ficou só "Reduzir movimento", que também para os personagens.
+- **Hoje:** uma cena manda; embaixo, foco, entregas e próximo compromisso. **Sistema:** processador em pontos, memória em medidor, disco em blocos. **Rita:** foco do dia, semana e cinco semanas. **Elinor:** valor livre com o caminho até o salário; sem extrato, a página inteira recebe o arquivo.
+- **Projetos e Conversas:** cartões ocupam a altura disponível.
+- **Verificado:** 771 testes em 165 suítes passaram às 11:59 e o app compilou em seguida; nenhum arquivo Swift mudou depois disso. Telas desenhadas em 1050x800 e 1440x900, com dados, vazias e em inglês, e olhadas uma a uma.
+- **Não verificado:** nada foi usado no app aberto; tudo desenhado fora da tela com dados de exemplo. Soltar arquivo na Elinor, passar o mouse e "Voltar a avisar" não foram testados à mão.
+- **Achado no motor (não mexi):** `ToolCatalog.call` monta o pedido com `summary` = "nome_da_ferramenta {json}"; pedidos reais de ferramentas do Mac ainda mostram esse texto ao usuário.
+- **Falta:** Cofre; relatório semanal da Rita; "Não lidas"; "Reunir a equipe toda"; grade de ferramentas do widget ainda oferece itens congelados na edição.
+- **Próximo passo:** o outro chat junta a partir daqui; depois do ok do usuário, instalar e usar no app aberto.
+
+## 25/12/2026: espaço vazio e widget (chat de design, commit `ac15d4a`, junto na 138)
+
+**Pedido do usuário:** telas com espaço vazio demais (Timers e Conta citadas); no widget, tirar a equipe e diminuir os personagens, que quase eram cortados.
+
+**Feito:**
+- **Widget:** sem a aba Equipe. "Aprovações" só existe quando há pedido; sem ela, some a linha de abas. `IslandActor` agora é um quadro que contém o personagem inteiro com o acessório (medido em oito poses de cada um). Quem usar `IslandActor` não precisa mais de `width/height` próprios.
+- **Timers e Keep Awake** na mesma página (`FocusPage`, `KeepAwakeCard`); `.keepAwake` abre a mesma tela que `.focus`. Condições do Keep Awake ficam em um popover. Embaixo, foco de hoje e da semana e o ritmo do Pomodoro.
+- **Ajustes:** Conta entrou em Geral, com privacidade, "No seu Mac" e aparência em quatro cartões. A aba `account` deixou de existir. Avisos ganhou o horário de silêncio (o mesmo da Agenda). Teclado em duas colunas.
+- **Hoje:** "Precisa de você" manda, com Permitir, Ver e Negar na mesma linha; com pouca coisa feita, os cartões encolhem.
+- **Conversas vazia:** os seis e a caixa de texto, que manda para o Chomp. **Áudio** em duas colunas e em português. **Equipe** sem o anel que encolhia o personagem.
+
+**Não verificado:** nada disso foi usado no app aberto (só desenhado fora da tela). Popover de Condições, envio pela caixa de Conversas vazia e o botão Ver em Hoje não foram clicados.
+
+**Falta:** Teclado, Avisos e Geral ainda deixam mais preto que um terço a 1440x900 em alguns casos (conferir com o usuário); Cofre; relatório semanal da Rita; "Não lidas"; "Reunir a equipe toda"; filtrar ferramentas guardadas nos atalhos do widget.
+
+**Próximo passo:** resposta do usuário às imagens; com o ok, juntar, instalar e usar no app aberto.
+
+## 24/12/2026, 18:55: telas novas do Mac (chat de design, commit `ac15d4a`, junto na 138)
+
+**Feito:** widget com o personagem no centro; grade única em Hoje, Equipe, Conversas, Timers, Keep Awake, Sistema, Áudio e Ajustes; telas novas Projetos, Novo projeto, Novo bot (`Features/Projects`) e conversa em grupo (`GroupConversation.swift`), com Diretoria e um grupo por projeto na lista de Conversas. Projetos e bots ficam em `Projects/projects.json`. Sem motor, o envio no grupo fica desligado e a tela diz isso.
+
+**Ligação do motor:** implementar `ProjectEngine.send` e atribuir a `ProjectsViewModel.shared.engine` (referência fraca: alguém precisa segurar o objeto). Devolver por `receive`, `setWriting`, `setState`, `setSpent` e `note`.
+
+**Verificado:** app compilou às 18:36 com as telas novas. **Não verificado:** a última correção (cartões de bot sobrepostos em 1050 pt, em `ProjectsPage.swift`) não foi compilada nem vista; `ProjectBookTests.swift` nunca rodou; a suíte completa não roda desde antes do widget novo (última: 764 passaram).
+
+**Falta:** Cofre; relatório semanal da Rita; "Não lidas" em Conversas; "Reunir a equipe toda" em Equipe; "Só perguntar" cortado em Limites a 1050; ajustes pequenos (Ada flutuando em Hoje, "Preferred outputs" em Áudio, Conta com metade vazia, trio passando da borda em Geral); esconder ferramentas guardadas nos atalhos do widget; folhas board ao lado da tela; crítica de design e acessibilidade.
+
+**Próximo passo:** `bm.sh tests`, `bm.sh app`, desenhar Projetos em 1050 e seguir a lista acima.
+
+## Lote: widget do Mac refeito, Hoje e Equipe, 24/12/2026
+
+O usuário abriu o build 130 e recusou o widget: continuava o verde antigo. Ele tinha razão, o lote de 23/12 quase não mexeu na ilha. Feito em `claude/distracted-payne-03e60e`, sobre `da1114e`. **Sem commit, sem push, não instalado: falta a autorização do usuário.**
+
+- **Ilha:** preta, sem lavado verde e sem trilhos de botões. Formas: repouso, trabalhando, espiar com o mouse, pedido de aprovação, alguém terminou, ouvindo, resposta e aberta (Agora, Equipe, Aprovações). Páginas de ferramenta no mesmo visual.
+- **Lugares (Ajustes > Widget):** notch, bolha, junto do cursor, painel lateral, só na barra de menus. Código em `IslandForms.swift` e `CompanionAccessory.swift`.
+- **Menu e ícone da barra**, telas **Hoje** e **Equipe** refeitos com dados do app.
+- **Aprovar com segurança:** o aviso mostra o que será feito e o destino; texto longo ou cortado só se permite no cartão completo.
+- **Digitando no painel**, tirar o mouse não o fecha.
+- **Mudou de propósito:** clicar na ilha com IA trabalhando abre "Agora", não mais a página de Uso de IA (teste G04.10 atualizado).
+- **Verificado:** 764 testes no Mac, todos passando (8 novos em `IslandFormsTests`); o app compila. Todas as formas desenhadas fora da tela.
+- **Não verificado:** nada disso rodou no app aberto. Arrastar a bolha, gruda nas bordas, mouse, tela cheia e gaveta lateral precisam ser usados de verdade. Microfone e voz não testados.
+- **Não existe ainda:** copiloto ao vivo, barra ao selecionar texto, "passo 2 de 3" no cursor, gaveta que encolhe outras janelas, widgets do macOS, "Reunir a equipe toda". Projetos, Novo bot, Grupo/Empresa e Cofre dependem de tipos que o motor não tem. Uso de IA e as abas de Ajustes ainda diferem da proposta.
+- **Ao juntar com o checkout principal, conferir:** `WorkspaceView` (só `.overview` e `.team`), `CompanionWorkspaceHome` (a struct de mesmo nome ficou sem uso), `AgentRoomView`, `LocalChatPrompt`, `DisplayPowerView`, `NotchWidgetViewModel`, `Localizable.strings`, `project.pbxproj`.
+- **Próximo passo:** usuário olhar as imagens; com o ok dele, juntar, instalar e usar no app aberto.
+
+## Lote: design e motor juntos, 23/12/2026
+
+Autorizado pelo usuário ("Pode juntar"): branch local `integracao/design-e-motor`, com `feature/motor-ferramentas` e `claude/distracted-payne-03e60e` (`f9d668d`). **Sem push e sem tocar na `main`.** O merge na `main` só depois da crítica do usuário.
+
+- **Telas do motor no visual novo:** Provedores virou a aba "Modelos de IA" em Ajustes (também no ⌘K); a barra lateral nova não tinha caminho até ela. O seletor de modelo foi para a caixa de texto e mostra quem paga. O cartão de permissão tem rosto, frase simples e só libera um pedido longo depois de rolar até o fim.
+- **Corrigido:** "Apagar conta" agora remove também as chaves de API do motor.
+- **Verificado:** 756 testes no Mac (novos G33.65 a G33.67) e 28 no iPhone; os três apps compilam. Modelos de IA e cartão de permissão desenhados fora da tela.
+- **Instalado, a pedido do usuário:** build **129** em `/Applications/HeyChomp.app`, mesma identidade, Keep Awake transferido e confirmado. Reversão: `HeyChomp-128.zip` e `dados-antes-129.zip` em `~/Library/Application Support/HeyChomp-reversao/`.
+- **Não verificado:** motor com modelo ou chave real (`useAgentEngine` desligado por padrão), voz, seletor de modelo na janela real.
+- **Falta:** cartão de permissão na ilha com "Ler tudo"; aba "Modelos de IA" em inglês; a conversa da Elinor ler as finanças; papéis novos de Toni e Gantt nas instruções de IA.
+- **Fora do commit:** `HeyChomp/Design/Concepts/peeking-team-2026-11-16/bots-sem-fundo.zip` (7,5 MB, arte do usuário).
+- **Próximo passo:** pitacos do usuário no app aberto, ajustes, e então a `main`.
+
+## Lote: design novo no app de verdade (iPhone, Mac e Watch), 23/12/2026
+
+Pedido do usuário (22/12): implementar todo o design novo no app, sem dados de mentira. Feito nesta cópia (`claude/distracted-payne-03e60e`). **No PR #18 (sobre o #14), junto com o lote da conta abaixo. Ainda sem merge. O app instalado em `/Applications` não foi trocado.**
+
+- **iPhone:** app refeito com dados reais. O protótipo (`MockDataSource`, ViewModels por tela, galeria de widgets) saiu. O que funciona e o que falta está em `HeyChomp/iOS/README.md`.
+- **Watch e widgets:** alvos novos no projeto do iPhone.
+- **Finanças:** `Shared/Finance` (contas, extrato OFX/CSV, valor livre, parcelas, cobranças repetidas, metas) é usado pelos dois apps. No Mac, `Features/Finance` grava em `Finance/finance.json`, dentro da pasta já coberta por "Baixar meus dados" e "Apagar conta".
+- **Mac:** Elinor com cinco abas; Rita com foco por dia (`FocusLog`, conta a partir de agora); Gantt com diário e arquivos; Toni assistente pessoal (Mapas, WhatsApp, ligação); captura e áudio com o Chomp. Personagens em vetor. Saíram os números de exemplo, as pílulas dos botões e o cargo "Fundador" que aparecia sem ninguém informar.
+- **Verificado:** 545 testes no Mac (novos G36.01 a G36.06) e 28 no iPhone, todos passando; os três apps compilam. Telas do Mac desenhadas fora da tela, com dados, vazias e em inglês. No simulador do iPhone: abertura inteira, importar extrato, apagar tudo (nenhum arquivo sobrou), foco com Live Activity. Watch: tela da equipe e da Rita abertas.
+- **Não verificado:** respostas do modelo da Apple (o modelo não está pronto neste Mac nem nos simuladores), microfone e voz (sem autorização), widgets na tela de início, tocar em pedidos pelo Watch, aparelho físico, uso do Mac com o app aberto.
+- **Falta no motor (sessão do motor):** a conversa da Elinor no Mac ainda não lê as finanças; os papéis novos de Toni e Gantt precisam entrar nas instruções de IA (`CompanionSpecialist*`). O motor também mexe em `WorkspaceViewModel.swift` (`.providers`): conferir ao juntar.
+- **Depende do usuário:** autorizar a junção das três linhas (motor, design premium, conta + este lote); fonte de dados bancários; portal da Apple.
+
+## Lote: entrar com a Apple e apagar conta, 22/12/2026
+
+Decisão do usuário (22/12): **iCloud e função mínima**. Mesma branch do lote abaixo. **Sem commit.** Nada foi criado no portal da Apple nem publicado.
+
+- **Desligado até a configuração:** o botão da Apple só aparece com `AppleSignInSetup.revocationAddress` preenchido (e, no Mac, com o entitlement). O passo a passo está em `HeyChomp/Cloud/revoke-apple-login/README.md`.
+- **Compartilhado pelos dois apps:** `Shared/Services/Account/` (conta no Keychain, login, revogação, `AccountViewModel`).
+- **Apagar conta:** digitar APAGAR, confirmar com a Apple, apagar os dados, revogar, esquecer a conta. Se a revogação falha, os dados somem do mesmo jeito e o app ensina a remover o login nos Ajustes.
+- **Mac:** `PersonalData.swift` é a lista única do que é pessoal, usada em "Baixar meus dados" e em apagar. **Recurso novo que grave conteúdo pessoal em preferências precisa entrar nela.** O app apaga ao fechar e confere ao abrir, porque as telas abertas regravariam as cópias em memória.
+- **Corrigido:** "Baixar meus dados" deixava de fora a conversa por voz, tarefas, rotinas e lembretes, que ficam nas preferências.
+- **iPhone em Debug:** `-reviewAccount signedOut|signedIn|revokeFails` mostra as telas com uma conta de mentira.
+- **Verificado:** 539 testes no Mac (novos G35.04 a G35.11), 5 da função, e no simulador o botão real da Apple, a recusa sem conta no aparelho e o fluxo de apagar com a conta de mentira.
+- **Release do iPhone:** não compilava, porque `previewEnvironment` só existia em Debug. Corrigido em `PreviewSupport.swift`.
+- **Não existe ainda:** sincronização pelo iCloud (CloudKit). Hoje a conta só guarda nome e e-mail no aparelho, e as telas dizem isso. Quando a sincronização entrar, apagar conta precisa apagar também a zona do iCloud.
+- **Não verificado:** login, confirmação e revogação reais com a Apple; apagar no app real do Mac (só a lógica foi testada, em pasta e preferências temporárias).
+- **Próximo passo:** os passos do portal, que são do usuário, e depois a sincronização pelo iCloud.
+
+## Lote: conta, haptics do iPhone e links legais, 22/12/2026
+
+Itens de conta exigidos pelo usuário para o lançamento (10/12). Branch `claude/distracted-payne-03e60e`, avançada até `design/visual-gelo` (PR #14) para usar as abas novas dos Ajustes. **Sem commit.**
+
+- **Haptics no iPhone:** `iOS/HeyChompMobile/DesignSystem/Haptics.swift`. Todo botão dá um toque leve quando a ação roda; rolar a lista não vibra. Seletores segmentados usam o retorno de seleção. A raiz, as folhas e a tela de voz aplicam o estilo, porque folhas não herdam o da raiz.
+- **iPhone, Ajustes › Conta:** `Features/Settings/AccountView.swift` (`-startScreen account`).
+- **Mac, Ajustes › Conta:** `Features/Account/Views/AccountSettingsView.swift`, com "Baixar meus dados" de verdade (`PersonalDataExport.swift`): .zip com permissão 0600, sem ajustes do app nem Keychain.
+- **Links legais:** `Shared/Models/LegalDocument.swift`, compilado pelos dois projetos. Sem endereço https, a linha é texto e não botão. **O usuário precisa preencher os dois endereços.**
+- **Fora da tela de propósito:** Cofre, que ainda não existe. Entrar, sair e apagar conta estão no lote acima.
+- **Testes:** 531 passaram no Mac, com os novos G35.01 a G35.03. O G35.03 pegou um erro real, já corrigido: ao substituir um .zip antigo, o novo herdava as permissões dele. No simulador (iPhone 17 Pro, iOS 26.5), um registro temporário confirmou um toque por botão nas telas conferidas, e um endereço temporário abriu o documento. Os dois foram removidos.
+- **Não verificado:** a vibração em aparelho físico e o painel de salvar do Mac clicado na janela real.
+- **Watch:** não há alvo no projeto, então não há haptics a pôr. **Mac:** os haptics (`IslandHaptics`) estão sem commit no checkout principal, de outra sessão, e não foram duplicados.
+
+## Lote — motor de agentes, plano 3 pronto, 22/12/2026
+
+- **Estado:** as 10 tarefas, a revisão final e as correções estão na branch `feature/motor-ferramentas`, com commits locais e sem push. 735 testes passando e o esquema `HeyChomp` compila.
+- **Não verificado:** nada rodou com modelo, CLI ou chave real, e as telas novas não foram vistas no app aberto. A preferência `useAgentEngine` segue desligada.
+- **Próximo passo:** o novo design ainda é proposta, em edição no chat "Fechar redesign", e não está em código; o PR #14 (`design/visual-gelo`) é a versão anterior, de 02 e 03/12. Quando o novo for aprovado, implementá-lo sobre o motor e então seguir `docs/superpowers/checklists/motor-clis-reais.md`.
+- **Decisões e pendências:** `docs/superpowers/handoffs/2026-12-22-motor-handoff.md`.
+- **Regra nova, sem commit:** em "Liberado", o motor também pergunta antes de enviar, apagar e publicar. 736 testes passando.
+- **Requisitos novos (ligações do Toni, voz do usuário e o que falta para o TestFlight):** `docs/superpowers/specs/2026-12-22-equipe-ligacoes-e-voz-requisitos.md`. Só anotados.
+- **Referência nova do usuário (22/12): Roamies** (`KenKaiii/Roamies`, AGPL-3.0). Ele quer explicações desenhadas na tela, visual pixelado com o próprio Chomp e voz fluida no Mac, iPhone e Watch. Recriar em Swift; não copiar código sem decisão sobre a licença. REA pronta em `research_notes/Engenharia reversa 2026-12-23/`; nada implementado. **Ordem do usuário (23/12):** terminar o design, mergear tudo na `main`, e só então Watch e recursos no estilo Roamies. Voz pt-BR preferida: Chatterbox, com mais vozes; Piper rejeitado.
+
+## Lote — engenharia reversa do Muse (Meta) para o Toni, 09/12/2026
+
+Pedido (sessão filha): REA do Muse para orientar o Toni; depois o usuário pediu a REA no `/Applications/Muse.app` e no `~/Downloads/Muse-15.1.dmg` e a UI inteira (6 capturas). **Sem commit e sem mexer em código do app.**
+
+- **Resultado:** `research_notes/Engenharia reversa 2026-12-09/engenharia-reversa-muse-2026-12-09.md` e uma linha nova no `RESEARCH_INDEX.md`.
+- **Como:** 19 fontes públicas lidas (Meta EUA e Brasil, post de segurança do Muse, Stripe, TechCrunch, CNBC, Engadget, Canaltech, CSA e outras). REA 6.10.1 em análise estática: o DMG é o mesmo build 15.1 do app instalado; casca nativa em Swift com UI web React ("Hatch", 941 módulos) embutida. Nada foi executado nem logado pela análise; sem decompilação (sem Hopper/Ghidra).
+- **Principais achados:** VM na nuvem por usuário com o Sentinel aprovando conectores e saída de rede; compras pelo Link da Stripe com cartão de uso único e aprovação do total; ligações só nos EUA e pagas, sem dizer claramente que é IA; no Brasil não há iFood nem restaurantes (Rappi só mercado e farmácia); WhatsApp é canal de conversa e, no Mac, só leitura. O Mac é um "nó" local (iMessage, Mail, Notas, WhatsApp, controle do computador) e tem um daemon root para rodar tarefas com o Mac bloqueado.
+- **Falhas:** o `inspect-artifact` da REA recusa o `.app` (sem `CFBundleExecutable` no Info.plist) e a primeira passada no DMG falhou por estar montado em paralelo; ambos foram contornados. Algumas fontes (Reuters, Help Center da Meta) não carregaram e estão marcadas no relatório.
+- **Próximo passo sugerido:** levar o modelo de permissão (permitir/negar/perguntar fora do modelo, escritas sensíveis sem "Sempre permitir", aprovação do total) para o cartão de Permitir do plano 3 do motor; verificar programas oficiais do iFood e do WhatsApp Business antes de desenhar o pedido de comida.
+
+## Lote — motor de agentes, plano 2 (drivers reais), 08/12/2026
+
+Pedido do usuário: deixar todo o núcleo do motor pronto antes do PCC ("mete bala"). Branch `feature/motor-integracao`, criada a partir de `feature/motor-de-agentes` (PR #15). Commits locais de `c98e2b2` a `9c868f6`, **sem push**.
+
+- **Feito:**
+  - EngineIO (processos e HTTP), com a guarda de 90 s renovada por `.activity`.
+  - Drivers OpenAI-compatível, Codex (`app-server`), Claude Code (`-p stream-json`) e Apple no dispositivo.
+  - Chaves no Keychain.
+  - Leitura de uso do Codex com troca preventiva.
+  - `EngineHost` com estado em disco (0600) e drivers reaproveitados entre turnos.
+  - `EngineChatGenerator` ligado pela preferência `useAgentEngine`, que vem desligada; desligada, o chat é o de antes.
+  - Voz e PCC não foram tocados.
+- **Verificação:** 646 testes passando; o build do esquema HeyChomp passou. Houve revisão por tarefa, revisão final da branch e uma rodada de correções: vazamento do app-server, `model: "default"` no Codex, guarda de 90 s, login que deixava o provedor parado para sempre, corrida no EngineIO e redação antes do corte.
+- **Pendências:** `docs/superpowers/plans/2026-12-08-motor-drivers-pendencias.md`. Antes de ligar a preferência é preciso resolver memória e persona no chat do motor, a escolha de modelo e a conferência das CLIs reais.
+- **Próximo passo:** plano 3 (ferramentas e MCP, cartão de permissão, tela Provedores, escolha de modelo, ACP e drivers Anthropic e Google), depois o plano 4 (voz). O PCC fica para quando o App ID tiver o perfil.
+
+## Lote — haptics no notch (Mac), 22/12/2026
+
+Pedido do usuário, a partir da REA do Perssua. **Sem commit. Instalado como build 128 a pedido do usuário (ver abaixo).**
+
+- **Novo:** `Shared/Services/Input/IslandHaptics.swift`, que usa o `NSHapticFeedbackManager` com dois padrões: alinhamento e passo. Há um intervalo mínimo de 35 ms entre passos, mas o alinhamento sempre toca. O macOS só vibra num trackpad Force Touch com o dedo apoiado e segue o ajuste do sistema "Clique Forte e retorno tátil", por isso não há preferência própria.
+- **Ligado em:**
+  - `DurationRuler`, em `TimerToolsView.swift`: o mostrador de minutos do timer e do pomodoro, que também aparece no notch. Cada passo dá um toque leve; as marcas com número e as pontas dão alinhamento. O ajuste pelo teclado ou VoiceOver não vibra.
+  - `IslandLayoutEditor`: alinhamento quando o botão arrastado entra numa posição (trilho e ferramentas).
+- **Testes:** `Tests/SwiftTesting/Core/IslandHapticsTests.swift` (G34.01 e G34.02). G34.01, G34.02, G01.01 a G01.07 e G12.05 passaram: 10 testes.
+- **Atenção, trabalho de outra sessão neste checkout (branch `feature/motor-ferramentas`, arquivos de 08/12, sem commit):** `ClaudeCodeDriver`, `CodexDriver` e `ChildEnvironment` usam `MCPLink`, que fica em `MCPToolEndpoint.swift`, e esse arquivo não está no pbxproj. O `EngineMCPTests` usa `LocalMCPServer`, que ainda não existe. Assim, nem o app nem os testes compilam no estado em que ela deixou. Para testar, o `MCPToolEndpoint` entrou e o `EngineMCPTests` saiu do pbxproj só durante a execução. Depois o pbxproj voltou ao estado dela, mais os 2 arquivos novos de haptics. Não mexi nos arquivos dela.
+- **Instalação, 22/12 às ~17:50:** build **128** (Debug, universal, time JZ8TU3BZ38) em `/Applications/HeyChomp.app`. Ele compilou com o checkout das 17:47, inclusive o motor em andamento da outra IA, que continua atrás da preferência `useAgentEngine` desligada. Fluxo do Keep Awake: abrir o 127 com `--resume-keep-awake-session`, `prepare`, fechar normalmente, `install-current-app.sh` e abrir o 128 com `--resume-keep-awake-session` ("handoff verified"). O Keep Awake está ativo, sem prazo e com a tela acordada. O 127 ficou em `/private/tmp/heychomp-previous-app.MurRb6/HeyChomp.app`, uma pasta temporária.
+- **Incidente com o pbxproj:** outra IA estava trabalhando neste checkout ao mesmo tempo (commit `1846bb4`, 17:47, servidor MCP local). Ao restaurar o pbxproj depois do build, sobrescrevi os registros dela de `MCPToolEndpoint` e `LocalMCPServer`. Corrigi: o pbxproj foi reconstruído a partir do `HEAD` com `update-project-sources.py`, que também registrou os arquivos novos dela ainda sem commit (`EngineSettings`, `ModelCatalog`, `EngineModelCatalogTests`) e os dois de haptics. **A outra IA deve conferir o pbxproj.**
+- **Não verificado:** a vibração real no trackpad, que precisa da mão do usuário no trackpad.
+
+## Lote — engenharia reversa do Perssua 0.28.3, 08/12/2026
+
+Pedido do usuário: fazer a REA do `/Applications/Perssua.app` e incluir na análise do OpenBot, do Grok Bot e dos outros. **Sem commit.**
+
+- **Resultado:** seção 6 de `research_notes/Engenharia reversa 2026-11-30/engenharia-reversa-5-apps-2026-11-30.md`, mais a coluna do Perssua no quadro comparativo, os itens nas seções 8 e 9 e o anexo da REA. Também há uma linha nova no `RESEARCH_INDEX.md`.
+- **Como:** análise estática, sem abrir o app. O `app.asar` foi extraído no scratchpad. A REA 6.10.1 (`analyze-javascript-application`) rodou nos 358 arquivos do próprio app (sem `node_modules`). Os nativos foram lidos com `otool`, `nm` e `strings`. O DMG de `~/Downloads` é o mesmo build do app instalado (SHA-256 do `app.asar` igual).
+- **Principais achados:** é um copiloto de conversa ao vivo, não um app de agentes. O modo invisível é `setContentProtection` + Dock escondido. O login do ChatGPT finge ser a Codex CLI. As chaves de API ficam em texto puro. O driver de áudio é fork do BlackHole (GPL-3.0). O áudio do sistema vem do Core Audio Process Tap, e a transcrição local usa o `SpeechTranscriber` e o whisper.cpp. Há ainda a ponte MCP com Codex, Claude, Cursor e Grok e a bolha no notch com "eagerness".
+- **Nesta máquina:** o app já tinha sido aberto (`~/.perssua/bridge.json` e `~/Library/Application Support/Perssua`). Nenhuma config de Codex ou Claude tem o MCP `perssua`, e o driver de áudio não está instalado.
+- **Próximo passo sugerido:** haptics no notch, "eagerness" da ilha e modelo rápido na primeira resposta da voz, em lotes separados e só com pedido do usuário.
+
 ## Lote — identificadores padronizados (com.heychomp.*), 18/11/2026
 
 Pedido do usuário: padronizar com o mesmo prefixo e aceitar conceder as permissões de novo. **Sem commit.**
 
 - **Mac:** `com.sieghart.app` → `com.heychomp.mac`; testes → `com.heychomp.mac.tests` (pbxproj e `Tools/update-project-sources.py`). Os apps auxiliares de render também mudaram para `com.heychomp.*`.
-- **iOS:** `com.heychomp.ios` (antes `com.heychomp.mobile.prototype`). Reservados: `com.heychomp.ios.widgets` e `group.com.heychomp` (tabela em `Sieghart/iOS/ARCHITECTURE.md`).
+- **iOS:** `com.heychomp.ios` (antes `com.heychomp.mobile.prototype`). Reservados: `com.heychomp.ios.widgets` e `group.com.heychomp` (tabela em `HeyChomp/iOS/ARCHITECTURE.md`).
 - **Migração no app:** `LegacyIdentifierMigration` (em `CompanionPreferences.swift`, chamada no início de `HeyChompApp.init`) copia uma única vez as chaves do domínio `com.sieghart.app` que ainda não existem no novo. O token do GitHub passa de `com.sieghart.app.github` para `com.heychomp.mac.github` na primeira leitura (o macOS pode pedir para liberar o acesso ao item antigo). Os arquivos em Application Support/Sieghart não mudam.
 - **Scripts:** a instalação e o lançamento exigem `com.heychomp.mac`. `check-update-identity.sh` aceita uma única migração a partir de `com.sieghart.app` com o mesmo time, comparando a exigência de assinatura com o identificador trocado. `hold-awake-during-update.py` lê o arquivo de preferências mais recente entre o novo e o antigo (o Keep Awake continua protegido na primeira atualização). `DockSpacesController.protectedBundles` usa o identificador novo.
 - **Verificação:** build do Mac assinado com o time JZ8TU3BZ38 e `com.heychomp.mac` (BUILD SUCCEEDED, sem registrar App ID: build sem `-allowProvisioningUpdates`). `check-update-identity.sh /Applications/HeyChomp.app <build novo>` passou com o aviso de migração. Testes: G08.08 (migração de preferências), DockSpaces e área de transferência passaram; os 8 testes Python do guard do Keep Awake passaram. Build do iOS com `com.heychomp.ios`, aberto no simulador. **O app instalado (124, `com.sieghart.app`) não foi atualizado.**
@@ -29,8 +491,8 @@ Pendências sugeridas: haptics (iPhone em tudo; Mac no editor da ilha e nos time
 ## Lote — ícone final "Espiando" e escolha de avatar, 17/11/2026
 
 - **Commit autorizado pelo usuário (17/11/2026):** todo o trabalho mobile (conceitos, protótipo iOS, ícones e AppIcon compartilhado) foi commitado na branch `claude/heychomp-mobile-design-b7c10c` (`b40dbd9`). Push autorizado e feito no mesmo dia, em dois PRs empilhados: #12 (`design/heychomp-redesign-2026-11-11` → `main`, redesign do Mac) e #13 (esta branch → `design/heychomp-redesign-2026-11-11`, iPhone e ícone). O PR #13 deve ser mesclado depois do #12.
-- Ideia 2 escolhida. A arte final, em claro, escuro e tingido, sai de `Sieghart/Tools/app-icon/generate_app_icons.py`. O fundo claro foi trocado para a estrela menta do Chomp aparecer; no escuro há brilho na cor do agente atrás da cabeça.
-- **Mac:** o `AppIcon` não existia (o pbxproj já apontava para `AppIcon`). Agora há um `AppIcon.appiconset` em `Sieghart/Shared/Resources/ProviderAssets.xcassets`, com os tamanhos do macOS e o 1024 do iOS. É o mesmo ícone (Chomp) nas duas plataformas. Sem mudança no pbxproj do Mac.
+- Ideia 2 escolhida. A arte final, em claro, escuro e tingido, sai de `HeyChomp/Tools/app-icon/generate_app_icons.py`. O fundo claro foi trocado para a estrela menta do Chomp aparecer; no escuro há brilho na cor do agente atrás da cabeça.
+- **Mac:** o `AppIcon` não existia (o pbxproj já apontava para `AppIcon`). Agora há um `AppIcon.appiconset` em `HeyChomp/Shared/Resources/ProviderAssets.xcassets`, com os tamanhos do macOS e o 1024 do iOS. É o mesmo ícone (Chomp) nas duas plataformas. Sem mudança no pbxproj do Mac.
 - **iOS:** ícones alternativos por agente (`AppIcon-<Agente>`) e miniaturas (`IconPreview-*`) em `iOS/HeyChompMobile/Resources/Assets.xcassets`; a lista está em `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`. Nova tela Ajustes → Ícone do app (`AppIconPicker*`, `Services/AppIconService.swift`) que troca o ícone de verdade.
 - Ajuste pedido pelo usuário: faltava contraste do personagem com a mesa e com o fundo. A mesa ficou menta nos dois temas, com sombra de contato sob as mãos; no escuro, o personagem ganhou um contorno de luz na cor dele. **No macOS, o ícone é só a versão escura.** Os builds do iOS e do Mac passaram (BUILD SUCCEEDED), e o `AppIcon.icns` do Mac foi conferido com a arte escura.
 - Segundo ajuste: mesa verde mais escura (o `</>` da Ada voltou a aparecer e o escuro deixou de ficar claro demais) e nova variante "borda", sem mesa, com o personagem apoiado na borda do ícone. O gerador aceita `mesa|borda`; os catálogos estão com "mesa". Pranchas: `final/icones-mesa.png` e `final/icones-borda.png`. Builds do iOS e do Mac passaram de novo.
@@ -41,24 +503,24 @@ Pendências sugeridas: haptics (iPhone em tudo; Mac no editor da ilha e nos time
 
 ## Lote — 5 ideias de ícone do app, 17/11/2026
 
-`Sieghart/Design/Concepts/app-icon-2026-11-17/`: Rosto, Espiando (recomendada), Olhos, Ilha e Balão. A mesma arte vale para iOS e macOS (`icon-*` sem margem; `mac-*` na grade de 824 px). A prancha `prancha-icones.png` mostra cada uma no iOS, no macOS e em tamanhos pequenos, sobre fundo claro e escuro. Tudo sai de `generate.py` e `render.sh`. Nenhum ícone foi aplicado aos apps. Próximo passo: o usuário escolhe uma ideia; depois, gerar as variantes escura e tingida do iOS e trocar os `AppIcon` do Mac e do iOS.
+`HeyChomp/Design/Concepts/app-icon-2026-11-17/`: Rosto, Espiando (recomendada), Olhos, Ilha e Balão. A mesma arte vale para iOS e macOS (`icon-*` sem margem; `mac-*` na grade de 824 px). A prancha `prancha-icones.png` mostra cada uma no iOS, no macOS e em tamanhos pequenos, sobre fundo claro e escuro. Tudo sai de `generate.py` e `render.sh`. Nenhum ícone foi aplicado aos apps. Próximo passo: o usuário escolhe uma ideia; depois, gerar as variantes escura e tingida do iOS e trocar os `AppIcon` do Mac e do iOS.
 
 ## Lote — protótipo navegável do app iPhone, 17/11/2026
 
 Pedido: todas as telas do app iOS, sem lógica nem conexão, em MVVM, organizado e documentado. Branch `claude/heychomp-mobile-design-b7c10c`, sem commit.
 
-- Projeto **separado** em `Sieghart/iOS/HeyChompMobile.xcodeproj`, com pasta sincronizada (`objectVersion 77`). O `HeyChomp.xcodeproj` do Mac não foi tocado. Os personagens vêm por referência ao `ProviderAssets.xcassets` do Mac, sem cópia.
+- Projeto **separado** em `HeyChomp/iOS/HeyChompMobile.xcodeproj`, com pasta sincronizada (`objectVersion 77`). O `HeyChomp.xcodeproj` do Mac não foi tocado. Os personagens vêm por referência ao `ProviderAssets.xcassets` do Mac, sem cópia.
 - Camadas: `App/` (AppModel, AppRouter, ScreenFactory, LaunchOptions), `DesignSystem/` (tokens e componentes do `CompanionStyle`), `Models/`, `Services/` (protocolo `DataSource` e `MockDataSource`, que concentra todos os dados fictícios) e `Features/` (View + ViewModel `@Observable` por tela).
 - Telas: primeiro uso (3 passos), início, conversa, histórico, voz, equipe, Chomp, Rita, Gantt (agenda e diário), Elinor, Ada, Toni (com folha de anexos), ajustes, parear com o Mac e galeria de widgets (início, bloqueio e ao vivo).
 - Regras respeitadas: o microfone não é aberto e nenhum áudio é tocado; enviar mensagem não gera resposta pronta, só mostra um aviso; Saúde, Apple Pay e e-mail aparecem como "em breve".
-- Verificação: `xcodebuild` para o simulador com **BUILD SUCCEEDED**, Swift 6 com concorrência estrita e sem avisos. As 15 telas rodaram no simulador iPhone 17 (iOS 27.0) nos dois temas, via `-startScreen` e `-appearance`. Pranchas em `Sieghart/iOS/Docs/telas-claro.png` e `telas-escuro.png`. A navegação por toque não foi testada de forma automatizada; as rotas foram exercitadas pelos argumentos de lançamento.
-- Documentação: `Sieghart/iOS/README.md` (como rodar, telas e organização) e `Sieghart/iOS/ARCHITECTURE.md` (MVVM, design system, como adicionar uma tela e o caminho para o app real). `Tools/capture-screens.sh` regera as pranchas.
+- Verificação: `xcodebuild` para o simulador com **BUILD SUCCEEDED**, Swift 6 com concorrência estrita e sem avisos. As 15 telas rodaram no simulador iPhone 17 (iOS 27.0) nos dois temas, via `-startScreen` e `-appearance`. Pranchas em `HeyChomp/iOS/Docs/telas-claro.png` e `telas-escuro.png`. A navegação por toque não foi testada de forma automatizada; as rotas foram exercitadas pelos argumentos de lançamento.
+- Documentação: `HeyChomp/iOS/README.md` (como rodar, telas e organização) e `HeyChomp/iOS/ARCHITECTURE.md` (MVVM, design system, como adicionar uma tela e o caminho para o app real). `Tools/capture-screens.sh` regera as pranchas.
 - Limitações: os widgets são views comuns na galeria, sem extensão WidgetKit nem ActivityKit. Datas e valores são texto fixo. No escuro, os personagens escuros têm pouco contraste sobre os cartões.
 - Próximo passo: o usuário revisa o protótipo e autoriza o commit; depois, extensão de widgets e pacote compartilhado de modelos e cores com o Mac.
 
 ## Lote — design inicial do HeyChomp para iPhone, 17/11/2026
 
-Branch `claude/heychomp-mobile-design-b7c10c`, só design, sem funcionalidade nem integração. Pasta: `Sieghart/Design/Concepts/mobile-2026-11-17/`, com `concept.html`, `render.sh`, `README.md` e seis PNGs (app, widgets e tela bloqueada, em tema claro e escuro).
+Branch `claude/heychomp-mobile-design-b7c10c`, só design, sem funcionalidade nem integração. Pasta: `HeyChomp/Design/Concepts/mobile-2026-11-17/`, com `concept.html`, `render.sh`, `README.md` e seis PNGs (app, widgets e tela bloqueada, em tema claro e escuro).
 
 - App: boas-vindas (o Chomp em balão pede o nome e há a opção "Já uso no Mac"), equipe com os seis personagens `Peek-*` espiando nos cartões ("em breve" em Saúde da Rita e Apple Pay da Elinor), tela inicial (sugestão do Chomp em pílulas, status da equipe, agenda do Gantt, foco da Rita, mês da Elinor e barra "Pergunte ao Chomp" com microfone) e conversa com repasses aos agentes.
 - Widgets: médio "Pergunte ao Chomp", pequeno "Falar", pequeno de foco da Rita, médio da agenda do Gantt, grande da equipe, e pequenos do Gantt e do Toni. Também a Live Activity do foco na Dynamic Island.
@@ -75,7 +537,7 @@ Atualizar este arquivo ao encerrar uma mudança, antes de interromper o trabalho
 
 Continuar a produção do produto na branch local `feature/sieghart-product-continuation-2026-10-23`, preservando a revisão local dos READMEs e o snapshot publicado para Claude. Um agente; sem testes de áudio ou nova autorização de commit/push.
 
-Revisão concluída localmente: `README.md` e `Sieghart/README.md` apresentam Sieg e os cinco especialistas atuais, imagens/prévias do runtime integrado, navegação e limites do produto. GIFs em `Sieghart/Design/Readme/` são conversões silenciosas de clipes já existentes, com origem registrada. Conferidos os links e as mídias, sem apresentar avatares removidos como atuais nem alegar conclusão do produto. Não houve build, áudio ou testes físicos. Não há nova autorização de commit/push; esta revisão ainda não está publicada.
+Revisão concluída localmente: `README.md` e `HeyChomp/README.md` apresentam Sieg e os cinco especialistas atuais, imagens/prévias do runtime integrado, navegação e limites do produto. GIFs em `HeyChomp/Design/Readme/` são conversões silenciosas de clipes já existentes, com origem registrada. Conferidos os links e as mídias, sem apresentar avatares removidos como atuais nem alegar conclusão do produto. Não houve build, áudio ou testes físicos. Não há nova autorização de commit/push; esta revisão ainda não está publicada.
 
 ### Lote concluído — 27/10/2026
 
@@ -89,8 +551,8 @@ Resultados intermediários: a execução de 116 funções encontrou três falhas
 
 - Fonte ativa: esta pasta, `sieghart-spatial-assistant`. A pasta irmã `../Sieghart` é a original e deve ser preservada.
 - Branch de origem: `feature/sieghart-spatial-assistant`; último commit antes do snapshot: `e229194`.
-- Cópia canônica instalada e processo conferidos em 03/11: `/Applications/Sieghart.app`, build **114**, bundle `com.sieghart.app`, universal arm64/x86_64, SHA-256 `248c278a60ec0ec438467b386933f8515f48987e3698d51b33b263cf62ac2323`. Mesma assinatura pessoal Apple Development JZ8TU3BZ38, lançamento pelo LaunchServices. Estado observado em 03/11: Keep Awake desativado, fingerprint preservado, nenhuma sessão nova e nenhum guard residual. Relatório atual: `Sieghart/Design/Workflow/sieg-screen-recovery-2026-11-03.md`.
-- Último plano rápido completo (27/10): **380 funções / 1156 invocações aprovadas**, fontes estáveis, 195/195 arquivos de produção instrumentados. Evidências em `Sieghart/Design/Workflow/evidence/sieg-screen-and-drawing-2026-10-27/`. Os oito testes Python do guard são a evidência histórica de 23/10; o guard não foi alterado neste lote.
+- Cópia canônica instalada e processo conferidos em 03/11: `/Applications/Sieghart.app`, build **114**, bundle `com.sieghart.app`, universal arm64/x86_64, SHA-256 `248c278a60ec0ec438467b386933f8515f48987e3698d51b33b263cf62ac2323`. Mesma assinatura pessoal Apple Development JZ8TU3BZ38, lançamento pelo LaunchServices. Estado observado em 03/11: Keep Awake desativado, fingerprint preservado, nenhuma sessão nova e nenhum guard residual. Relatório atual: `HeyChomp/Design/Workflow/sieg-screen-recovery-2026-11-03.md`.
+- Último plano rápido completo (27/10): **380 funções / 1156 invocações aprovadas**, fontes estáveis, 195/195 arquivos de produção instrumentados. Evidências em `HeyChomp/Design/Workflow/evidence/sieg-screen-and-drawing-2026-10-27/`. Os oito testes Python do guard são a evidência histórica de 23/10; o guard não foi alterado neste lote.
 - Sem microfone real, reprodução de áudio, AirPods ou atalho físico nesta etapa.
 - Keep Awake estava realmente ativo após a atualização, com proteção nativa de tela e mesmo prazo de término: **23/10/2026, 17:23:45 em Recife**. Isso é evidência histórica, não afirmação de que permanece ativo ao ler este documento. Nenhuma sessão foi iniciada/reiniciada para teste.
 - Home do build 106 observada; Tab moveu foco para Conversas e o contorno de foco foi conferido visualmente. A revisão adicional de rolagem foi interrompida por limite de uso da revisão automática da ferramenta de interface. Não contornar esse bloqueio.
@@ -104,7 +566,7 @@ Resultados intermediários: a execução de 116 funções encontrou três falhas
 5. OCR de interface prioriza o modo rápido local; o modo preciso permanece como alternativa quando não há leitura. Imagem de teste reconhecida em 0,185 s. O modo preciso demorou cerca de 49 s neste Mac.
 6. Removida a resposta pronta de pi e relatos fabricados do fallback. Sem modelo, geração retorna indisponibilidade; ferramentas nativas continuam podendo produzir resultados reais.
 
-Detalhes: `Sieghart/Design/Workflow/sieg-intent-and-awake-recovery-2026-10-23.md`. Evidências portáteis: `Sieghart/Design/Workflow/evidence/sieg-intent-recovery-2026-10-23/`.
+Detalhes: `HeyChomp/Design/Workflow/sieg-intent-and-awake-recovery-2026-10-23.md`. Evidências portáteis: `HeyChomp/Design/Workflow/evidence/sieg-intent-recovery-2026-10-23/`.
 
 ## Entrega de preservação concluída
 
@@ -145,14 +607,14 @@ O bloqueio de acesso ao Git não se repetiu na conferência atual. O lote conclu
 ## Revisão dos READMEs — 24/10/2026
 
 - Relato confirmado: README principal e README do projeto ainda exibiam os avatares removidos, vídeos/GIFs antigos e estado de sprints de 8/10 como apresentação atual. Agora usam a equipe integrada: Sieg, Rita, Ada, Gantt, Elinor e Toni. Sieg é fixo; os demais são especialistas.
-- Atualizados `README.md` e `Sieghart/README.md`: apresentação do produto, Home recente, clima, limites, disponibilidade do AFM, comandos de desenvolvimento e links para os documentos de continuidade. Os relatórios históricos e as mídias originais foram preservados; a versão anterior dos READMEs continua no histórico Git.
-- Criados `Sieghart/Design/Readme/sieg-greeting.gif` (6 s/108 quadros) e `sieg-weather.gif` (7 s/70 quadros), derivados de clipes do runtime já existentes. Não são novas gravações do app. Origem, SHA-256 e parâmetros ficam no `README.md` e `media-manifest.json` dessa pasta. Valores climáticos das prévias são ilustrativos.
+- Atualizados `README.md` e `HeyChomp/README.md`: apresentação do produto, Home recente, clima, limites, disponibilidade do AFM, comandos de desenvolvimento e links para os documentos de continuidade. Os relatórios históricos e as mídias originais foram preservados; a versão anterior dos READMEs continua no histórico Git.
+- Criados `HeyChomp/Design/Readme/sieg-greeting.gif` (6 s/108 quadros) e `sieg-weather.gif` (7 s/70 quadros), derivados de clipes do runtime já existentes. Não são novas gravações do app. Origem, SHA-256 e parâmetros ficam no `README.md` e `media-manifest.json` dessa pasta. Valores climáticos das prévias são ilustrativos.
 - Validação: 57 referências locais dos três READMEs sem destino ausente; hashes das fontes/derivados conferidos; GIFs decodificados e quadros inicial/intermediário/final inspecionados. Referências inline antigas removidas do README principal. Nenhuma fonte Swift alterada, teste de app, reprodução de áudio ou agente adicional.
 - Estado: revisão local na branch de continuação, sem commit/push. O snapshot remoto do Claude segue no commit `27bc010d5107d47b6584dfeb47ebf1ebc48a128f`. Próxima ação documental: publicar somente com pedido correspondente; próximas ações do produto seguem a lista acima e `KNOWN_ISSUES.md`.
 
 ## Fechamento do código e build — 27/10/2026
 
-- Corrigidos K12, contexto de tela da Ada digitada, prioridade de diagrama/canvas quando a especialista é chamada pelo nome e cancelamento indevido por evento antigo do atalho. Relatório: `Sieghart/Design/Workflow/sieg-screen-and-drawing-2026-10-27.md`.
+- Corrigidos K12, contexto de tela da Ada digitada, prioridade de diagrama/canvas quando a especialista é chamada pelo nome e cancelamento indevido por evento antigo do atalho. Relatório: `HeyChomp/Design/Workflow/sieg-screen-and-drawing-2026-10-27.md`.
 - Plano rápido completo passou 380/1156 funções/invocações. A primeira tentativa integral parou na compilação do teste novo por acessar estado privado; o contrato foi ajustado para observar comportamento público. A execução final passou sem reduzir o aceite dos testes.
 - Build universal 107 aprovado pelo Xcode e por `Tests/verify-built-app.sh` (assinatura e descrições de privacidade). Bundle pronto em `/tmp/sieg-product-2026-10-27-dd/Build/Products/Debug/Sieghart.app`; log em `/tmp/sieg-build-product-107.log`. Fontes e hashes/evidências portáteis estão no repositório; o bundle em `/tmp` não é uma distribuição permanente.
 - **Bloqueio inicial da instalação (resolvido):** o guard encontrou uma sessão Keep Awake salva até **27/10, 12:20:45 em Recife**, mas a cópia aberta vinha de Xcode DerivedData para `sieghart-validation-worktree`, não de `/Applications`. Ela era build 1 e tinha binário diferente do 106/107. A primeira preparação foi recusada; a cópia foi preservada até o usuário autorizar a troca.
@@ -171,7 +633,7 @@ Resultado intermediário (28/10): seleção dirigida de 224 funções/679 invoca
 
 Verificação dirigida concluída: `/tmp/sieg-natural-screen-2026-10-28-r2/verification.json` passou **224 funções / 684 invocações**, nenhuma fonte alterada durante a execução, nenhum seletor ausente/inesperado e 195/195 arquivos instrumentados. Os testes verificam referência natural PT/EN, imperativos secundários, negação/pesquisa, filtro AX do próprio processo e encaminhamento do contexto real injetado até o gerador. São contratos com fixtures, sem teste físico ou aceite do modelo real. Build 108 universal em compilação; 107 permanece aberto. A interface do Keep Awake exibiu Mac e tela acordados, com prazo restante de aproximadamente 1h50, sem tocar no controle. Antes de eventual troca: conferir asserções nativas, armar guard e preservar o mesmo prazo.
 
-Fechamento de 28/10: build 108 instalado e aberto; assinatura/hash/arquiteturas conferidos, 285 fontes do manifesto iguais às testadas. O guard preservou a sessão de Keep Awake ativada pelo usuário: asserção real de tela antes/depois e mesmo fingerprint/prazo, **28/10 às 11:43:43 em Recife**, sem novo timer. Estado ativo é uma observação datada. Evidência portátil e relatório em `Sieghart/Design/Workflow/sieg-natural-screen-2026-10-28.md` e pasta de evidências correspondente. O estado “em compilação” acima é intermediário, superado por este fechamento.
+Fechamento de 28/10: build 108 instalado e aberto; assinatura/hash/arquiteturas conferidos, 285 fontes do manifesto iguais às testadas. O guard preservou a sessão de Keep Awake ativada pelo usuário: asserção real de tela antes/depois e mesmo fingerprint/prazo, **28/10 às 11:43:43 em Recife**, sem novo timer. Estado ativo é uma observação datada. Evidência portátil e relatório em `HeyChomp/Design/Workflow/sieg-natural-screen-2026-10-28.md` e pasta de evidências correspondente. O estado “em compilação” acima é intermediário, superado por este fechamento.
 
 A conferência de modelo real sobre classe externa não ocorreu: a ferramenta de interface falhou ao abrir TextEdit (ScreenCaptureKit -3811, duas tentativas). Não confundir com erro do inspector do app, não inventar um diagrama validado e não contornar com permissões automáticas. A Home foi observada; Keep Awake em português ainda apresentou descrição acessível em inglês no alternador. Próximo passo: classe real visível → leitura e explicação/diagrama no chat; depois revisão visual/acessível dos estados extensos e traduções. Não houve áudio físico, novo agente/worktree, commit ou push.
 
@@ -185,7 +647,7 @@ Lote de acabamento autorizado em andamento: corrigir acessibilidade dos `Utility
 
 Acabamento: correções aplicadas nos cinco arquivos de produção previstos (incluindo duas traduções de ajuda já usadas pelo modo do modelo). Teste nativo `AgentComposerTests.presentationRefresh` verifica troca de placeholder/rótulo sem perder rascunho nem enviar mensagem, e resolve a cor AppKit em Aqua/Dark Aqua para medir contraste. Seleção `agent-room` do plano Complete passou **42 funções / 44 invocações**, sem fontes alteradas, seletores ausentes/inesperados, 195/195 fontes instrumentadas. É uma seleção dirigida, não execução integral do Complete. Fonte/resultado portáteis em `evidence/sieg-native-polish-2026-10-28` no Workflow. Build 109 universal em compilação. Nenhuma alteração de preferência do usuário ou permissão do sistema foi feita neste lote.
 
-Fechamento deste lote de acabamento (28/10): build 109 compilado, universal e verificado; SHA `f2424f55774c5b0cd7662496ab76602f656e79673648b7395ef6a41c078b6c00`, **não instalado**. O 108 permanece aberto. A ferramenta de interface informou Mac bloqueado; foi solicitado desbloqueio manual. Observação às 16:42: Keep Awake salvo ativo até 18:02:44, tela ligada, sem condições, porém sem asserção nativa pertencente ao Sieghart. Causa não estabelecida. O controlador libera em willSleep/retoma em didWake; o estado interno do processo não foi lido. Não presumir motivo ou contornar o guard. Não encerrei o app, armei bridge, reiniciei timer nem alterei permissões. Relatório e evidências: `Sieghart/Design/Workflow/sieg-native-polish-2026-10-28.md`.
+Fechamento deste lote de acabamento (28/10): build 109 compilado, universal e verificado; SHA `f2424f55774c5b0cd7662496ab76602f656e79673648b7395ef6a41c078b6c00`, **não instalado**. O 108 permanece aberto. A ferramenta de interface informou Mac bloqueado; foi solicitado desbloqueio manual. Observação às 16:42: Keep Awake salvo ativo até 18:02:44, tela ligada, sem condições, porém sem asserção nativa pertencente ao Sieghart. Causa não estabelecida. O controlador libera em willSleep/retoma em didWake; o estado interno do processo não foi lido. Não presumir motivo ou contornar o guard. Não encerrei o app, armei bridge, reiniciei timer nem alterei permissões. Relatório e evidências: `HeyChomp/Design/Workflow/sieg-native-polish-2026-10-28.md`.
 
 Próximo passo imediato: usuário desbloquear → conferir retomada/status/proteção de Keep Awake → preparar a troca preservando o pedido → instalar 109 → conferir rótulos e contraste no app. Leitura/diagrama real aguardam também a permissão de tela. Acabamento restante inclui nome legado “Sig” na Aparência, ajuda/mensagens dinâmicas e revisão de foco/estados extensos. Não alterar IDs persistidos para mudar nome visível. Sem áudio, agentes, commit ou push.
 
@@ -233,13 +695,13 @@ Fechamento do lote visual: entregáveis `comparacao-home.png` (2560×1700) e `co
 
 Novo pedido do usuário em 29/10: criar chat separado para iniciar o satélite Sieg em ESP32, inspirado no Muse, com ML e MQTT. Preparar o contexto a partir da pesquisa de 13/10 e manter firmware/planejamento separado das fontes do app. A criação desse chat é explicitamente autorizada; não iniciar subagentes paralelos. Este lote de imagens/documentação fica concluído antes de disparar o novo chat.
 
-Criação do chat ESP32: duas chamadas a `create_thread` expiraram na revisão automática de permissões antes de obter threadId. A primeira falha autorizava uma repetição; a repetição curta também expirou. Listagem após a primeira não mostrou tarefa ESP32/MQTT; não afirmar criação sem ID confirmado, não disparar terceira chamada. Contexto portátil salvo em `Sieghart/Design/Workflow/sieg-esp32-project-brief-2026-10-29.md`, com pesquisa, escopo MQTT/ML, workspace separado e restrições. Nenhum firmware, toolchain, dispositivo, broker ou código do app foi alterado por esse pedido. Próximo passo desse pedido: retomar criação quando a ferramenta de permissão responder, ou usuário abrir um chat que leia o briefing.
+Criação do chat ESP32: duas chamadas a `create_thread` expiraram na revisão automática de permissões antes de obter threadId. A primeira falha autorizava uma repetição; a repetição curta também expirou. Listagem após a primeira não mostrou tarefa ESP32/MQTT; não afirmar criação sem ID confirmado, não disparar terceira chamada. Contexto portátil salvo em `HeyChomp/Design/Workflow/sieg-esp32-project-brief-2026-10-29.md`, com pesquisa, escopo MQTT/ML, workspace separado e restrições. Nenhum firmware, toolchain, dispositivo, broker ou código do app foi alterado por esse pedido. Próximo passo desse pedido: retomar criação quando a ferramenta de permissão responder, ou usuário abrir um chat que leia o briefing.
 
 ## Handoff do dispositivo — atualização de 29/10/2026
 
 Usuário enviou IMG_6657.HEIC/IMG_6658.HEIC e confirmou “ESP-32S V1.1 101010” e LCD “2004A”. Conversão nativa inicial gerou JPEG inválido; conversão pelo heif-convert disponível teve sucesso e as duas fotos foram inspecionadas. Fotos PNG e manifesto preservados no novo diretório SiegESP32/docs/hardware, sem editar conteúdo. Briefing atualizado com LCD 20×4, componentes observados, limites de identificação e escopo acadêmico ML+Embarcados; START_HERE aponta para o contexto completo. Nenhum firmware, teste físico, áudio, sessão de energia, fonte do app ou Git publicado. Último pedido: delegar integralmente o dispositivo a outro chat e informar aqui os gaps restantes do HeyClicky. Objetivo deste lote: criar a conversa com esse contexto, conferir confirmação e encerrar com status fiel; não iniciar implementação paralela.
 
-Fechamento do novo pedido de handoff: a criação de outro chat foi tentada e repetida uma vez nesta retomada; as duas revisões automáticas de permissão expiraram e não retornaram threadId. Não houve rejeição por risco, e não presumir criação. Verificar listagem antes de qualquer tentativa futura para evitar duplicata. O workspace SiegESP32 contém somente START_HERE, fotos convertidas e manifesto, sem firmware iniciado. Hardware informado e escopo acadêmico constam no briefing do app. Inventário atualizado do que falta no Mac salvo em `Sieghart/Design/Workflow/sieg-finalization-plan-2026-10-29.md`, baseado em KNOWN_ISSUES e evidências até o 110. Nenhum teste físico/áudio/modelo ou alteração Swift neste lote. Não afirmar paridade HeyClicky nem design concluídos. Responsabilidade ESP32 está preparada para transferência, ainda não assumida por um chat confirmado.
+Fechamento do novo pedido de handoff: a criação de outro chat foi tentada e repetida uma vez nesta retomada; as duas revisões automáticas de permissão expiraram e não retornaram threadId. Não houve rejeição por risco, e não presumir criação. Verificar listagem antes de qualquer tentativa futura para evitar duplicata. O workspace SiegESP32 contém somente START_HERE, fotos convertidas e manifesto, sem firmware iniciado. Hardware informado e escopo acadêmico constam no briefing do app. Inventário atualizado do que falta no Mac salvo em `HeyChomp/Design/Workflow/sieg-finalization-plan-2026-10-29.md`, baseado em KNOWN_ISSUES e evidências até o 110. Nenhum teste físico/áudio/modelo ou alteração Swift neste lote. Não afirmar paridade HeyClicky nem design concluídos. Responsabilidade ESP32 está preparada para transferência, ainda não assumida por um chat confirmado.
 
 ## Chat ESP32 criado — 29/10/2026
 
@@ -255,7 +717,7 @@ Resultado dirigido do lote: `/tmp/sieg-canvas-revision-2026-10-29-r2/verificatio
 
 Revisão posterior à instalação do 111 encontrou um conflito de escopo na nova gramática: “Mova Safari para a esquerda”/“Rename the variable…” sem alvo no desenho poderia ser interceptado. Correção local em CanvasRevision: edição natural requer título realmente presente ou referência explícita a bloco/etapa/legenda. Regressões incluem comandos de janela, variável, idioma e tema com/sem canvas. A versão 111 foi instalada antes dessa revisão; não apresentar seu lote como fechamento final. Revalidar e substituir pelo 112 antes de encerrar. Sem executar esses comandos em apps reais ou testar áudio.
 
-Fechamento do lote de edição — 29/10: R3 passou 213/687; revisão final acrescentou desenho aberto obrigatório para comandos naturais e evitou que “nome/texto” genéricos roubem pedidos de arquivo/seleção. R4 passou **214 funções / 694 invocações**, fontes estáveis e 195/195 instrumentadas. Evidências finais e intermediárias preservadas em `Sieghart/Design/Workflow/evidence/sieg-canvas-revision-2026-10-29`. Build **112** universal instalado e aberto, assinatura/identidade conferidas; 285/285 arquivos continuam iguais ao manifesto testado. Estado Keep Awake desativado antes/depois, sem nova sessão; guard sem proteção temporária residual. 111 intermediário foi superado; 110 e 111 foram preservados nos backups da instalação. Sem áudio físico, nova permissão, modelo real, commit/push, agente/worktree adicional ou alteração no ESP32. Relatório `sieg-canvas-revision-2026-10-29.md` documenta mudanças/limites. Próximo passo: fluxos independentes da permissão de captura enquanto a leitura real está adiada; depois classe real → diagrama → edição, sem inventar aceite do modelo.
+Fechamento do lote de edição — 29/10: R3 passou 213/687; revisão final acrescentou desenho aberto obrigatório para comandos naturais e evitou que “nome/texto” genéricos roubem pedidos de arquivo/seleção. R4 passou **214 funções / 694 invocações**, fontes estáveis e 195/195 instrumentadas. Evidências finais e intermediárias preservadas em `HeyChomp/Design/Workflow/evidence/sieg-canvas-revision-2026-10-29`. Build **112** universal instalado e aberto, assinatura/identidade conferidas; 285/285 arquivos continuam iguais ao manifesto testado. Estado Keep Awake desativado antes/depois, sem nova sessão; guard sem proteção temporária residual. 111 intermediário foi superado; 110 e 111 foram preservados nos backups da instalação. Sem áudio físico, nova permissão, modelo real, commit/push, agente/worktree adicional ou alteração no ESP32. Relatório `sieg-canvas-revision-2026-10-29.md` documenta mudanças/limites. Próximo passo: fluxos independentes da permissão de captura enquanto a leitura real está adiada; depois classe real → diagrama → edição, sem inventar aceite do modelo.
 
 Conferência documental final do lote: 68 referências locais sem destino ausente; 285 hashes do manifesto final continuam iguais; diff sem erros de whitespace (avisos de conversão CRLF do Git são esperados). Todos os registros de estado atual apontam para o 112; comparações visuais do 110 e outros relatórios datados continuam históricos.
 
@@ -277,11 +739,11 @@ Usuário autorizou executar o restante após o status. Integrar o lote de contex
 
 Verificações de recuperação: antes da correção, 108 funções/151 invocações selecionadas, uma função/invocação reprovada confirmando entrega no chat errado. Após origem/pipeline do chat, 293 funções/801 invocações passaram. Acrescentada verificação de pausa imediata do diário em timeout/cancelamento, inclusive preservação de desenho novo: seleção 294/803 encontrou uma função/caso reprovado por associar o desenho novo ao mesmo chat ainda gerando. Corrigir a associação com identidade de execução transmitida no contexto da Task (LocalChatItems entra no escopo), em vez de inferir propriedade pela conversa ativa. Nenhum build novo instalado antes de resolver. Evidências before/after/final preservadas em /tmp/sieg-screen-retry-2026-11-03*.
 
-Correção de propriedade validada: contexto de execução vincula chat+geração ao efeito espacial; o prazo de uma leitura antiga não pode fechar desenho novo. Execução r2 e reconferência final (com chave de recuperação localizada) passaram **294 funções / 803 invocações**, grupos voice-integration/local-chat/agent-room/interactions do Complete, sem fontes alteradas ou seletores ausentes/inesperados, 195/195 instrumentadas. Evidências finais/intermediárias copiadas para `Sieghart/Design/Workflow/evidence/sieg-screen-retry-2026-11-03`. Fontes atuais conferem 285 hashes. Build 114 universal em compilação, incluindo o lote 113; instalar somente após assinatura/guard novos, sem reutilizar estado temporário de outubro. Sem áudio físico ou captura/modelo reais.
+Correção de propriedade validada: contexto de execução vincula chat+geração ao efeito espacial; o prazo de uma leitura antiga não pode fechar desenho novo. Execução r2 e reconferência final (com chave de recuperação localizada) passaram **294 funções / 803 invocações**, grupos voice-integration/local-chat/agent-room/interactions do Complete, sem fontes alteradas ou seletores ausentes/inesperados, 195/195 instrumentadas. Evidências finais/intermediárias copiadas para `HeyChomp/Design/Workflow/evidence/sieg-screen-retry-2026-11-03`. Fontes atuais conferem 285 hashes. Build 114 universal em compilação, incluindo o lote 113; instalar somente após assinatura/guard novos, sem reutilizar estado temporário de outubro. Sem áudio físico ou captura/modelo reais.
 
 ## Fechamento do lote — 03/11/2026
 
-Build **114** universal instalado e aberto em /Applications/Sieghart.app, assinatura e processo canônico conferidos. Inclui o 113 interrompido e a recuperação de leitura vinculada à conversa, geração e seleção. Verificação final: **294 funções / 803 invocações** nos quatro grupos dirigidos do Complete, fonte estável, 195/195 instrumentadas; 285/285 hashes conferem após o build. Estado de energia desativado antes/depois com fingerprint preservado, sem sessão criada/reiniciada. 112 preservado em /private/tmp/sieghart-previous-app.07mQf9/Sieghart.app. Falhas intermediárias, resultados e implantação em `Sieghart/Design/Workflow/evidence/sieg-screen-retry-2026-11-03`; relatório `sieg-screen-recovery-2026-11-03.md`. A fonte ainda é local, sem commit/push. Nenhuma captura/modelo real, áudio físico, nova permissão ou alteração no ESP32. Próximo aceite real depende da permissão já adiada pelo usuário: classe conhecida → recuperação/troca de chat → explicação/diagrama/edição. Enquanto isso, seguir em arquivos/resultados e acabamento de estados preenchidos/erro, sem alegar produto ou auditoria HIG completos.
+Build **114** universal instalado e aberto em /Applications/Sieghart.app, assinatura e processo canônico conferidos. Inclui o 113 interrompido e a recuperação de leitura vinculada à conversa, geração e seleção. Verificação final: **294 funções / 803 invocações** nos quatro grupos dirigidos do Complete, fonte estável, 195/195 instrumentadas; 285/285 hashes conferem após o build. Estado de energia desativado antes/depois com fingerprint preservado, sem sessão criada/reiniciada. 112 preservado em /private/tmp/sieghart-previous-app.07mQf9/Sieghart.app. Falhas intermediárias, resultados e implantação em `HeyChomp/Design/Workflow/evidence/sieg-screen-retry-2026-11-03`; relatório `sieg-screen-recovery-2026-11-03.md`. A fonte ainda é local, sem commit/push. Nenhuma captura/modelo real, áudio físico, nova permissão ou alteração no ESP32. Próximo aceite real depende da permissão já adiada pelo usuário: classe conhecida → recuperação/troca de chat → explicação/diagrama/edição. Enquanto isso, seguir em arquivos/resultados e acabamento de estados preenchidos/erro, sem alegar produto ou auditoria HIG completos.
 
 ## Lote ativo — estados de erro e idioma da interface, 03/11/2026
 
@@ -305,9 +767,9 @@ Novo pedido explícito: conferir liberação da conta Apple Developer, configura
 
 Plano: conferir App ID com.sieghart.app e capability/managed entitlement no portal; usar perfil compatível existente ou prepará-lo se permitido. Incluir PCC em configuração de assinatura própria, sem desabilitar a checagem de elegibilidade. Confirmar chave na assinatura e disponibilidade/resposta real antes de declarar cloud ativo. Se a liberação não existir, documentar estado e preparar o trabalho local sem fingir autorização. Depois testar prévia/fluxo real de áudio conforme ferramentas disponíveis, distinguindo reprodução, captura e teste acústico humano. Atualizar READMEs, relatório e KNOWN_ISSUES com provas e limites. Antes de atualizar app, usar guard fresco preservando estado/prazo de energia.
 
-Atualização da conta: recursos de certificados/IDs/perfis acessíveis na equipe JZ8TU3BZ38. Lista não contém App ID com.sieghart.app. Foi preparado formulário Sieghart/com.sieghart.app sem capacidades adicionais; o clique Register foi rejeitado pela revisão automática por falta de autorização explícita para um identificador permanente. Pergunta específica enviada; usuário respondeu NÃO, pois pretende mudar o nome. Não repetir registro, criar outro App ID ou mudar bundle/nome sem sua definição. Nenhum App ID/perfil/certificado foi criado. A concessão PCC ainda não foi confirmada; ausência em uma busca de capacidades padrão não prova recusa da conta.
+Atualização da conta: recursos de certificados/IDs/perfis acessíveis na equipe JZ8TU3BZ38. Lista não contém App ID com.sieghart.app. Foi preparado formulário HeyChomp/com.sieghart.app sem capacidades adicionais; o clique Register foi rejeitado pela revisão automática por falta de autorização explícita para um identificador permanente. Pergunta específica enviada; usuário respondeu NÃO, pois pretende mudar o nome. Não repetir registro, criar outro App ID ou mudar bundle/nome sem sua definição. Nenhum App ID/perfil/certificado foi criado. A concessão PCC ainda não foi confirmada; ausência em uma busca de capacidades padrão não prova recusa da conta.
 
-Preparação local autorizada: Sieghart.PrivateCloud.entitlements preserva as três permissões existentes e acrescenta PCC; Configuration/PrivateCloud.xcconfig é opt-in, assinatura manual, perfil e identidade fornecidos explicitamente. Não foi aplicado ao build instalado nem usado para contornar o registro. Removido bundle fixo desse xcconfig para herdar o produto enquanto o nome está pendente. Plist validou; assinatura do 115 e checagem de elegibilidade permanecem. App aberto pelo launcher canônico para teste de áudio. Próximo: prévia real no app e diagnóstico de captura, sem afirmar teste acústico humano se não houver fala conhecida.
+Preparação local autorizada: HeyChomp.PrivateCloud.entitlements preserva as três permissões existentes e acrescenta PCC; Configuration/PrivateCloud.xcconfig é opt-in, assinatura manual, perfil e identidade fornecidos explicitamente. Não foi aplicado ao build instalado nem usado para contornar o registro. Removido bundle fixo desse xcconfig para herdar o produto enquanto o nome está pendente. Plist validou; assinatura do 115 e checagem de elegibilidade permanecem. App aberto pelo launcher canônico para teste de áudio. Próximo: prévia real no app e diagnóstico de captura, sem afirmar teste acústico humano se não houver fala conhecida.
 
 Lote de áudio real: prévia no build 115 passou de Ouvir prévia para Parar prévia e voltou, sem erro visível/crash. Isso comprova ciclo de reprodução sinalizado pelo app, não escuta humana/naturalidade. Ao clicar Falar, permaneceu Checking microphone and speech access sem avançar; Cancelar voltou a Falar e Voice is off. Não houve transcrição conhecida, pedido executado ou validação acústica. Código confirma espera sem prazo em SpeechAuthorizationBridge e AVCaptureDevice.requestAccess, compartilhada por NativeVoiceCapture e SpeechAnalyzerPipeline.
 
@@ -371,7 +833,7 @@ Complemento solicitado no mesmo dia: as capturas fornecidas diferenciam o painel
 
 ## Pesquisa de integração OpenBot — 05/11/2026
 
-Comparação de leitura com o Chomp concluída no [dossiê OpenBot](Sieghart/Sieghart-Research/applications/openbot.md), registrado no índice. A tag oficial v0.61.0 foi fixada por commit, a licença atual foi confrontada com a v0.1.11 e o DMG macOS arm64 conferido por checksum, assinatura e notarização. REA estático concluído no host de banco extraído. O inventário inicial do DMG ficou parcial e a análise integral do ASAR encontrou divergência no hash de um componente nativo. O relatório preserva os limites e IDs de evidência. Sem execução do OpenBot ou dos provedores, sem teste de áudio e sem mudanças no código de produção. Próximo passo para esta pesquisa, se a integração for autorizada, é validar em simulação o piloto de um workspace, uma tarefa ativa e o adaptador Codex existente. A etapa Grok depende de validar o contrato ACP e as permissões.
+Comparação de leitura com o Chomp concluída no [dossiê OpenBot](HeyChomp/Research/applications/openbot.md), registrado no índice. A tag oficial v0.61.0 foi fixada por commit, a licença atual foi confrontada com a v0.1.11 e o DMG macOS arm64 conferido por checksum, assinatura e notarização. REA estático concluído no host de banco extraído. O inventário inicial do DMG ficou parcial e a análise integral do ASAR encontrou divergência no hash de um componente nativo. O relatório preserva os limites e IDs de evidência. Sem execução do OpenBot ou dos provedores, sem teste de áudio e sem mudanças no código de produção. Próximo passo para esta pesquisa, se a integração for autorizada, é validar em simulação o piloto de um workspace, uma tarefa ativa e o adaptador Codex existente. A etapa Grok depende de validar o contrato ACP e as permissões.
 
 Revisão visual fiel solicitada em 05/11: reabertos os 16 destinos no build 119 e o seletor de equipe, com passagem por Sieg, Rita, Ada, Gantt, Elinor e Toni na janela de movimentos. Captura da galeria expirou; árvore de acessibilidade conferida. O widget e painel de menu usam as capturas do usuário e as rotas fonte. Nova proposta de grafite, papel e sálvia com contraste calculado, comparações e 112 quadros no catálogo externo ao checkout. PNGs principais usam os seis retratos originais do app. Estudos gerados são auxiliares. Sem alteração de código, testes físicos de áudio ou concessão de permissão. Próximo passo: aceite visual e da base operacional antes de implementar.
 
@@ -383,13 +845,13 @@ Fechamento do aceite silencioso: seletor nativo abriu e cancelou. OCR real da im
 
 ## OpenBot instalado e autenticado — 05/11/2026
 
-Segunda rodada documentada no [dossiê](Sieghart/Sieghart-Research/applications/openbot.md#verificação-na-instalação-e-na-interface-autenticada). DMG fornecido idêntico ao oficial. REA do host de banco, 13 módulos de interface e fuses. O bundle principal excedeu memória e depois o prazo da análise. Na interface autenticada, fila observada com respostas sintéticas e tarefa separada passou de Em espera a Respondida. As 5 entregas concluídas persistiram após reinício sem a porta de depuração. Também foram observados permissões do agente, canvas de fluxos e preferências da Dynamic Island. Gatilho de teste removido. Agente e histórico de teste mantidos no perfil. Pesquisa e documentação somente, sem áudio, commit ou push. Próximo passo de eventual implementação é validar o piloto de fila no Chomp em simulação.
+Segunda rodada documentada no [dossiê](HeyChomp/Research/applications/openbot.md#verificação-na-instalação-e-na-interface-autenticada). DMG fornecido idêntico ao oficial. REA do host de banco, 13 módulos de interface e fuses. O bundle principal excedeu memória e depois o prazo da análise. Na interface autenticada, fila observada com respostas sintéticas e tarefa separada passou de Em espera a Respondida. As 5 entregas concluídas persistiram após reinício sem a porta de depuração. Também foram observados permissões do agente, canvas de fluxos e preferências da Dynamic Island. Gatilho de teste removido. Agente e histórico de teste mantidos no perfil. Pesquisa e documentação somente, sem áudio, commit ou push. Próximo passo de eventual implementação é validar o piloto de fila no Chomp em simulação.
 
 Continuação da pesquisa: REA completou o inventário do DMG (39.668 ocorrências) e analisou 13 intervalos exatos de backend no bundle instalado. O dossiê ganhou o manifesto de offsets e o contraste entre retomar item aguardando e reconciliar tentativa já despachada. A interface voltou a pedir login. Reinício durante execução segue sem aceite ao vivo, separado da persistência das 5 entregas concluídas já comprovada.
 
 Exportação tela por tela: seis menus nativos e três submenus conferidos pela árvore de acessibilidade no build 119. Entrega externa ao checkout com 158 quadros em oito grupos, 316 PNGs individuais claro/escuro e 29 pranchas, mais diagnóstico, comparações e as três referências escolhidas pelo usuário (recorte do Sieg, reação na borda de resultado e família de personagens). As referências são opções de direção visual. Sem alterações no app.
 
-Ensaio autenticado de reinício concluído com o agente Teste Chomp na v0.61.0. Confirmei no SQLite A em execução e B na fila, inclusive com o processo já fechado. Após reabrir o mesmo perfil, A foi registrada como interrompida com resposta parcial e B saiu da fila e concluiu sozinha no mesmo tópico. A tentativa anterior no chat principal esbarrou em `active writer` e ficou fora da medição. Resultado registrado no [dossiê](Sieghart/Sieghart-Research/applications/openbot.md#reinício-durante-execução-com-uma-segunda-entrega-na-fila). Sem edição de produção.
+Ensaio autenticado de reinício concluído com o agente Teste Chomp na v0.61.0. Confirmei no SQLite A em execução e B na fila, inclusive com o processo já fechado. Após reabrir o mesmo perfil, A foi registrada como interrompida com resposta parcial e B saiu da fila e concluiu sozinha no mesmo tópico. A tentativa anterior no chat principal esbarrou em `active writer` e ficou fora da medição. Resultado registrado no [dossiê](HeyChomp/Research/applications/openbot.md#reinício-durante-execução-com-uma-segunda-entrega-na-fila). Sem edição de produção.
 
 Complemento de revisão: captura com OCR concluído e folha de Configurações das conversas abertas no build 119, GitHub desconectado. Matriz de análise com 158 entradas, cada uma ligada ao PNG em ambos os temas, e estudos de acabamento com comparações para Início, Conversas, Biblioteca e Captura. Painéis e preferências gerados são estudos ilustrativos; o índice identifica as rotas verificadas e reconstruídas. Pacote ZIP e links locais verificados. Sem alterações de código ou permissões.
 
@@ -399,7 +861,7 @@ O diagnóstico AFM ainda retornou modelNotReady. Em Ajustes → Siri, o Mac esta
 
 Complemento de clima e temperatura: catálogo e ZIP externos atualizados com página de clima, duas pranchas geradas, nove estados com evidência de render nativo, dois clipes silenciosos existentes, e protótipo com alternância de tema, dia/noite, estado e movimento. Recorte com temperatura e recibo no painel do ícone são propostas; o widget animado vem da cena existente. A página distingue dados ilustrativos de previsão real. Links, sintaxe e ZIP verificados. Sem editar o app.
 
-Mapa de produto OpenBot → Chomp concluído como proposta, com referência fixa na v0.61.0 e no Chomp 119. Inclui os seis especialistas, provedores, tarefas e recuperação, workspace, biblioteca, automação recorrente, editor visual e decisões de interação no Mac. O documento também delimita integrações externas, evidências e critérios de aceite por lote. Registrado no [mapa de produto](Sieghart/Sieghart-Research/comparisons/openbot-para-chomp.md) e no índice. Próximo passo é revisar a ordem proposta. Sem código de produção alterado e sem novos testes em runtime nesta rodada.
+Mapa de produto OpenBot → Chomp concluído como proposta, com referência fixa na v0.61.0 e no Chomp 119. Inclui os seis especialistas, provedores, tarefas e recuperação, workspace, biblioteca, automação recorrente, editor visual e decisões de interação no Mac. O documento também delimita integrações externas, evidências e critérios de aceite por lote. Registrado no [mapa de produto](HeyChomp/Research/comparisons/openbot-para-chomp.md) e no índice. Próximo passo é revisar a ordem proposta. Sem código de produção alterado e sem novos testes em runtime nesta rodada.
 
 ## Renomeação HeyChomp — 05/11/2026
 
@@ -407,7 +869,7 @@ Pedido atual: HeyChomp é o nome do aplicativo e do projeto. Chomp substitui Sie
 
 ## Plano de implementação OpenBot → HeyChomp — 05/11/2026
 
-O [plano por etapas](Sieghart/Design/Workflow/openbot-implementation-plan-2026-11-05.md) transforma o mapa de produto em reaproveitamento, trabalho novo, testes e critérios de aceite. A implantação da fila, equipe, automações e integrações começa somente após o fechamento do HeyClicky registrado no candidato correto e segundo os gates de Workflow. A leitura confirmou Chomp 119 instalado e os esquemas HeyChomp presentes no checkout em transição. Última evidência registrada de tela, recorte, diagramas e voz continua discriminada na etapa 0. Alterações apenas no plano, índice e checkpoint. Sem execução de testes ou alterações de código.
+O [plano por etapas](HeyChomp/Design/Workflow/openbot-implementation-plan-2026-11-05.md) transforma o mapa de produto em reaproveitamento, trabalho novo, testes e critérios de aceite. A implantação da fila, equipe, automações e integrações começa somente após o fechamento do HeyClicky registrado no candidato correto e segundo os gates de Workflow. A leitura confirmou Chomp 119 instalado e os esquemas HeyChomp presentes no checkout em transição. Última evidência registrada de tela, recorte, diagramas e voz continua discriminada na etapa 0. Alterações apenas no plano, índice e checkpoint. Sem execução de testes ou alterações de código.
 
 Complemento visual: exportados nove vídeos individuais de quatro segundos do layout proposto para temperatura, com 18 PNGs claro/escuro e uma montagem de 36 segundos. A galeria separa essas simulações das amostras nativas já existentes. Onboarding recebeu três mockups de acabamento, referências anteriores e clipe histórico da coreografia. Prancha de seis companheiros é opção de arte. Índice e ZIP atualizados; links e ZIP verificados. Sem alterar código ou substituir as animações atuais.
 
@@ -421,7 +883,7 @@ PCC ausente na assinatura de arm64 e x86_64 do 120. A preparação opt-in perman
 
 ## Redesign visual após HeyClicky — plano de 05/11/2026
 
-Equipe arredondada aprovada. Chomp é o companheiro principal do HeyChomp. A arte nova será aplicada ao clima com preservação das animações atuais. Ada ganha proposta de computador e gesto de borda inspirado no ritmo do clipe fornecido. Onboarding continua pendente de revisão completa. [Plano por lotes](Sieghart/Design/Workflow/heychomp-redesign-after-heyclicky-2026-11-05.md). Implementação começa depois da incorporação do HeyClicky na main. Somente documentação neste lote.
+Equipe arredondada aprovada. Chomp é o companheiro principal do HeyChomp. A arte nova será aplicada ao clima com preservação das animações atuais. Ada ganha proposta de computador e gesto de borda inspirado no ritmo do clipe fornecido. Onboarding continua pendente de revisão completa. [Plano por lotes](HeyChomp/Design/Workflow/heychomp-redesign-after-heyclicky-2026-11-05.md). Implementação começa depois da incorporação do HeyClicky na main. Somente documentação neste lote.
 
 ## Reteste AFM em Wi-Fi — 05/11/2026
 
@@ -589,7 +1051,7 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 10/11 — Onboarding: removido desvio que pulava a coreografia original; queda, aceno, halo e anel usam a linha do tempo original e mãos pintadas do Chomp aprovado. Acrescentados replay, idioma da preferência e reinício ao voltar à primeira etapa/reabilitar movimento. Build 125 passou. A tentativa inicial restrita falhou ao iniciar auxiliares SwiftUI; reexecução autorizada passou. QA com catálogo real adicionado em Tools/OnboardingSurfaceQA.swift para verificar abertura, mãos, replay, Reduzir Movimento e 31 s completos. Prévia isolada em recompilação; catálogo das telas usa fallback de navegação e não renderiza alguns botões AppKit (barras amarelas de ImageRenderer), que serão conferidos na janela real.
 
 
-11/11 — Handoff organizado no início de HANDOFF.md, com checkout, estado do 124, redesign 125, onboarding, validações e quatro skills registradas. Build 125 passou; QA com Assets.car passou (373 quadros, replay e movimento reduzido), 19 testes em 9 suítes passaram. Prévia compilada, não aberta; comparações e pranchas copiadas à pasta de visualizações handoff-design-2026-11-11, fontes temporárias de prévia preservadas em Sieghart/Design/Workflow/handoff-design-2026-11-11. Falha nova: .git aponta para metadados incompletos em /private/tmp, git status/rev-parse não funcionam. Próximo: preservar arquivos locais e diagnosticar Git sem reset nem sobrescrever outros checkouts; depois testar prévia, abrir para usuário e continuar redesign. Sem áudio/microfone/commit/push.
+11/11 — Handoff organizado no início de HANDOFF.md, com checkout, estado do 124, redesign 125, onboarding, validações e quatro skills registradas. Build 125 passou; QA com Assets.car passou (373 quadros, replay e movimento reduzido), 19 testes em 9 suítes passaram. Prévia compilada, não aberta; comparações e pranchas copiadas à pasta de visualizações handoff-design-2026-11-11, fontes temporárias de prévia preservadas em HeyChomp/Design/Workflow/handoff-design-2026-11-11. Falha nova: .git aponta para metadados incompletos em /private/tmp, git status/rev-parse não funcionam. Próximo: preservar arquivos locais e diagnosticar Git sem reset nem sobrescrever outros checkouts; depois testar prévia, abrir para usuário e continuar redesign. Sem áudio/microfone/commit/push.
 
 
 12/11 — Git resolvido a pedido do usuário (Claude). Causa: `.git` apontava para metadados de worktree incompletos em /private/tmp (sem HEAD/gitdir/commondir; banco de objetos parcial, faltava a árvore 194e092 do commit-base); o repositório principal em ~/Documents/ChatGPT/MyDude está no iCloud com HEAD/config `dataless` e o Git trava. Backup tar da pasta inteira feito antes. Novo repositório próprio nesta pasta, histórico obtido por fetch de AntonioPaess/HeyChomp (sem push), branch `design/heychomp-redesign-2026-11-11` sobre fd97538 e commit `bd218da` com 71 arquivos (bots, clima, onboarding, redesign, recursos, QA e documentos). Arquivos de trabalho conferidos idênticos ao backup. Cópia de trabalho em CRLF, índice em LF: manter core.autocrlf=true global. Nenhum build/teste rodado nesta etapa. Próximo: abrir a prévia isolada (onboarding e Início) em claro/escuro, conferir as 16 abas na janela real e continuar o redesign. Push só com pedido do usuário.
@@ -607,7 +1069,7 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 12/11 (noite) — Redesign de identidade (Claude). Usuário acha app, widget e Início genéricos (“cara de IA/GPT”); quer referência Apple/Things 3, animações suaves, comportamento estilo HeyClicky e companheiro no notch. Auditoria com apple-design e macos-golden-gate-design. Conselho de 5 conselheiros + juiz (scratchpad council-heychomp-design/session.md): primitivo único “aviso” (quem notou, evidência, uma ação, dispensar) em todas as superfícies; companheiro perto do cursor em qualquer tela e notch como variante; janela Hoje/Conversas/Equipe/Biblioteca/Ferramentas; widget mostra estado com Parar/Estender; cromo com cores do sistema, menta do Chomp como único acento, Rita/Ada/Toni com matizes distintos; primeiro ciclo real: aviso “levantar” da Rita. Arena --quick (16) sobre sistema visual/paleta iniciada no scratchpad (.arena, seed 435685); 6 propostas prontas e parada pelo limite de 5 h da API (volta às 3h50). Retomar com bracket.py next. Lote anterior (Home antiga removida, tipografia, Calendário traduzido; 522 testes ok) segue sem commit, aguardando ok do usuário.
 
 
-13/11 — Arena de sistema visual concluída (16 propostas, 4 rodadas; campeã a012, final 82 a 79,5 sobre a009). Especificação salva sem commit em Sieghart/Design/Workflow/handoff-design-2026-11-11/visual-system-v5-arena-2026-11-13.md (tokens de cor claro/escuro com contraste, 6 cores de personagens, acento menta, tipografia, espaçamento, movimento, wireframes de Hoje, aviso em 4 tamanhos, popover, companheiro e ilha). Nada implementado; aguardando aprovação do usuário. Pontos de decisão: tirar o lilás e o fundo #12141A; configurações dentro da janela (Ferramentas > Ajustes); janela em 4 páginas + Ferramentas; atalho padrão ⌃⌥Espaço. Lote anterior (Home antiga removida, fontes, Calendário traduzido) segue sem commit.
+13/11 — Arena de sistema visual concluída (16 propostas, 4 rodadas; campeã a012, final 82 a 79,5 sobre a009). Especificação salva sem commit em HeyChomp/Design/Workflow/handoff-design-2026-11-11/visual-system-v5-arena-2026-11-13.md (tokens de cor claro/escuro com contraste, 6 cores de personagens, acento menta, tipografia, espaçamento, movimento, wireframes de Hoje, aviso em 4 tamanhos, popover, companheiro e ilha). Nada implementado; aguardando aprovação do usuário. Pontos de decisão: tirar o lilás e o fundo #12141A; configurações dentro da janela (Ferramentas > Ajustes); janela em 4 páginas + Ferramentas; atalho padrão ⌃⌥Espaço. Lote anterior (Home antiga removida, fontes, Calendário traduzido) segue sem commit.
 
 
 13/11 (noite) — Implementação do sistema visual v5, etapas 1 a 4 (Claude, com aprovação do usuário). Tokens: DesignSystem.swift troca lilás/#12141A por menta (#00945F claro, #3EDC9A escuro), fundo/superfície/separador/metadados neutros, cores dos 6 agentes em CompanionStyle.agent(_), tipografia do sistema sem arredondada, raios 8, botão e interruptor próprios (spring 0.18, contorno nos desligados). Novo AvatarView (disco neutro + borda 1 pt + anel do agente por fora quando fala). Lateral: Hoje, Conversas, Equipe (página nova), Biblioteca + grupo recolhido Ferramentas (⌘1–4; seleção neutra desenhada por nós). Hoje reescrito: cabeçalho com data, lista de conversas com barrinha do especialista, sem pergunta gigante nem grade de equipe. Build ok e 522 testes em 136 suítes passaram; prévia recompilada e reaberta. Pendências do spec: Ajustes unificado (Ativação/Aparência/Widget ainda são páginas em Ferramentas), popover da barra de menus como estado com Estender/Parar, companheiro perto do cursor, ilha com avisos, digitar-para-conversar por NSEvent, Aumentar Contraste, avisos reais da Rita. Sem commit.
@@ -651,7 +1113,7 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 16/11 — Pedido novo: desenhar os seis bots espiando sobre a borda de um card, com duas mãos apoiadas, conforme duas capturas enviadas; desenho prioritário, hover opcional. Usuário autorizou explicitamente Astra para este pedido, sobrepondo a restrição anterior apenas neste escopo; sem delegação. Gerar prancha visual com imagegen, preservando identidades e sem modificar a implementação PeekingCharacter nem alterações de outros trabalhos. Próximo: conferir a arte, guardar o resultado e apresentar; integração/hover não devem ser declarados prontos.
 
 
-16/11 — Prancha dos seis bots na borda concluída e apresentada, em Sieghart/Design/Concepts/peeking-team-2026-11-16/equipe-na-borda.png. Revisão visual corrigiu os olhos de Elinor para U. Skill imagegen, duas gerações (criação + correção localizada). Desenho aguardando avaliação; não integrado ao app, sem animação nova nem assets individuais. Nenhuma alteração no código/arte já existente. Próximo, se solicitado: preparar recursos individuais e integrar a pose nos cards; hover opcional.
+16/11 — Prancha dos seis bots na borda concluída e apresentada, em HeyChomp/Design/Concepts/peeking-team-2026-11-16/equipe-na-borda.png. Revisão visual corrigiu os olhos de Elinor para U. Skill imagegen, duas gerações (criação + correção localizada). Desenho aguardando avaliação; não integrado ao app, sem animação nova nem assets individuais. Nenhuma alteração no código/arte já existente. Próximo, se solicitado: preparar recursos individuais e integrar a pose nos cards; hover opcional.
 
 
 16/11 — Pedido de exportação individual concluído: seis PNGs RGBA 1536×1024 gerados separadamente com imagegen, em Design/Concepts/peeking-team-2026-11-16/individuais, nomes Chomp/Rita/Ada/Gantt/Elinor/Toni. Canal alpha verificado nos seis; originais preservados. ZIP bots-sem-fundo.zip contém imagens, instruções e validação. Arte em camada única com efeitos suaves semitransparentes; sem rig/animação ou integração no app.
@@ -670,7 +1132,7 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 - 17/11 — Chomp segue o mouse (Claude): `PointerGazeTracker` + `FollowingPointer` (CompanionArrival.swift) leem `NSEvent.mouseLocation` a 30 Hz só com o personagem visível (sem permissão de Acessibilidade), suavizam o olhar e voltam ao repouso após 4 s parado. Aplicado ao Chomp do widget (hover continua mais fino), à chegada e às missões 1 e 3 do onboarding. CompanionRenderer não pausa animação concluída enquanto o olhar segue o cursor. Testes G12.08/G12.09; 524 testes ok; prévia reaberta. Sem commit. Sessão separada iniciada para o design mobile (iPhone + widgets).
 - 17/11 — Chomp ao lado do cursor (Claude): `CursorCompanion` em IslandPanels.swift — painel de 44 pt, não ativa, ignora cliques, nível statusBar, todos os Spaces (não entra em apps em tela cheia). Segue o cursor com atraso suave, vai para a esquerda na borda direita, some sob a ilha (faixa de 70 pt no topo) e cochila após 8 s parado. Chave "Chomp ao lado do cursor" em Ajustes > Companheiro (`appearance.cursorCompanion`, ligada por padrão; só depois do onboarding). Prévia mostra o painel na janela ao vivo. Teste G12.10; 525 testes ok; painel confirmado na tela pela lista de janelas (captura de tela não permitida). Sem commit.
 - 17/11 — Feedback: Chomp inteiro no cursor ficou grande e destoa; usuário escolheu a faísca menta (Claude). `CursorCompanion` agora desenha só a faísca da ilha (14 pt num painel de 30 pt): segue o cursor, fica translúcida após 8 s parado, pulsa e gira enquanto o Chomp ouve/pensa/trabalha (`activation.companionVoicePhase`). Ajuste renomeado "Faísca ao lado do cursor". Ideia do usuário: a faísca é a ponta da caneta para desenhar e circular uma área da tela para análise — ainda não implementado. 525 testes ok; painel confirmado na tela. Sem commit.
-- 17/11 — Padrão do app iOS (branch claude/heychomp-mobile-design-b7c10c, `Sieghart/iOS/`) trazido ao Mac, primeiro lote (Claude). DesignSystem: HeyCardSurface/heyCard (raio 18, sombra só no claro), AgentDisc (rosto em disco com brilho da cor do agente), AgentRingAvatar (anel + ponto de status), StatusPill, AskChompBar, TypingDot. Hoje: "Boa tarde, <nome>" (companion.userName), fileira da equipe com status, barra "Pergunte ao Chomp" com microfone, sugestão do Chomp com dados reais (foco ativo ou próximo evento → Iniciar foco), cartão Hoje do Gantt (eventos do dia, "em 1h20"), conversas em cartão com "Ver todas". Equipe: grade 3×2 de cartões com gradiente da cor do agente + tela do agente ao lado (disco, nome, apresentação, status, Conversar, "O que X faz"). PeekingCharacter sem animação já aparece (antes podia ficar invisível). Prévia: capturas "today" e "team-still" sem animação. 525 testes ok. Próximos: Conversas (lista com avatares empilhados), páginas por agente (Rita foco com anel, Gantt agenda/diário, Elinor finanças, Ada projetos, Toni área de transferência), cartões de repasse no chat. Sem commit.
+- 17/11 — Padrão do app iOS (branch claude/heychomp-mobile-design-b7c10c, `HeyChomp/iOS/`) trazido ao Mac, primeiro lote (Claude). DesignSystem: HeyCardSurface/heyCard (raio 18, sombra só no claro), AgentDisc (rosto em disco com brilho da cor do agente), AgentRingAvatar (anel + ponto de status), StatusPill, AskChompBar, TypingDot. Hoje: "Boa tarde, <nome>" (companion.userName), fileira da equipe com status, barra "Pergunte ao Chomp" com microfone, sugestão do Chomp com dados reais (foco ativo ou próximo evento → Iniciar foco), cartão Hoje do Gantt (eventos do dia, "em 1h20"), conversas em cartão com "Ver todas". Equipe: grade 3×2 de cartões com gradiente da cor do agente + tela do agente ao lado (disco, nome, apresentação, status, Conversar, "O que X faz"). PeekingCharacter sem animação já aparece (antes podia ficar invisível). Prévia: capturas "today" e "team-still" sem animação. 525 testes ok. Próximos: Conversas (lista com avatares empilhados), páginas por agente (Rita foco com anel, Gantt agenda/diário, Elinor finanças, Ada projetos, Toni área de transferência), cartões de repasse no chat. Sem commit.
 - 17/11 — Pedido: estilo do iOS em TODAS as abas e menos espaço em branco (Claude). companionCard no workspace virou cartão arredondado (HeyCardSurface, raio 18) em vez de linhas soltas — vale para todas as ferramentas e Ajustes. ToolPageHeading virou o cabeçalho de agente do iOS (disco do dono + gradiente da cor + "Com o X"); Agenda, Captura e Biblioteca também ganharam (cabeçalhos internos repetidos só aparecem no compacto/ilha). Hoje em duas colunas (principal: aviso da Rita, sugestão do Chomp, conversas; lateral: agenda do Gantt, "Equipe trabalhando" com blocos Foco/Próximo, rotinas), equipe ao lado da saudação; todas as páginas na largura de 1080. sectionGap 16, título 24. 525 testes ok. Pendentes: Conversas (lista/chat no estilo iOS), onboarding com botões cápsula, página Uso de IA esticada na captura de 2400 pt. Sem commit.
 - 17/11 — Conversas e onboarding no estilo iOS (Claude). Conversas no workspace virou dois painéis (`WorkspaceConversations` em AgentRoomView.swift): lista em cartão com busca, nova conversa, ajustes (modelo/GitHub), linhas com rostos empilhados (Chomp + especialista), título, prévia, hora, fixar/arquivar; à direita a conversa aberta em cartão. A ilha continua usando AgentRoomView. Onboarding: botões em cápsula (`CapsuleActionStyle`), menta no passo principal e neutro em Voltar/Pular. 525 testes ok. Sem commit.
 - 17/11 — Organização inspirada no Vorssaint (README do vorssaint/vorssaint-utils: painéis System/Controls/Utilities e janela de Ajustes) com a nossa paleta (Claude). Barra lateral (a nativa, NavigationSplitView, e a da prévia): busca no topo, grupos nomeados "Seu espaço / Dia e foco / Arquivos / Este Mac / Geral" sem gaveta "Ferramentas" recolhida, ícones na cor do dono, item selecionado preenchido em menta; ⌘1–4 só nos lugares. Cabeçalho de ferramenta compacto numa linha (disco 44, título 19, "Com o X" à direita). Ferramentas numa coluna focada de 760 pt (toolWidth); lugares seguem 1080. ToolGroup: rótulo em versalete acima de um cartão. Hoje mantém duas colunas a partir de ~700 pt (principal 400+, lateral 280). Prévia renderiza em 1000 pt (tamanho padrão da janela). Testes: 525 ok com a prévia fechada; com a prévia aberta, G16.08 (OCR da Captura) estourou 60 s duas vezes — prévia parada usa ~7% de CPU; investigar se a faísca/olhar a 60 Hz pesa. Sem commit.
@@ -684,7 +1146,7 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 - 17/11 (noite) — Páginas da ilha sem espaço vazio + revisão de performance (Claude). Uso de IA: cartões direto na ilha (sem cartão em volta), "Abrir conversas" no cabeçalho de "Agora", "Agora" sem altura fixa, Codex desconectado em linha, gráficos vazios trocados pela fala da Ada, grade de 13 semanas só com histórico, períodos traduzidos; cartões de resumo 150 pt na janela. Áudio: sem apps tocando vira linha de volume principal horizontal (HorizontalAudioSlider) + aviso, e a ilha cai de 460 para 380 pt. Área de transferência: histórico desligado e vazio vira uma linha com "Ativar histórico" (sem busca/filtros inúteis) e a ilha cai de 480 para 228 pt; filtro "Image" → "Imagens". Performance: setVolume agora é otimista e o snapshot completo do CoreAudio é agrupado (250 ms) em vez de rodar a cada tique do arrasto na thread principal; última leitura dos limites do Codex guardada em UserDefaults e mostrada na abertura; SkeletonLines (DesignSystem) no lugar de "Lendo…" (Codex, Claude, lista de conversas); haptic levelChange nos sliders em 0%/100%. Tentativa de adiar a gravação dos ganhos por app desfeita (G10.04 exige gravação imediata). Revisão sem mudança: sem JSON grande enviado (corpos pequenos ao GitHub/localhost; respostas já vêm com gzip pelo URLSession); nada grava linha a linha (SQLite só leitura; históricos gravados por turno em arquivo atômico); zero pacotes externos; app local, rede só para clima, voz Edge (com fallback), pesquisa, GitHub e preços. Pendentes: setGain ainda relê o CoreAudio a cada tique (exigido por teste de troca de processo); página Uso de IA da ilha sem captura no --render-surfaces. 525 testes ok. Sem commit.
 - 30/11 — Fechamento do redesign (Claude, sessão lançada pela principal). Prévia recompilada e aprovada pelo usuário em claro e escuro (hover do Chomp na ilha, busca da barra lateral, Áudio da ilha, grade da ilha, Keep Awake > Condições e retomada à mão = K25 ok). Corrigido antes do aceite: ícones da grade da ilha pálidos no claro (bloco sólido na cor do dono com glifo branco no claro; escuro igual — `IslandToolGlyph` em NotchWidgetView.swift); nome "HeyChomp" preto na barra lateral escura (labelColor); K23 (traduções, ver KNOWN_ISSUES). Testes: 525 ok com a prévia fechada (K24 não repetiu). Commits 925a39a (lote 17/11 noite), 557975b (traduções), 966dfe2 (ilha/barra), e4c0eba (pesquisa 18/11) e o de docs; push para origin/design/heychomp-redesign-2026-11-11; PR #12 atualizado. PR #13 agora CONFLITA com a branch de design em CURRENT_WORK.md e ClipboardHistoryView.swift (commit e4deafd do #13 x 925a39a) — resolver na branch do #13, não aqui. Instalado o build 125 (Debug, time JZ8TU3BZ38, mesma identidade do 124): Keep Awake estava salvo como ativo sem limite com o app fechado; por escolha do usuário o 124 foi reaberto com --resume (asserção confirmada), prepare → install-current-app.sh → launch-current-app.sh --resume-keep-awake-session; o 125 segura PreventUserIdleDisplaySleep e o guarda temporário foi liberado. Reversão: ~/Library/Application Support/HeyChomp-reversao/HeyChomp-124.zip (e /private/tmp/heychomp-previous-app.0yQOFc/HeyChomp.app). Próximo: nova direção do produto (sessão principal).
 
-01/12 — Ícone do Mac e direção minimalista. (1) AppIcon "Espiando" (Chomp, versão escura do Mac, a mesma aprovada no PR #13, commit b40dbd9) copiado para `Sieghart/Shared/Resources/ProviderAssets.xcassets/AppIcon.appiconset`; o pbxproj já apontava para `AppIcon`. Build 126 (Debug, time JZ8TU3BZ38) instalado com autorização do usuário: o 125 tinha fechado sozinho de novo (sem relatório de crash), então foi reaberto com --resume, prepare → quit → install → launch --resume; o 126 segura PreventUserIdleDisplaySleep. Finder mostra o ícone novo; o app é LSUIElement, então não aparece no Dock. Reversão: ~/Library/Application Support/HeyChomp-reversao/HeyChomp-125.zip. Testes: 517/525; os 8 do ClaudeBridgeTests falham com .disconnected porque o node do Homebrew está quebrado (falta libsimdjson.33.dylib), não pelo ícone. (2) Referência do usuário (vídeos do conceito Pinea) em `Sieghart/Design/Concepts/referencia-minimalista-2026-12-01/`. Três direções em maquete HTML (Gelo, Grafite, Menta; claro e escuro) em `Sieghart/Design/Concepts/redesign-minimalista-2026-12-01/`. **Usuário escolheu A · Gelo.** Próximo: aplicar Gelo no DesignSystem e em todas as abas, ilha (menor) e widget; personagens são a única cor (cor do agente só no anel do avatar).
+01/12 — Ícone do Mac e direção minimalista. (1) AppIcon "Espiando" (Chomp, versão escura do Mac, a mesma aprovada no PR #13, commit b40dbd9) copiado para `HeyChomp/Shared/Resources/ProviderAssets.xcassets/AppIcon.appiconset`; o pbxproj já apontava para `AppIcon`. Build 126 (Debug, time JZ8TU3BZ38) instalado com autorização do usuário: o 125 tinha fechado sozinho de novo (sem relatório de crash), então foi reaberto com --resume, prepare → quit → install → launch --resume; o 126 segura PreventUserIdleDisplaySleep. Finder mostra o ícone novo; o app é LSUIElement, então não aparece no Dock. Reversão: ~/Library/Application Support/HeyChomp-reversao/HeyChomp-125.zip. Testes: 517/525; os 8 do ClaudeBridgeTests falham com .disconnected porque o node do Homebrew está quebrado (falta libsimdjson.33.dylib), não pelo ícone. (2) Referência do usuário (vídeos do conceito Pinea) em `HeyChomp/Design/Concepts/referencia-minimalista-2026-12-01/`. Três direções em maquete HTML (Gelo, Grafite, Menta; claro e escuro) em `HeyChomp/Design/Concepts/redesign-minimalista-2026-12-01/`. **Usuário escolheu A · Gelo.** Próximo: aplicar Gelo no DesignSystem e em todas as abas, ilha (menor) e widget; personagens são a única cor (cor do agente só no anel do avatar).
 - 06/12/2026: motor Task 1 — tipos da fronteira (EngineTypes) e FailureClassifier com testes G31.01-03.
 - 06/12/2026: motor Task 1 (correção) — classificador sem falso positivo "rede" em "credentials"; testes fixam mapeamentos extras.
 - 06/12/2026: motor Task 2 — ProviderCatalog (detecção de provedores instalados) e SystemEngineEnvironment, testes G31.04-06.
@@ -699,3 +1161,18 @@ O usuário pediu refazer todas as animações para os novos bots, incluindo os c
 - Motor de agentes, Task 9: ProviderDriver e TurnRunner (troca de modelo com HandoffPack, espera quando todos descansam, tomada com cartão e idempotência, até 2 continuações pela verificação), testes G31.31-36; 567 testes passando.
 - Motor de agentes, Task 9 (correção 1): ferramenta liberada sem confirmação vira passo em dúvida e chave concluída na troca de modelo; troca durante continuação leva o pedido original no pacote; testes G31.34b e G31.36b; 569 testes passando.
 - 07/12/2026: motor (revisão final) — redator cobre sk-or-, AIza, xai- e bearer minúsculo; ferramenta sem confirmação não se repete na continuação; cartão em segundo plano expira em 30 min como negado (.denied "expirou"); nova tentativa curta (3 s) no mesmo modelo para rede/timeout/falha ao iniciar; TurnRunner.release encerra descanso de autenticação; testes G31.16b/16c, 31b, 33b, 34c, 36c; 574 testes passando.
+- 22/12/2026: design (Claude). Personagens e ícone redesenhados em vetor e publicados só na proposta (artefato); o app real ainda usa os PNGs antigos. REA do Pierre Finance em `research_notes/Engenharia reversa 2026-12-22/`, com recomendações para a Elinor e anexo da API de cantos concêntricos da Apple. Nenhum código do app alterado, sem commit. Próximo passo: usuário decidir se as telas da Elinor são redesenhadas na proposta.
+- 22/12/2026: design (Claude). Elinor redesenhada na proposta publicada: 5 telas no Mac e 4 no iPhone, com "Livre até o salário" como número principal. Dados de exemplo. App real não alterado, sem commit. Próximo passo: avaliação do usuário; depois, levar ao SwiftUI (`ElinorBoard` e `ElinorFinanceView`).
+- 22/12/2026: design (Claude). Proposta publicada com as telas do motor: Modelos de IA, cartão de permissão (chat e ilha), estados do chat e uso sem dado. App e motor não alterados, sem commit. Decidido pelo usuário: no nível "Liberado", o motor também deve perguntar antes de enviar, apagar e publicar (falta implementar em `SimpleActionPolicy`). Em aberto: comandos de Terminal nesse nível.
+
+01/12 (noite) — Visual Gelo, lote 1 (branch `design/visual-gelo`, worktree `.claude/worktrees/heychomp-visual-gelo`, a partir da main 840565f). DesignSystem v6: grafite azulado, destaque azul-gelo único (#A9D4F5 escuro / #3472A8 claro), `ink` próprio, `negative` rosa discreto só para texto, cartões com borda fria e mais sombra, títulos em fonte fina (28 light) e números grandes finos. `CompanionStyle.wash(_)` substitui a cor do agente em todas as views (vira gelo); a cor do agente sobra só nos anéis (AgentDisc, AgentRingAvatar, AvatarView). Fundo: textura `Weather-frost` quase invisível com brilhos de gelo. Barra lateral: ícones monocromáticos, seleção em pílula discreta, sem fundo nas linhas dos agentes. Gráficos da Elinor e da Rita monocromáticos. Widget da ilha ~15% mais estreito. Testes: 528/528. PCC: o Xcode registrou o Mac e o App ID, mas recusou `com.apple.developer.private-cloud-compute` (capacidade gerenciada não liberada para com.heychomp.mac); falta o usuário ativar no portal. Próximo: aceite do usuário na prévia, depois instalar (pede as permissões de novo por causa do com.heychomp.mac) e abrir o PR.
+
+01/12 (madrugada) — Estrutura premium (correção do usuário: seguir a disposição e o movimento do app de referência, fundo preto liso, vidro, um só modo de cor, destaque menta). Janela sem barra de título; casca própria em `ContentView.workspace` (sem NavigationSplitView): `DashSidebar` (vidro flutuante, Hoje/Conversas/Ferramentas/Ajustes, submenu de Ferramentas em vidro, pílula que desliza com matchedGeometry, rostos da equipe, recolher), `DashTopBar` (busca que abre página ou manda ao Chomp, chip de tempo/cidade/hora, sino, chip do usuário) e `DashAskBar` flutuante em Hoje. Hoje novo: título fino, painel "Resumo do dia" 2×2 (Mensagens hoje, Agentes trabalhando com pirulitos, Próximo evento, Cota de IA em arco), Em andamento (barra segmentada) e Mensagens recentes; cartão abre no lugar (matchedGeometry) e fecha de volta. Uso de IA novo (`AIUsageOverview`): 3 números, anel por provedor, barras por dia com balão de hoje, limites em arco; o detalhe antigo abre no ↗. Kit novo no DesignSystem: glassPanel, cascade, CountingNumber (numericText), ArcGauge, KPITile, AreaSpark, Lollipops, DayDots, SegmentedProgress, PressScale. Prévia: modo `--render-dash` e dados de exemplo só na prévia. Imagens lado a lado em `Design/Concepts/redesign-minimalista-2026-12-01/premium/`. Testes 528/528. Aguardando aprovação antes de aplicar nas outras telas.
+
+02/12 — Listas do usuário aplicadas em Hoje e Uso de IA: esqueleto nos cartões enquanto carrega, ⌘K (menu de comandos com páginas, painéis e ações; texto livre vai para o Chomp), ⌘1–⌘4 com dicas nos tooltips, clima com último valor salvo (atualiza por trás), troca de tela animada, sino com a atividade recente (tarefas), chip do usuário abre Ajustes, áreas de clique maiores, cantos contínuos, aviso discreto de envio para IA sob a barra do Chomp. App Store: textos de permissão em pt-BR e en (`InfoPlist.strings`, registrado no pbxproj); sem beta/Android/©/chaves. Pendências de lançamento em KNOWN_ISSUES (K27). Testes 528/528. Observação: a prévia (`build-review.sh`) passou a levar ~11 min para compilar.
+
+02/12 (noite) — Aprovado pelo usuário ("ficou bem melhor"). 4 correções: estados vazios úteis (Próximo evento mostra "Sem eventos hoje" e o próximo dia com evento; Em andamento sem tarefa mostra a equipe livre e "Pedir algo ao Chomp"; cota sem leitura diz como conectar), menta só no destaque (curvas brancas com o ponto atual em menta; segmentos secundários em branco), Uso de IA cabe na janela padrão (limites compactos ao lado), pirulitos com rostos. Motion: achatamento ao pressionar com retorno elástico (PressScale), recuo antes do cartão abrir, mola com overshoot leve. Resto do app: cabeçalho fino com chip do dono em todas as páginas, BoardTile no estilo indicador, peeks só fora da janela principal, Equipe sem lavagem colorida, gráficos da Rita e da Elinor em branco com só o principal em menta, ícones da ilha em vidro monocromático, abas dos Ajustes em pílulas de vidro, páginas mais largas. Capturas em `Design/Concepts/redesign-minimalista-2026-12-01/premium/`.
+
+03/12 — Build 127 (com.heychomp.mac, visual premium, Debug, time JZ8TU3BZ38) instalado com autorização do usuário. O 126 estava fechado de novo (terceira vez, sem relatório de crash); reaberto com --resume (script antigo de 6e10301, porque o atual só aceita com.heychomp.mac), prepare → quit → install (migração com.sieghart.app → com.heychomp.mac) → launch --resume. O 127 segura PreventUserIdleDisplaySleep. O macOS vai pedir as permissões de novo. Reversão: ~/Library/Application Support/HeyChomp-reversao/HeyChomp-126.zip.
+
+03/12 — Correções pedidas pelo usuário depois de ver o 127: cartões da mesma linha com o mesmo tamanho e números que se ajustam (CountingNumber sem fixedSize, minimumScaleFactor, notação compacta "808 mil"; BoardTile com altura fixa); Ferramentas virou submenu dentro da barra lateral (antes sobrepunha a página e não abria nada); janela mínima 1100×720 (formato de iPad, sem a janela estreita e alta); cartão aberto em Hoje esconde a barra do Chomp; legenda dos arcos fora do traço; topo da Rita refeito em três cartões iguais; abas dos Ajustes sem barra de rolagem; Conversas no padrão de OpenBot/Codync/Orca (lista de agentes em vidro + conversa ocupando a janela, sua mensagem em pílula discreta, resposta em texto limpo, cabeçalho numa linha, campo de mensagem em vidro com + e modelo). Grok Bot exige plano pago; OpenBot e Codync conferidos abertos no Mac. Testes 528/528.

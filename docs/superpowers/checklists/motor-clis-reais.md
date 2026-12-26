@@ -19,24 +19,26 @@ Os comandos gastam a cota das suas contas. Rode numa pasta vazia.
   - Passos: com o motor ligado, escolha Claude Code na conversa e peça "que horas é meu próximo evento?".
   - Esperado: a CLI chama `mcp__heychomp__…` e a resposta usa o resultado. No modo `plan`, confirme que a CLI não bloqueia as ferramentas do servidor.
 - [ ] **O arquivo do MCP some.**
-  - Comando: `ls ~/Library/Application\ Support/Sieghart/Engine/tmp`
+  - Comando: `ls ~/Library/Application\ Support/HeyChomp/Engine/tmp`
   - Esperado: nenhum `mcp-*.json` depois do turno, inclusive ao parar no meio.
 
 ## Codex
 
-- [ ] **O servidor inicia com o MCP.**
+Conferido em 24/12/2026 com `codex-cli 0.179.0-alpha.5.1` (ChatGPT.app), pelo host real em teste.
+
+- [x] **O servidor inicia com o MCP.**
   - Passos: com o motor ligado, escolha Codex na conversa e mande "oi". Durante o turno, rode `ps axww | grep "codex app-server"`.
   - Esperado: aparecem `-c mcp_servers.heychomp.url=…` e `bearer_token_env_var`. O token **não** aparece.
-- [ ] **O `-c` depois do subcomando vale.**
+- [x] **O `-c` depois do subcomando vale.**
   - Passos: peça algo que use uma ferramenta do Mac.
   - Esperado: o Codex lista e chama as ferramentas do `heychomp`. Se não listar, mover o `-c` para antes de `app-server` em `CodexDriver.arguments`.
-- [ ] **Resposta de permissão.**
+- [x] **Resposta de permissão.**
   - Passos: peça para criar um arquivo na pasta de trabalho. Teste "Permitir uma vez" e "Negar".
   - Esperado: o arquivo só aparece quando permitido, e o turno termina nos dois casos.
 - [ ] **Limite de uso.**
   - Passos: quando o limite da conta for atingido, olhe o erro do turno.
   - Esperado: `codexErrorInfo` é lido como limite de uso e a conversa troca de modelo.
-- [ ] **Conversa continuada.**
+- [x] **Conversa continuada.**
   - Passos: mande "meu número é 42" e depois "qual é meu número?".
   - Esperado: responde 42 usando a mesma thread.
 
