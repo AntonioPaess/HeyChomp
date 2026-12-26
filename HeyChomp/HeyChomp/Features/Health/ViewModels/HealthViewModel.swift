@@ -4,8 +4,8 @@ import Foundation
 /// "Baixar meus dados" e "Apagar conta" já valerem. O Mac não lê o app Saúde e nada daqui vai
 /// para a equipe nem para a internet.
 ///
-/// A ligação entre os aparelhos ainda não existe (ROADMAP, fase 4). Quando existir, ela só precisa
-/// chamar `receive`; até lá `snapshot` é vazio e nenhuma tela mostra saúde.
+/// Quem chama `receive` é a ligação direta com o iPhone (`PhoneLinkViewModel`). Sem ela, `snapshot`
+/// é vazio e nenhuma tela mostra saúde.
 @MainActor
 final class HealthViewModel: ObservableObject {
     static let shared = HealthViewModel()

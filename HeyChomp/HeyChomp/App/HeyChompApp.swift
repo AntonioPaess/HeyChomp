@@ -14,6 +14,7 @@ struct HeyChompApp: App {
     @StateObject private var aiUsage: AIUsageViewModel
     @State private var account = AccountViewModel(erase: {
         try await PersonalDataEraser().schedule(credentials: KeychainAdaGitHubCredentials(), engineKeys: KeychainEngineSecrets())
+        await PhoneLinkViewModel.shared.unlink()
     })
 
     init() {
@@ -43,6 +44,7 @@ struct HeyChompApp: App {
         LocalChatViewModel.deleted = { ProjectsViewModel.shared.forget($0) }
         ProjectsViewModel.shared.recovery = aiUsage.$analytics.receive(on: RunLoop.main).sink { found in MainActor.assumeIsolated { ProjectsViewModel.shared.recover(found.points) } }
         ProjectsViewModel.shared.refreshPrices = { await aiUsage.refreshPricing(providers: [.codex, .claude], force: true) }
+        PhoneLinkViewModel.shared.usage = { MacUsage.now(projects: .shared, ai: aiUsage, codex: codexUsage) }
         notch.observeAIActivity()
         notch.restoreSessionPresence()
         notch.clipboard.start()
@@ -69,6 +71,7 @@ struct HeyChompApp: App {
         appDelegate.notch = notch
         appDelegate.onLaunch = {
             notch.startUtilities()
+            PhoneLinkViewModel.shared.start()
         }
         appDelegate.onTerminate = { notch.stopUtilities() }
     }

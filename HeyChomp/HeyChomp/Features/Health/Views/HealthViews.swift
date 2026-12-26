@@ -63,7 +63,7 @@ struct HealthBoard: View {
         }
         .confirmationDialog(en ? "Delete health data from this Mac?" : "Apagar os dados de saúde deste Mac?", isPresented: $confirming) {
             Button(en ? "Delete" : "Apagar", role: .destructive) { model.erase() }
-        } message: { Text(en ? "Nothing changes in Apple Health on your iPhone." : "Nada muda no app Saúde do iPhone.") }
+        } message: { Text(en ? "Nothing changes in Apple Health on your iPhone. If the iPhone is still set to send health, it comes back." : "Nada muda no app Saúde do iPhone. Se o iPhone ainda estiver enviando a saúde, ela volta.") }
     }
 
     private var readiness: some View {

@@ -31,6 +31,8 @@ enum LaunchOptions {
         case "deleteAccount": router.tab = .settings; router.path = [.account, .deleteAccount]
         case "icon": router.tab = .settings; router.path = [.appIcon]
         case "mac": router.tab = .settings; router.path = [.mac]
+        case "usage": router.path = [.usage]
+        case "usageProject": router.path = [.usage, .usageGroup("p")]
         case "spending": router.path = [.agent(.elinor), .spending]
         case "commitments": router.path = [.agent(.elinor), .commitments]
         case "accounts": router.path = [.agent(.elinor), .accounts]

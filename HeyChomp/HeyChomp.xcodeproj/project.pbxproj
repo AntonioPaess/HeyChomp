@@ -782,13 +782,19 @@
 		C71AEA4FB0EA05430BCF5BAA /* PersonBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */; };
 		C4CCBAF27DA38030EF3CD6DC /* PersonBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */; };
 		C25298B7AFE13C69686F4ED3 /* HealthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D8BC56999578198920AE60 /* HealthViewModel.swift */; };
+		C91E856D3F4E978F8DAF51EB /* PhoneLinkViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E1851D738D6BE08C6CA41E /* PhoneLinkViewModel.swift */; };
 		C782392D33415D9938A336C4 /* HealthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF527DFB9C8F2F0B832E744 /* HealthViews.swift */; };
 		C0B1909E0289AB25D5888F7D /* HealthInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DF9A26766624FEAC913145 /* HealthInsights.swift */; };
 		CE8583DFE21E7D5A1F86413F /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5252299502F22F506D4D121 /* HealthModels.swift */; };
+		C99B89DBECA2628BF98E8DD1 /* MacUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9134EB03FAE495481F52F06 /* MacUsage.swift */; };
+		C94981AC95B8C75465D7C471 /* DeviceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E753F10C2C878E0D94768C /* DeviceLink.swift */; };
 		C4A78F9421366D87E97360C5 /* HealthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D8BC56999578198920AE60 /* HealthViewModel.swift */; };
+		C9E0DC74A78045472CC134F9 /* PhoneLinkViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E1851D738D6BE08C6CA41E /* PhoneLinkViewModel.swift */; };
 		CEC3C65BBAD260E1FB5C0403 /* HealthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF527DFB9C8F2F0B832E744 /* HealthViews.swift */; };
 		C82045F45C4C8170F1F21390 /* HealthInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DF9A26766624FEAC913145 /* HealthInsights.swift */; };
 		C7A5324C8FE9B8F5707AFDB4 /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5252299502F22F506D4D121 /* HealthModels.swift */; };
+		C9EA37D715123F8E6AAE71E2 /* MacUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9134EB03FAE495481F52F06 /* MacUsage.swift */; };
+		C94CB9B91F25AE8393AC7152 /* DeviceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E753F10C2C878E0D94768C /* DeviceLink.swift */; };
 		C617F53FC514B1C76E5859A5 /* HealthFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97E6E3D2C878D76935CA84D /* HealthFixture.swift */; };
 		CF56CEA7A74001D6E65B99DE /* HealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */; };
 		C09C2DB51F4FA923501724E8 /* AppleSignInButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30C1564D02A50137FE74645 /* AppleSignInButton.swift */; };
@@ -1311,9 +1317,12 @@
 		C0C57334BD5A479B79877127 /* CompanionGlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionGlow.swift; sourceTree = "<group>"; };
 		CB79CDAFFBEF6596D73A4E6C /* PersonBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonBadge.swift; sourceTree = "<group>"; };
 		C1D8BC56999578198920AE60 /* HealthViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthViewModel.swift; sourceTree = "<group>"; };
+		C9E1851D738D6BE08C6CA41E /* PhoneLinkViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLinkViewModel.swift; sourceTree = "<group>"; };
 		CDF527DFB9C8F2F0B832E744 /* HealthViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthViews.swift; sourceTree = "<group>"; };
 		C0DF9A26766624FEAC913145 /* HealthInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthInsights.swift; sourceTree = "<group>"; };
 		C5252299502F22F506D4D121 /* HealthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModels.swift; sourceTree = "<group>"; };
+		C9134EB03FAE495481F52F06 /* MacUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUsage.swift; sourceTree = "<group>"; };
+		C9E753F10C2C878E0D94768C /* DeviceLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLink.swift; sourceTree = "<group>"; };
 		CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTests.swift; sourceTree = "<group>"; };
 		C97E6E3D2C878D76935CA84D /* HealthFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthFixture.swift; sourceTree = "<group>"; };
 		C30C1564D02A50137FE74645 /* AppleSignInButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignInButton.swift; sourceTree = "<group>"; };
@@ -1630,6 +1639,7 @@
 				B9E1BE867E504DB042D91F0A /* Files */,
 				C1D415945F11B1E50E040D0A /* Finance */,
 				C0632E6D44FE24901F819F29 /* Health */,
+				C95B3FC5C2E7AD71263D4427 /* PhoneLink */,
 				BC539DBAA45449956CB45EB5 /* ImpactGestures */,
 				BC6EA7D93AF5E788D899B206 /* IslandLayout */,
 				B8378A6B7F0BE329F9515FC9 /* KeepAwake */,
@@ -2142,6 +2152,7 @@
 				B04AD65D8D50D0B583A0E6AA /* Components */,
 				C9E2686AE917887D20061B16 /* Finance */,
 				C126D4A10620EB6E9C2E64D3 /* Health */,
+				C985DCCD63B8A4C6551ED211 /* Link */,
 				B8D2B5F8DBA7BD59AD4ECAD9 /* Models */,
 				B419A93392BEF6A764D0D6B0 /* Services */,
 				B74B7A222DD3152068485502 /* Resources */,
@@ -2781,6 +2792,23 @@
 				CF3079E5797968135FC5372D /* Views */,
 			);
 		};
+		C985DCCD63B8A4C6551ED211 /* Link */ = {
+			isa = PBXGroup;
+			path = Link;
+			sourceTree = "<group>";
+			children = (
+				C9E753F10C2C878E0D94768C /* DeviceLink.swift */,
+				C9134EB03FAE495481F52F06 /* MacUsage.swift */,
+			);
+		};
+		C95B3FC5C2E7AD71263D4427 /* PhoneLink */ = {
+			isa = PBXGroup;
+			path = PhoneLink;
+			sourceTree = "<group>";
+			children = (
+				C9E1851D738D6BE08C6CA41E /* PhoneLinkViewModel.swift */,
+			);
+		};
 		C126D4A10620EB6E9C2E64D3 /* Health */ = {
 			isa = PBXGroup;
 			path = Health;
@@ -3137,6 +3165,7 @@
 				C352B67C153064B18456A4AE /* ElinorBoard.swift in Sources */,
 				CCCD78A9457BC9A68270D447 /* FinanceSheets.swift in Sources */,
 				C25298B7AFE13C69686F4ED3 /* HealthViewModel.swift in Sources */,
+				C91E856D3F4E978F8DAF51EB /* PhoneLinkViewModel.swift in Sources */,
 				C782392D33415D9938A336C4 /* HealthViews.swift in Sources */,
 				BB50ECCB06E49DC5C982CEBC /* SensorViewModel.swift in Sources */,
 				BC4B9CF3BB9A2BFA690F8B1C /* IslandLayoutEditorViewModel.swift in Sources */,
@@ -3224,6 +3253,8 @@
 				CC26865C11588A843697AD23 /* StatementImport.swift in Sources */,
 				C0B1909E0289AB25D5888F7D /* HealthInsights.swift in Sources */,
 				CE8583DFE21E7D5A1F86413F /* HealthModels.swift in Sources */,
+				C99B89DBECA2628BF98E8DD1 /* MacUsage.swift in Sources */,
+				C94981AC95B8C75465D7C471 /* DeviceLink.swift in Sources */,
 				C4F0B29D855B2F4503B14FD9 /* AboutPerson.swift in Sources */,
 				CA99AB3BD6AD679CCD47B87C /* AppLanguage.swift in Sources */,
 				BC513A03E00225F8AC7407F1 /* AppearanceOptions.swift in Sources */,
@@ -3470,6 +3501,7 @@
 				CC16CE6B2CDFEEB5493BA4A8 /* ElinorBoard.swift in Sources */,
 				C2F3B22BB705946926F9B040 /* FinanceSheets.swift in Sources */,
 				C4A78F9421366D87E97360C5 /* HealthViewModel.swift in Sources */,
+				C9E0DC74A78045472CC134F9 /* PhoneLinkViewModel.swift in Sources */,
 				CEC3C65BBAD260E1FB5C0403 /* HealthViews.swift in Sources */,
 				C811E2E186DFA3F69572DF3D /* SensorViewModel.swift in Sources */,
 				C1F8E640AFD68EEF3A765BDC /* IslandLayoutEditorViewModel.swift in Sources */,
@@ -3557,6 +3589,8 @@
 				CFDEFC211AC97B83263F01EF /* StatementImport.swift in Sources */,
 				C82045F45C4C8170F1F21390 /* HealthInsights.swift in Sources */,
 				C7A5324C8FE9B8F5707AFDB4 /* HealthModels.swift in Sources */,
+				C9EA37D715123F8E6AAE71E2 /* MacUsage.swift in Sources */,
+				C94CB9B91F25AE8393AC7152 /* DeviceLink.swift in Sources */,
 				C55635DC1B26AD8220F502CF /* AboutPerson.swift in Sources */,
 				CB9323EACCC84EE09DBC9AF4 /* AppLanguage.swift in Sources */,
 				CC44EAF54C8BEA28A44CEEDA /* AppearanceOptions.swift in Sources */,

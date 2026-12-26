@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Speech
 import Testing
 @testable import HeyChompMobile
@@ -405,5 +406,52 @@ struct WatchSoundTests {
         print("REAL espera: \(ContinuousClock.now - released)")
         print("REAL fim: \(end.text ?? "") \(end.failure ?? "")")
         #expect(end.text?.lowercased().contains("tarde") == true)
+    }
+}
+
+/// Os dois lados na mesma máquina, pela rede de verdade.
+struct DeviceLinkTests {
+    private func server(_ pairing: LinkPairing, _ answer: @escaping @Sendable (LinkRequest) async -> LinkReply?) async throws -> (LinkServer, NWEndpoint) {
+        let server = try LinkServer(pairing, answer: answer)
+        return (server, .hostPort(host: "127.0.0.1", port: try #require(await server.start())))
+    }
+
+    @Test("O código do QR volta igual, e outro texto não vale") func code() throws {
+        let pairing = try #require(LinkPairing.make(mac: "Mac de teste"))
+        #expect(LinkPairing(code: pairing.code) == pairing)
+        #expect(LinkPairing(code: "https://exemplo.com") == nil)
+        #expect(LinkPairing(code: LinkPairing(id: pairing.id, key: Data([1]), mac: "x").code) == nil)
+        #expect(LinkPairing.make(mac: "Mac de teste")?.key != pairing.key)
+    }
+
+    @Test("Com a chave certa, vai e volta", .timeLimit(.minutes(1))) func talks() async throws {
+        let pairing = try #require(LinkPairing.make(mac: "Mac de teste"))
+        // Um quadro grande, como 90 dias de treino.
+        let health = HealthSnapshot(device: "iPhone", readAt: .now, timeZone: "America/Sao_Paulo", sleepGoal: 480, stepGoal: 8000,
+                                    workouts: (0..<800).map { HealthWorkout(id: UUID(), activity: .running, start: .now.addingTimeInterval(Double(-$0) * 3600), minutes: 30, source: String(repeating: "x", count: 100)) })
+        let (server, endpoint) = try await server(pairing) { request in
+            LinkReply(mac: "Mac de teste", usage: MacUsage(updatedAt: .now, month: .now, total: "R$ 1", answers: request.health?.workouts.count ?? 0, groups: [], limits: []), tookHealth: true)
+        }
+        defer { server.stop() }
+        for _ in 0..<6 {
+            let reply = try await DeviceLink.ask(LinkRequest(device: "iPhone", health: health), pairing: pairing, at: endpoint)
+            #expect(reply.usage?.answers == 800 && reply.tookHealth)
+        }
+    }
+
+    @Test("Com outra chave, nada passa", .timeLimit(.minutes(1))) func refuses() async throws {
+        let pairing = try #require(LinkPairing.make(mac: "Mac de teste")), other = try #require(LinkPairing.make(mac: "Outro"))
+        let (server, endpoint) = try await server(pairing) { _ in Issue.record("Respondeu a quem não tem a chave"); return nil }
+        defer { server.stop() }
+        await #expect(throws: LinkError.self) {
+            _ = try await DeviceLink.ask(LinkRequest(device: "Intruso"), pairing: LinkPairing(id: pairing.id, key: other.key, mac: ""), at: endpoint, timeout: .seconds(5))
+        }
+    }
+
+    @Test("Pelo nome na rede local", .timeLimit(.minutes(1))) func finds() async throws {
+        let pairing = try #require(LinkPairing.make(mac: "Mac de teste"))
+        let (server, _) = try await server(pairing) { LinkReply(mac: $0.device) }
+        defer { server.stop() }
+        #expect(try await DeviceLink.ask(LinkRequest(device: "iPhone"), pairing: pairing).mac == "iPhone")
     }
 }

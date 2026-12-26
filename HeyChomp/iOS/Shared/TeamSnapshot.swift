@@ -46,6 +46,10 @@ struct TeamSnapshot: Codable, Hashable, Sendable {
     var lastHandoffs: [SnapshotRow]?
     var done: [SnapshotRow]?
     var projects: [SnapshotRow]?
+    /// Uso de IA do Mac, no mês, e quando o iPhone leu.
+    var aiMonth: String?
+    var aiAt: Date?
+    var aiLimits: [SnapshotGauge]?
     /// Quando a pessoa apagou tudo no iPhone. O Watch esquece as conversas ao ver uma data nova.
     var erasedAt: Date?
 
@@ -56,6 +60,11 @@ struct SnapshotRow: Codable, Hashable, Sendable {
     var title: String
     var detail = ""
     var agent: Agent?
+}
+
+struct SnapshotGauge: Codable, Hashable, Sendable {
+    var title: String
+    var part: Double
 }
 
 struct AgentCount: Codable, Hashable, Sendable {

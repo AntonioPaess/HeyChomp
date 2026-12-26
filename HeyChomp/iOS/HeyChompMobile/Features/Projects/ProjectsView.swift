@@ -52,6 +52,7 @@ struct ProjectsView: View {
                     .font(.subheadline).foregroundStyle(Palette.muted)
             }
             Button(tr("Novo projeto", "New project")) { router.sheet = .newProject }.buttonStyle(.chompLargeNeutral)
+            UsageLink()
         }
         .deletesProject($deleting)
     }

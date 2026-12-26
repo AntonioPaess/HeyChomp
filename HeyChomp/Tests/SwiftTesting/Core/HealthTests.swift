@@ -18,6 +18,55 @@ extension LogicTests {
             #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
         }
 
+        @Test("Uso para o iPhone · mesmas contas do Mac, por projeto, bot e modelo, sem a resposta")
+        func usage() throws {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("uso-\(UUID())"); defer { try? FileManager.default.removeItem(at: folder) }
+            let name = "uso-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name)); defer { defaults.removePersistentDomain(forName: name) }
+            let projects = ProjectsViewModel(url: folder.appendingPathComponent("projects.json"))
+            var project = Project(name: "Site", bots: [ProjectBot(id: "dev", name: "Dev")]); project.monthlyLimit = 100
+            project.runs = [BotRun(date: .now, bot: "dev", request: "Faça o login", answer: "resposta que não viaja", seconds: 1, uses: [.init(provider: .claudeCode, model: "claude-haiku-5-5", tokens: 10, usd: 5, brl: 25)]),
+                            BotRun(date: .now, bot: "sumiu", request: "Outro", answer: "", seconds: 1, uses: [.init(provider: .claudeCode, model: "claude-haiku-5-5", tokens: 10, usd: 5, brl: 25)])]
+            projects.save(project)
+            let usage = MacUsage.now(projects: projects, ai: AIUsageViewModel(defaults: defaults, readClaude: { nil }, read: { _ in nil }), codex: CodexUsageViewModel(defaults: defaults, load: { throw CancellationError() }))
+            let group = try #require(usage.groups.first)
+            #expect(usage.groups.count == 1 && group.name == "Site" && group.answers == 2 && group.limitPart == 0.5 && group.part == 1)
+            #expect(usage.total == UsageText.money(50) && group.value == usage.total)
+            #expect(Set(group.bots.map(\.name)) == ["Dev", tr("Bot apagado", "Deleted bot")] && group.bots.allSatisfy { $0.part == 0.5 })
+            #expect(group.models.count == 1 && group.jobs.first?.title == "Faça o login")
+            let sent = try #require(String(data: JSONEncoder().encode(usage), encoding: .utf8))
+            #expect(!sent.contains("não viaja") && usage.limits.isEmpty)
+        }
+
+        /// O caminho inteiro na rede desta máquina: código na tela, iPhone lê, uso volta, saúde fica, desligar apaga.
+        @Test("Ligação com o iPhone · do código ao desligar", .timeLimit(.minutes(1)))
+        func link() async throws {
+            let url = file(); defer { clean(url) }
+            let name = "link-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name)); defer { defaults.removePersistentDomain(forName: name) }
+            let health = HealthViewModel(url: url); var saved: LinkPairing?
+            let mac = PhoneLinkViewModel(health: health, defaults: defaults, saveKey: { saved = $0; return true }, clearKey: { saved = nil })
+            mac.usage = { MacUsage(updatedAt: self.now, month: self.now, total: "R$ 12,00", answers: 3, groups: [], limits: []) }
+            mac.showCode()
+            let pairing = try #require(mac.code.flatMap(LinkPairing.init(code:)))
+            // O código aparece antes de a rede local anunciar: como a pessoa, tenta de novo.
+            var first: LinkReply?
+            for _ in 0..<4 where first == nil { first = try? await DeviceLink.ask(LinkRequest(device: "iPhone de teste"), pairing: pairing, timeout: .seconds(5)) }
+            #expect(first?.usage?.total == "R$ 12,00")
+            #expect(mac.phase == .on && mac.code == nil && mac.phone == "iPhone de teste" && saved == pairing)
+
+            let sent = HealthFixture.snapshot(now: now)
+            #expect(try await DeviceLink.ask(LinkRequest(device: "iPhone de teste", health: sent), pairing: pairing).tookHealth)
+            #expect(health.snapshot == sent)
+            // Mostrar outro código e desistir não derruba o iPhone de antes.
+            mac.showCode(); mac.hideCode()
+            #expect(mac.phase == .on)
+            #expect(try await DeviceLink.ask(LinkRequest(device: "iPhone de teste"), pairing: pairing).tookHealth == false)
+            #expect(health.snapshot == sent)
+
+            mac.unlink()
+            #expect(mac.phase == .off && saved == nil && health.snapshot == nil && mac.phone.isEmpty)
+            await #expect(throws: LinkError.self) { _ = try await DeviceLink.ask(LinkRequest(device: "iPhone de teste"), pairing: pairing, timeout: .seconds(3)) }
+        }
+
         @Test("Saúde no Mac · quadro atrasado não apaga o novo, e formato de um app mais novo é recusado")
         func order() {
             let url = file(); defer { clean(url) }

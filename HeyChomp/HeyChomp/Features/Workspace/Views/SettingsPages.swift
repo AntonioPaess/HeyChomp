@@ -17,6 +17,7 @@ struct GeneralSettingsPage: View {
                 PageCard(title: en ? "On your Mac" : "No seu Mac", spacing: 8) { VStack(spacing: 0) {
                     PageToggle(title: en ? "Open on the screen with the pointer" : "Abrir na tela onde está o cursor", isOn: Binding(get: { notch.followsPointerScreen }, set: { notch.followsPointerScreen = $0 })).pageLine(first: true)
                     PageToggle(title: en ? "Chomp beside the pointer" : "Chomp ao lado do cursor", isOn: $preferences.cursorCompanion).pageLine()
+                    PhoneLinkSetting(en: en).pageLine()
                     PageSetting(title: en ? "Language" : "Idioma") {
                         Picker(en ? "Language" : "Idioma", selection: $preferences.language) { ForEach(CompanionIntroductionLanguage.allCases) { Text(verbatim: $0.name).tag($0) } }.labelsHidden().frame(width: 160)
                     }.pageLine()

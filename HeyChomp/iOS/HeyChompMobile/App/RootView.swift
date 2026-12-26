@@ -65,6 +65,8 @@ struct RootView: View {
         case .deleteAccount: DeleteAccountView()
         case .appIcon: AppIconPickerView(viewModel: AppIconPickerViewModel(service: SystemAppIconService()))
         case .mac: MacView()
+        case .usage: UsageView()
+        case .usageGroup(let id): UsageGroupView(id: id)
         }
     }
 }

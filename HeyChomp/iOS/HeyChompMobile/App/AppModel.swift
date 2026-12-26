@@ -11,6 +11,7 @@ final class AppModel {
 
     let agenda = AgendaService()
     let health = HealthService()
+    let mac: MacLink
 
     /// Quem está pensando agora. Só uma resposta por vez.
     private(set) var thinking: Conversation.Kind?
@@ -27,6 +28,7 @@ final class AppModel {
 
     /// `folder` separa os arquivos dos testes e das prévias.
     init(folder: String = "") {
+        mac = MacLink(folder: folder)
         archiveFile = JSONFile(folder + "equipe")
         financeFile = JSONFile(folder + "financas")
         focusFile = JSONFile(folder + "foco")
@@ -73,6 +75,8 @@ final class AppModel {
             Task { await Alerts.events(self.agenda.events, on: self.profile.eventAlerts) }
         }
         health.onChange = { [weak self] in self?.publish() }
+        mac.onChange = { [weak self] in self?.publish() }
+        mac.health = { [weak self] in self?.healthForMac }
         Task { await agenda.watchForChanges() }
     }
 
@@ -84,6 +88,8 @@ final class AppModel {
         await agenda.reload()
         await health.reload()
         publish()
+        // Não segura quem chamou: o Mac pode estar longe.
+        Task { await mac.sync(force: false) }
     }
 
     // MARK: Perfil
@@ -446,12 +452,23 @@ final class AppModel {
             .sorted { ($1.count, $0.agent.name) < ($0.count, $1.agent.name) }
         value.lastHandoffs = archive.handoffs.suffix(3).reversed().map { SnapshotRow(title: String($0.text.prefix(90)), detail: "\($0.agent.name) · \(Clock.ago($0.date, now: now))", agent: $0.agent) }
         value.done = archive.conversations.flatMap(\.messages).sorted { $0.date > $1.date }.flatMap(\.actions).filter { $0.agent == .toni && $0.state == .done }.prefix(3).map { SnapshotRow(title: $0.title, detail: $0.doneText) }
+        if let usage = mac.usage {
+            value.aiMonth = usage.total; value.aiAt = usage.updatedAt
+            value.aiLimits = usage.limits.sorted { $0.used > $1.used }.prefix(4).map { SnapshotGauge(title: $0.title, part: $0.used) }
+        }
         value.projects = archive.projects.prefix(4).map { SnapshotRow(title: $0.name, detail: $0.bots.count == 1 ? "1 bot" : "\($0.bots.count) bots") }
         if health.days.isEmpty {
             // Ainda não leu a Saúde desde que abriu (iPhone bloqueado): vale o resumo de hoje, se houver.
             if let saved = snapshotFile.load(), Calendar.current.isDate(saved.updatedAt, inSameDayAs: now) { value.vitals = saved.vitals; value.sleepMinutes = saved.sleepMinutes; value.steps = saved.steps }
         } else if health.hasData { value.vitals = vitals(now) }
         return value
+    }
+
+    /// Tudo o que a Rita lê, para o Mac da pessoa. Sem leitura desde que abriu, nada vai: o quadro vazio apagaria o de lá.
+    private var healthForMac: HealthSnapshot? {
+        guard health.hasData else { return nil }
+        return HealthSnapshot(device: UIDevice.current.name, readAt: .now, timeZone: TimeZone.current.identifier, sleepGoal: profile.sleepGoalMinutes, stepGoal: profile.stepGoal,
+                              days: health.days, workouts: health.workouts, aerobic: health.aerobic, weight: health.weight)
     }
 
     private func vitals(_ now: Date) -> Vitals {
@@ -518,6 +535,7 @@ final class AppModel {
         archive = empty; finance = FinanceBook(); focus = FocusTimer()
         try archiveFile.delete(); try financeFile.delete(); try focusFile.delete(); try snapshotFile.delete()
         try? FileManager.default.removeItem(at: Self.exportURL)
+        mac.unlink()
         UserDefaults.standard.removeObject(forKey: "ocultaValores")
         Alerts.removeAll()
         Task { await FocusLive.sync(FocusTimer()) }

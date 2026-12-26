@@ -141,6 +141,25 @@ struct AgentPage: View {
     }
 
     @ViewBuilder private var ada: some View {
+        if let month = snapshot.aiMonth {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(tr("Uso de IA no mês", "AI usage this month")).font(.caption2).foregroundStyle(Palette.muted)
+                Text(month).font(.system(size: 30, weight: .light)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
+                if let at = snapshot.aiAt { Text(Clock.ago(at, now: now)).font(.caption2).foregroundStyle(Palette.muted) }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        if let limits = snapshot.aiLimits, !limits.isEmpty {
+            Panel(title: tr("Limites", "Limits")) {
+                ForEach(limits, id: \.self) { item in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack { Text(item.title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7); Spacer(minLength: 4); Text("\(Int((item.part * 100).rounded()))%").font(.caption2).monospacedDigit() }
+                        Track(progress: item.part, tint: item.part >= 0.8 ? Palette.warning : Palette.accent)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
         rows(tr("Projetos no iPhone", "Projects on your iPhone"), snapshot.projects)
         HStack(spacing: 8) { AgentAvatar(agent: agent, size: 44); note(tr("Tiro dúvidas de código e de IA por aqui. PRs e testes rodam no Mac.", "I answer code and AI questions here. PRs and tests run on the Mac.")) }
     }

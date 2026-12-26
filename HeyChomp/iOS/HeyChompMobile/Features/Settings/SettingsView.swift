@@ -48,7 +48,7 @@ struct SettingsView: View {
             .card()
 
             link(.appIcon) { ValueRow(title: tr("Ícone do app", "App icon"), opens: true) }
-            link(.mac) { ValueRow(title: "Mac", value: tr("em breve", "coming soon"), tint: Palette.muted, opens: true) }
+            link(.mac) { ValueRow(title: "Mac", detail: tr("Uso de IA e saúde", "AI usage and health"), value: app.mac.isLinked ? tr("ligado", "linked") : "", tint: Palette.muted, opens: true) }
             if let problem = TeamBrain.problem { Text(problem).font(.footnote).foregroundStyle(Palette.muted) }
             else { Text(tr("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.", "Conversations use Apple's model, on the iPhone itself. Nothing goes to a server.")).font(.footnote).foregroundStyle(Palette.muted) }
         }
@@ -146,20 +146,5 @@ struct AccessRows: View {
             }
         }
         .padding(.vertical, 7)
-    }
-}
-
-/// O que o iPhone ainda não faz com o Mac, dito com clareza.
-struct MacView: View {
-    var body: some View {
-        ScreenScroll {
-            EmptyCard(title: tr("Ligar ao Mac: em breve", "Link to the Mac: coming soon"), text: tr("O HeyChomp do Mac e o do iPhone ainda não conversam. Cada um guarda o que é dele.", "HeyChomp for Mac and for iPhone don't talk to each other yet. Each keeps its own data."))
-            VStack(alignment: .leading, spacing: 4) {
-                CardTitle(title: tr("O que depende disso", "What depends on it"))
-                ForEach([tr("Ver e aprovar o que roda no Mac", "See and approve what runs on the Mac"), tr("PRs e uso de IA com a Ada", "PRs and AI usage with Ada"), tr("E-mail com o Gantt", "Email with Gantt"), tr("Bots que usam arquivos e código", "Bots that use files and code"), tr("Cofre de senhas", "Password vault")], id: \.self) { ValueRow(title: $0) }
-            }
-            .card()
-        }
-        .navigationTitle("Mac").navigationBarTitleDisplayMode(.inline)
     }
 }

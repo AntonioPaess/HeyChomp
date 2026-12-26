@@ -8,6 +8,9 @@
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>HeyChomp shows your upcoming events in the calendar and Dynamic Island. Events stay on this Mac.</string>
     <key>LSUIElement</key><true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>HeyChomp talks to your iPhone on the same Wi-Fi, only after you link the two.</string>
+    <key>NSBonjourServices</key><array><string>_heychomp._tcp</string></array>
     <key>NSAppleEventsUsageDescription</key>
     <string>HeyChomp reads your Finder selection and destination only when you choose its file move tools.</string>
 </dict></plist>

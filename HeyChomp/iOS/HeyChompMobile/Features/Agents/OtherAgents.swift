@@ -36,7 +36,7 @@ struct ChompView: View {
                 }
                 .card()
             }
-            Button { router.push(.mac) } label: { ValueRow(title: tr("No Mac", "On the Mac"), detail: tr("Tarefas de código, arquivos e janelas", "Coding tasks, files and windows"), value: tr("em breve", "coming soon"), tint: Palette.muted, opens: true).card() }.buttonStyle(.hapticPlain)
+            Button { router.push(.mac) } label: { ValueRow(title: tr("No Mac", "On the Mac"), detail: tr("Uso de IA e saúde", "AI usage and health"), value: app.mac.isLinked ? tr("ligado", "linked") : tr("ligar", "link"), tint: Palette.muted, opens: true).card() }.buttonStyle(.hapticPlain)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -49,7 +49,8 @@ struct AdaView: View {
     var body: some View {
         ScreenScroll {
             AgentHeader(agent: .ada)
-            EmptyCard(title: tr("O código roda no Mac", "Code runs on the Mac"), text: tr("PRs, testes e o uso de Codex e Claude aparecem no HeyChomp do Mac. Ver tudo daqui depende da ligação com o Mac, em breve.", "PRs, tests and Codex and Claude usage show up in HeyChomp for Mac. Seeing it all here depends on the link with the Mac, coming soon."))
+            UsageLink()
+            EmptyCard(title: tr("O código roda no Mac", "Code runs on the Mac"), text: tr("PRs e testes aparecem no HeyChomp do Mac. Ver e aprovar esse trabalho daqui ainda não dá.", "PRs and tests show up in HeyChomp on the Mac. Seeing and approving that work from here isn't possible yet."))
             VStack(alignment: .leading, spacing: 6) {
                 CardTitle(title: tr("Aqui ela já responde", "She already answers here"))
                 Text(tr("Explica conceito, revisa um trecho que você colar e escreve funções curtas, com o modelo da Apple no próprio iPhone.", "Explains concepts, reviews a snippet you paste and writes short functions, using Apple's model on the iPhone itself.")).font(.subheadline).foregroundStyle(Palette.muted)
