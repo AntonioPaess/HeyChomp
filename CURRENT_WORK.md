@@ -2,6 +2,16 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: fase 3, ajustes da aula vistos pelo Antônio, build 162, 25/12/2026
+
+- **Ilha no final (vídeo do Antônio):** o Chomp era sugado, mas a parte preta com o "Ih." ficava parada no topo até a volta. Agora ela é arrancada e entra no buraco junto com ele; depois só existe o balão.
+- **Aula em inglês:** o botão "Aula" usava o idioma do app e ignorava o seletor ao lado dele. Agora segue o seletor da linha Apresentação.
+- **Microfone no onboarding:** com a apresentação em inglês, o passo da pergunta ouvia em português. Agora ouve e responde no idioma da apresentação (`ActivationController.introductionLanguage`), só enquanto o passo está na tela.
+- **Verificado:** 950 testes; sucção da ilha e aula em inglês vistas em imagem; Release 162 instalada.
+- **Não verificado:** a pergunta falada em inglês pelo microfone.
+- **Ainda confuso:** o app tem dois seletores de idioma, o da apresentação (Geral) e o da fala (Voz), e é o da fala que muda as telas.
+- **Fase 3 não terminou:** falta a IA montar os cartões para qualquer pergunta, com pelo menos duas IAs e cinco perguntas.
+
 ## Lote: fase 3, aula com voz e pergunta falada no onboarding, build 161, 25/12/2026
 
 - **Pedido do Antônio:** depois das três frases de voz, "Agora pergunte: como funcionam os buracos negros?", e a resposta é a aula na tela. Com voz do Chomp, da Rita e do Gantt, gritos e som de sucção. A animação da 160 está aprovada na tela dele.

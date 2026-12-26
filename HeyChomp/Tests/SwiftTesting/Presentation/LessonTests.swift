@@ -31,6 +31,7 @@ extension LogicTests {
       for (i, next) in cues.lines.dropFirst().enumerated() { #expect(cues.lines[i].at + take.durations[i] < next.at) }
       #expect(cues.flights.count == 6 && cues.landings.count == 6 && cues.flights.allSatisfy { $0.at > cues.sucks && $0.at < cues.returns })
       #expect(cues.lines.last!.at > cues.landings[0].at, "O Chomp pousa antes de falar")
+      #expect(cues.flights.allSatisfy { $0.at + LessonStage.pull < cues.returns }, "Todos, e a ilha com o Chomp, somem antes da volta")
       #expect(cues.landings.allSatisfy { $0.at > cues.returns && $0.at < cues.length })
       let mix = LessonSoundtrack.render(cues, take), n = mix.left.count
       #expect(n == Int(stage.length * LessonTake.rate) && mix.right.count == n)
@@ -68,6 +69,10 @@ extension LogicTests {
       voice.executeVoiceCommand("como funcionam os buracos negros")
       #expect(asked.count == 1 && !voice.isVoiceBusy && !voice.voicePresented && voice.transcript.isEmpty)
       voice.executeVoiceCommand("inicia o foco em 20 minutos")
+      voice.introductionLanguage = "en_US"
+      #expect(f.notch.spatialAssistant.responseLanguage == "en-US" && voice.voiceLanguage == "pt_BR")
+      voice.introductionLanguage = nil
+      #expect(f.notch.spatialAssistant.responseLanguage == "pt-BR")
       #expect(asked.count == 2 && f.assistant.isRunning && f.assistant.focusMinutes == 20)
     }
 

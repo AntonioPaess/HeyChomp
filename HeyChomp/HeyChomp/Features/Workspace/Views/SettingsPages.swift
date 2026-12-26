@@ -27,7 +27,7 @@ struct GeneralSettingsPage: View {
                     PageSetting(title: en ? "Introduction" : "Apresentação") {
                         HStack(spacing: 8) {
                             Picker(en ? "Language" : "Idioma", selection: $preferences.introductionLanguage) { ForEach(CompanionIntroductionLanguage.allCases) { Text($0.name).tag($0) } }.labelsHidden().frame(width: 118)
-                            Button(lesson.isPreparing ? (en ? "Wait…" : "Já vai…") : (en ? "Lesson" : "Aula")) { LessonPlayer.shared.play(.blackHole, english: en, calm: !preferences.characterMotion || preferences.usesReducedMotion, voice: preferences.speechConfiguration) }.buttonStyle(IslandActionStyle(height: 28)).disabled(lesson.isPreparing).fixedSize()
+                            Button(lesson.isPreparing ? (en ? "Wait…" : "Já vai…") : (en ? "Lesson" : "Aula")) { LessonPlayer.shared.play(.blackHole, english: preferences.introductionLanguage == .english, calm: !preferences.characterMotion || preferences.usesReducedMotion, voice: preferences.speechConfiguration) }.buttonStyle(IslandActionStyle(height: 28)).disabled(lesson.isPreparing).fixedSize()
                             Button(en ? "Review" : "Rever") { preferences.onboardingComplete = false }.buttonStyle(IslandActionStyle(height: 28)).fixedSize()
                         }
                     }.pageLine()

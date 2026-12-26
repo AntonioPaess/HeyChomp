@@ -46,6 +46,8 @@ struct LessonSpace: Equatable {
     /// Quando o buraco sai do cartão.
     private var leavesCard: Double { escapes + 0.45 * (start(1) - escapes) }
     private func flight(_ who: LocalChatPersona) -> Double { who == .sig ? start(3) + 0.35 : start(2) + (Self.flights[who] ?? 1) }
+    /// Quanto dura o voo até o buraco.
+    static let pull = 1.35
     private static let falls = [0, 0.3, 0.5, 0.15, 0.85, 0.65]
     private func landingX(_ i: Int) -> Double { space.width * (0.1 + 0.115 * Double(i)) }
 
@@ -109,8 +111,8 @@ struct LessonSpace: Equatable {
     private var home: CGPoint { CGPoint(x: space.width / 2 - 212, y: top + 65) }
 
     /// Cresce do notch com quem explica e a frase de agora.
-    private func island(_ g: GraphicsContext, _ t: Double, open: Double = 1) {
-        let k = LessonMath.ease(LessonMath.clamp(t / 0.45)) * open, w = LessonMath.lerp(max(120, space.notchWidth / space.scale), 524, k), h = LessonMath.lerp(max(4, top), top + 76, k)
+    private func island(_ g: GraphicsContext, _ t: Double) {
+        let k = LessonMath.ease(LessonMath.clamp(t / 0.45)), w = LessonMath.lerp(max(120, space.notchWidth / space.scale), 524, k), h = LessonMath.lerp(max(4, top), top + 76, k)
         let x = space.width / 2 - w / 2, q = 14 * k, r = min(h / 2, LessonMath.lerp(12, 26, k))
         var shade = g; shade.addFilter(.shadow(color: .black.opacity(0.6 * k), radius: 13))
         shade.fill(Path { p in
@@ -234,15 +236,22 @@ struct LessonSpace: Equatable {
         }
         // Antes de escapar, quem desenha o buraco é o cartão.
         if t >= out { LessonBrush.blackHole(g, hole.x, hole.y, radius, now: now, grains: Int(460 * min(1, pow(150 / radius, 1.5)))) }
-        island(g, t)
         let leaves = flight(.sig)
+        // A ilha vai junto com ele, com a fala dentro: gira, encolhe e some no buraco.
+        let u = clamp((t - leaves) / Self.pull)
+        if u < 1 {
+            let from = CGPoint(x: W / 2, y: top + 38), way = Self.spiral(from: from, to: hole, u, turns: 2.2), z = 1 - 0.94 * way.pull
+            var torn = g
+            torn.translateBy(x: way.point.x, y: way.point.y); torn.rotate(by: .radians(way.pull * 4)); torn.scaleBy(x: z, y: z); torn.translateBy(x: -from.x, y: -from.y)
+            island(torn, t)
+        }
         person(g, .sig, home, 0.88, leaves: leaves, t, now, hole, grow)
         if t < leaves { LessonBrush.spark(g, home.x + 28 * 0.88, home.y - 79 * 0.88, 9, now: now) }
         if swell > 0.72 { g.fill(Path(all), with: .color(.black.opacity((swell - 0.72) / 0.28))) }
     }
 
     private func person(_ g: GraphicsContext, _ who: LocalChatPersona, _ at: CGPoint, _ size: Double, leaves: Double, _ t: Double, _ now: Double, _ hole: CGPoint, _ grow: Double) {
-        let u = LessonMath.clamp((t - leaves) / 1.35)
+        let u = LessonMath.clamp((t - leaves) / Self.pull)
         guard u < 1 else { return }
         guard u > 0 else {
             let d = CGPoint(x: hole.x - at.x, y: hole.y - at.y), n = max(1, hypot(d.x, d.y))
@@ -276,8 +285,7 @@ struct LessonSpace: Equatable {
             g.fill(dark, with: .color(.black), style: FillStyle(eoFill: true))
             if r > 0 { g.stroke(circle(r), with: .color(LessonInk.amber), lineWidth: 16); g.stroke(circle(max(0, r - 8)), with: .color(Color(.sRGB, red: 1, green: 0.953, blue: 0.855)), lineWidth: 6) }
         }
-        // Ele caiu com os outros: a ilha se recolhe e a fala sai do balão, em cima dele.
-        if u < 0.7 { island(g, t, open: 1 - LessonMath.ease(clamp((u - 0.2) / 0.45))) }
+        // A ilha foi sugada e não volta: a última fala sai do balão, em cima dele.
         for (i, who) in ([.sig] + Self.team).enumerated() {
             let falls = 0.75 + Self.falls[i], a = clamp((u - falls) / 0.55), d = u - falls - 0.55, wobble = d > 0 ? exp(-d * 6) * sin(d * 20) : 0
             guard u >= falls else { continue }
