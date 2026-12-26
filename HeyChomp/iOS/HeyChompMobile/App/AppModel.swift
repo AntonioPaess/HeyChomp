@@ -289,21 +289,35 @@ final class AppModel {
 
     /// Um agente responde na conversa dele. No Chomp e nos grupos, o Chomp escolhe, ou a pessoa com @.
     private func speakers(for text: String, in kind: Conversation.Kind) async throws -> [Speaker] {
-        let plain = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+        let called = called(in: text, kind)
+        if !called.isEmpty { return called.map(\.speaker) }
         switch kind {
         case .agent(.chomp), .team:
-            let called = Agent.allCases.filter { plain.contains("@\($0.rawValue)") }
-            if !called.isEmpty { return called.prefix(2).map(Speaker.agent) }
             let picked = try await TeamBrain.route(text, limit: kind == .team ? 2 : 1)
             for agent in picked where agent != .chomp { archive.handoffs.append(Handoff(agent: agent, text: text, date: .now)) }
             return picked.map(Speaker.agent)
         case .agent(let agent): return [.agent(agent)]
         case .bot(let id): return [.bot(id)]
         case .project(let id):
-            let bots = archive.projects.first { $0.id == id }?.bots ?? []
-            let called = bots.filter { plain.contains("@" + $0.name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()) }
-            return (called.isEmpty ? Array(bots.prefix(1)) : Array(called.prefix(2))).map { .bot($0.id) }
+            return (project(id)?.bots.prefix(1) ?? []).map { .bot($0.id) }
         }
+    }
+
+    struct Member: Identifiable, Hashable { let id: String, name: String, speaker: Speaker }
+
+    /// Quem dá para marcar com @ nesta conversa.
+    func members(of kind: Conversation.Kind) -> [Member] {
+        switch kind {
+        case .agent(.chomp), .team: Agent.allCases.map { Member(id: $0.rawValue, name: $0.name, speaker: .agent($0)) }
+        case .project(let id): (project(id)?.bots ?? []).map { Member(id: $0.id.uuidString, name: $0.name, speaker: .bot($0.id)) }
+        case .agent, .bot: []
+        }
+    }
+
+    /// Os marcados, na ordem em que foram escritos. Todos respondem.
+    func called(in text: String, _ kind: Conversation.Kind) -> [Member] {
+        let members = members(of: kind)
+        return GroupMention.called(in: text, among: members.map(\.name)).compactMap { name in members.first { $0.name == name } }
     }
 
     func project(_ id: UUID) -> Project? { archive.projects.first { $0.id == id } }

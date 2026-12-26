@@ -9,6 +9,7 @@ struct ChatView: View {
     @FocusState private var isTyping: Bool
 
     private var messages: [ChatMessage] { app.conversation(kind).messages }
+    private var names: [String] { app.members(of: kind).map(\.name) }
     private var isGroup: Bool { switch kind { case .team, .project: true; default: false } }
 
     var body: some View {
@@ -20,7 +21,7 @@ struct ChatView: View {
                         if index == 0 || !Calendar.current.isDate(message.date, inSameDayAs: messages[index - 1].date) {
                             Text(Self.day(message.date)).font(.footnote).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
                         }
-                        MessageRow(message: message, showsSpeaker: isGroup)
+                        MessageRow(message: message, showsSpeaker: isGroup, names: names)
                     }
                     if app.thinking == kind { typing }
                     Color.clear.frame(height: 1).id("fim")
@@ -33,7 +34,7 @@ struct ChatView: View {
             .onChange(of: isTyping) { proxy.scrollTo("fim", anchor: .bottom) }
         }
         .screen()
-        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { mentions; composer }.background(Palette.page.ignoresSafeArea()) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -116,8 +117,12 @@ struct ChatView: View {
     private var composer: some View {
         let isBusy = app.thinking != nil, text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         return HStack(alignment: .bottom, spacing: 6) {
+            if isGroup, !names.isEmpty {
+                Button(action: startMention) { Image(systemName: "at").font(.body).foregroundStyle(Palette.muted).frame(width: 44, height: 50).contentShape(Rectangle()) }
+                    .buttonStyle(.hapticPlain).accessibilityLabel(tr("Marcar alguém", "Mention someone"))
+            }
             TextField(placeholder, text: $draft, axis: .vertical).lineLimit(1...5).focused($isTyping)
-                .padding(.leading, 16).padding(.vertical, 14)
+                .padding(.leading, isGroup && !names.isEmpty ? 0 : 16).padding(.vertical, 14)
             if app.thinking == kind {
                 round("stop.fill", Palette.raised, Palette.ink, tr("Parar", "Stop")) { app.cancelReply() }
             } else if text.isEmpty {
@@ -129,7 +134,44 @@ struct ChatView: View {
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0x1A1A1D)))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.hairline))
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(Palette.page.ignoresSafeArea())
+    }
+
+    private var token: GroupMention.Token? { isTyping ? GroupMention.token(in: draft, caret: (draft as NSString).length, among: names) : nil }
+
+    /// Ao digitar @, quem dá para chamar. Tocar completa o nome.
+    @ViewBuilder private var mentions: some View {
+        let found = token.map { token in app.members(of: kind).filter { GroupMention.matches($0.name, token.query) } } ?? []
+        if let token, !found.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(found) { member in
+                        Button { draft = (draft as NSString).replacingCharacters(in: token.range, with: "@\(member.name) ") } label: {
+                            HStack(spacing: 8) { face(member.speaker); Text(member.name).font(.callout) }
+                                .padding(.leading, 6).padding(.trailing, 14).frame(height: 44)
+                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.raised))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.hapticPlain).accessibilityLabel(tr("Marcar \(member.name)", "Mention \(member.name)"))
+                    }
+                }
+                .padding(.horizontal, 12).padding(.top, 8)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    @ViewBuilder private func face(_ speaker: Speaker) -> some View {
+        switch speaker {
+        case .agent(let agent): SpeakerFace(kind: .agent(agent), size: 32)
+        case .bot(let id): SpeakerFace(kind: .bot(id), size: 32)
+        case .person, .notice: EmptyView()
+        }
+    }
+
+    private func startMention() {
+        isTyping = true
+        guard token == nil else { return }
+        draft += draft.isEmpty || draft.last?.isWhitespace == true ? "@" : " @"
     }
 
     private func round(_ symbol: String, _ fill: Color, _ ink: Color, _ label: String, action: @escaping () -> Void) -> some View {
@@ -147,12 +189,13 @@ struct ChatView: View {
 struct MessageRow: View {
     let message: ChatMessage
     var showsSpeaker = false
+    var names: [String] = []
     @Environment(AppModel.self) private var app
 
     var body: some View {
         switch message.speaker {
         case .person:
-            Text(message.text).font(.body).padding(.horizontal, 15).padding(.vertical, 11)
+            Text(marked).font(.body).padding(.horizontal, 15).padding(.vertical, 11)
                 .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: 0x1F1F22)))
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 50)
                 .textSelection(.enabled)
@@ -163,6 +206,16 @@ struct MessageRow: View {
             let bot = app.bot(id)
             answer(face: bot.map { AnyView(BotFace($0, size: 30)) } ?? AnyView(EmptyView()), name: bot?.name ?? tr("Bot apagado", "Deleted bot"), tint: Palette.muted)
         }
+    }
+
+    /// Os nomes marcados ficam em menta.
+    private var marked: AttributedString {
+        var text = AttributedString(message.text)
+        for name in GroupMention.called(in: message.text, among: names) {
+            var from = text.startIndex
+            while let range = text[from...].range(of: "@" + name, options: [.caseInsensitive, .diacriticInsensitive]) { text[range].foregroundColor = Palette.accent; from = range.upperBound }
+        }
+        return text
     }
 
     private func answer(face: AnyView, name: String, tint: Color) -> some View {

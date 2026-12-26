@@ -48,6 +48,10 @@ struct SettingsView: View {
             .card()
 
             link(.appIcon) { ValueRow(title: tr("Ícone do app", "App icon"), opens: true) }
+            Button { router.path.removeAll(); app.profile.finishedOnboarding = false } label: {
+                ValueRow(title: tr("Rever a apresentação", "See the introduction again"), detail: tr("Nada do que você guardou muda", "Nothing you saved changes"), opens: true).card()
+            }
+            .buttonStyle(.hapticPlain)
             link(.mac) { ValueRow(title: "Mac", detail: tr("Uso de IA e saúde", "AI usage and health"), value: app.mac.isLinked ? tr("ligado", "linked") : "", tint: Palette.muted, opens: true) }
             if let problem = TeamBrain.problem { Text(problem).font(.footnote).foregroundStyle(Palette.muted) }
             else { Text(tr("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.", "Conversations use Apple's model, on the iPhone itself. Nothing goes to a server.")).font(.footnote).foregroundStyle(Palette.muted) }

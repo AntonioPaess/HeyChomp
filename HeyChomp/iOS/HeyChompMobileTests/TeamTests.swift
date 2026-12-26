@@ -267,6 +267,19 @@ struct TeamTests {
     }
 }
 
+@Suite("Marcar no grupo") @MainActor
+struct MentionTests {
+    @Test("Bot e agente marcados respondem na ordem escrita; e-mail não marca ninguém") func called() {
+        let app = AppModel(folder: "teste-\(UUID())")
+        let project = Project(name: "Site", bots: [Bot(name: "Dev", job: "", color: 0, trait: .cap), Bot(name: "Dev Dois", job: "", color: 0, trait: .cap), Bot(name: "QA", job: "", color: 0, trait: .cap)])
+        app.archive.projects = [project]
+        #expect(app.called(in: "@qa vê com o @Dev Dois e o @dev", .project(project.id)).map(\.name) == ["QA", "Dev Dois", "Dev"])
+        #expect(app.called(in: "@Rita e @Elinor, tudo bem?", .team).map(\.id) == ["rita", "elinor"])
+        #expect(app.called(in: "manda para ana@rita.com", .team).isEmpty)
+        #expect(app.called(in: "@Rita", .agent(.gantt)).isEmpty)
+    }
+}
+
 @Suite("Resposta para gente")
 struct PlainReplyTests {
     /// O texto exato que apareceu no iPhone.
