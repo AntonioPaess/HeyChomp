@@ -2,10 +2,10 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
-## Lote: equipe espiando e aula sem espera, build 167, 26/12/2026
+## Lote: equipe espiando e aula sem espera, builds 167 e 168, 26/12/2026
 
 - **Branch:** `correcao/easter-egg-e-espera`, a partir da `main` (`67de7be`). Sem PR ainda.
-- **Equipe cortada (gravação do Antônio):** o desenho escondia metade do corpo abaixo da borda. Por pedido dele, agora é a arte `Peek-` dos ícones, com as mãos na borda de baixo; quem fala balança e tem o balão em cima.
+- **Equipe cortada (gravação do Antônio):** o desenho escondia metade do corpo abaixo da borda. Por pedido dele, agora é a arte `Peek-` dos ícones, com as mãos na borda de baixo (na 168, com o corpo encostado nela, como ele pediu); quem fala balança e tem o balão em cima.
 - **17 segundos em "Pensando":** `LessonVoices.online` com lista vazia (aula sem gritos) só saía no prazo de 14 s. Atrasava toda aula da IA também. Medido com o serviço real: 16,6 s antes, 2,5 s depois. Teste novo em `LessonTests`.
 - **Teste intermitente, sem causa achada:** "G32.16c handshake travado e cancelado" (`EngineCodexDriverTests`) falhou uma vez, após 30 s, com a Release compilando ao mesmo tempo. Depois passou na bateria inteira (561 + 404) e três vezes isolado. Pode ser uma corrida real no `CodexDriver` ao cancelar o início; investigar.
 - **Não verificado:** a animação no app instalado, por microfone.

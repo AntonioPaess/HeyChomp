@@ -228,14 +228,15 @@ struct LessonSpace: Equatable {
         for (i, who) in Self.team.enumerated() {
             let up = ease(clamp((t - watching - Double(i) * 0.38) / 0.35)) * (1 - ease(clamp((t - length + 0.5) / 0.4)))
             guard up > 0 else { continue }
+            // Quem fala balança para baixo: para cima abriria um vão na borda.
             let talks = lesson.lines[line(at: t)].speaker == who
-            LessonBrush.peek(g, who, seat(i), space.height + (1 - up) * 150 - (talks ? 5 * abs(sin(t * 7)) : 0), 210)
+            LessonBrush.peek(g, who, seat(i), space.height + (1 - up) * 150 + (talks ? 5 * abs(sin(t * 7)) : 0), 210)
         }
         // Cada um fala por um balão em cima dele, como na aula do buraco negro.
         for (i, line) in lesson.lines.enumerated() where line.speaker != lesson.owner {
             guard let place = Self.team.firstIndex(of: line.speaker) else { continue }
             let u = t - beats[i].start - lesson.lead(i) + 0.1, stays = beats[i].duration
-            if u > 0, u < stays { balloon(g, line.text(english), CGPoint(x: seat(place), y: space.height - 122), u, stays) }
+            if u > 0, u < stays { balloon(g, line.text(english), CGPoint(x: seat(place), y: space.height - 112), u, stays) }
         }
         // Quando alguém reclama, ele abre os olhos e encara.
         let speaker = lesson.lines[line(at: t)].speaker, accuser = landed ? Self.team.firstIndex(of: speaker) : nil
