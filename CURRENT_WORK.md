@@ -9,8 +9,10 @@ Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabal
 - **Proposta para o app:** a IA não escreve ponto a ponto. Ela escreve um roteiro de frases e, em cada frase, quais peças entram, com posição e tamanho. O app desenha e segue o áudio que está tocando.
 - **Verificado:** a página no navegador, em 1200 e 400 pontos de largura, sem erro no console.
 - **Não verificado:** nada disso está no app. As três explicações foram escritas à mão; nenhuma IA gerou roteiro ainda. Não tem som. O risco da fase está aí.
-- **Decisão do Antônio (25/12):** o buraco negro está aprovado e fica no onboarding. Para o resto, nada feito para um assunto só: padrões que servem para qualquer tema (exemplo dele: "quem foi Pelé" com linha do tempo). A referência é um vídeo do Jarvis que o macOS não deixou ler na pasta temporária; falta vê-lo antes de desenhar os padrões. Easter egg sobre o criador: ideia, sem decisão.
-- **Próximo:** ver o vídeo, desenhar os padrões e simular com Pelé e outros temas. Só depois: peças aprovadas em SwiftUI, roteiro pelo motor com duas IAs, voz no mesmo ritmo, cinco perguntas seguidas e o momento no onboarding.
+- **Decisão do Antônio (25/12):** o buraco negro está aprovado e fica no onboarding. Para o resto, nada feito para um assunto só: padrões que servem para qualquer tema. Easter egg sobre o criador: ideia, sem decisão.
+- **Referência vista (vídeo de 25/12, é o Roamies):** não cobre a tela. Abre painéis pequenos no canto, um por frase, desenhados pelo personagem; legenda embaixo; circula coisas na própria tela. Copiamos só a função, nunca código nem visual.
+- **Segunda versão do protótipo:** onze padrões (quem é, linha do tempo, pontos principais, como funciona, lado a lado, em números, tamanhos, ao longo do tempo, por dentro, onde fica, marcar na tela) e seis perguntas de exemplo, mais o buraco negro. As 18 peças da primeira versão saíram da proposta. A IA escreve a frase e preenche o padrão; posição e desenho são do app. Data, número e foto precisam de fonte.
+- **Próximo:** aprovação dos padrões pelo número. Depois, provar que duas IAs escolhem e preenchem bem os padrões em perguntas novas, antes de fazer os painéis em SwiftUI; em seguida voz no mesmo ritmo e o momento no onboarding.
 
 ## Lote: fim da fase 2, personagens e inglês, build 159, 25/12/2026
 

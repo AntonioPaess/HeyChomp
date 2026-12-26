@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fase 3: o Chomp explica desenhando</title>
-<meta name="claude:search" content="Protótipo da fase 3 do HeyChomp: o Chomp explica assuntos desenhando na tela. Um palco animado com três explicações (buraco negro, céu azul, juros compostos), com tocar, pausar e barra de tempo, e uma galeria numerada com 18 peças de desenho animadas para aprovar. Página escura, traço de pincel.">
+<meta name="claude:search" content="Protótipo da fase 3 do HeyChomp: o Chomp explica qualquer assunto com painéis prontos que aparecem no canto da tela, desenhados um por frase. Simulação animada com seis perguntas (Pelé, vacina, Muro de Berlim e outras), galeria numerada dos onze padrões e o desenho do buraco negro, que fica no onboarding.">
 <style>
 :root{--bg:#000;--card:#111113;--raised:#1c1c1f;--line:#2a2a2e;--ink:#f5f5f7;--muted:#a0a0a8;--mint:#3edc9a;color-scheme:dark}
 *{box-sizing:border-box}
@@ -33,38 +33,40 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
 summary{cursor:pointer;min-height:32px}
 pre{overflow:auto;background:var(--card);border-radius:12px;padding:16px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c9c9d0;max-height:340px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,264px),1fr));gap:28px 20px;margin-top:24px}
-.grid canvas{display:block;width:100%;aspect-ratio:4/3;background:#0b0b0d;border-radius:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:28px 20px;margin-top:24px}
+.grid canvas{display:block;width:100%;aspect-ratio:400/250}
+.stage.lado .say{left:12.5%;right:38%;bottom:3.4%;min-height:4.1em;font-size:clamp(15px,1.75vw,20px)}
 .grid h3{font-size:17px;font-weight:600;margin:12px 0 2px}
 .grid h3 i{font-style:normal;color:var(--mint);font-variant-numeric:tabular-nums;margin-right:8px}
 .grid p{font-size:14px;color:var(--muted);line-height:1.45}
 ul{padding-left:20px;margin:14px 0 0;max-width:70ch}
 li{margin:8px 0}
-@media(max-width:640px){main{padding:28px 16px 60px}.say{position:static;padding:4px 16px 18px;min-height:6.4em;align-items:flex-start}.bar{flex-wrap:wrap}.bar input{order:5;flex-basis:100%}.bar output{margin-left:auto}}
+@media(max-width:640px){.stage.lado canvas{aspect-ratio:1}.stage.lado .say{min-height:7em;font-size:17px}main{padding:28px 16px 60px}.say{position:static;padding:4px 16px 18px;min-height:6.4em;align-items:flex-start}.bar{flex-wrap:wrap}.bar input{order:5;flex-basis:100%}.bar output{margin-left:auto}}
 </style>
 </head>
 <body>
 <main>
 <h1>O Chomp explica desenhando</h1>
-<p class="lead">Você pergunta, ele responde falando e desenhando por cima da tela. A faísca dele sai voando e vira a ponta do lápis. Esta é a simulação, com três assuntos feitos das mesmas peças.</p>
+<p class="lead">Você pergunta, ele responde falando e abre painéis no canto da tela, um por frase. A faísca dele é a caneta. São onze padrões para qualquer assunto: a IA escolhe quais usar e preenche.</p>
 
 <div class="tabs" id="tabs" role="group" aria-label="Assunto"></div>
 <div class="stage"><canvas id="stage" role="img" aria-label="Simulação do desenho na tela"></canvas><div class="say" id="say"></div></div>
 <div class="bar"><button id="play">Tocar</button><button id="again">Do começo</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posição na explicação"><output id="time"></output></div>
 <p class="note">Sem som aqui. O tempo de cada frase imita a fala (cerca de 2,6 palavras por segundo). No app, o traço segue o áudio que está tocando de verdade.</p>
-<details><summary>O que a IA escreve para isto acontecer</summary><p class="muted" style="margin:8px 0 12px">Ela não desenha ponto a ponto. Escreve um roteiro curto: a frase e quais peças entram, com posição e tamanho. O app desenha.</p><pre id="json"></pre></details>
+<details><summary>O que a IA escreve para isto acontecer</summary><p class="muted" style="margin:8px 0 12px">Uma frase para falar e um padrão preenchido. Nenhuma posição, nenhum desenho: isso é do app.</p><pre id="json"></pre></details>
 
-<h2>As peças</h2>
-<p class="muted">São pré-desenhadas e servem para qualquer assunto. Me diga pelo número o que aprovar, mudar ou tirar.</p>
+<h2>Os onze padrões</h2>
+<p class="muted">Nenhum pertence a um assunto. Me diga pelo número o que aprovar, mudar ou tirar.</p>
 <div class="grid" id="grid"></div>
 
-<h2>Regras do traço</h2>
+<h2>Regras</h2>
 <ul>
-<li><b>Cor tem significado.</b> Verde é o que importa agora, laranja é energia e calor, azul é frio e matéria, vermelho é perigo ou limite. O resto é branco.</li>
-<li><b>Uma ideia por frase.</b> O traço termina antes da frase, para dar tempo de olhar.</li>
-<li><b>O desenho não some à toa.</b> A peça fica e muda de forma quando a explicação continua com ela.</li>
-<li><b>Clicar ou apertar Esc</b> interrompe e limpa a tela.</li>
+<li><b>Você continua usando o Mac.</b> Os painéis ficam no canto e não escurecem a tela.</li>
+<li><b>Um painel por frase, até quatro por resposta.</b> Cada um fecha no x, e Esc limpa todos.</li>
+<li><b>Data, número e foto precisam de fonte.</b> Sem fonte, o painel não abre e o Chomp só fala.</li>
+<li><b>O buraco negro é a exceção.</b> É o único desenho de tela inteira feito para um assunto, e fica no onboarding.</li>
 </ul>
+<p class="note">Exemplos escritos à mão para esta simulação. Datas e números de Pelé e do Muro conferidos na Wikipédia em 25/12/2026.</p>
 </main>
 <script>
 {const C={ink:'#f5f5f7',mint:'#3edc9a',ambar:'#f2a63b',azul:'#5fb4e8',coral:'#ff6b5e',cinza:'#8a8a93'};
@@ -142,8 +144,82 @@ conta(g,o,p,t){const v=lerp(o.de||0,o.ate,ease(clamp(p*1.25)));texto(g,o.fmt=='r
 
 /* Roteiros: frase + peças. "de" e "ate" são frases; "muda" transforma a peça numa frase seguinte. */
 const X=640;
+/* Painéis: a IA só preenche o conteúdo. Tamanho, lugar e desenho são do app. */
+const fonte=(g,n,peso=400)=>g.font=`${peso} ${n}px -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif`;
+const medir=document.createElement('canvas').getContext('2d');
+function linhas(s,w,n,peso){fonte(medir,n,peso);const out=[];let l='';for(const q of String(s).split(' ')){const v=l?l+' '+q:q;if(medir.measureText(v).width>w&&l){out.push(l);l=q}else l=v}out.push(l);return out}
+/* Escreve letra por letra e devolve onde a caneta está. */
+function escreve(g,s,x,y,w,n,p,o={}){if(p<=0)return null;const L=linhas(s,w,n,o.peso),tot=L.join('').length;let left=Math.ceil(tot*clamp(p)),tip=null;g.save();fonte(g,n,o.peso);g.fillStyle=o.cor||C.ink;g.textBaseline='top';L.forEach((l,i)=>{if(left<=0)return;const v=l.slice(0,left);left-=l.length;const lw=g.measureText(l).width,x0=o.al==='center'?x-lw/2:o.al==='right'?x-lw:x;g.fillText(v,x0,y+i*n*1.3);tip=[x0+g.measureText(v).width+4,y+i*n*1.3+n*.6]});g.restore();return p<1?tip:null}
+const alt=(s,w,n,peso)=>linhas(s,w,n,peso).length*n*1.3,CZ='#a9a9b2';
+const NOME={pessoa:'Quem é',tempo:'Linha do tempo',pontos:'Pontos principais',passos:'Como funciona',compara:'Lado a lado',numeros:'Em números',barras:'Comparando tamanhos',curva:'Ao longo do tempo',partes:'Por dentro',lugar:'Onde fica'};
+const M=18,TOP=38; // margem e cabeçalho
+const ALT={pessoa:()=>164,tempo:()=>204,pontos:o=>TOP+alt(o.titulo,364,19,600)+10+o.itens.reduce((a,s)=>a+alt(s,340,15)+8,0)+8,passos:o=>TOP+o.itens.reduce((a,s)=>a+Math.max(26,alt(s,322,15))+12,0)+6,compara:o=>TOP+34+o.linhas.length*38+8,numeros:()=>126,barras:o=>TOP+o.itens.length*42+10,curva:()=>206,partes:()=>210,lugar:()=>164,marca:()=>60};
+const D={
+pessoa(g,o,r,p,t){const x=r.x+M,y=r.y+TOP,k=clamp(p*3);g.save();g.globalAlpha*=clamp(k*2-1);g.fillStyle='#26272b';g.beginPath();g.roundRect(x,y,88,108,10);g.fill();g.clip();g.fillStyle='#4a4b52';g.beginPath();g.arc(x+44,y+44,19,0,7);g.fill();g.beginPath();g.ellipse(x+44,y+108,36,38,0,0,7);g.fill();g.restore();
+  const X=x+104,W=r.w-M*2-104;let tip=escreve(g,o.nome,X,y+2,W,25,part(p,0,3,.2),{peso:600});tip=escreve(g,o.datas,X,y+38,W,15,part(p,1,3,.2),{cor:C.mint})||tip;return escreve(g,o.oque,X,y+62,W,15,part(p,2,3,.2),{cor:CZ})||tip},
+tempo(g,o,r,p,t){const n=o.marcos.length,x=r.x+M,w=r.w-M*2,y=r.y+TOP+78,st=w/n;let tip=traco(g,[[x,y],[x+w/2,y+2],[x+w,y]],clamp(p*4),{w:3.4,cor:C.mint});o.marcos.forEach((m,i)=>{const k=part(clamp(p*1.25-.25),i,n,.1),cx=x+(i+.5)*st,up=i%2===0,W=Math.min(st*1.9,150);if(k<=0)return;const al=i===0?'left':i===n-1?'right':'center',tx=i===0?x:i===n-1?x+w:cx;g.save();g.fillStyle=C.mint;g.beginPath();g.arc(cx,y,6*clamp(k*5),0,7);g.fill();g.restore();
+  const h=alt(m[1],W,13),y0=up?y-16-h-20:y+13;tip=escreve(g,m[0],tx,y0,90,16,clamp(k*3),{al,peso:600})||tip;tip=escreve(g,m[1],tx,y0+21,W,13,clamp(k*1.5-.5),{al,cor:CZ})||tip});return tip},
+pontos(g,o,r,p,t){const n=o.itens.length+1,x=r.x+M;let y=r.y+TOP,tip=escreve(g,o.titulo,x,y,364,19,part(p,0,n,.1),{peso:600});y+=alt(o.titulo,364,19,600)+10;o.itens.forEach((s,i)=>{const k=part(p,i+1,n,.1);tip=traco(g,[[x+1,y+10],[x+12,y+10]],clamp(k*8),{w:3,cor:C.mint,reto:1})||tip;tip=escreve(g,s,x+24,y,340,15,clamp(k*1.1-.1),{cor:'#dcdce2'})||tip;y+=alt(s,340,15)+8});return tip},
+passos(g,o,r,p,t){const n=o.itens.length,x=r.x+M+13;let y=r.y+TOP,tip=null;o.itens.forEach((s,i)=>{const k=part(p,i,n,.1),h=Math.max(26,alt(s,322,15))+12,ult=i===n-1,c=ult?C.mint:C.ink;tip=traco(g,elipse(x,y+13,12),clamp(k*4),{w:2.6,cor:c,seed:i})||tip;if(k>.2)escreve(g,i+1,x,y+5,20,13,1,{al:'center',peso:600,cor:c});tip=escreve(g,s,x+28,y+3,322,15,clamp(k*1.6-.4))||tip;if(!ult)traco(g,[[x,y+28],[x,y+h-3]],clamp(k*4-3),{w:2,a:.45});y+=h});return tip},
+compara(g,o,r,p,t){const x=r.x+M,w=r.w-M*2,c0=92,cw=(w-c0)/2,n=o.linhas.length+1;let tip=null;o.lados.forEach((s,i)=>{tip=escreve(g,s,x+c0+cw*i+8,r.y+TOP,cw,18,clamp(part(p,0,n,.1)*2-i),{peso:600,cor:i?C.azul:C.mint})||tip});o.linhas.forEach((l,i)=>{const y=r.y+TOP+34+i*38,k=part(p,i+1,n,.1);tip=traco(g,[[x,y-3],[x+w,y-3]],clamp(k*4),{w:1.2,a:.25,reto:1})||tip;l.forEach((s,j)=>{const W=j?cw-10:c0,h=alt(s,W,14);tip=escreve(g,s,j?x+c0+cw*(j-1)+8:x,y+(35-h)/2,W,14,clamp(k*3-j),{cor:j?C.ink:CZ})||tip})});return tip},
+numeros(g,o,r,p,t){const n=o.itens.length,w=(r.w-M*2)/n;let tip=null;o.itens.forEach((q,i)=>{const k=part(p,i,n,.2),x=r.x+M+i*w,v=q[0]*ease(clamp(k*1.3));if(k<=0)return;const txt=(q[2]||'')+Math.round(v).toLocaleString('pt-BR');g.save();fonte(g,n>2?30:34,300);g.fillStyle=i?C.ink:C.mint;g.textBaseline='top';g.fillText(txt,x,r.y+TOP-2);if(k<1)tip=[x+g.measureText(txt).width+8,r.y+TOP+16];g.restore();escreve(g,q[1],x,r.y+TOP+40,w-12,13,clamp(k*2-.5),{cor:CZ})});return tip},
+barras(g,o,r,p,t){const n=o.itens.length,x=r.x+M,w=r.w-M*2,m=Math.max(...o.itens.map(v=>v[1]));let tip=null;o.itens.forEach((q,i)=>{const k=part(p,i,n,.3),y=r.y+TOP+i*42,L=Math.max(3,w*q[1]/m*ease(k));if(k<=0)return;tip=escreve(g,q[0],x,y,200,14,clamp(k*3),{cor:'#dcdce2'})||tip;escreve(g,q[2],x+w,y,160,14,clamp(k*2-1),{al:'right',peso:600});g.save();g.fillStyle='#ffffff14';g.beginPath();g.roundRect(x,y+22,w,8,4);g.fill();g.fillStyle=i===o.destaque?C.mint:C.azul;g.beginPath();g.roundRect(x,y+22,L,8,Math.min(4,L/2));g.fill();g.restore();if(k<1&&k>.33)tip=[x+L,y+26]});return tip},
+curva(g,o,r,p,t){const x=r.x+M,w=r.w-M*2,y=r.y+r.h-36,h=r.h-TOP-46,m=o.pontos.at(-1)*1.02;let tip=traco(g,[[x,y],[x+w,y]],clamp(p*5),{w:2,a:.4,reto:1});const L=(v,cor,q,a)=>{const pts=v.map((n,i)=>[x+w*i/(v.length-1),y-n/m*h]);if(a&&q>0){g.save();g.globalAlpha*=.16*q;g.fillStyle=cor;g.beginPath();g.moveTo(x,y);pts.forEach(c=>g.lineTo(...c));g.lineTo(x+w,y);g.fill();g.restore()}return traco(g,pts,ease(q),{w:a?4.5:2.6,cor})};
+  if(o.base)tip=L(o.base,'#8a8a93',clamp(p*3-.4))||tip;tip=L(o.pontos,C.mint,clamp(p*1.7-.7),1)||tip;escreve(g,o.de,x,y+9,150,13,p*4,{cor:CZ});escreve(g,o.ate,x+w,y+9,150,13,p*4,{al:'right',cor:CZ});escreve(g,o.valor,x+w*.5,r.y+TOP+6,190,26,clamp(p*3-2),{al:'center',peso:300,cor:C.mint});return tip},
+partes(g,o,r,p,t){const n=o.nomes.length,R=78,cx=r.x+M+R+2,cy=r.y+TOP+R,cs=[C.ambar,'#d9713c',C.azul,C.mint];let tip=null;for(let i=n-1;i>=0;i--){const q=part(p,n-1-i,n,.2),ra=R*(i+1.2)/(n+.2),c=cs[i%4];g.save();g.globalAlpha*=clamp(q*2-1)*.34;g.fillStyle=c;g.beginPath();g.arc(cx,cy,ra,0,7);g.fill();g.restore();tip=traco(g,elipse(cx,cy,ra),clamp(q*2),{w:3,cor:c,seed:i})||tip;const yy=r.y+TOP+10+(n-1-i)*(R*2-24)/(n-1),m=ra-R/(n+.2)*.5,a=-.95+(n-1-i)*1.9/(n-1);traco(g,[[cx+Math.cos(a)*m,cy+Math.sin(a)*m],[r.x+206,yy+8]],clamp(q*3-1.2),{w:1.4,a:.6,reto:1});tip=escreve(g,o.nomes[i],r.x+214,yy,166,15,clamp(q*2-1))||tip}return tip},
+lugar(g,o,r,p,t){const R=54,cx=r.x+M+R+2,cy=r.y+TOP+R,f0=o.lat*.01745,f=f0*.7,giro=(1-ease(clamp(p*1.4)))*2.4,pt=(la,lo)=>{const c=Math.cos(la);return[cx+R*c*Math.sin(lo),cy-R*(Math.cos(f)*Math.sin(la)-Math.sin(f)*c*Math.cos(lo)),Math.sin(f)*Math.sin(la)+Math.cos(f)*c*Math.cos(lo)]};const h=g.createRadialGradient(cx-18,cy-20,5,cx,cy,R);h.addColorStop(0,'#2d5f7e');h.addColorStop(1,'#12222d');g.save();g.globalAlpha*=clamp(p*3);g.fillStyle=h;g.beginPath();g.arc(cx,cy,R,0,7);g.fill();g.strokeStyle='#9fd4f555';g.lineWidth=1;const arco=fn=>{g.beginPath();let on=0;for(let i=0;i<=60;i++){const q=fn(i/60);if(q[2]>0){on?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);on=1}else on=0}g.stroke()};for(let a=-60;a<=60;a+=30)arco(k=>pt(a*.01745,k*6.283));for(let b=0;b<360;b+=30)arco(k=>pt((k-.5)*3.14,b*.01745+giro));g.restore();let tip=traco(g,elipse(cx,cy,R),clamp(p*3),{w:3,cor:C.azul});
+  const q=pt(f0,0),k=clamp(p*4-2);if(k>0){g.save();g.fillStyle=C.mint;g.beginPath();g.arc(q[0],q[1],5*k,0,7);g.fill();g.strokeStyle=C.mint;g.globalAlpha*=1-(t*.6%1);g.beginPath();g.arc(q[0],q[1],5+14*(t*.6%1),0,7);g.stroke();g.restore()}
+  const X=cx+R+22,W=r.x+r.w-M-X;tip=escreve(g,o.nome,X,r.y+TOP+6,W,24,clamp(p*3-1),{peso:600})||tip;return escreve(g,o.oque,X,r.y+TOP+42,W,15,clamp(p*2-1),{cor:CZ})||tip},
+marca(g,o,r,p,t){const w=o.w||r.w,cx=r.x+r.w/2,cy=r.y+r.h/2;if(o.texto)escreve(g,o.texto,cx,cy-13,r.w,20,1,{al:'center',peso:600});return traco(g,elipse(cx,cy,w/2,27,-2.2,4.4),p,{w:4.5,cor:C.mint,seed:5})}
+};
+function painel(g,tipo,o,r,p,t){if(tipo==='marca')return D.marca(g,o,r,p,t);const k=clamp(p/.16),q=12,x=r.x,y=r.y,w=r.w,h=r.h;g.save();g.globalAlpha*=clamp(k*1.6-.3);g.shadowColor='#000a';g.shadowBlur=26*K;g.shadowOffsetY=8*K;g.fillStyle='#101114f2';g.beginPath();g.roundRect(x,y,w,h,18);g.fill();g.restore();
+  const R0=18,cn=(cx,cy,a)=>elipse(cx,cy,R0,R0,a,a+1.571,10);let tip=traco(g,[[x+R0,y],...cn(x+w-R0,y+R0,-1.571),...cn(x+w-R0,y+h-R0,0),...cn(x+R0,y+h-R0,1.571),...cn(x+R0,y+R0,3.142)],k,{w:1.8,cor:k<1?C.mint:'#5a5b63',reto:1});
+  if(k>=1){escreve(g,NOME[tipo],x+M,y+13,300,13,1,{cor:CZ});g.save();g.strokeStyle='#85868f';g.lineWidth=1.8;g.lineCap='round';g.beginPath();const a=x+w-24,b=y+20;g.moveTo(a-4,b-4);g.lineTo(a+4,b+4);g.moveTo(a+4,b-4);g.lineTo(a-4,b+4);g.stroke();g.restore();tip=D[tipo](g,o,r,clamp((p-.16)/.84),t)||tip}return tip}
+/* Empilha no canto direito; sem espaço, abre uma segunda coluna. */
+function arruma(s){let x=856,y=44;s.pecas.forEach(q=>{q.ate=s.t.length-1;q.entra??=[0,.85];if(q.peca==='marca'){fonte(medir,19);const a=medir.measureText(s.linha.split(q.o.trecho)[0]).width,b=medir.measureText(q.o.trecho).width;q.r={x:96+a-10,y:233,w:b+20,h:54};return}const h=ALT[q.peca](q.o);if(y+h>706){x-=412;y=44}q.r={x,y,w:400,h};y+=h+12})}
+function mesa(g,s){const h=g.createLinearGradient(0,0,1280,720);h.addColorStop(0,'#1a2a33');h.addColorStop(.55,'#16181f');h.addColorStop(1,'#2a1d1a');g.fillStyle=h;g.fillRect(0,0,1280,720);g.fillStyle='#00000055';g.fillRect(0,0,1280,28);g.fillStyle='#000';g.beginPath();g.roundRect(545,-14,190,42,13);g.fill();
+  g.fillStyle='#202126';g.beginPath();g.roundRect(48,56,760,500,14);g.fill();['#ff5f57','#febc2e','#28c840'].forEach((c,i)=>{g.fillStyle=c;g.beginPath();g.arc(70+i*18,75,5.5,0,7);g.fill()});g.fillStyle='#2b2c32';g.beginPath();g.roundRect(230,64,400,22,7);g.fill();g.save();g.fillStyle='#34353b';for(let i=0;i<11;i++)g.fillRect(96,190+i*30,(i%5==4?.45:.86+.1*rnd(i))*620,9);g.restore();escreve(g,s.janela,96,122,600,28,1,{peso:600,cor:'#d5d5db'});if(s.linha){g.fillStyle='#202126';g.fillRect(90,240,640,42);escreve(g,s.linha,96,248,640,19,1,{cor:'#c4c4cb'})}}
+function barra(g,s,perto){if(perto)return;g.save();g.shadowColor='#000a';g.shadowBlur=24*K;g.fillStyle='#0c0d0ff5';g.beginPath();g.roundRect(28,596,s.pecas.some(q=>q.r.x<856&&q.peca!=='marca')?404:800,108,24);g.fill();g.restore()}
+
 const R=[
-{nome:'Me explica buraco negro',frases:[
+{nome:'Quem foi Pelé?',lado:1,janela:'Futebol brasileiro',linha:'O Brasil é tricampeão em 1970, no México, com Pelé.',frases:[
+ 'Pelé foi um jogador brasileiro, para muita gente o maior de todos os tempos.',
+ 'Ele estreou no Santos aos 15 anos, e aos 17 já era campeão do mundo.',
+ 'É o único jogador com três Copas do Mundo.',
+ 'E está aqui na sua tela: o tri de 1970 foi a última Copa dele.'],pecas:[
+ {peca:'pessoa',de:0,o:{nome:'Pelé',datas:'1940 a 2022',oque:'Edson Arantes do Nascimento, atacante do Santos e da Seleção'}},
+ {peca:'tempo',de:1,o:{marcos:[['1940','Nasce em Três Corações'],['1956','Estreia no Santos'],['1958','Campeão do mundo aos 17'],['1970','Tricampeão no México'],['1977','Para de jogar']]}},
+ {peca:'numeros',de:2,o:{itens:[[3,'Copas do Mundo vencidas'],[77,'gols pela Seleção'],[1279,'gols no total, com amistosos']]}},
+ {peca:'marca',de:3,entra:[.15,.6],o:{trecho:'tricampeão em 1970'}}]},
+{nome:'Como funciona uma vacina?',lado:1,janela:'Minhas anotações',frases:[
+ 'A vacina treina o corpo antes de a doença chegar.',
+ 'Por isso, quando o vírus de verdade aparece, a defesa já sabe o que fazer.'],pecas:[
+ {peca:'passos',de:0,o:{itens:['A vacina mostra ao corpo um pedaço ou uma versão fraca do vírus','As células de defesa reconhecem o invasor','O corpo produz anticorpos contra ele','Algumas células guardam a memória para a próxima vez']}},
+ {peca:'pontos',de:1,o:{titulo:'O que isso muda para você',itens:['A resposta vem mais rápida e mais forte','Se você pegar a doença, ela tende a ser mais leve','Algumas precisam de reforço, porque a memória enfraquece']}}]},
+{nome:'O que foi o Muro de Berlim?',lado:1,janela:'Trabalho de história',frases:[
+ 'Foi o muro que dividiu a cidade de Berlim por 28 anos.',
+ 'Ele subiu em 1961, no meio da Guerra Fria, e caiu em 1989.',
+ 'A Alemanha Oriental construiu para impedir que as pessoas fugissem para o lado ocidental.'],pecas:[
+ {peca:'lugar',de:0,o:{nome:'Berlim',oque:'Capital da Alemanha, dividida entre Leste e Oeste',lat:52.5,lon:13.4}},
+ {peca:'tempo',de:1,o:{marcos:[['1949','Alemanha vira dois países'],['1961','O muro é erguido'],['1989','O muro cai em novembro'],['1990','Alemanha se reunifica']]}},
+ {peca:'pontos',de:2,o:{titulo:'Por que importou',itens:['Separou famílias de um dia para o outro','Pelo menos 140 pessoas morreram ali','A queda virou o símbolo do fim da Guerra Fria']}}]},
+{nome:'Vírus ou bactéria?',lado:1,janela:'Consulta de amanhã',frases:[
+ 'Os dois causam doença, mas são coisas bem diferentes.',
+ 'E o que mais importa no dia a dia é isto: antibiótico não funciona contra vírus.'],pecas:[
+ {peca:'compara',de:0,o:{lados:['Vírus','Bactéria'],linhas:[['O que é','Precisa de uma célula','Célula completa'],['Tamanho','Bem menor','Maior'],['Exemplos','Gripe, covid','Tuberculose'],['Antibiótico','Não funciona','Funciona']]}},
+ {peca:'pontos',de:1,o:{titulo:'Na prática',itens:['Resfriado não se trata com antibiótico','Usar sem precisar deixa as bactérias resistentes','Quem decide o remédio é o médico']}}]},
+{nome:'O que tem dentro da Terra?',lado:1,janela:'Ciências',frases:[
+ 'A Terra é feita de camadas, como uma cebola.',
+ 'A casca em que a gente vive é finíssima perto do resto.'],pecas:[
+ {peca:'partes',de:0,o:{nomes:['Núcleo interno, sólido','Núcleo externo, líquido','Manto','Crosta']}},
+ {peca:'barras',de:1,o:{destaque:0,itens:[['Crosta',35,'até uns 70 km'],['Manto',2890,'cerca de 2.900 km'],['Núcleo externo',2260,'cerca de 2.200 km'],['Núcleo interno',1220,'cerca de 1.220 km']]}}]},
+{nome:'Quanto rende 1% ao mês?',lado:1,janela:'Planilha de gastos',frases:[
+ 'Mil reais a 1% ao mês viram quase trinta e seis mil em trinta anos.',
+ 'Se o juro contasse só sobre os mil do começo, seriam quatro mil e seiscentos.'],pecas:[
+ {peca:'curva',de:0,o:{de:'hoje',ate:'30 anos',valor:'R$ 35.950',pontos:Array.from({length:31},(_,i)=>Math.round(1000*Math.pow(1.01,i*12))),base:Array.from({length:31},(_,i)=>1000+i*120)}},
+ {peca:'numeros',de:1,o:{itens:[[35950,'com juro sobre juro','R$ '],[4600,'só sobre o valor inicial','R$ ']]}}]},
+
+{nome:'Buraco negro, no onboarding',frases:[
  'Imagina o espaço como um lençol bem esticado.',
  'Uma estrela pesa nele. O que passa perto escorrega e fica dando voltas.',
  'Quando uma estrela gigante fica sem combustível, nada mais segura o peso, e o centro dela desaba.',
@@ -164,46 +240,9 @@ const R=[
  {peca:'disco',de:5,ate:5,entra:[0,.62],o:{x:X,y:300,r:104,inc:.24,sombra:1}},
  {peca:'etiqueta',de:5,ate:5,entra:[.45,.7],o:{x:236,y:130,dy:22,dx:30,txt:'gás muito quente',px:392,py:270,cor:'ambar',c:-.12}},
  {peca:'etiqueta',de:5,ate:5,entra:[.7,.95],o:{x:1010,y:120,dy:20,dx:-20,txt:'sombra',px:680,py:270,c:.14}}]},
-{nome:'Por que o céu é azul?',frases:[
- 'A luz do Sol parece branca, mas é uma mistura de cores.',
- 'Cada cor é uma onda. A do vermelho é comprida, a do azul é curtinha.',
- 'No caminho, a luz esbarra nas moléculas do ar. O vermelho passa quase reto. O azul se espalha para todo lado.',
- 'O azul se espalha umas seis vezes mais que o vermelho.',
- 'Por isso ele chega aos seus olhos vindo do céu inteiro.',
- 'No fim da tarde a luz atravessa muito mais ar. O azul se perde no caminho, e sobra o laranja.'],
- pecas:[
- {peca:'esfera',de:0,ate:0,o:{x:250,y:280,r:92,cor:'ambar',brilho:1},entra:[0,.4]},
- {peca:'onda',de:0,ate:0,entra:[.35,.65],o:{x:400,y:210,x2:1090,y2:210,amp:22,comp:120,cor:'coral'}},
- {peca:'onda',de:0,ate:0,entra:[.45,.75],o:{x:400,y:285,x2:1090,y2:285,amp:20,comp:92,cor:'mint'}},
- {peca:'onda',de:0,ate:0,entra:[.55,.85],o:{x:400,y:360,x2:1090,y2:360,amp:18,comp:66,cor:'azul'}},
- {peca:'onda',de:1,ate:1,entra:[.15,.5],o:{x:330,y:190,x2:1100,y2:190,amp:44,comp:176,cor:'coral',w:7}},
- {peca:'etiqueta',de:1,ate:1,entra:[.2,.5],o:{x:190,y:190,txt:'vermelho\n700 nm',cor:'coral'}},
- {peca:'onda',de:1,ate:1,entra:[.5,.85],o:{x:330,y:390,x2:1100,y2:390,amp:44,comp:113,cor:'azul',w:7}},
- {peca:'etiqueta',de:1,ate:1,entra:[.55,.85],o:{x:190,y:390,txt:'azul\n450 nm',cor:'azul'}},
- {peca:'espalha',de:2,ate:2,entra:[0,.4],o:{x:X,y:285,l:860,a:390,n:44}},
- {peca:'barras',de:3,ate:3,o:{x:X,y:290,l:520,a:360,vals:[['vermelho',1,'coral','1'],['azul',5.86,'azul','quase 6']]}},
- {peca:'horizonte',de:4,ate:5,o:{x:X,y:470,l:1560,ar:190,cor:'azul',gente:-20},entra:[0,.45]},
- ...[[180,120],[400,70],[640,56],[880,74],[1090,130]].map((c,i)=>({peca:'seta',de:4,ate:4,entra:[.3+i*.1,.55+i*.1],o:{x:c[0],y:c[1]+110,x2:620+(c[0]-640)*.1,y2:404,cor:'azul',w:4}})),
- {peca:'esfera',de:5,ate:5,entra:[0,.3],o:{x:110,y:400,r:46,cor:'ambar',brilho:1}},
- {peca:'seta',de:5,ate:5,entra:[.3,.75],o:{x:180,y:400,x2:582,y2:420,cor:'ambar',w:8}},
- {peca:'etiqueta',de:5,ate:5,entra:[.6,.9],o:{x:400,y:190,dy:24,txt:'caminho longo pelo ar',px:390,py:398,cor:'ambar',c:.05}}]},
-{nome:'Como funcionam os juros compostos?',frases:[
- 'Você guarda mil reais, rendendo 1% ao mês.',
- 'No primeiro mês entram dez reais. No segundo, o 1% já conta sobre mil e dez.',
- 'Vira um ciclo. O dinheiro rende, o rendimento entra no bolo, e o bolo rende mais.',
- 'Se só os mil reais rendessem, em trinta anos você teria quatro mil e seiscentos.',
- 'Com juro sobre juro, são quase trinta e seis mil. Quem faz o trabalho é o tempo.'],
- pecas:[
- {peca:'conta',de:0,ate:0,o:{x:X,y:270,ate:1000,fmt:'reais',t:128,leg:'1% ao mês, num exemplo sem imposto nem inflação'}},
- {peca:'passos',de:1,ate:1,o:{x:X,y:290,l:960,a:130,t:32,nomes:['R$ 1.000','R$ 1.010','R$ 1.020,10']}},
- {peca:'ciclo',de:2,ate:2,o:{x:X,y:300,r:180,gap:.52,t:28,nomes:['dinheiro','rende','entra\nno bolo']}},
- {peca:'curva',de:3,ate:4,o:{x:X-60,y:285,l:840,a:420,max:38,cor:'cinza',pe:['hoje','15 anos','30 anos']}},
- {peca:'conta',de:3,ate:4,entra:[.3,.8],o:{x:1080,y:408,ate:4600,fmt:'reais',t:34,al:'left',cor:'cinza'}},
- {peca:'curva',de:4,ate:4,entra:[0,.75],o:{x:X-60,y:285,l:840,a:420,max:38,taxa:.01,eixo:0,cor:'mint'}},
- {peca:'conta',de:4,ate:4,entra:[.1,.75],o:{x:1016,y:98,ate:35949.64,fmt:'reais',t:52,al:'left',cor:'mint'}}]}
 ];
 P.horizonteDeEventos=(g,o,p)=>traco(g,elipse(o.x,o.y,o.rx,o.ry),p,{w:6,cor:C.coral});
-R.forEach(s=>{let a=0;s.t=s.frases.map(f=>{const d=f.split(/\s+/).length/2.6+1.5;const q={a,d};a+=d;return q});s.total=a+1.2});
+R.forEach(s=>{let a=0;s.t=s.frases.map(f=>{const d=f.split(/\s+/).length/2.6+1.5;const q={a,d};a+=d;return q});s.total=a+1.2;if(s.lado)arruma(s)});
 
 function chomp(g,x,y,k,look,t){g.save();g.translate(x,y);g.scale(k,k*(1+.012*Math.sin(t*1.8)));g.translate(-48,-77);
   const h=g.createRadialGradient(40,34,4,46,50,48);h.addColorStop(0,'#3b3b3f');h.addColorStop(1,'#19191b');g.fillStyle=h;g.beginPath();g.moveTo(11,63);g.bezierCurveTo(14,43,36,23,54,23);g.bezierCurveTo(72,23,82,40,82,60);g.bezierCurveTo(84,74,69,77,49,77);g.bezierCurveTo(25,77,8,75,11,63);g.fill();
@@ -212,46 +251,42 @@ function faisca(g,x,y,r,t,a=1){g.save();g.globalAlpha=a;const h=g.createRadialGr
 
 const cv=document.getElementById('stage'),g=cv.getContext('2d'),say=document.getElementById('say'),seek=document.getElementById('seek'),playB=document.getElementById('play'),timeO=document.getElementById('time');
 let S=R[0],T=0,on=false,last=0,pen=[196,560],trail=[],shown=-1;
-const HOME=[163,566];
-function size(c,W){const r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(r.width*d));if(c.width!==w){c.width=w;c.height=Math.round(w*(W===1280?720/1280:.75))}return w/W}
+let HOME=[163,566],cam=null;
+function size(c,W){const r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(r.width*d));if(c.width!==w||c.W!==W){c.W=W;c.width=w;c.height=Math.round(w*(W===1280?.5625:W===440?1:.625))}return w/W}
 function desk(g){g.fillStyle='#0a0c10';g.fillRect(0,0,1280,720);g.fillStyle='#12151b';[[90,70,520,420],[560,130,600,440]].forEach(b=>{g.beginPath();g.roundRect(...b,16);g.fill();g.strokeStyle='#1d2129';g.lineWidth=1.5;g.stroke();g.save();g.fillStyle='#1b1f27';for(let i=0;i<8;i++)g.fillRect(b[0]+34,b[1]+60+i*40,(b[2]-68)*(.4+.6*rnd(i+b[0])),9);g.restore()});g.fillStyle='#000000b8';g.fillRect(0,0,1280,720);g.fillStyle='#000';g.beginPath();g.roundRect(545,-14,190,40,13);g.fill()}
 function props(it){let o={...it.o};for(const b in it.muda||{}){const q=S.t[b],k=ease(clamp((T-q.a)/(q.d*.7)));if(k<=0)break;for(const n in it.muda[b])o[n]=lerp(o[n],it.muda[b][n],k)}return o}
-function frame(dt){const k=size(cv,1280);K=k/Math.min(devicePixelRatio||1,2);g.setTransform(k,0,0,k,0,0);desk(g);let tip=null;
-  for(const it of S.pecas){const a=S.t[it.de],z=S.t[it.ate],e=it.entra||[0,.8],end=z.a+z.d,out=it.ate===S.t.length-1?0:clamp((T-end)/.45),p=clamp((T-a.a-e[0]*a.d)/((e[1]-e[0])*a.d));if(p<=0||out>=1)continue;g.save();g.globalAlpha=1-out;const q=P[it.peca](g,props(it),p,T-a.a);g.restore();if(q&&!out)tip=q}
+function frame(dt){const perto=S.lado&&innerWidth<=640,W=perto?440:1280,k=size(cv,W);K=k/Math.min(devicePixelRatio||1,2);g.setTransform(k,0,0,k,0,0);
+  if(perto){const a=S.pecas.filter(q=>q.r&&T>=S.t[q.de].a+(q.entra?q.entra[0]*S.t[q.de].d:0)).at(-1),r=a?a.r:S.pecas[0].r,alvo=[clamp(r.x-20,0,840),clamp(r.y-16,0,280)];cam=!cam||dt<0?alvo:cam.map((v,i)=>lerp(v,alvo[i],1-Math.exp(-dt*7)));g.translate(-cam[0],-cam[1])}
+  const casa=perto?[cam[0]+46,cam[1]+430,.85]:S.lado?[92,692,1.25]:[112,690,1.5];HOME=[casa[0]+34*casa[2],casa[1]-83*casa[2]];
+  if(S.lado)mesa(g,S);else desk(g);let tip=null;
+  for(const it of S.pecas){const a=S.t[it.de],z=S.t[it.ate],e=it.entra||[0,.8],end=z.a+z.d,out=it.ate===S.t.length-1?0:clamp((T-end)/.45),p=clamp((T-a.a-e[0]*a.d)/((e[1]-e[0])*a.d));if(p<=0||out>=1)continue;g.save();g.globalAlpha=1-out;const q=it.r?painel(g,it.peca,it.o,it.r,p,T-a.a):P[it.peca](g,props(it),p,T-a.a);g.restore();if(q&&!out)tip=q}
   const goal=tip||HOME,f=dt<0?1:1-Math.exp(-dt*(tip?16:6));pen=[lerp(pen[0],goal[0],f),lerp(pen[1],goal[1],f)];trail.push([...pen]);if(trail.length>14||dt<0)trail.splice(0,dt<0?trail.length:1);
   const away=clamp(Math.hypot(pen[0]-HOME[0],pen[1]-HOME[1])/80);trail.forEach((c,i)=>{g.save();g.globalAlpha=away*i/trail.length*.4;g.fillStyle=C.mint;g.beginPath();g.arc(c[0],c[1],7*i/trail.length,0,7);g.fill();g.restore()});
-  const d=[pen[0]-112,pen[1]-630],m=Math.hypot(...d)||1;chomp(g,112,690,1.5,[d[0]/m,d[1]/m],T);faisca(g,pen[0],pen[1],lerp(17,12,away),T);
+  if(S.lado)barra(g,S,perto);const d=[pen[0]-casa[0],pen[1]-casa[1]+40],m=Math.hypot(...d)||1;chomp(g,...casa,[d[0]/m,d[1]/m],T);faisca(g,pen[0],pen[1],lerp(casa[2]*11,11,away),T);
   let b=S.t.findIndex(q=>T<q.a+q.d);if(b<0)b=S.t.length-1;if(b!==shown){shown=b;say.innerHTML='';const box=document.createElement('div');S.frases[b].split(/\s+/).forEach(w=>{const s=document.createElement('span');s.textContent=w+' ';box.append(s)});say.append(box)}
   const n=(T-S.t[b].a)*2.6;[...say.firstChild.children].forEach((s,i)=>s.classList.toggle('on',i<n));
   seek.value=T/S.total*1000;const mm=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0');timeO.textContent=mm(T)+' de '+mm(S.total)}
 function setOn(v){on=v;playB.textContent=v?'Pausar':'Tocar'}
-function choose(i,auto){S=R[i];T=auto?0:Math.max(0,S.t[0].d-.4);shown=-1;[...tabs.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));document.getElementById('json').textContent=S.frases.map((f,b)=>'"'+f+'"\n'+S.pecas.filter(q=>q.de===b||q.muda?.[b]).map(q=>'   '+(q.de===b?q.peca:q.peca+' muda')+'  '+JSON.stringify(q.de===b?q.o:q.muda[b]).replace(/"/g,'').replace(/,/g,', ').replace(/:/g,': ')).join('\n')).join('\n\n');setOn(auto);frame(-1)}
+function choose(i,auto){S=R[i];cam=null;document.querySelector('.stage').classList.toggle('lado',!!S.lado);T=auto?0:Math.max(0,S.t[0].d-.4);shown=-1;[...tabs.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));document.getElementById('json').textContent=S.lado?S.frases.map((f,b)=>'fala: "'+f+'"\n'+S.pecas.filter(q=>q.de===b).map(q=>'painel: '+q.peca+'\n'+JSON.stringify(q.o,null,1).replace(/\n\s{2,}/g,' ').replace(/\n\s?\]/g,' ]')).join('\n')).join('\n\n'):'Este é o único desenho feito à mão, para o onboarding. Não passa por aqui.';setOn(auto);frame(-1)}
 const tabs=document.getElementById('tabs');R.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.nome;b.onclick=()=>choose(i,true);tabs.append(b)});
 playB.onclick=()=>{if(T>=S.total)T=0;setOn(!on)};document.getElementById('again').onclick=()=>{T=0;frame(-1);setOn(true)};seek.oninput=()=>{setOn(false);T=seek.value/1000*S.total;frame(-1)};
 
-/* Galeria: 320 x 240 */
+/* Galeria: cada padrão com um assunto diferente dos exemplos acima. */
 const G=[
-['malha','Malha que curva','Gravidade, pressão, qualquer coisa que deforma o que está em volta.',t=>({x:160,y:88,l:300,a:110,fundo:70+34*Math.sin(t*.9)})],
-['esfera','Corpo','Estrela, planeta, átomo, célula. Muda de tamanho e de cor no meio da frase.',t=>({x:160,y:120,r:58+8*Math.sin(t),cor:'ambar',brilho:1})],
-['orbita','Órbita','Uma coisa girando em volta de outra: lua, elétron, satélite.',()=>({x:160,y:120,r:118,inc:.42,cor:'azul',corpo:10})],
-['disco','Disco de partículas','Matéria girando, com ou sem a sombra no centro.',()=>({x:160,y:120,r:38,inc:.27,sombra:1,n:480})],
-['onda','Onda','Luz, som, sinal. A distância entre as cristas segue a proporção real.',()=>({x:26,y:120,x2:294,y2:120,amp:36,comp:78,cor:'azul',w:6})],
-['seta','Seta com fluxo','Força, direção, causa. O ponto branco mostra para onde corre.',()=>({x:48,y:176,x2:270,y2:82,c:-.22,cor:'mint',w:6})],
-['camadas','Camadas em corte','O que tem dentro: Terra, vulcão, pele, servidor.',()=>({x:104,y:122,r:86,nomes:['núcleo','manto','crosta']})],
-['espalha','Partículas e desvio','Luz no ar, gás, multidão. Umas passam, outras desviam.',()=>({x:160,y:120,l:230,a:170,n:18,azul:9,vermelho:3})],
-['horizonte','Chão e atmosfera','Céu, clima, foguete, pôr do sol. Já vem com a pessoa olhando.',()=>({x:160,y:182,l:330,ar:86,cor:'azul',gente:10})],
-['ciclo','Ciclo','O que volta ao começo: água, juros, respiração, rotina.',()=>({x:160,y:122,r:76,gap:.62,t:19,nomes:['chuva','rio','vapor']})],
-['passos','Passos','Processo em ordem. O último fica verde, é aonde se chega.',()=>({x:160,y:120,l:292,a:70,t:17,nomes:['pede','pensa','faz']})],
-['comparacao','Comparação','Dois tamanhos lado a lado, com a área na proporção certa.',()=>({x:160,y:88,l:300,r:66,lados:[{nome:'Lua',v:1,cor:'ink',sub:'3.475 km'},{nome:'Terra',v:13.45,cor:'azul',sub:'12.742 km'}]})],
-['tempo','Linha do tempo','História, prazo, evolução de alguma coisa.',()=>({x:160,y:120,l:268,marcos:[[.1,'1957','Sputnik'],[.5,'1969','Lua'],[.9,'1998','ISS']]})],
-['barras','Barras','Quem é maior e quanto. O número fica em cima.',()=>({x:160,y:112,l:250,a:140,vals:[['vermelho',1,'coral','1'],['azul',5.86,'azul','quase 6']]})],
-['curva','Curva','Crescimento, queda, tendência ao longo do tempo.',()=>({x:160,y:112,l:250,a:150,max:38,taxa:.01,cor:'mint',pe:['hoje','30 anos']})],
-['lupa','Lupa','Chega perto: do que uma coisa é feita.',()=>({x:192,y:104,r:70})],
-['etiqueta','Etiqueta','Dá nome a uma parte do desenho e liga até ela.',()=>({x:104,y:66,dy:18,dx:12,txt:'é esta parte',px:216,py:168,cor:'mint',t:24,c:-.15})],
-['conta','Conta','O número que importa, contando até o valor.',()=>({x:160,y:108,ate:35949.64,fmt:'reais',t:48,cor:'mint',leg:'em 30 anos'})]];
+['pessoa','Quem é','Pessoa, empresa ou personagem. A foto vem com o crédito da fonte; aqui é só o lugar dela.',{nome:'Marie Curie',datas:'1867 a 1934',oque:'Física e química, ganhou dois prêmios Nobel'}],
+['tempo','Linha do tempo','História, biografia, prazo de projeto. De três a cinco marcos.',{marcos:[['1957','Sputnik em órbita'],['1961','Gagarin no espaço'],['1969','Pouso na Lua'],['1998','Começa a ISS']]}],
+['pontos','Pontos principais','O resumo. Serve para tudo e entra quando nenhum outro cabe.',{titulo:'O que é filosofia',itens:['Perguntar o que parece óbvio','Buscar razões, não só opiniões','Nasceu na Grécia, há uns 2.600 anos']}],
+['passos','Como funciona','Processo, receita, instalação. O último passo fica verde.',{itens:['Aqueça a água, sem ferver','Molhe o filtro e jogue essa água fora','Despeje devagar, em círculos','Espere uns três minutos']}],
+['compara','Lado a lado','Duas coisas, até quatro critérios.',{lados:['Trem','Avião'],linhas:[['Espera','Pouca','Bastante'],['Espaço','Dá para andar','Apertado'],['Melhor em','Até 500 km','Longe']]}],
+['numeros','Em números','De um a três números que importam, contando até o valor.',{itens:[[206,'ossos num adulto'],[365,'dias num ano'],[88,'teclas num piano']]}],
+['barras','Tamanhos','Quem é maior e quanto. Até quatro barras.',{destaque:0,itens:[['Terra',12742,'12.742 km'],['Marte',6779,'6.779 km'],['Lua',3475,'3.475 km']]}],
+['curva','Ao longo do tempo','Crescimento, queda, gasto do mês, peso, notas.',{de:'hoje',ate:'10 anos',valor:'o dobro em 6 anos',pontos:Array.from({length:21},(_,i)=>1000*Math.pow(1.01,i*6))}],
+['partes','Por dentro','Do que uma coisa é feita, com o nome de cada parte.',{nomes:['Semente','Polpa','Casca']}],
+['lugar','Onde fica','Cidade, país, evento. No app entra o mapa da Apple no lugar do globo.',{nome:'Islândia',oque:'Ilha no Atlântico Norte, perto do Círculo Polar',lat:65,lon:-18}],
+['marca','Marcar na tela','Circula o que já está aberto na sua tela enquanto fala.',{texto:'o que ele está explicando',w:300}]];
 const seen=new Set(),io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?seen.add(e.target):seen.delete(e.target)));
-const cards=G.map((q,i)=>{const d=document.createElement('div');d.innerHTML='<canvas role="img"></canvas><h3><i>'+(i+1)+'</i>'+q[1]+'</h3><p>'+q[2]+'</p>';const c=d.firstChild;c.setAttribute('aria-label',q[1]);document.getElementById('grid').append(d);io.observe(c);return{c,g:c.getContext('2d'),q,o:i*.35}});
-function card(e,t){const k=size(e.c,320);K=k/Math.min(devicePixelRatio||1,2);const c=e.g;c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,320,240);const cyc=7,u=calm?5:(t+e.o)%cyc,p=clamp(u/2);c.globalAlpha=calm?1:clamp((cyc-u)*2);if(e.q[0]==='etiqueta')P.esfera(c,{x:236,y:186,r:34,cor:'azul'},1,0);const tip=P[e.q[0]](c,e.q[3](calm?0:t),p,u);c.globalAlpha=1;if(tip)faisca(c,tip[0],tip[1],8,t)}
+const cards=G.map((q,i)=>{const d=document.createElement('div');d.innerHTML='<canvas role="img"></canvas><h3><i>'+(i+1)+'</i>'+q[1]+'</h3><p>'+q[2]+'</p>';const c=d.firstChild;c.setAttribute('aria-label',q[1]+': '+q[2]);document.getElementById('grid').append(d);io.observe(c);return{c,g:c.getContext('2d'),q,o:i*.35}});
+function card(e,t){const k=size(e.c,400);K=k/Math.min(devicePixelRatio||1,2);const c=e.g;c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,400,250);const cyc=9,u=calm?8:(t+e.o)%cyc,p=clamp(u/3.4);c.globalAlpha=calm?1:clamp((cyc-u)*2);const h=ALT[e.q[0]](e.q[3]),r={x:2,y:e.q[0]==='marca'?95:(250-h)/2,w:396,h};const tip=painel(c,e.q[0],e.q[3],r,p,u);c.globalAlpha=1;if(tip)faisca(c,tip[0],tip[1],9,t)}
 function loop(ms){const now=ms/1000,dt=Math.min(.05,now-last||0);last=now;if(on){T+=dt;if(T>=S.total){T=S.total;setOn(false)}}if(on||trail.length)frame(dt);if(!calm)cards.forEach(e=>seen.has(e.c)&&card(e,now));requestAnimationFrame(loop)}
 window.__go=(i,t)=>{choose(i,false);T=t;frame(-1)};window.__s=R;
 choose(0,!calm);if(calm)requestAnimationFrame(()=>cards.forEach(e=>card(e,5)));addEventListener('resize',()=>{frame(-1);if(calm)cards.forEach(e=>card(e,5))});requestAnimationFrame(loop);}
