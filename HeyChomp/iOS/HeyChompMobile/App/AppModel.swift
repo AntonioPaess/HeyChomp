@@ -46,7 +46,10 @@ final class AppModel {
             guard files.contains(file.url) else { return }
             do { if let value = try file.read() { use(value) }; unread.remove(file.url) } catch {}
         }
-        read(archiveFile) { archive = $0 }
+        read(archiveFile) { saved in
+            archive = saved
+            archive.conversations = saved.conversations.map { $0.repaired() }
+        }
         read(financeFile) { finance = $0 }
         read(focusFile) { focus = $0 }
         if unread.isEmpty { if saveProblem == Self.unreadText { saveProblem = nil } } else { saveProblem = Self.unreadText }
@@ -232,13 +235,15 @@ final class AppModel {
         if let problem = TeamBrain.problem { return [await quickAnswer(to: text, in: kind) ?? note(problem, in: kind)] }
         var answers: [ChatMessage] = []
         do {
-            for speaker in try await speakers(for: text, in: kind) {
+            for worker in try await speakers(for: text, in: kind) {
+                // Numa conversa particular quem fala é sempre o dono dela; o especialista só empresta dados e ferramentas.
+                let speaker = owner(of: kind) ?? worker, helper: Agent? = if case .agent(let agent) = worker { agent } else { nil }
                 try Task.checkCancellation()
                 if case .agent(let agent) = speaker { thinkingAgent = agent }
-                let answer = try await TeamBrain.answer(text, as: name(of: speaker), instructions: instructions(for: speaker, in: kind), history: history + answers,
-                                                        names: { [unowned self] in self.name(of: $0.speaker) }, tools: { if case .agent(let agent) = speaker { agent } else { nil } }())
+                let answer = try await TeamBrain.answer(text, instructions: instructions(for: worker, speaking: speaker), history: history + answers,
+                                                        names: { [unowned self] in self.name(of: $0.speaker) }, tools: helper)
                 try Task.checkCancellation()
-                let message = ChatMessage(speaker: speaker, text: answer.text, date: .now, actions: answer.actions)
+                let message = ChatMessage(speaker: speaker, text: answer.text, date: .now, actions: answer.actions, helper: speaker == worker ? nil : helper)
                 append(message, to: kind)
                 answers.append(message)
                 for action in answer.actions where !profile.autonomy.asks(for: action.kind) { await run(action) }
@@ -255,7 +260,12 @@ final class AppModel {
     /// Quando o modelo não está disponível ou falha, dois pedidos simples ainda funcionam de verdade.
     private func quickAnswer(to text: String, in kind: Conversation.Kind) async -> ChatMessage? {
         guard let action = QuickRequest.parse(text) else { return nil }
-        let message = ChatMessage(speaker: .agent(action.agent), text: tr("Entendi assim:", "Here is what I understood:"), date: .now, actions: [action])
+        let speaker: Speaker = switch kind {
+        case .bot(let id): .bot(id)
+        case .project(let id): project(id)?.bots.first.map { .bot($0.id) } ?? .agent(action.agent)
+        default: owner(of: kind) ?? .agent(action.agent)
+        }
+        let message = ChatMessage(speaker: speaker, text: tr("Entendi assim:", "Here is what I understood:"), date: .now, actions: [action])
         append(message, to: kind)
         if !profile.autonomy.asks(for: action.kind) { await run(action) }
         return message
@@ -266,6 +276,9 @@ final class AppModel {
         append(message, to: kind)
         return message
     }
+
+    /// O agente da conversa particular. Grupos não têm dono.
+    private func owner(of kind: Conversation.Kind) -> Speaker? { if case .agent(let agent) = kind { .agent(agent) } else { nil } }
 
     /// Um agente responde na conversa dele. No Chomp e nos grupos, o Chomp escolhe, ou a pessoa com @.
     private func speakers(for text: String, in kind: Conversation.Kind) async throws -> [Speaker] {
@@ -332,23 +345,28 @@ final class AppModel {
 
     // MARK: O que cada um sabe
 
-    private func instructions(for speaker: Speaker, in kind: Conversation.Kind) -> String {
+    private func instructions(for speaker: Speaker, speaking: Speaker) -> String {
         let now = Date.now
         let base = AppLanguage.english ? """
         It is \(now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute().locale(AppLanguage.locale))). Today in yyyy-MM-dd: \(FinanceSummary.dayKey(now, .current)).
         Answer in English, in up to three sentences, direct and warm. Don't use dashes or emoji.
+        \(PlainReply.rule)
         Use only the data below and what the person says. If something is missing, say you don't have it. Never make up a number, an appointment or a result.
         You only do things through a tool. With no tool for the request, say what you can't do.
-        The person's name is \(userName.isEmpty ? "(not given)" : userName).\(profile.likes.isEmpty ? "" : " Likes: \(profile.likes.joined(separator: ", ")).")\(profile.dislikes.isEmpty ? "" : " Wants to be spared from: \(profile.dislikes.joined(separator: ", ")).")
+        \(userName.isEmpty ? "You don't know the person's name, so don't address them by one." : "The person's name is \(userName).")\(profile.likes.isEmpty ? "" : " Likes: \(profile.likes.joined(separator: ", ")).")\(profile.dislikes.isEmpty ? "" : " Wants to be spared from: \(profile.dislikes.joined(separator: ", ")).")
         """ : """
         Agora é \(now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute().locale(AppLanguage.locale))). Hoje em aaaa-MM-dd: \(FinanceSummary.dayKey(now, .current)).
         Responda em português do Brasil, em até três frases, direto e com calor humano. Não use travessão nem emoji.
+        \(PlainReply.rule)
         Use só os dados abaixo e o que a pessoa disser. Se faltar um dado, diga que não tem. Nunca invente número, compromisso ou resultado.
         Você só faz algo por uma ferramenta. Sem ferramenta para o pedido, diga o que não consegue.
-        A pessoa se chama \(userName.isEmpty ? "(não disse)" : userName).\(profile.likes.isEmpty ? "" : " Gosta de: \(profile.likes.joined(separator: ", ")).")\(profile.dislikes.isEmpty ? "" : " Quer se livrar de: \(profile.dislikes.joined(separator: ", ")).")
+        \(userName.isEmpty ? "Você não sabe o nome da pessoa, então não a chame por nome." : "A pessoa se chama \(userName).")\(profile.likes.isEmpty ? "" : " Gosta de: \(profile.likes.joined(separator: ", ")).")\(profile.dislikes.isEmpty ? "" : " Quer se livrar de: \(profile.dislikes.joined(separator: ", ")).")
         """
         switch speaker {
         case .agent(let agent):
+            if speaking != speaker {
+                return tr("Você é \(name(of: speaking)), da equipe HeyChomp, e fala com a pessoa numa conversa só de vocês. Responda você mesmo, em seu nome. Neste pedido, use o que \(agent.name) sabe, que cuida de \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))", "You are \(name(of: speaking)), from the HeyChomp team, talking with the person one on one. Answer yourself, in your own name. For this request, use what \(agent.name) knows, who takes care of \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))")
+            }
             return tr("Você é \(agent.name), da equipe HeyChomp. Cuida de \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))", "You are \(agent.name), from the HeyChomp team. You take care of \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))")
         case .bot(let id):
             guard let bot = bot(id) else { return base }
@@ -450,6 +468,7 @@ final class AppModel {
         case .ask(let agent, let text):
             if thinking != nil { reply.failure = tr("A equipe ainda está respondendo no iPhone.", "The team is still answering on your iPhone.") }
             else if let answer = await respond(to: text, in: .agent(agent)).last {
+                reply.helper = answer.helper
                 if case .agent(let speaker) = answer.speaker { reply.text = answer.text; reply.speaker = speaker } else { reply.failure = answer.text }
             }
         }

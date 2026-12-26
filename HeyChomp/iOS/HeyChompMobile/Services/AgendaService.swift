@@ -62,12 +62,15 @@ final class AgendaService {
         onChange()
     }
 
+    /// O EventKit responde numa fila dele. Sem `@Sendable`, o Swift exige a fila principal
+    /// ali dentro e derruba o app assim que existe um lembrete para converter.
     private func openReminders(until end: Date) async -> [Reminder] {
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: end, calendars: nil)
         return await withCheckedContinuation { continuation in
-            store.fetchReminders(matching: predicate) { items in
-                let list = (items ?? []).map { item in
-                    Reminder(id: item.calendarItemIdentifier, title: item.title ?? tr("Sem título", "Untitled"), due: item.dueDateComponents.flatMap { Calendar.current.date(from: $0) })
+            store.fetchReminders(matching: predicate) { @Sendable items in
+                var list: [Reminder] = []
+                for item in items ?? [] {
+                    list.append(Reminder(id: item.calendarItemIdentifier, title: item.title ?? tr("Sem título", "Untitled"), due: item.dueDateComponents.flatMap { Calendar.current.date(from: $0) }))
                 }
                 continuation.resume(returning: list.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) })
             }

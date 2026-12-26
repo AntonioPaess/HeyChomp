@@ -239,4 +239,130 @@ struct TeamTests {
         guard case .answer(let request, let allow) = try JSONDecoder().decode(WatchCommand.self, from: data) else { Issue.record("comando trocado"); return }
         #expect(request == id && allow)
     }
+
+    @Test func blackHoleQuestion() {
+        #expect(BlackHoleStory.answers("Como funcionam os Buracos Negros?"))
+        #expect(BlackHoleStory.answers("how do black holes work"))
+        #expect(!BlackHoleStory.answers("Me lembra de beber água a cada 2 horas"))
+        #expect(!BlackHoleStory.answers("tem um buraco na rua"))
+    }
+
+    @Test func heartZones() {
+        let zones = HeartZones(beats: [80, 100, 119, 120, 159, 160, 180, 200], peak: 200)
+        #expect(zones?.minutes == [2, 1, 1, 1, 2])
+        #expect(HeartZones(beats: [], peak: 200) == nil)
+        #expect(HeartZones(beats: [120], peak: 0) == nil)
+    }
+
+    @Test func trainingRecords() {
+        let day = Date(timeIntervalSince1970: 1_798_000_000)
+        func workout(_ activity: HealthActivity, _ minutes: Int, _ kilometers: Double?) -> HealthWorkout { HealthWorkout(id: UUID(), activity: activity, start: day, minutes: minutes, kilometers: kilometers, source: "Teste") }
+        let summary = TrainingSummary(items: [workout(.running, 30, 5), workout(.running, 60, 8), workout(.strength, 50, nil), workout(.yoga, 20, nil)])
+        #expect(summary.profile == [.running, .strength])
+        #expect(summary.records.count == 2)
+        #expect(summary.records.last?.value == "6:00 /km")
+        #expect(TrainingSummary(items: []).records.isEmpty)
+    }
 }
+
+@Suite("Resposta para gente")
+struct PlainReplyTests {
+    /// O texto exato que apareceu no iPhone.
+    private let leaked = "[{\n  \"titulo\": \"Beber água\",\n  \"intervalo\": 120\n}]"
+
+    @Test("JSON não vira resposta, nem com cerca, quebrado ou cortado") func machine() {
+        for text in [leaked, "```json\n\(leaked)\n```", "{\"titulo\": \"Água\", \"intervalo\": 120,}", "[{\"titulo\": \"Beber", "{titulo: \"Água\"}", "lembrar_de_tempos_em_tempos(title: \"Água\")", "json\n{\"a\": 1}"] {
+            #expect(PlainReply.readable(text).isEmpty, "\(text)")
+        }
+        #expect(PlainReply.readable("Pronto, vou preparar.\n\(leaked)") == "Pronto, vou preparar.")
+    }
+
+    @Test("Texto comum fica igual") func plain() {
+        for text in ["Você tem 3 compromissos amanhã.", "Veja a nota [1] e o item [opcional].", "Use {nome} no lugar.", "Total: R$ 1.250,00"] { #expect(PlainReply.readable(text) == text) }
+        #expect(PlainReply.asksForCode("Me manda isso em JSON") && PlainReply.asksForCode("escreve um código em Swift"))
+        #expect(!PlainReply.asksForCode("Me lembra de beber água a cada 2h00"))
+    }
+
+    @Test("Só ordem vira ação") func orders() {
+        for text in ["Marca reunião com a Ana amanhã às 15h", "Quero um aviso para alongar", "Chomp, pode me lembrar de pagar a luz?", "Acha um restaurante japonês", "Por favor, anota que acabou o café", "Remind me to call mom", "Can you find a pharmacy?"] { #expect(OrderText.isOrder(text), "\(text)") }
+        for text in ["Hoje corri 5 km e estou cansado", "Ontem almocei num japonês ótimo", "Não gosto de reunião cedo", "Não me lembra disso", "Quanto dormi essa noite?", "Lembra quando fomos à praia?", "Quero dormir mais", "Note que choveu?"] { #expect(!OrderText.isOrder(text), "\(text)") }
+        #expect(OrderText.saysMonthly(["Conta de luz todo mês"]) && !OrderText.saysMonthly(["Conta de luz que vence amanhã"]))
+        #expect(OrderText.claimsDone("Feito, guardei a conta.") && !OrderText.claimsDone("Vou preparar o lembrete para amanhã."))
+    }
+
+    @Test("O ditado escreve 2h00") func dictated() {
+        #expect(QuickRequest.parse("Me lembra de beber água a cada 2h00")?.minutes == 120)
+        #expect(QuickRequest.parse("Me lembra de beber água a cada 2h00")?.title == "Beber água")
+        #expect(QuickRequest.parse("Me lembra de alongar a cada 1h30")?.minutes == 90)
+        #expect(QuickRequest.parse("Remind me to stretch every 2:00 hours")?.minutes == 120)
+    }
+
+    @Test("Na conversa do Chomp só o Chomp fala, e o grupo continua com todos") func owner() {
+        let talk = [ChatMessage(speaker: .person, text: "Me lembra de beber água a cada 2h00", date: .now), ChatMessage(speaker: .agent(.rita), text: leaked, date: .now)]
+        let fixed = Conversation(kind: .agent(.chomp), messages: talk).repaired().messages[1]
+        #expect(fixed.speaker == .agent(.chomp) && fixed.helper == .rita && fixed.mayHoldHealth)
+        #expect(!fixed.text.contains("{"))
+        #expect(Conversation(kind: .team, messages: talk).repaired().messages[1].speaker == .agent(.rita))
+        let asked = [ChatMessage(speaker: .person, text: "Quero em JSON", date: .now), ChatMessage(speaker: .agent(.chomp), text: leaked, date: .now)]
+        #expect(Conversation(kind: .agent(.chomp), messages: asked).repaired().messages[1].text == leaked)
+    }
+}
+
+#if targetEnvironment(simulator)
+import EventKit
+
+/// Derrubava o app no iPhone de quem tinha lembretes. Só no simulador, para nunca mexer na lista de alguém.
+/// Pede antes: `xcrun simctl privacy <simulador> grant reminders com.heychomp.ios`.
+struct ReminderReadingTests {
+    @MainActor @Test(.enabled(if: EKEventStore.authorizationStatus(for: .reminder) == .fullAccess))
+    func readsRealReminders() async throws {
+        let store = EKEventStore(), item = EKReminder(eventStore: store), title = "Teste \(UUID().uuidString)"
+        item.title = title
+        item.calendar = try #require(store.defaultCalendarForNewReminders() ?? store.calendars(for: .reminder).first)
+        item.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: .now)
+        try store.save(item, commit: true)
+        defer { try? store.remove(item, commit: true) }
+        let agenda = AgendaService()
+        await agenda.reload()
+        #expect(agenda.reminders.contains { $0.title == title })
+    }
+}
+
+/// Conversa com o modelo da Apple de verdade. Demora, então só roda quando pedida:
+/// `TEST_RUNNER_REAL_MODEL=1 xcodebuild ... -only-testing:HeyChompMobileTests/RealModelTests test`.
+struct RealModelTests {
+    static let orders: [(String, ProposedAction.Kind)] = [
+        ("Me lembra de beber água a cada 2h00", .repeating), ("Quero um aviso para alongar de 90 em 90 minutos", .repeating),
+        ("Me lembra de ligar para o dentista amanhã às 9h", .reminder), ("Marca reunião com a Ana amanhã às 15h", .event),
+        ("Começa um foco de 25 minutos", .focus), ("Guarda a conta de luz de 120 reais que vence amanhã", .bill),
+        ("Escreve uma mensagem dizendo que vou me atrasar 10 minutos", .message), ("Acha um restaurante japonês aqui perto", .place),
+    ]
+
+    @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["REAL_MODEL"] == "1"), .timeLimit(.minutes(4)))
+    func ordersBecomeActions() async {
+        let app = AppModel(folder: "teste-\(UUID().uuidString)-")
+        for (text, kind) in Self.orders {
+            app.clear(.agent(.chomp))
+            let answer = await app.respond(to: text, in: .agent(.chomp)).last
+            print("REAL \(answer?.actions.map(\.kind.rawValue) ?? []) \(answer?.actions.first?.detail ?? "") <- \(text) -> \(answer?.text ?? "")")
+            #expect(answer?.actions.contains { $0.kind == kind } == true, "\(text)")
+            #expect(answer?.speaker == .agent(.chomp))
+            let shown = answer?.text ?? ""
+            #expect(!PlainReply.readable(shown).isEmpty)
+        }
+        app.clear(.agent(.chomp))
+    }
+
+    /// Conversa não pode virar ação: em "Liberado" ela rodaria sozinha.
+    @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["REAL_MODEL"] == "1"), .timeLimit(.minutes(4)))
+    func talkStaysTalk() async {
+        let app = AppModel(folder: "teste-\(UUID().uuidString)-")
+        for text in ["Hoje corri 5 km e estou cansado", "Bom dia, tudo bem?", "Quanto dormi essa noite?", "Não gosto de reunião cedo", "Ontem almocei num japonês ótimo", "O que você acha de foco de 25 minutos?"] {
+            app.clear(.agent(.chomp))
+            let answer = await app.respond(to: text, in: .agent(.chomp)).last
+            print("REAL \(answer?.actions.map(\.kind.rawValue) ?? []) <- \(text) -> \(answer?.text ?? "")")
+            #expect(answer?.actions.isEmpty == true, "\(text)")
+        }
+    }
+}
+#endif

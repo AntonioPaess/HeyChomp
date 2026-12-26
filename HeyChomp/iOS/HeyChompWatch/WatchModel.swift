@@ -13,6 +13,8 @@ final class WatchModel {
         var speaker: Agent?
         var text: String
         var isFailure = false
+        /// Quem ajudou na resposta. Com a Rita, o texto pode citar saúde e não vai para a nuvem.
+        var helper: Agent?
     }
 
     private(set) var snapshot: TeamSnapshot
@@ -81,7 +83,7 @@ final class WatchModel {
         } else { reply = await send(.ask(agent: agent, text: text)) }
         guard asked == era else { return }
         problem = nil
-        if let answer = reply?.text { chats[agent, default: []].append(Line(speaker: reply?.speaker ?? agent, text: answer)) }
+        if let answer = reply?.text { chats[agent, default: []].append(Line(speaker: reply?.speaker ?? agent, text: answer, helper: reply?.helper)) }
         else { chats[agent, default: []].append(Line(speaker: agent, text: reply?.failure ?? tr("Não alcancei o iPhone. Deixe-o por perto e tente de novo.", "I couldn't reach your iPhone. Keep it nearby and try again."), isFailure: true)) }
     }
 }

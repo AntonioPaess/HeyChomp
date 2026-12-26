@@ -7,11 +7,20 @@ struct OnboardingView: View {
     @Environment(AppModel.self) private var app
     @Environment(AccountViewModel.self) private var account
     @Environment(AppRouter.self) private var router
-    @State private var step = Step.welcome
+    @State private var step = Self.first
     @State private var opened: Agent?
     @State private var projectName = ""
     @State private var document: LegalDocument?
+    @State private var story: StoryRequest?
+    @State private var sawStory = false
     @FocusState private var isTyping: Bool
+
+    private static var first: Step {
+        #if DEBUG
+        if LaunchOptions.opensTalk { return .talk }
+        #endif
+        return .welcome
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,13 +28,14 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case .welcome: welcome
-                case .talk: TalkStep(next: next)
+                case .talk: TalkStep(sawStory: sawStory, next: next) { story = StoryRequest(speaks: $0) }
                 default: page
                 }
             }
             .id(step).transition(.opacity)
         }
         .screen()
+        .overlay { if let story { BlackHoleStoryView(speaks: story.speaks) { self.story = nil; sawStory = true } } }
         .sheet(item: $opened) { AgentCardSheet(agent: $0) }
         .sheet(item: $document) { document in if let url = document.url { SafariPage(url: url).ignoresSafeArea() } }
     }
@@ -210,8 +220,13 @@ struct OnboardingView: View {
 }
 
 /// Segure para falar, ou escreva. O pedido roda de verdade e fica na conversa com o Chomp.
+/// Quem perguntou pela voz ouve a resposta; quem escreveu só vê.
+private struct StoryRequest { let speaks: Bool }
+
 private struct TalkStep: View {
+    let sawStory: Bool
     let next: () -> Void
+    let onStory: (Bool) -> Void
     @Environment(AppModel.self) private var app
     @State private var speech = SpeechInput()
     @State private var typed = ""
@@ -225,22 +240,23 @@ private struct TalkStep: View {
         VStack(spacing: 18) {
             if messages.isEmpty {
                 Text(writes ? tr("Escreva para mim.", "Write to me.") : tr("Segure o botão\ne fale comigo.", "Hold the button\nand talk to me.")).font(.title.weight(.light)).multilineTextAlignment(.center).padding(.top, 34)
-                Text(tr("Diga: “Me lembra de beber água a cada 2 horas”", "Say: “Remind me to drink water every 2 hours”")).multilineTextAlignment(.center)
+                Text(sawStory ? tr("Agora um de verdade:\n“Me lembra de beber água a cada 2 horas”", "Now a real one:\n“Remind me to drink water every 2 hours”")
+                     : writes ? tr("Pergunte: “Como funcionam os buracos negros?”", "Ask: “How do black holes work?”") : tr("Diga: “Como funcionam os buracos negros?”", "Say: “How do black holes work?”")).multilineTextAlignment(.center)
                 Text(tr("funciona até sem internet", "works even offline")).font(.footnote).foregroundStyle(Palette.muted)
                 if !speech.transcript.isEmpty { Text("“\(speech.transcript)”").font(.title3).multilineTextAlignment(.center) }
                 if case .failed(let reason) = speech.phase { Text(reason).font(.subheadline).foregroundStyle(Palette.destructive).multilineTextAlignment(.center) }
                 Spacer()
                 if writes {
                     HStack {
-                        TextField(tr("Me lembra de beber água a cada 2 horas", "Remind me to drink water every 2 hours"), text: $typed, axis: .vertical).focused($isTyping).submitLabel(.send)
-                        Button { send(typed) } label: { Image(systemName: "arrow.up").font(.body.weight(.semibold)).foregroundStyle(.black).frame(width: 38, height: 38).background(Circle().fill(Palette.ink)) }
+                        TextField(sawStory ? tr("Me lembra de beber água a cada 2 horas", "Remind me to drink water every 2 hours") : tr("Como funcionam os buracos negros?", "How do black holes work?"), text: $typed, axis: .vertical).focused($isTyping).submitLabel(.send)
+                        Button { send(typed, spoken: false) } label: { Image(systemName: "arrow.up").font(.body.weight(.semibold)).foregroundStyle(.black).frame(width: 38, height: 38).background(Circle().fill(Palette.ink)) }
                             .buttonStyle(.hapticPlain).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel(tr("Enviar", "Send"))
                     }
                     .padding(12).background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.card))
                 } else { holdButton }
                 HStack(spacing: 24) {
                     Button(writes ? tr("Prefiro falar", "I'd rather talk") : tr("Prefiro escrever", "I'd rather type")) { writes.toggle(); isTyping = writes }
-                    Button(tr("Pular", "Skip"), action: next)
+                    Button(sawStory ? tr("Continuar", "Continue") : tr("Pular", "Skip"), action: next)
                 }
                 .foregroundStyle(Palette.muted)
             } else {
@@ -275,16 +291,22 @@ private struct TalkStep: View {
         }.onEnded { _ in
             isHolding = false
             let text = speech.stop()
-            if !text.isEmpty { send(text) }
+            if !text.isEmpty { send(text, spoken: true) }
         })
         .accessibilityElement().accessibilityLabel(speech.phase == .listening ? tr("Enviar", "Send") : tr("Falar com o Chomp", "Talk to Chomp")).accessibilityAddTraits(.isButton)
         .accessibilityAction {
-            if speech.phase == .listening { let text = speech.stop(); if !text.isEmpty { send(text) } } else { Task { await speech.start() } }
+            if speech.phase == .listening { let text = speech.stop(); if !text.isEmpty { send(text, spoken: true) } } else { Task { await speech.start() } }
         }
     }
 
-    private func send(_ text: String) {
+    private func send(_ text: String, spoken: Bool) {
         isTyping = false
+        if BlackHoleStory.answers(text) {
+            typed = ""
+            // Espera o teclado descer: a foto que o buraco suga é da tela inteira.
+            Task { if !spoken { try? await Task.sleep(for: .milliseconds(450)) }; onStory(spoken) }
+            return
+        }
         app.send(text, to: .agent(.chomp))
     }
 }

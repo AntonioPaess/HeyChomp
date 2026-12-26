@@ -12,6 +12,10 @@ final class HealthService {
     private(set) var isLoading = false
     /// A folha do sistema já foi mostrada. O iOS não conta se a pessoa negou a leitura.
     private(set) var hasAsked = false
+    /// Os batimentos entraram depois: quem já tinha liberado o resto continua vendo tudo e libera só eles.
+    private(set) var asksForHeart = false
+    /// Batimento médio de cada minuto dos treinos.
+    private(set) var beats: [UUID: [Int]] = [:]
 
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored var onChange: @MainActor () -> Void = {}
@@ -26,7 +30,7 @@ final class HealthService {
 
     func request() async {
         guard isAvailable else { return }
-        try? await store.requestAuthorization(toShare: [], read: types)
+        try? await store.requestAuthorization(toShare: [], read: types.union([HKQuantityType(.heartRate)]))
         await reload()
     }
 
@@ -37,6 +41,7 @@ final class HealthService {
         #endif
         hasAsked = (try? await store.statusForAuthorizationRequest(toShare: [], read: types)) == .unnecessary
         guard hasAsked else { return }
+        asksForHeart = (try? await store.statusForAuthorizationRequest(toShare: [], read: [HKQuantityType(.heartRate)])) == .shouldRequest
         isLoading = true
         defer { isLoading = false }
 
@@ -63,6 +68,7 @@ final class HealthService {
         }
         (workouts, aerobic, weight) = await (training, lastAerobic, lastWeight)
         onChange()
+        if !asksForHeart { for item in workouts where beats[item.id] == nil { beats[item.id] = await minutes(of: item) } }
     }
 
     #if DEBUG
@@ -78,11 +84,19 @@ final class HealthService {
         workouts = [1, 3, 4, 8, 12].enumerated().map { index, back in
             HealthWorkout(id: UUID(), activity: index == 1 ? .strength : .running, start: .now.addingTimeInterval(Double(-back + 1) * 86_400 - 7200), minutes: 35 + index * 6, kilometers: index == 1 ? nil : 5.2, calories: 320, source: "Teste")
         }
+        beats = Dictionary(uniqueKeysWithValues: workouts.map { item in (item.id, (0..<item.minutes).map { 118 + min(48, $0 * 3) + Int(sin(Double($0)) * 9) }) })
         aerobic = HealthReading(value: 43.8, date: today); weight = HealthReading(value: 74.2, date: today)
     }
     #endif
 
     // MARK: Consultas
+
+    private func minutes(of item: HealthWorkout) async -> [Int] {
+        let end = item.start.addingTimeInterval(Double(max(1, item.minutes)) * 60), unit = HKUnit.count().unitDivided(by: .minute())
+        let query = HKStatisticsCollectionQueryDescriptor(predicate: .quantitySample(type: HKQuantityType(.heartRate), predicate: HKQuery.predicateForSamples(withStart: item.start, end: end)),
+                                                          options: .discreteAverage, anchorDate: item.start, intervalComponents: DateComponents(minute: 1))
+        return ((try? await query.result(for: store))?.statistics() ?? []).compactMap { $0.averageQuantity().map { Int($0.doubleValue(for: unit).rounded()) } }
+    }
 
     private func daily(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, _ options: HKStatisticsOptions, from: Date, to: Date) async -> [Date: Double] {
         let query = HKStatisticsCollectionQueryDescriptor(predicate: .quantitySample(type: HKQuantityType(id), predicate: HKQuery.predicateForSamples(withStart: from, end: to)),

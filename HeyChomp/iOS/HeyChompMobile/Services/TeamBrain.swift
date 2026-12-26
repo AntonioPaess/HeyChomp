@@ -62,12 +62,12 @@ struct TeamBrain {
         throw Failure(errorDescription: problem)
     }
 
-    static func answer(_ request: String, as speaker: String, instructions: String, history: [ChatMessage], names: (ChatMessage) -> String, tools agent: Agent?) async throws -> Answer {
+    static func answer(_ request: String, instructions: String, history: [ChatMessage], names: (ChatMessage) -> String, tools agent: Agent?) async throws -> Answer {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             func compose(last: Int, length: Int, cloud: Bool = false) -> String {
                 // As respostas da Rita podem citar sono e passos: não vão para a nuvem.
-                let recent = history.filter { !cloud || $0.speaker != .agent(.rita) }.suffix(last).map { "\(names($0)): \($0.text.prefix(length))" }.joined(separator: "\n")
+                let recent = history.filter { !cloud || !$0.mayHoldHealth }.suffix(last).map { "\(names($0)): \($0.text.prefix(length))" }.joined(separator: "\n")
                 return recent.isEmpty ? request : tr("Conversa até aqui:\n\(recent)\n\nPedido agora: \(request)", "Conversation so far:\n\(recent)\n\nRequest now: \(request)")
             }
             // Os dados de saúde da Rita ficam no aparelho sempre que ele consegue responder.
@@ -75,8 +75,7 @@ struct TeamBrain {
                 let tray = ActionTray()
                 do {
                     let session = CloudModel.session(tools: agent.map { AgentTools.all(for: $0, tray: tray) } ?? [], instructions: instructions)
-                    let text = try await session.respond(to: compose(last: 20, length: 1_500, cloud: true)).content.trimmingCharacters(in: .whitespacesAndNewlines)
-                    return Answer(text: text, actions: tray.actions)
+                    return try await settle(session.respond(to: compose(last: 20, length: 1_500, cloud: true)).content, of: request, history: history, session: session, tray: tray, acts: agent != nil && agent != .ada)
                 } catch {
                     // Limite de uso, rede ou serviço fora: o modelo do aparelho assume, se puder.
                     guard CloudModel.canRetryOnDevice(error), deviceProblem == nil else { throw explain(error) }
@@ -87,13 +86,58 @@ struct TeamBrain {
             // O modelo do aparelho tem pouca memória: vão só as últimas trocas, cortadas.
             let prompt = compose(last: 6, length: 280)
             do {
-                let text = try await session.respond(to: prompt).content.trimmingCharacters(in: .whitespacesAndNewlines)
-                return Answer(text: text, actions: tray.actions)
+                return try await settle(session.respond(to: prompt).content, of: request, history: history, session: session, tray: tray, acts: agent != nil && agent != .ada)
             } catch { throw explain(error) }
         }
         #endif
         throw Failure(errorDescription: problem)
     }
+
+    #if canImport(FoundationModels)
+    /// Entrega só texto de gente, e só diz que preparou o que preparou. O modelo do aparelho às vezes
+    /// imprime a chamada da ferramenta, ou promete sem chamar: aí a ordem vira uma ficha fechada.
+    @available(iOS 26.0, *)
+    private static func settle(_ raw: String, of request: String, history: [ChatMessage], session: LanguageModelSession, tray: ActionTray, acts: Bool) async throws -> Answer {
+        let asked = [request] + history.filter { $0.speaker == .person }.suffix(2).map(\.text)
+        if asked.contains(where: PlainReply.asksForCode) { return Answer(text: raw.trimmingCharacters(in: .whitespacesAndNewlines), actions: tray.actions) }
+        var text = PlainReply.readable(raw)
+        let understood = tr("Entendi assim:", "Here is what I understood:")
+        if acts, tray.actions.isEmpty, let action = try await order(in: request) {
+            _ = tray.add(action)
+            text = understood
+        } else if text.isEmpty, tray.actions.isEmpty {
+            text = PlainReply.readable(try await session.respond(to: tr("Você escreveu dados no lugar de responder. Responda em uma frase comum, sem JSON, e não prometa nada.", "You wrote data instead of an answer. Answer in one plain sentence, without JSON, and don't promise anything.")).content)
+            if text.isEmpty { throw Failure(errorDescription: tr("Não consegui responder a este pedido. Tente dizer de outro jeito.", "I couldn't answer this request. Try saying it another way.")) }
+        }
+        // O cartão diz o que vai acontecer. O modelo não pode dizer que já aconteceu, nem inventar "todo mês".
+        let monthly = OrderText.saysMonthly(asked)
+        let actions = tray.actions.map { var action = $0; action.repeatsMonthly = action.repeatsMonthly && monthly; return action }
+        if !actions.isEmpty, text.isEmpty || actions != tray.actions || OrderText.claimsDone(text) { text = understood }
+        return Answer(text: text, actions: actions)
+    }
+
+    /// A ordem que a pessoa deu, conferida pelas mesmas regras das ferramentas. `nil` numa pergunta ou conversa.
+    @available(iOS 26.0, *)
+    private static func order(in request: String, now: Date = .now) async throws -> ProposedAction? {
+        if let action = QuickRequest.parse(request) { return action }
+        guard OrderText.isOrder(request) else { return nil }
+        let today = FinanceSummary.dayKey(now, .current), tomorrow = FinanceSummary.dayKey(now.addingTimeInterval(86_400), .current)
+        let instructions = tr("""
+        Você preenche a ficha de uma ordem dada a um assistente. Hoje é \(today), amanhã é \(tomorrow), agora são \(Clock.time(now)).
+        Tipos: reminder (lembrar uma vez, com hora), repeating (avisar de tempos em tempos), event (compromisso na agenda), focus (sessão de foco), journal (anotar), bill (guardar conta a pagar), message (escrever mensagem para alguém), call (ligar), place (achar um lugar), none.
+        Use none em conversa, relato, dúvida, opinião ou quando faltar o que fazer. Só preencha o que a pessoa disse.
+        """, """
+        You fill in the form for an order given to an assistant. Today is \(today), tomorrow is \(tomorrow), it is \(Clock.time(now)).
+        Kinds: reminder (remind once, at a time), repeating (alert from time to time), event (calendar appointment), focus (focus session), journal (write a note), bill (save a bill to pay), message (write a message to someone), call (phone), place (find a place), none.
+        Use none for conversation, reports, doubts, opinions or when it is unclear what to do. Only fill in what the person said.
+        """)
+        var session = LanguageModelSession(instructions: instructions)
+        if #available(iOS 27.0, *), deviceProblem != nil, CloudModel.isReady { session = CloudModel.session(instructions: instructions) }
+        do { return try await session.respond(to: request, generating: OrderForm.self).content.action(now: now) }
+        catch is CancellationError { throw CancellationError() }
+        catch { return nil }
+    }
+    #endif
 
     static func job(_ agent: Agent) -> String {
         switch agent {
@@ -109,7 +153,7 @@ struct TeamBrain {
     #if canImport(FoundationModels)
     @available(iOS 26.0, *)
     private static func explain(_ error: any Error) -> any Error {
-        if error is CancellationError { return error }
+        if error is CancellationError || error is Failure { return error }
         // Só o tipo do erro; o texto da pessoa nunca vai para o registro.
         Logger(subsystem: "com.heychomp.ios", category: "modelo").error("falhou: \(String(describing: error), privacy: .private(mask: .hash)) \((error as NSError).domain, privacy: .public) \((error as NSError).code, privacy: .public)")
         #if DEBUG
@@ -156,10 +200,45 @@ struct RoutedAgents {
 }
 
 @available(iOS 26.0, *)
+@Generable
+struct OrderForm {
+    @Guide(description: "O tipo da ordem", .anyOf(["none", "reminder", "repeating", "event", "focus", "journal", "bill", "message", "call", "place"])) var kind: String
+    @Guide(description: "O assunto, curto. Em message, o texto pronto para enviar") var title: String
+    @Guide(description: "Data e hora ditas, em aaaa-MM-dd HH:mm. Vazio se não disse") var when: String
+    @Guide(description: "Minutos: intervalo, duração do foco ou do evento. 0 se não disse", .range(0...720)) var minutes: Int
+    @Guide(description: "Valor em reais, como 120,50. Vazio se não disse") var amount: String
+    @Guide(description: "Telefone, só dígitos. Vazio se não disse") var phone: String
+    @Guide(description: "Se a conta se repete todo mês") var monthly: Bool
+
+    func action(now: Date = .now) -> ProposedAction? {
+        guard let kind = ProposedAction.Kind(rawValue: kind) else { return nil }
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines), date = AgentTools.date(when)
+        guard !title.isEmpty || kind == .focus else { return nil }
+        switch kind {
+        case .reminder: return date.flatMap { $0 > now ? ProposedAction(agent: .gantt, kind: kind, title: title, date: $0) : nil }
+        case .event: return date.flatMap { $0 > now ? ProposedAction(agent: .gantt, kind: kind, title: title, date: $0, minutes: minutes >= 5 ? minutes : 60) : nil }
+        case .repeating: return (30...480).contains(minutes) ? ProposedAction(agent: .rita, kind: kind, title: title, minutes: minutes) : nil
+        case .focus:
+            let length = (5...180).contains(minutes) ? minutes : 25
+            return ProposedAction(agent: .rita, kind: kind, title: tr("Foco de \(length) min", "\(length) min focus"), minutes: length)
+        case .journal: return ProposedAction(agent: .gantt, kind: kind, title: title)
+        case .bill:
+            guard let date, let value = Money.entered(amount), value > 0 else { return nil }
+            return ProposedAction(agent: .elinor, kind: kind, title: title, date: date, amount: value, repeatsMonthly: monthly)
+        case .message: return ProposedAction(agent: .toni, kind: kind, title: title)
+        case .call:
+            let digits = phone.filter { $0.isNumber || $0 == "+" }
+            return digits.count >= 3 ? ProposedAction(agent: .toni, kind: kind, title: title, phone: digits) : nil
+        case .place: return ProposedAction(agent: .toni, kind: kind, title: title)
+        }
+    }
+}
+
+@available(iOS 26.0, *)
 enum AgentTools {
     static func all(for agent: Agent, tray: ActionTray) -> [any Tool] {
         switch agent {
-        case .gantt: [ReminderTool(tray: tray), EventTool(tray: tray), JournalTool(tray: tray)]
+        case .gantt: [ReminderTool(tray: tray), RepeatingTool(tray: tray), EventTool(tray: tray), JournalTool(tray: tray)]
         case .rita: [FocusTool(tray: tray), RepeatingTool(tray: tray)]
         case .elinor: [BillTool(tray: tray)]
         case .toni: [CallTool(tray: tray), MessageTool(tray: tray), PlaceTool(tray: tray)]

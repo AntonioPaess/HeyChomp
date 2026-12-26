@@ -9,7 +9,7 @@ struct ChatView: View {
     @FocusState private var isTyping: Bool
 
     private var messages: [ChatMessage] { app.conversation(kind).messages }
-    private var isGroup: Bool { switch kind { case .team, .project, .agent(.chomp): true; default: false } }
+    private var isGroup: Bool { switch kind { case .team, .project: true; default: false } }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -99,7 +99,7 @@ struct ChatView: View {
         HStack(spacing: 10) {
             SpeakerFace(kind: app.thinkingAgent.map { .agent($0) } ?? kind, size: 30)
             ProgressView().controlSize(.small)
-            Text(app.thinkingAgent == nil && isGroup ? tr("Escolhendo quem responde", "Choosing who answers") : tr("Pensando no iPhone", "Thinking on the iPhone")).font(.footnote).foregroundStyle(Palette.muted)
+            Text(app.thinkingAgent == nil && (isGroup || kind == .agent(.chomp)) ? tr("Escolhendo quem responde", "Choosing who answers") : tr("Pensando no iPhone", "Thinking on the iPhone")).font(.footnote).foregroundStyle(Palette.muted)
         }
         .accessibilityElement(children: .combine)
     }

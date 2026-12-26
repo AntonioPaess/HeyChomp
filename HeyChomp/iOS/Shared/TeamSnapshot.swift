@@ -56,6 +56,7 @@ struct WatchReply: Codable, Sendable {
     var snapshot: TeamSnapshot?
     var text: String?
     var speaker: Agent?
+    var helper: Agent?
     var failure: String?
 }
 

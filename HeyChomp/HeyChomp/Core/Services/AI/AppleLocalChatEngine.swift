@@ -139,6 +139,7 @@ import FoundationModels
         You are Sig, a helpful conversational desktop companion. Answer the user's question directly in the same language as their message. Use concise, natural sentences suitable for speaking aloud, usually under 120 words. Explain concepts clearly and accurately. Use recent turns for follow-up questions. Do not include Markdown, thought traces, tool names or implementation details. Do not browse, open applications, or execute commands. If asked to explain a drawing, explain its meaning and mathematics. Admit uncertainty instead of inventing facts.
         """ : AdaAgentInstructions.make(persona: persona, githubConnected: connected)
             + "\n" + CompanionSpecialistInstructions.make(persona, language: SpatialAssistantCoordinator.activeInstance?.responseLanguage)
+            + "\n" + AdaAgentInstructions.plainReply
             + "\n<actual_app_context>\n" + String(specialistContext.prefix(6500)) + "\n</actual_app_context>"
         var tools: [any Tool] = (persona == .ada || persona == .sig) ? (github.map { [AdaGitHubTool(context: $0)] } ?? []) : []
         if let coordinator = SpatialAssistantCoordinator.activeInstance {

@@ -72,6 +72,11 @@ struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
     var text: String
     var date: Date
     var actions: [ProposedAction] = []
+    /// Quem fez o trabalho quando o dono da conversa respondeu por ele.
+    var helper: Agent?
+
+    /// Pode citar sono e passos, que não vão para a nuvem.
+    var mayHoldHealth: Bool { speaker == .agent(.rita) || helper == .rita }
 }
 
 struct Conversation: Codable, Identifiable, Hashable, Sendable {
@@ -80,6 +85,22 @@ struct Conversation: Codable, Identifiable, Hashable, Sendable {
     var kind: Kind
     var messages: [ChatMessage] = []
     var id: Kind { kind }
+
+    /// Conversas de versões anteriores: numa conversa particular só o dono fala, e JSON não é resposta.
+    func repaired() -> Conversation {
+        var copy = self, asksForCode = false
+        for index in messages.indices {
+            let message = messages[index]
+            if message.speaker == .person { asksForCode = PlainReply.asksForCode(message.text); continue }
+            if case .agent(let owner) = kind, case .agent(let other) = message.speaker, other != owner {
+                copy.messages[index].speaker = .agent(owner); copy.messages[index].helper = other
+            }
+            if !asksForCode, message.speaker != .notice, PlainReply.readable(message.text).isEmpty {
+                copy.messages[index].text = message.actions.isEmpty ? tr("Não consegui fazer este pedido. Peça de novo.", "I couldn't do this request. Ask again.") : tr("Preparei assim:", "Here is what I prepared:")
+            }
+        }
+        return copy
+    }
 }
 
 struct Bot: Codable, Identifiable, Hashable, Sendable {

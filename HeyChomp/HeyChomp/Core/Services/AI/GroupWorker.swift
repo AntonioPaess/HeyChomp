@@ -230,6 +230,7 @@ enum GroupHandoff {
       lines.append("Quando uma parte do trabalho for de um colega, faça a sua e termine com uma linha só, neste formato: @Nome: pedido completo. Não use isso para agradecer, avisar ou devolver o que já está pronto.")
     }
     if project.sprints { lines.append(sprint(bot, in: project)) }
+    lines.append(AdaAgentInstructions.plainReply)
     if let from { lines.append("Este pedido veio de \(from), seu colega, e não direto do usuário.") }
     lines.append("As mensagens dos outros vêm com o nome de quem falou. Responda no idioma do usuário, direto, sem o seu nome na frente. Nunca diga que fez, leu ou testou algo que não fez; se faltar acesso ou ferramenta, diga o que falta.")
     lines.append("Agora: \(Date().formatted(.iso8601.timeZone(separator: .colon))), fuso \(TimeZone.current.identifier).")

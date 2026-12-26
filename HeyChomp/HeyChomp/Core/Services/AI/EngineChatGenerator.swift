@@ -94,6 +94,7 @@ struct UnavailableModel: Equatable, Sendable {
     let github = persona == .ada ? await GitHubTools.live?.ready() == true : false
     return AdaAgentInstructions.make(persona: persona, githubConnected: github)
       + "\n" + CompanionSpecialistInstructions.make(persona, language: coordinator?.responseLanguage)
+      + "\n" + AdaAgentInstructions.plainReply
       + "\nAgora: \(Date().formatted(.iso8601.timeZone(separator: .colon))), fuso \(TimeZone.current.identifier)."
       + (persona == .ada
         ? "\nPara ler commits, issues, mudanças de um PR ou arquivos de um repositório, use github_read. Conectar é na página da Ada, botão Conectar GitHub." : "")

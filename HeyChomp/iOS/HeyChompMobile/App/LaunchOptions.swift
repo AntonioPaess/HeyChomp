@@ -6,15 +6,17 @@ import Foundation
 ///     xcrun simctl launch booted com.heychomp.ios -startScreen rita
 ///
 /// `-startScreen`: today, chats, projects, settings, account, deleteAccount, icon, mac, spending,
-/// commitments, accounts, chat, team, voice ou o nome de um agente.
+/// commitments, accounts, chat, team, voice, talk (a hora de falar do primeiro uso) ou o nome de um agente.
 /// `-reviewAccount`: signedOut, signedIn, revokeFails. Ver `ReviewAccount`.
 @MainActor
 enum LaunchOptions {
     static var reviewAccount: String? { UserDefaults.standard.string(forKey: "reviewAccount") }
 
+    static var opensTalk: Bool { UserDefaults.standard.string(forKey: "startScreen") == "talk" }
+
     static func apply(to app: AppModel, router: AppRouter) {
         guard let screen = UserDefaults.standard.string(forKey: "startScreen") else { return }
-        app.profile.finishedOnboarding = true
+        app.profile.finishedOnboarding = !opensTalk
         // `-ask "texto"` manda um pedido de verdade para a conversa de `-askTo` (agente ou team).
         if let text = UserDefaults.standard.string(forKey: "ask") {
             let target = Agent(rawValue: UserDefaults.standard.string(forKey: "askTo") ?? "chomp")
