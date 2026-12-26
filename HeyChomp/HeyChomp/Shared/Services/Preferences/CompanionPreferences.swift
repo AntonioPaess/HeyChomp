@@ -65,7 +65,8 @@ final class CompanionPreferences: ObservableObject {
     @Published var surfacesEvents: Bool { didSet { save(surfacesEvents, "surfacesEvents") } }
     @Published var showsWorkingFaces: Bool { didSet { save(showsWorkingFaces, "workingFaces") } }
     @Published var hidesInFullScreen: Bool { didSet { save(hidesInFullScreen, "hidesInFullScreen") } }
-    @Published var introductionLanguage: CompanionIntroductionLanguage { didSet { defaults.set(introductionLanguage.rawValue, forKey: "appearance.introductionLanguage") } }
+    /// O idioma do app inteiro. As duas chaves antigas (apresentação e fala) andam juntas.
+    @Published var language: CompanionIntroductionLanguage { didSet { saveLanguage() } }
     @Published var characterMotion: Bool { didSet { save(characterMotion, "characterMotion") } }
     @Published var reduceMotion: Bool { didSet { save(reduceMotion, "reduceMotion") } }
     @Published var speechConfiguration: SigVoiceConfiguration {
@@ -117,11 +118,19 @@ final class CompanionPreferences: ObservableObject {
         surfacesEvents = defaults.object(forKey: "appearance.surfacesEvents") as? Bool ?? true
         showsWorkingFaces = defaults.object(forKey: "appearance.workingFaces") as? Bool ?? true
         hidesInFullScreen = defaults.object(forKey: "appearance.hidesInFullScreen") as? Bool ?? true
-        introductionLanguage = defaults.string(forKey: "appearance.introductionLanguage").flatMap(CompanionIntroductionLanguage.init(rawValue:))
-            ?? defaults.string(forKey: "activation.voiceLanguage").map { $0.hasPrefix("pt") ? .portuguese : .english } ?? .device()
+        // Antes eram dois idiomas: vale o da fala, que era o que mudava as telas.
+        language = defaults.string(forKey: AppLanguage.key).map { $0.hasPrefix("pt") ? .portuguese : .english }
+            ?? defaults.string(forKey: "appearance.introductionLanguage").flatMap(CompanionIntroductionLanguage.init(rawValue:)) ?? .device()
         characterMotion = defaults.object(forKey: "appearance.characterMotion") as? Bool ?? true
         reduceMotion = defaults.object(forKey: "appearance.reduceMotion") as? Bool ?? false
         defaults.set(CompanionAvatar.sig.rawValue, forKey: "appearance.avatar")
+        saveLanguage()
+    }
+
+    private func saveLanguage() {
+        defaults.set(language.voiceCode, forKey: AppLanguage.key)
+        defaults.set(language.rawValue, forKey: "appearance.introductionLanguage")
+        if defaults === UserDefaults.standard { AppLanguage.tellSystem() }
     }
 
     var usesReducedMotion: Bool { reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

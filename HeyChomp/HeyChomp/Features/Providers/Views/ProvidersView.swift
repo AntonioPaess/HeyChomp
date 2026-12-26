@@ -14,10 +14,10 @@ struct ProvidersView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) {
-      ToolGroup(title: "Motor de agentes") {
+      ToolGroup(title: .init(tr("Motor de agentes", "Agent engine"))) {
         ToolToggleRow(
-          title: "Usar vários modelos no chat",
-          status: "Desligado, o chat usa só o modelo da Apple.", isOn: $model.engineOn)
+          title: .init(tr("Usar vários modelos no chat", "Use several models in the chat")),
+          status: .init(tr("Desligado, o chat usa só o modelo da Apple.", "When off, the chat only uses Apple's model.")), isOn: $model.engineOn)
       }
       ViewThatFits(in: .horizontal) {
         HStack(alignment: .top, spacing: WorkspaceMetrics.sectionGap) {
@@ -32,9 +32,9 @@ struct ProvidersView: View {
   }
 
   private var providers: some View {
-    ToolGroup(title: "Provedores") {
+    ToolGroup(title: .init(tr("Provedores", "Providers"))) {
       if model.rows.isEmpty {
-        Text(verbatim: "Procurando provedores…").font(.callout).foregroundStyle(CompanionStyle.muted)
+        Text(verbatim: tr("Procurando provedores…", "Looking for providers…")).font(.callout).foregroundStyle(CompanionStyle.muted)
       }
       ForEach(ProviderCost.allCases, id: \.self) { cost in
         let rows = model.rows.filter { ProviderCost.of($0.id) == cost }
@@ -42,22 +42,22 @@ struct ProvidersView: View {
           Text(verbatim: Self.title(cost)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
             .padding(.top, 4)
           ForEach(rows) { row in
-            ProviderRowView(row: row, model: model)
+            ProviderRowView(row: row, model: model, en: en)
             if row.id != rows.last?.id { Divider() }
           }
         }
       }
       HStack {
         Spacer()
-        Button("Procurar de novo") { Task { await model.load(again: true) } }
+        Button(tr("Procurar de novo", "Look again")) { Task { await model.load(again: true) } }
           .buttonStyle(CompanionButtonStyle(compact: true)).disabled(model.loading)
       }
     }
   }
 
   private var guide: some View {
-    ToolGroup(title: "Melhor modelo para cada trabalho") {
-      Text(verbatim: "Quando você não escolhe o modelo, o Chomp segue esta lista. Ela muda sozinha: uma pesquisa por semana, ou quando você conecta um modelo novo, mais o que falha neste Mac.")
+    ToolGroup(title: .init(tr("Melhor modelo para cada trabalho", "Best model for each job"))) {
+      Text(verbatim: tr("Quando você não escolhe o modelo, o Chomp segue esta lista. Ela muda sozinha: uma pesquisa por semana, ou quando você conecta um modelo novo, mais o que falha neste Mac.", "When you don't choose a model, Chomp follows this list. It updates itself: one search a week, or when you connect a new model, plus whatever fails on this Mac."))
         .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
       ForEach(model.guideRows) { row in
         Divider()
@@ -71,8 +71,8 @@ struct ProvidersView: View {
           }
           Spacer(minLength: 8)
           if let source = row.source {
-            Link(destination: source) { Text(verbatim: "Fonte").font(.system(size: 12)) }
-              .help(source.host() ?? "").accessibilityLabel(Text(verbatim: "Fonte: \(source.host() ?? "")"))
+            Link(destination: source) { Text(verbatim: tr("Fonte", "Source")).font(.system(size: 12)) }
+              .help(source.host() ?? "").accessibilityLabel(Text(verbatim: tr("Fonte: \(source.host() ?? "")", "Source: \(source.host() ?? "")")))
           }
         }
       }
@@ -82,41 +82,41 @@ struct ProvidersView: View {
           .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 8)
         if model.researching { ProgressView().controlSize(.small) }
-        Button("Pesquisar agora") { Task { await model.research() } }
+        Button(tr("Pesquisar agora", "Search now")) { Task { await model.research() } }
           .buttonStyle(CompanionButtonStyle(compact: true)).disabled(model.researching || !model.canResearch)
       }
     }
   }
 
   private var drill: some View {
-    ToolGroup(title: "Quando um modelo chega ao limite") {
+    ToolGroup(title: .init(tr("Quando um modelo chega ao limite", "When a model hits its limit"))) {
       HStack(spacing: 12) {
         Text(verbatim: model.rehearsing
-          ? "Pronto. Mande uma mensagem: o primeiro modelo falha por limite e outro responde no lugar."
-          : "Outro modelo assume e a conversa segue. Para ver acontecer, simule o limite na sua próxima mensagem.")
+          ? tr("Pronto. Mande uma mensagem: o primeiro modelo falha por limite e outro responde no lugar.", "Ready. Send a message: the first model fails on its limit and another one answers instead.")
+          : tr("Outro modelo assume e a conversa segue. Para ver acontecer, simule o limite na sua próxima mensagem.", "Another model takes over and the conversation goes on. To see it happen, simulate the limit on your next message."))
           .font(.system(size: 12)).foregroundStyle(model.rehearsing ? CompanionStyle.ink : CompanionStyle.muted)
           .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 8)
-        Button(model.rehearsing ? "Cancelar" : "Simular limite") { model.rehearseLimit() }
+        Button(model.rehearsing ? tr("Cancelar", "Cancel") : tr("Simular limite", "Simulate limit")) { model.rehearseLimit() }
           .buttonStyle(CompanionButtonStyle(compact: true)).disabled(!model.engineOn)
       }
     }
   }
 
   private var guideStatus: String {
-    if model.researching { return "Pesquisando na web, leva cerca de um minuto." }
+    if model.researching { return tr("Pesquisando na web, leva cerca de um minuto.", "Searching the web, it takes about a minute.") }
     if let problem = model.researchProblem { return problem }
-    if !model.canResearch { return "A pesquisa usa a busca do Claude Code, que não está conectado." }
-    guard let date = model.guideDate else { return "Ainda sem pesquisa. Por enquanto vale a lista inicial do app." }
-    return "Pesquisado em \(date.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "pt_BR"))))."
+    if !model.canResearch { return tr("A pesquisa usa a busca do Claude Code, que não está conectado.", "The search uses Claude Code, which isn't connected.") }
+    guard let date = model.guideDate else { return tr("Ainda sem pesquisa. Por enquanto vale a lista inicial do app.", "No search yet. For now the app's starting list applies.") }
+    return tr("Pesquisado em ", "Searched on ") + "\(date.formatted(.dateTime.day().month(.wide).locale(AppLanguage.locale)))."
   }
 
   private static func title(_ cost: ProviderCost) -> String {
     switch cost {
-    case .subscription: "Com a sua assinatura"
-    case .apiKey: "Com chave de API, cobrados à parte"
-    case .appleCloud: "Na nuvem privada da Apple, sem custo"
-    case .onDevice: "No seu Mac, sem custo"
+    case .subscription: tr("Com a sua assinatura", "With your subscription")
+    case .apiKey: tr("Com chave de API, cobrados à parte", "With an API key, billed separately")
+    case .appleCloud: tr("Na nuvem privada da Apple, sem custo", "In Apple's private cloud, no cost")
+    case .onDevice: tr("No seu Mac, sem custo", "On your Mac, no cost")
     }
   }
 
@@ -172,6 +172,8 @@ struct ProvidersView: View {
 private struct ProviderRowView: View {
   let row: ProviderRow
   @ObservedObject var model: ProvidersViewModel
+  /// Redesenha a linha quando o idioma muda.
+  let en: Bool
   @State private var key = ""
   @State private var message: String?
 
@@ -194,7 +196,7 @@ private struct ProviderRowView: View {
         }
         Spacer(minLength: 8)
         if !row.models.isEmpty {
-          Picker("Modelo padrão", selection: Binding(
+          Picker(tr("Modelo padrão", "Default model"), selection: Binding(
             get: { row.defaultModel ?? (row.needsKey || accountDefault ? "" : row.models[0]) },
             set: { value in
               guard !value.isEmpty || accountDefault else { return }
@@ -202,8 +204,8 @@ private struct ProviderRowView: View {
             })
           ) {
             // API paga: nenhum modelo é escolhido pelo app.
-            if accountDefault { Text(verbatim: "Padrão da conta").tag("") }
-            if row.needsKey, row.defaultModel == nil { Text(verbatim: "Escolher").tag("") }
+            if accountDefault { Text(verbatim: tr("Padrão da conta", "Account default")).tag("") }
+            if row.needsKey, row.defaultModel == nil { Text(verbatim: tr("Escolher", "Choose")).tag("") }
             // O modelo salvo pode ter saído da lista do provedor: continua visível.
             if let saved = row.defaultModel, !row.models.contains(saved) { Text(verbatim: name(saved)).tag(saved) }
             ForEach(row.models, id: \.self) { Text(verbatim: name($0)).tag($0) }
@@ -211,31 +213,31 @@ private struct ProviderRowView: View {
           .labelsHidden().frame(maxWidth: 220, alignment: .trailing)
         }
         if model.signingIn == row.id {
-          ProgressView().controlSize(.small).accessibilityLabel("Aguardando o navegador")
-          Button("Cancelar") { model.cancelSignIn() }.buttonStyle(CompanionButtonStyle(compact: true))
+          ProgressView().controlSize(.small).accessibilityLabel(tr("Aguardando o navegador", "Waiting for the browser"))
+          Button(tr("Cancelar", "Cancel")) { model.cancelSignIn() }.buttonStyle(CompanionButtonStyle(compact: true))
         } else if row.canSignIn {
-          Button("Entrar") { Task { await model.signIn(row.id) } }
+          Button(tr("Entrar", "Sign in")) { Task { await model.signIn(row.id) } }
             .buttonStyle(CompanionButtonStyle(compact: true)).disabled(model.signingIn != nil)
-            .accessibilityLabel("Entrar em \(row.title)")
+            .accessibilityLabel(tr("Entrar em \(row.title)", "Sign in to \(row.title)"))
         }
-        Toggle("Ativar", isOn: Binding(
+        Toggle(tr("Ativar", "Turn on"), isOn: Binding(
           get: { row.enabled }, set: { on in Task { await model.setEnabled(row.id, on) } }))
           .labelsHidden().toggleStyle(WorkspaceSwitchStyle())
-          .accessibilityLabel("Ativar \(row.title)")
+          .accessibilityLabel(tr("Ativar \(row.title)", "Turn on \(row.title)"))
       }
       if model.signingIn == row.id {
-        Text(verbatim: "Termine de entrar no navegador. O app não vê a sua senha.")
+        Text(verbatim: tr("Termine de entrar no navegador. O app não vê a sua senha.", "Finish signing in in the browser. The app never sees your password."))
           .font(.caption).foregroundStyle(CompanionStyle.muted)
       } else if let notice = model.signInMessage[row.id] {
         Text(verbatim: notice).font(.caption).foregroundStyle(CompanionStyle.muted)
       }
       if row.needsKey {
         HStack(spacing: 8) {
-          SecureField(row.hasKey ? "Chave salva. Cole outra para trocar" : "Chave de API", text: $key)
+          SecureField(row.hasKey ? tr("Chave salva. Cole outra para trocar", "Key saved. Paste another to replace it") : tr("Chave de API", "API key"), text: $key)
             .textFieldStyle(.roundedBorder).onSubmit(save)
-          Button("Salvar", action: save).buttonStyle(CompanionButtonStyle(compact: true))
+          Button(tr("Salvar", "Save"), action: save).buttonStyle(CompanionButtonStyle(compact: true))
           if row.hasKey {
-            Button("Remover") { Task { message = await model.removeKey(row.id) } }
+            Button(tr("Remover", "Remove")) { Task { message = await model.removeKey(row.id) } }
               .buttonStyle(CompanionButtonStyle(compact: true))
           }
         }

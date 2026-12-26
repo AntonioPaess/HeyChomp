@@ -823,6 +823,18 @@
 		C54AD3686B52119E0919137C /* LessonVoices.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB43166142F7A1F620874297 /* LessonVoices.swift */; };
 		CECA210FC335B644E2B709D6 /* LessonSoundtrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2F4F9739EDA5A10128DB1FD /* LessonSoundtrack.swift */; };
 		C3616D382637C7A855CB2935 /* LessonVoices.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB43166142F7A1F620874297 /* LessonVoices.swift */; };
+		CA99AB3BD6AD679CCD47B87C /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8945B6ACD645FE1657B1239 /* AppLanguage.swift */; };
+		CB9323EACCC84EE09DBC9AF4 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8945B6ACD645FE1657B1239 /* AppLanguage.swift */; };
+		C4B212F749AF5536ED2B0EA5 /* AppLanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6E1F4EDA51935B722A616C /* AppLanguageTests.swift */; };
+		CA90DB22E24D6C1B1F4683CD /* LessonBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D79071B4CA80C5A0A4492C /* LessonBoard.swift */; };
+		C5BFD84331FA53A34CE4E5AF /* LessonWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8FCDB78AFDE16068006380 /* LessonWorld.swift */; };
+		CEB96DE5E60DD29DBCF15785 /* LessonWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0CA2158952F0E6209501C93 /* LessonWriter.swift */; };
+		C4BD7129F4036F032BA2C264 /* LessonBoards.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A9454EB7F38F0263B08EAE /* LessonBoards.swift */; };
+		C1ED5E6E71423019118B86A9 /* LessonBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D79071B4CA80C5A0A4492C /* LessonBoard.swift */; };
+		CBBB91EC1EABE277E8D3E286 /* LessonWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8FCDB78AFDE16068006380 /* LessonWorld.swift */; };
+		CB2918C9A8C64A3D34F3B393 /* LessonWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0CA2158952F0E6209501C93 /* LessonWriter.swift */; };
+		C8ECBC1762E502B07D0A9772 /* LessonBoards.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A9454EB7F38F0263B08EAE /* LessonBoards.swift */; };
+		CE699AED20EA3928C666856C /* LessonWriterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25906002DF34345FC6819A1 /* LessonWriterTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1321,6 +1333,13 @@
 		C461D1DCFD23B4C7BFB91BD7 /* LessonScratchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonScratchTests.swift; sourceTree = "<group>"; };
 		C2F4F9739EDA5A10128DB1FD /* LessonSoundtrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonSoundtrack.swift; sourceTree = "<group>"; };
 		CB43166142F7A1F620874297 /* LessonVoices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonVoices.swift; sourceTree = "<group>"; };
+		C8945B6ACD645FE1657B1239 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
+		CB6E1F4EDA51935B722A616C /* AppLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguageTests.swift; sourceTree = "<group>"; };
+		C1D79071B4CA80C5A0A4492C /* LessonBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonBoard.swift; sourceTree = "<group>"; };
+		CC8FCDB78AFDE16068006380 /* LessonWorld.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonWorld.swift; sourceTree = "<group>"; };
+		C0CA2158952F0E6209501C93 /* LessonWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonWriter.swift; sourceTree = "<group>"; };
+		C5A9454EB7F38F0263B08EAE /* LessonBoards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonBoards.swift; sourceTree = "<group>"; };
+		C25906002DF34345FC6819A1 /* LessonWriterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonWriterTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -2182,6 +2201,7 @@
 			isa = PBXGroup;
 			children = (
 				C67C82A0F50D6511C65919E7 /* AboutPerson.swift */,
+				C8945B6ACD645FE1657B1239 /* AppLanguage.swift */,
 				BE1A517022FA881086CBB2E7 /* AppearanceOptions.swift */,
 				B48723602DB0DBA887A1A2A2 /* AppleChatConfiguration.swift */,
 				CCE088824DE778DF2B97B3F5 /* CanvasDiagram.swift */,
@@ -2308,6 +2328,7 @@
 				CBC05CF31D92188F9AC095C2 /* AIActivityStateTests.swift */,
 				C2CFDE5267E185B403ADA410 /* AccountActivityDecodeTests.swift */,
 				C3CCD4D08EE8246F505F1CD4 /* AccountSettingsTests.swift */,
+				CB6E1F4EDA51935B722A616C /* AppLanguageTests.swift */,
 				CBAADC9F3C59928071CDCF62 /* AudioApplicationTests.swift */,
 				C57760D772C788EF987F7584 /* AudioDevicePreferenceTests.swift */,
 				CA44AFBF52F06FF9CC7080DD /* AudioIdentityTests.swift */,
@@ -2431,6 +2452,7 @@
 				C7CB1EF965689737EC23AD61 /* IslandFlowTests.swift */,
 				C1DB7A1E0DDF368F889E8A22 /* IslandFormsTests.swift */,
 				C958F34D30A4D896D6251F7D /* LessonTests.swift */,
+				C25906002DF34345FC6819A1 /* LessonWriterTests.swift */,
 				C5BD8A5828F10B4846461885 /* OnboardingTests.swift */,
 				CD77C42B6E1AD8A58DF0E6C3 /* ProductCompletionTests.swift */,
 				CEDA5A962B72F0AB843DE9A4 /* ProductPolishTests.swift */,
@@ -2766,11 +2788,13 @@
 			);
 		};
 		C152EFB92DAD84993BCB6368 /* Models */ = {
-			isa = PBXGroup;
 			path = Models;
+			isa = PBXGroup;
 			sourceTree = "<group>";
 			children = (
 				CFA0C738F7238455BC8D0C54 /* Lesson.swift */,
+				C1D79071B4CA80C5A0A4492C /* LessonBoard.swift */,
+				CC8FCDB78AFDE16068006380 /* LessonWorld.swift */,
 			);
 		};
 		C4640BA619265606D0E04007 /* ViewModels */ = {
@@ -2782,10 +2806,11 @@
 			);
 		};
 		C1B298C64B9C308748384390 /* Views */ = {
-			isa = PBXGroup;
 			path = Views;
+			isa = PBXGroup;
 			sourceTree = "<group>";
 			children = (
+				C5A9454EB7F38F0263B08EAE /* LessonBoards.swift */,
 				C1993D57742675E4AF6C95C7 /* LessonBrush.swift */,
 				CFC335AD9DC30E7CFBE0A1B3 /* LessonCards.swift */,
 				C996D3B9B6DB8B82CEE535F3 /* LessonStage.swift */,
@@ -2803,12 +2828,13 @@
 			);
 		};
 		CF110690E7E1AFFBC9B23FB0 /* Services */ = {
-			isa = PBXGroup;
 			path = Services;
+			isa = PBXGroup;
 			sourceTree = "<group>";
 			children = (
 				C2F4F9739EDA5A10128DB1FD /* LessonSoundtrack.swift */,
 				CB43166142F7A1F620874297 /* LessonVoices.swift */,
+				C0CA2158952F0E6209501C93 /* LessonWriter.swift */,
 			);
 		};
 /* End PBXGroup section */
@@ -3089,9 +3115,13 @@
 				CF98ACF39FE7167195302C61 /* IslandStage.swift in Sources */,
 				B63F0CB6DCA1132E156C6D95 /* NotchWidgetView.swift in Sources */,
 				C9D4957308E50982C2359313 /* Lesson.swift in Sources */,
+				CA90DB22E24D6C1B1F4683CD /* LessonBoard.swift in Sources */,
+				C5BFD84331FA53A34CE4E5AF /* LessonWorld.swift in Sources */,
 				CCB418E886077EFF78F8450B /* LessonSoundtrack.swift in Sources */,
 				C54AD3686B52119E0919137C /* LessonVoices.swift in Sources */,
+				CEB96DE5E60DD29DBCF15785 /* LessonWriter.swift in Sources */,
 				C81B294FC6C2619BB7BBA0BE /* LessonPlayer.swift in Sources */,
+				C4BD7129F4036F032BA2C264 /* LessonBoards.swift in Sources */,
 				CFF704AA8CBFF4E6DC889568 /* LessonBrush.swift in Sources */,
 				C898C557283D41C2B81710CB /* LessonCards.swift in Sources */,
 				CC2C0FDFD1D7331E74BC2E0B /* LessonStage.swift in Sources */,
@@ -3190,6 +3220,7 @@
 				C0B1909E0289AB25D5888F7D /* HealthInsights.swift in Sources */,
 				CE8583DFE21E7D5A1F86413F /* HealthModels.swift in Sources */,
 				C4F0B29D855B2F4503B14FD9 /* AboutPerson.swift in Sources */,
+				CA99AB3BD6AD679CCD47B87C /* AppLanguage.swift in Sources */,
 				BC513A03E00225F8AC7407F1 /* AppearanceOptions.swift in Sources */,
 				BE22F51A30F83A09BBBCDE61 /* AppleChatConfiguration.swift in Sources */,
 				CFB9FF0FCFA8FEC46CBB41E5 /* CanvasDiagram.swift in Sources */,
@@ -3416,9 +3447,13 @@
 				C563295E628C9B9A19291DDF /* IslandStage.swift in Sources */,
 				C86A97DB77C29D74962B7201 /* NotchWidgetView.swift in Sources */,
 				C65D23037790895B3A94EBE2 /* Lesson.swift in Sources */,
+				C1ED5E6E71423019118B86A9 /* LessonBoard.swift in Sources */,
+				CBBB91EC1EABE277E8D3E286 /* LessonWorld.swift in Sources */,
 				CECA210FC335B644E2B709D6 /* LessonSoundtrack.swift in Sources */,
 				C3616D382637C7A855CB2935 /* LessonVoices.swift in Sources */,
+				CB2918C9A8C64A3D34F3B393 /* LessonWriter.swift in Sources */,
 				C0B9771ADCD02A5A67FE25AA /* LessonPlayer.swift in Sources */,
+				C8ECBC1762E502B07D0A9772 /* LessonBoards.swift in Sources */,
 				C7246782859A93DE12EA4ACB /* LessonBrush.swift in Sources */,
 				C3367EE6DD158E2A39B56F0F /* LessonCards.swift in Sources */,
 				CA2E4EFEAE2A106EA631AF63 /* LessonStage.swift in Sources */,
@@ -3517,6 +3552,7 @@
 				C82045F45C4C8170F1F21390 /* HealthInsights.swift in Sources */,
 				C7A5324C8FE9B8F5707AFDB4 /* HealthModels.swift in Sources */,
 				C55635DC1B26AD8220F502CF /* AboutPerson.swift in Sources */,
+				CB9323EACCC84EE09DBC9AF4 /* AppLanguage.swift in Sources */,
 				CC44EAF54C8BEA28A44CEEDA /* AppearanceOptions.swift in Sources */,
 				CBAD5AABF63B0813491F812B /* AppleChatConfiguration.swift in Sources */,
 				CE4929E7C7FC3B34148A1386 /* CanvasDiagram.swift in Sources */,
@@ -3575,6 +3611,7 @@
 				CBF2855DB8AD20204B7D60E4 /* AIActivityStateTests.swift in Sources */,
 				C188737BDD61F35EB685CCE6 /* AccountActivityDecodeTests.swift in Sources */,
 				CF7FFD8BDEED1955B9B49F40 /* AccountSettingsTests.swift in Sources */,
+				C4B212F749AF5536ED2B0EA5 /* AppLanguageTests.swift in Sources */,
 				C5513A810EBEC186A40C17AD /* AudioApplicationTests.swift in Sources */,
 				C13F0E931B11BAD1257F272D /* AudioDevicePreferenceTests.swift in Sources */,
 				C9C4804347FAC3128F1D8967 /* AudioIdentityTests.swift in Sources */,
@@ -3684,6 +3721,7 @@
 				C2A585332BA4179A4155BD32 /* IslandFlowTests.swift in Sources */,
 				CBFFF74811B53049217703AB /* IslandFormsTests.swift in Sources */,
 				C7EBB22255F47D7B662A2C64 /* LessonTests.swift in Sources */,
+				CE699AED20EA3928C666856C /* LessonWriterTests.swift in Sources */,
 				C2D0684AD30A8BE166FE8858 /* OnboardingTests.swift in Sources */,
 				C825D553A86A9426125E15D8 /* ProductCompletionTests.swift in Sources */,
 				CAD8A96B5E0E50459269B6E8 /* ProductPolishTests.swift in Sources */,

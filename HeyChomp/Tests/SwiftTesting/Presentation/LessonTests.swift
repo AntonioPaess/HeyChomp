@@ -69,10 +69,6 @@ extension LogicTests {
       voice.executeVoiceCommand("como funcionam os buracos negros")
       #expect(asked.count == 1 && !voice.isVoiceBusy && !voice.voicePresented && voice.transcript.isEmpty)
       voice.executeVoiceCommand("inicia o foco em 20 minutos")
-      voice.introductionLanguage = "en_US"
-      #expect(f.notch.spatialAssistant.responseLanguage == "en-US" && voice.voiceLanguage == "pt_BR")
-      voice.introductionLanguage = nil
-      #expect(f.notch.spatialAssistant.responseLanguage == "pt-BR")
       #expect(asked.count == 2 && f.assistant.isRunning && f.assistant.focusMinutes == 20)
     }
 

@@ -124,7 +124,7 @@ import Foundation
             guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
             book.projects[at].runs = Array(([run] + book.projects[at].history).prefix(Self.maxRuns))
         }
-        note((failed ? "não terminou: " : "respondeu: ") + "“\(Self.short(request, 80))”", bot: bot, in: id)
+        note((failed ? tr("não terminou: ", "didn't finish: ") : tr("respondeu: ", "answered: ")) + "“\(Self.short(request, 80))”", bot: bot, in: id)
     }
     var team: [BotRun] { book.team ?? [] }
     /// Conversas apagadas: some o que foi escrito nelas; o consumo fica, sem dizer do que era.
@@ -241,7 +241,7 @@ import Foundation
     /// O limite é um freio: chegou nele, os bots param até a pessoa aumentar ou o mês virar.
     func limitNotice(_ id: String) -> String? {
         guard let project = project(id), let limit = project.monthlyLimit, usage(project).brl >= limit else { return nil }
-        return "O projeto chegou ao limite de \(DisplayUnits().round(limit, from: .brl)) deste mês. Para continuar agora, aumente o limite em Editar projeto."
+        return tr("O projeto chegou ao limite de \(DisplayUnits().round(limit, from: .brl)) deste mês. Para continuar agora, aumente o limite em Editar projeto.", "The project reached this month's limit of \(DisplayUnits().round(limit, from: .brl)). To go on now, raise the limit in Edit project.")
     }
     func setWriting(_ author: GroupMessage.Author?, in group: String) { writing[group] = author }
 
@@ -263,7 +263,7 @@ import Foundation
         guard attaching[group] == nil else { return false }
         var files: [ChatAttachment] = []
         if let documents = attachments[group], !documents.isEmpty {
-            do { files = try store.save(documents) } catch { notices[group] = "Não consegui guardar os arquivos: \(error.localizedDescription)"; return false }
+            do { files = try store.save(documents) } catch { notices[group] = tr("Não consegui guardar os arquivos: \(error.localizedDescription)", "I couldn't keep the files: \(error.localizedDescription)"); return false }
         }
         attachments[group] = nil; notices[group] = nil
         let called = GroupMention.called(in: text, among: members.map(\.name))
@@ -279,7 +279,7 @@ import Foundation
         attaching[group, default: 0] += 1; notices[group] = nil
         defer { attaching[group] = (attaching[group] ?? 1) > 1 ? attaching[group]! - 1 : nil }
         do { attachments[group, default: []].append(try await load()) }
-        catch { notices[group] = (error as? AttachmentFailure)?.localizedDescription ?? "Este arquivo não pôde ser lido. Tente outro." }
+        catch { notices[group] = (error as? AttachmentFailure)?.localizedDescription ?? tr("Este arquivo não pôde ser lido. Tente outro.", "This file couldn't be read. Try another one.") }
     }
     func removeAttachment(at index: Int, from group: String) {
         if attachments[group]?.indices.contains(index) == true { attachments[group]?.remove(at: index) }

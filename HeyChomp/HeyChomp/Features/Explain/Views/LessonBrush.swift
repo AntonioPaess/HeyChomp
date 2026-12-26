@@ -148,6 +148,11 @@ enum LessonInk {
             } else { place(eye, dx: dx, dy: dy, squash: blink) }
         }
     }
+    /// A estrela da faísca, parada, para marcar um item.
+    static func star(_ g: GraphicsContext, _ x: Double, _ y: Double, _ r: Double) {
+        guard r > 0, let accent = sprite(.sig).accent else { return }
+        g.draw(Image(decorative: accent.image, scale: 1), in: CGRect(x: x - r, y: y - r * 1.13, width: r * 2, height: r * 2.27))
+    }
     static func spark(_ g: GraphicsContext, _ x: Double, _ y: Double, _ r: Double, now: Double) {
         glow(g, x, y, 0, r * 2.6, LessonInk.mint, 0.33)
         guard let accent = sprite(.sig).accent else { return }

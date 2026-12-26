@@ -17,7 +17,7 @@ final class LimitDrill: @unchecked Sendable {
       guard armed else { return nil }
       armed = false
       return ProviderFailure(
-        cause: .usageLimit, message: "Limite de uso simulado.", resetsAt: now.addingTimeInterval(Self.rest))
+        cause: .usageLimit, message: tr("Limite de uso simulado.", "Simulated usage limit."), resetsAt: now.addingTimeInterval(Self.rest))
     }
   }
 }

@@ -212,7 +212,7 @@ struct AIUsageView: View {
                 Button("Prices & sources") { details = true }.buttonStyle(.plain).foregroundStyle(CompanionStyle.accentInk).font(detail)
             }
             Capsule().fill(CompanionStyle.accent).frame(height: dense ? 3 : 4)
-            (points.isEmpty ? Text("No token records for this period") : Text("\(short(input + output)) tokens · \(input > 0 ? Int(Double(cache) / Double(input) * 100) : 0)% input cache"))
+            (points.isEmpty ? Text("No token records for this period") : Text("\(short(input + output)) tokens · \(input > 0 ? Int(Double(cache) / Double(input) * 100) : 0)% \(tr("da entrada em cache", "input cache"))"))
                 .font(detail).foregroundStyle(CompanionStyle.muted)
             HStack(spacing: 6) {
                 Text("API equivalent").font(dense ? .system(size: 8) : .caption2).foregroundStyle(CompanionStyle.muted)
@@ -262,7 +262,7 @@ struct AIUsageView: View {
         let hours = memo.value("hourTotals", key) { (0..<24).map { hour in byHour[hour]?.reduce(Int64(0)) { $0 + $1.total } ?? 0 } }
         let peak = max(1, hours.max() ?? 0)
         return VStack(alignment: .leading, spacing: dense ? 5 : 16) {
-            HStack { Label("Trend", systemImage: "chart.bar.xaxis").font(heading); Spacer(); (byHour.isEmpty ? Text("Today · No records") : Text("Today · \(short(hours.reduce(0, +))) tokens")).font(detail).foregroundStyle(CompanionStyle.muted) }
+            HStack { Label("Trend", systemImage: "chart.bar.xaxis").font(heading); Spacer(); (byHour.isEmpty ? Text("Today · No records") : Text(verbatim: "\(tr("Hoje", "Today")) · \(short(hours.reduce(0, +))) tokens")).font(detail).foregroundStyle(CompanionStyle.muted) }
             GeometryReader { geometry in
                 HStack(alignment: .bottom, spacing: 5) {
                     ForEach(0..<24, id: \.self) { hour in
@@ -285,8 +285,8 @@ struct AIUsageView: View {
             HStack { Text("00"); Spacer(); Text("12"); Spacer(); Text("23") }.font(.caption2).foregroundStyle(CompanionStyle.muted)
             let selection = selectedHour.flatMap { byHour[$0] } ?? []
             VStack(alignment: .leading, spacing: dense ? 2 : 5) {
-                Text(selectedHour.map { String(format: "%02d:00–%02d:00 · %@ tokens", $0, $0 + 1, hours[$0].formatted()) } ?? String(localized: "Hover or select an hour to see its tokens and value.")).font(dense ? .system(size: 9, weight: .semibold) : .caption.weight(.semibold))
-                Text(selectedHour == nil ? String(localized: "Input · Output · Cache read · API equivalent") : String(localized: "Input \(selection.reduce(0) { $0 + $1.input }.formatted()) · Output \(selection.reduce(0) { $0 + $1.output }.formatted()) · Cache \(selection.reduce(0) { $0 + $1.cached }.formatted()) · \(selection.isEmpty ? "$0.00" : usage.estimate(selection, provider: provider).label)"))
+                Text(selectedHour.map { String(format: "%02d:00–%02d:00 · %@ tokens", $0, $0 + 1, hours[$0].formatted()) } ?? NSLocalizedString("Hover or select an hour to see its tokens and value.", comment: "")).font(dense ? .system(size: 9, weight: .semibold) : .caption.weight(.semibold))
+                Text(selectedHour == nil ? NSLocalizedString("Input · Output · Cache read · API equivalent", comment: "") : tr("Entrada \(selection.reduce(0) { $0 + $1.input }.formatted()) · Saída \(selection.reduce(0) { $0 + $1.output }.formatted()) · Cache \(selection.reduce(0) { $0 + $1.cached }.formatted()) · \(selection.isEmpty ? "$0.00" : usage.estimate(selection, provider: provider).label)", "Input \(selection.reduce(0) { $0 + $1.input }.formatted()) · Output \(selection.reduce(0) { $0 + $1.output }.formatted()) · Cache \(selection.reduce(0) { $0 + $1.cached }.formatted()) · \(selection.isEmpty ? "$0.00" : usage.estimate(selection, provider: provider).label)"))
                     .font(dense ? .system(size: 8) : .caption2).foregroundStyle(CompanionStyle.muted)
             }.frame(height: dense ? 25 : 42, alignment: .topLeading).accessibilityElement(children: .combine)
         }.companionCard(height: dense ? 144 : nil, padding: cardPadding)
@@ -364,7 +364,7 @@ struct AIUsageView: View {
             Text(selectedDay.map { date in "\(date.formatted(date: .abbreviated, time: .omitted)) · \(values[date].map { "\($0.formatted()) tokens" } ?? "No record")" } ?? "Hover or select a day for its exact usage.")
                 .font(detail).foregroundStyle(CompanionStyle.muted).frame(height: dense ? 12 : 18, alignment: .leading)
             if !dense, provider == .codex, let updated = usage.accountUpdatedAt {
-                Text("\(usage.accountRefreshFailed ? "Last account reading" : "Account updated") \(updated.formatted(date: .abbreviated, time: .shortened))").font(.caption2).foregroundStyle(usage.accountRefreshFailed ? .orange : CompanionStyle.muted)
+                Text("\(usage.accountRefreshFailed ? tr("Última leitura da conta", "Last account reading") : tr("Conta atualizada", "Account updated")) \(updated.formatted(date: .abbreviated, time: .shortened))").font(.caption2).foregroundStyle(usage.accountRefreshFailed ? .orange : CompanionStyle.muted)
             } else if !dense, provider != .codex, let updated = usage.activityUpdatedAt ?? usage.updatedAt {
                 Text("Activity updated \(updated.formatted(date: .abbreviated, time: .shortened))").font(.caption2).foregroundStyle(CompanionStyle.muted)
             }
@@ -407,10 +407,10 @@ struct AntigravityAllowanceView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(window.scope ?? "Model allowance").font(.caption.weight(.semibold))
-            Text("\(Int(window.usedPercent.rounded()))% used").font(.caption).monospacedDigit()
+            Text(verbatim: "\(Int(window.usedPercent.rounded()))% \(tr("usado", "used"))").font(.caption).monospacedDigit()
             ProgressView(value: window.usedPercent, total: 100).accessibilityLabel("Allowance used")
             if let reset = window.resetsAt {
-                Text("Resets " + Date(timeIntervalSince1970: reset).formatted(date: .abbreviated, time: .shortened)).font(.caption2)
+                Text(tr("Renova em ", "Resets ") + Date(timeIntervalSince1970: reset).formatted(date: .abbreviated, time: .shortened)).font(.caption2)
             } else { Text("Reset time unavailable").font(.caption2) }
             if window.durationKnown != true { Text("Window duration not supplied by local server").font(.caption2).foregroundStyle(.secondary) }
         }

@@ -53,7 +53,7 @@ protocol ActionPolicy: Sendable {
 struct SimpleActionPolicy: ActionPolicy {
   func decide(_ request: ActionRequest, state: GateState) -> ActionDecision {
     if state.completedKeys.contains(request.idempotencyKey) {
-      return .deny("Ação já executada (chave \(request.idempotencyKey)).")
+      return .deny(tr("Ação já executada (chave \(request.idempotencyKey)).", "Action already done (key \(request.idempotencyKey))."))
     }
     if request.kind == .spend { return .ask }
     if request.kind == .screenRead && request.userInitiated { return .allow }

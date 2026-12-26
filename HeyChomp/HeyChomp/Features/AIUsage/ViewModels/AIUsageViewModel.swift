@@ -35,7 +35,7 @@ import Foundation
     @Published private(set) var antigravityReport: ClaudeLimitsReport?
     @Published private(set) var automaticAntigravityReport: ClaudeLimitsReport?
     @Published private(set) var historyIsReading = false
-    @Published private(set) var historyStatus = "Recent sessions · Partial local history"
+    @Published private(set) var historyStatus = tr("Sessões recentes · Histórico local parcial", "Recent sessions · Partial local history")
     private let readClaude: @Sendable () async throws -> ClaudeLimitsReport?
     private let readAntigravity: @Sendable () async -> ClaudeLimitsReport?
     var effectiveClaudeReport: ClaudeLimitsReport? {
@@ -200,7 +200,7 @@ import Foundation
             guard !Task.isCancelled, revision == self.readRevision else { return }
             self.analytics = result; self.dataRevision &+= 1
             self.activityUpdatedAt = .now
-            self.historyStatus = "Up to 1 year · \(result.scannedFiles) local files · \(result.points.count.formatted()) records · Partial local history"
+            self.historyStatus = tr("Até 1 ano · \(result.scannedFiles) arquivos locais · \(result.points.count.formatted()) registros · Histórico local parcial", "Up to 1 year · \(result.scannedFiles) local files · \(result.points.count.formatted()) records · Partial local history")
         }
     }
     func cancelHistory() { historyTask?.cancel() }

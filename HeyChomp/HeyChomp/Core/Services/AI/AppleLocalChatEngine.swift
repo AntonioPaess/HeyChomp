@@ -222,10 +222,10 @@ import FoundationModels
 
 private actor AppleVoiceGeneration {
     func generate(history: [LocalChatMessage], language: String, sink: VoiceSnapshotSink, bridge: SiegDesktopBridge?) async throws -> String {
-        guard #available(macOS 27.0, *) else { throw LocalChatError.unavailable("Apple Intelligence indisponível.") }
+        guard #available(macOS 27.0, *) else { throw LocalChatError.unavailable(tr("Apple Intelligence indisponível.", "Apple Intelligence unavailable.")) }
         let model = SystemLanguageModel.default
         guard model.isAvailable, model.variant == .core3 || model.variant == .coreAdvanced3 else {
-            throw LocalChatError.unavailable("O modelo local não está pronto.")
+            throw LocalChatError.unavailable(tr("O modelo local não está pronto.", "The local model isn't ready."))
         }
         let context = try LocalChatContext.prepare(history)
         let instructions = """
@@ -270,7 +270,7 @@ private actor AppleVoiceGeneration {
         try Task.checkCancellation()
         throw LocalChatError.unavailable(language.hasPrefix("en")
             ? "The local conversation model is unavailable right now. Please try again when Apple Intelligence is ready. You can still use the app's controls."
-            : "O modelo local de conversa não está disponível agora. Tente novamente quando o Apple Intelligence estiver pronto. Você pode continuar usando os controles do app.")
+            : tr("O modelo local de conversa não está disponível agora. Tente novamente quando o Apple Intelligence estiver pronto. Você pode continuar usando os controles do app.", "The local chat model isn't available right now. Try again when Apple Intelligence is ready. You can keep using the app's controls."))
     }
 
     private let forVoice: Bool
@@ -300,7 +300,7 @@ private actor AppleVoiceGeneration {
         if forVoice { return try await generateVoice(history: history, language: "pt-BR", onSnapshot: onSnapshot) }
 
         try Task.checkCancellation()
-        throw LocalChatError.unavailable("O modelo local de conversa não está disponível agora. Tente novamente quando o Apple Intelligence estiver pronto. Os controles do app continuam disponíveis.")
+        throw LocalChatError.unavailable(tr("O modelo local de conversa não está disponível agora. Tente novamente quando o Apple Intelligence estiver pronto. Os controles do app continuam disponíveis.", "The local chat model isn't available right now. Try again when Apple Intelligence is ready. The app's controls keep working."))
     }
 }
 

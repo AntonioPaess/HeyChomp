@@ -50,7 +50,6 @@ struct OnboardingTalk: View {
         // As falas ficam prontas enquanto a pessoa lê; a aula abre sem espera.
         .onAppear {
             player.prepare(lesson, english: en, voice: voice)
-            activation.introductionLanguage = en ? "en_US" : "pt_BR"
             activation.answersFirst = { heard in
                 spoke = heard
                 if lesson.answers(heard) { teach(); return true }
@@ -58,7 +57,7 @@ struct OnboardingTalk: View {
                 return !connected
             }
         }
-        .onDisappear { activation.answersFirst = nil; activation.introductionLanguage = nil; if player.isPreparing { player.stop() } }
+        .onDisappear { activation.answersFirst = nil; if player.isPreparing { player.stop() } }
         .onChange(of: activation.transcript) { _, heard in if !heard.isEmpty { spoke = heard } }
         .onChange(of: activation.voiceAnswered) { _, done in if done == true { answered = true } }
         .onChange(of: thinking) { was, now in if was, !now, answer != nil { answered = true } }
@@ -66,7 +65,7 @@ struct OnboardingTalk: View {
 
     private func teach() {
         needsAI = false
-        player.play(lesson, english: en, calm: calm, voice: voice) { _ in watched = true; answered = true }
+        player.play(lesson, english: en, calm: calm, voice: voice, finished: { _ in watched = true; answered = true })
     }
 
     private var preparing: some View {

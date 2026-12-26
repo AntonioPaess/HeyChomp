@@ -2,6 +2,18 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: um idioma só e a IA montando os cartões, build 163, 26/12/2026
+
+- **Um idioma (pedido do Antônio):** um seletor só, em Ajustes, Geral. Muda telas, fala, apresentação, aula, datas e números (`Shared/Models/AppLanguage.swift`, `CompanionPreferences.language`). Saiu o seletor da página Voz. Textos que ainda ficavam numa língua só foram traduzidos em cerca de 30 arquivos. As instruções internas para a IA continuam em português.
+- **Aula para qualquer assunto:** pergunta falada de entender algo ("como funciona", "por que", "quem foi", "onde fica") vira três frases com voz e três cartões. `LessonWriter` decide se a pergunta cabe, escreve as regras e valida a resposta; `LessonBoard` e `LessonBoards` são os 14 cartões genéricos e 6 desenhos prontos. A IA só preenche o conteúdo; lugar, tamanho e cor são do app.
+- **O que não vira aula:** agenda, saúde, gastos, tela, clima, pedidos, e pergunta feita direto a um especialista pelo nome. Mensagem digitada continua sem áudio.
+- **Se a IA errar o formato:** cartão ruim cai sozinho; sem cartão bom, vem a resposta falada de sempre.
+- **Honestidade:** data, número e lugar vêm da memória da IA, sem fonte, e o cartão diz "de memória"; a curva diz "ilustração".
+- **Prova:** Claude Sonnet e Codex, com as mesmas regras do app, chamados pela linha de comando. Primeira rodada 20 de 20 em formato válido, com defeitos de desenho; depois das correções, dez perguntas em cada um, 20 de 20, vistas em imagem. Tempo de escrita: Claude 7 a 14 s, Codex 12 a 23 s, mais a gravação da voz. O Codex varia menos os cartões. Os fatos foram lidos, não conferidos em fonte.
+- **Verificado:** 962 testes no Mac; Release 163 assinada e instalada.
+- **Não verificado:** a pergunta por microfone e a aula escrita pela IA dentro do app instalado, com voz; a prova não passou pelo motor do app. As telas em inglês não foram todas vistas uma a uma. Aula em inglês escrita pela IA não foi provada.
+- **Próximo:** o Antônio faz cinco perguntas por voz. Com isso a fase 3 fecha e começa a fase 4.
+
 ## Lote: fase 3, ajustes da aula vistos pelo Antônio, build 162, 25/12/2026
 
 - **Ilha no final (vídeo do Antônio):** o Chomp era sugado, mas a parte preta com o "Ih." ficava parada no topo até a volta. Agora ela é arrancada e entra no buraco junto com ele; depois só existe o balão.

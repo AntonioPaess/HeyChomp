@@ -7,12 +7,12 @@ enum AttachmentFailure: LocalizedError {
     case image, audio, silence, needsNewerSystem, needsEngine, tooMany(Int)
     var errorDescription: String? {
         switch self {
-        case .image: "Esta imagem não pôde ser aberta."
-        case .audio: "Este áudio não pôde ser transcrito."
-        case .silence: "Não encontrei fala neste áudio."
-        case .needsNewerSystem: "Transcrever arquivos de áudio precisa do macOS 26."
-        case .needsEngine: "Para mandar imagens e áudios, ligue o motor de agentes em Ajustes, Modelos de IA."
-        case .tooMany(let limit): "Cabem até \(limit) arquivos por mensagem."
+        case .image: tr("Esta imagem não pôde ser aberta.", "This image couldn't be opened.")
+        case .audio: tr("Este áudio não pôde ser transcrito.", "This audio couldn't be transcribed.")
+        case .silence: tr("Não encontrei fala neste áudio.", "I found no speech in this audio.")
+        case .needsNewerSystem: tr("Transcrever arquivos de áudio precisa do macOS 26.", "Transcribing audio files needs macOS 26.")
+        case .needsEngine: tr("Para mandar imagens e áudios, ligue o motor de agentes em Ajustes, Modelos de IA.", "To send images and audio, turn on the agent engine in Settings, AI models.")
+        case .tooMany(let limit): tr("Cabem até \(limit) arquivos por mensagem.", "Up to \(limit) files per message.")
         }
     }
 }

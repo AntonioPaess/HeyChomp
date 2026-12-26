@@ -38,7 +38,7 @@ struct CompanionOnboardingView: View {
         self.access = access
     }
 
-    private var en: Bool { preferences.introductionLanguage == .english }
+    private var en: Bool { preferences.language == .english }
     /// Alguma IA pronta para responder.
     private var connected: Bool { providers.rows.contains(where: OnboardingViewModel.answers) }
     private var moves: Bool { preferences.characterMotion && !preferences.usesReducedMotion && !reducedMotion && !preview }

@@ -251,7 +251,7 @@ final class ScreenSemanticInspector: ScreenSemanticInspecting {
         let text = ocrResult.isEmpty ? value : ocrResult
         let explanation = failure?.message(english: false) ?? (text.isEmpty
             ? "Não encontrei texto legível nesta tela."
-            : "Na sua tela está escrito: \(text)")
+            : tr("Na sua tela está escrito: \(text)", "Your screen says: \(text)"))
 
         return ScreenSemanticReading(
             elementRole: role,

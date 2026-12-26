@@ -73,7 +73,7 @@ struct PersonalDataEraser {
 
     /// Aviso do sistema: aqui ainda não existe janela nem `NSApplication`.
     private static func askToRetry(_ problem: String?) -> Bool {
-        let en = Locale.preferredLanguages.first?.hasPrefix("en") == true
+        let en = AppLanguage.english
         var answer: CFOptionFlags = 0
         let failed = CFUserNotificationDisplayAlert(
             0, kCFUserNotificationStopAlertLevel, nil, nil, nil,

@@ -153,7 +153,7 @@ struct AIUsageDetailsView: View {
                     tokenValue("Output", tokens.output)
                     tokenValue("Cache read", tokens.cachedInput)
                 }
-                if tokens.cacheCreation > 0 { Text("Cache write: \(tokens.cacheCreation.formatted())").font(.caption).foregroundStyle(CompanionStyle.muted) }
+                if tokens.cacheCreation > 0 { Text(tr("Escrita em cache: ", "Cache write: ") + "\(tokens.cacheCreation.formatted())").font(.caption).foregroundStyle(CompanionStyle.muted) }
                 Text("Recent local sessions · \(tokens.sessions) found · Partial local history")
                     .font(.caption2).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             } else {
@@ -175,7 +175,7 @@ struct AIUsageDetailsView: View {
             Text(usage.pricingDescription(provider) + " · Partial local history · Not a bill")
                 .font(.caption2).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             if DisplayUnits().currency == .brl, let date = usage.conversionDate {
-                Text("BRL reference rate: \(date.formatted(date: .abbreviated, time: .omitted)) · \(usage.ledger.customExchangeRate == true ? "Custom rate" : "Frankfurter")")
+                Text(tr("Cotação do real: ", "BRL reference rate: ") + "\(date.formatted(date: .abbreviated, time: .omitted)) · \(usage.ledger.customExchangeRate == true ? tr("Cotação própria", "Custom rate") : "Frankfurter")")
                     .font(.caption2).foregroundStyle(CompanionStyle.muted)
             }
             Button("Prices & recorded charges") { editingProvider = provider }
@@ -271,7 +271,7 @@ private struct UsageSettingsView: View {
                             ForEach(AIProvider.allCases) { provider in
                                 ForEach(SpendCurrency.allCases, id: \.self) { currency in
                                     let rows = pendingCharges.filter { $0.provider == provider && $0.currency == currency }
-                                    if !rows.isEmpty { Text("\(provider.title) · \(rows.count) charges · \(money(rows.reduce(Decimal.zero) { $0 + $1.amount }, currency)) total").font(.caption.weight(.semibold)) }
+                                    if !rows.isEmpty { Text("\(provider.title) · \(rows.count) \(tr("cobranças", "charges")) · \(money(rows.reduce(Decimal.zero) { $0 + $1.amount }, currency)) total").font(.caption.weight(.semibold)) }
                                 }
                             }
                             ForEach(pendingCharges.prefix(3)) { charge in
@@ -290,7 +290,7 @@ private struct UsageSettingsView: View {
                     if let chargeMessage { Text(chargeMessage).font(.caption).foregroundStyle(CompanionStyle.muted) }
                     ForEach(usage.ledger.charges.filter { $0.provider == provider }.reversed()) { charge in
                         HStack {
-                            VStack(alignment: .leading) { Text("\(charge.kind.rawValue) · \(money(charge.amount, charge.currency))"); Text(charge.date.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(CompanionStyle.muted); if let source = charge.source { Text("Imported · " + source).font(.caption2).foregroundStyle(CompanionStyle.muted).lineLimit(1) } }
+                            VStack(alignment: .leading) { Text("\(charge.kind.rawValue) · \(money(charge.amount, charge.currency))"); Text(charge.date.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(CompanionStyle.muted); if let source = charge.source { Text(tr("Importado · ", "Imported · ") + source).font(.caption2).foregroundStyle(CompanionStyle.muted).lineLimit(1) } }
                             Spacer(); Button { usage.removeCharge(id: charge.id) } label: { Image(systemName: "trash") }.buttonStyle(.plain).accessibilityLabel("Remove recorded charge")
                         }.font(.callout)
                     }

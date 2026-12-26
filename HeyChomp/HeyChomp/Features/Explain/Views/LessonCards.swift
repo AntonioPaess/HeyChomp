@@ -8,6 +8,7 @@ import SwiftUI
         case .curvedSpace: en ? "Curved space" : "Espaço curvo"
         case .analogy: en ? "It's like this" : "É como se fosse"
         case .lightDisk: en ? "Disk of light" : "Disco de luz"
+        case .board(let board): board.title(en)
         }
     }
     private static func rowHeight(_ row: [LessonPair], _ width: Double, _ en: Bool) -> Double {
@@ -18,6 +19,7 @@ import SwiftUI
         case .curvedSpace: top + 196
         case .analogy(let rows): top + rows.reduce(0) { $0 + rowHeight($1, width, en) } + 4
         case .lightDisk: top + 152
+        case .board(let board): LessonBoards.height(board, width: width)
         }
     }
     /// O centro do disco dentro do cartão, de onde o buraco escapa.
@@ -27,20 +29,23 @@ import SwiftUI
         var g = LessonBrush.fade(g, entrance)
         g.translateBy(x: 0, y: (1 - entrance) * 10)
         LessonBrush.box(g, r, 14, LessonInk.card)
-        LessonBrush.write(g, title(card, en), r.minX + margin, r.minY + 13, r.width - margin * 2, 14)
         var tip: CGPoint?
         if p > 0 {
             switch card {
             case .curvedSpace: tip = space(g, r, p, now, en)
             case .analogy(let rows): tip = analogy(g, rows, r, p, en)
             case .lightDisk: tip = disk(g, r, p, now, en, escaped)
+            case .board(let board): tip = LessonBoards.draw(g, board, r, p, now, en)
             }
         }
+        // Por último: no globo, o desenho ocupa o cartão inteiro.
+        LessonBrush.write(g, title(card, en), r.minX + margin, r.minY + 13, r.width - margin * 2, 14)
+        if case .board(let board) = card, let caution = board.caution(en) { LessonBrush.write(g, caution, r.maxX - margin, r.minY + 15, 120, 11, color: LessonInk.muted, align: .trailing) }
         g.stroke(Path(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 14, style: .continuous), with: .color(.white.opacity(0.075)), lineWidth: 1)
         return tip
     }
 
-    private static func analogy(_ g: GraphicsContext, _ rows: [[LessonPair]], _ r: CGRect, _ p: Double, _ en: Bool) -> CGPoint? {
+    static func analogy(_ g: GraphicsContext, _ rows: [[LessonPair]], _ r: CGRect, _ p: Double, _ en: Bool) -> CGPoint? {
         let x = r.minX + margin, w = r.width - margin * 2
         var y = r.minY + top, tip: CGPoint?
         for (i, row) in rows.enumerated() {
@@ -60,7 +65,7 @@ import SwiftUI
         return tip
     }
 
-    private static func disk(_ g: GraphicsContext, _ r: CGRect, _ p: Double, _ now: Double, _ en: Bool, _ escaped: Bool) -> CGPoint? {
+    static func disk(_ g: GraphicsContext, _ r: CGRect, _ p: Double, _ now: Double, _ en: Bool, _ escaped: Bool) -> CGPoint? {
         let c = diskCenter(r)
         if !escaped { LessonBrush.blackHole(g, c.x, c.y, 33, now: now, progress: LessonMath.ease(LessonMath.clamp(p * 1.6))) }
         let note = escaped ? (en ? "Huh. Where did it go?" : "Ué. Cadê?") : (en ? "The gas spins so fast that it heats up and glows." : "O gás gira tão rápido que esquenta e brilha.")
@@ -69,7 +74,7 @@ import SwiftUI
     }
 
     /// A malha afunda, a luz cai, e o anel marca de onde ela não volta.
-    private static func space(_ g: GraphicsContext, _ r: CGRect, _ p: Double, _ now: Double, _ en: Bool) -> CGPoint? {
+    static func space(_ g: GraphicsContext, _ r: CGRect, _ p: Double, _ now: Double, _ en: Bool) -> CGPoint? {
         let clamp = { (v: Double) in LessonMath.clamp(v) }, lerp = LessonMath.lerp
         let cx = r.midX, cy = r.minY + top + 50, half = 110.0
         let mesh = clamp(p / 0.5), light = clamp((p - 0.52) / 0.24), ring = clamp((p - 0.74) / 0.24), sink = LessonMath.ease(clamp(mesh * 2 - 0.7))

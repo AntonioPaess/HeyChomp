@@ -12,9 +12,9 @@ import SwiftUI
         let prefs = CompanionPreferences(defaults: defaults)
         precondition(prefs.avatar == .sig && prefs.railActions[1] == .companion && prefs.railActions[2] == .clipboard,
                      "Legacy Team rails migrate to Companion; Sig remains the principal")
-        precondition(prefs.introductionLanguage == .device(), "Introduction follows the device language")
-        prefs.introductionLanguage = .portuguese
-        precondition(CompanionPreferences(defaults: defaults).introductionLanguage == .portuguese)
+        precondition(prefs.language == .device(), "Introduction follows the device language")
+        prefs.language = .portuguese
+        precondition(CompanionPreferences(defaults: defaults).language == .portuguese)
         precondition(CompanionAnimation.allCases.count == 49)
         precondition(CompanionAnimation.resolve(voice: .inactive, mood: .idle) == .idle)
         precondition(!CompanionAnimation.idle.showsLoading && !CompanionAnimation.listening.showsLoading)

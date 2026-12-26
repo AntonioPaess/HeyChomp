@@ -168,7 +168,7 @@ actor CodexDriver: ProviderDriver {
       } else {
         let thread = try await request("thread/start", Self.threadParams(input))
         guard let id = thread["thread"]["id"].string else {
-          return .failed(Self.failure("Resposta inválida do Codex ao abrir a conversa."))
+          return .failed(Self.failure(tr("Resposta inválida do Codex ao abrir a conversa.", "Invalid response from Codex when opening the conversation.")))
         }
         threadID = id
         counted[id] = TurnSpend(model: thread["model"].string)
@@ -178,7 +178,7 @@ actor CodexDriver: ProviderDriver {
       return await cancelledOr(.failed(error.failure), generation: turnGeneration, threadID: nil)
     } catch {
       return await cancelledOr(
-        .failed(Self.failure("Falha de rede com o Codex.")), generation: turnGeneration,
+        .failed(Self.failure(tr("Falha de rede com o Codex.", "Network error with Codex."))), generation: turnGeneration,
         threadID: nil)
     }
     if Task.isCancelled {
@@ -206,7 +206,7 @@ actor CodexDriver: ProviderDriver {
     } catch {
       forget(conversation: input.conversationID, threadID: threadID)
       return await cancelledOr(
-        .failed(Self.failure("Falha de rede com o Codex.")), generation: turnGeneration,
+        .failed(Self.failure(tr("Falha de rede com o Codex.", "Network error with Codex."))), generation: turnGeneration,
         threadID: threadID)
     }
 
@@ -229,7 +229,7 @@ actor CodexDriver: ProviderDriver {
       if let turnID { await interrupt(threadID: threadID, turnID: turnID) }
       return nil
     }
-    return .failed(Self.failure("O Codex parou no meio do turno (falha de rede)."))
+    return .failed(Self.failure(tr("O Codex parou no meio do turno (falha de rede).", "Codex stopped midway (network error).")))
   }
 
   /// Parâmetros de `thread/start`. Modelo "default" (tabela de rotas) fica de fora:
@@ -319,7 +319,7 @@ actor CodexDriver: ProviderDriver {
         if let limit = limitFailure(text.final) { return .failed(limit) }
         return .finished(text.full)
       case "interrupted":
-        return .failed(Self.failure("O turno do Codex foi interrompido."))
+        return .failed(Self.failure(tr("O turno do Codex foi interrompido.", "Codex's turn was interrupted.")))
       default:
         return .failed(turnFailure(turn["error"]))
       }
@@ -360,7 +360,7 @@ actor CodexDriver: ProviderDriver {
     default:
       if method == "item/permissions/requestApproval" {
         target = cwd ?? "permissões"
-        summary = reason ?? "Ampliar permissões do Codex"
+        summary = reason ?? tr("Ampliar permissões do Codex", "Extend Codex's permissions")
       } else {
         target = cwd ?? Self.clip(SecretRedactor.redact(command ?? "comando"), 120)
         summary = command.map { "Executar: \($0)" } ?? reason ?? "Executar comando"
@@ -566,7 +566,7 @@ actor CodexDriver: ProviderDriver {
       guard account["account"] != .null else {
         throw Failure(
           failure: ProviderFailure(
-            cause: .authentication, message: "Codex sem login. Entre pelo Codex e tente de novo.",
+            cause: .authentication, message: tr("Codex sem login. Entre pelo Codex e tente de novo.", "Codex is not logged in. Log in and try again."),
             resetsAt: nil))
       }
       connected = true
@@ -627,7 +627,7 @@ actor CodexDriver: ProviderDriver {
     for timer in timers.values { timer.cancel() }
     timers.removeAll()
     for waiter in waiters.values {
-      waiter.resume(throwing: Failure(failure: Self.failure("O Codex fechou a conexão (falha de rede).")))
+      waiter.resume(throwing: Failure(failure: Self.failure(tr("O Codex fechou a conexão (falha de rede).", "Codex closed the connection (network error)."))))
     }
     let open = sinks
     sinks.removeAll()
@@ -640,7 +640,7 @@ actor CodexDriver: ProviderDriver {
 
   private func request(_ method: String, _ params: AgentJSON) async throws -> AgentJSON {
     guard handle != nil else {
-      throw Failure(failure: Self.failure("O Codex fechou a conexão (falha de rede)."))
+      throw Failure(failure: Self.failure(tr("O Codex fechou a conexão (falha de rede).", "Codex closed the connection (network error).")))
     }
     nextID += 1
     let id = "engine-\(nextID)"
@@ -681,7 +681,7 @@ actor CodexDriver: ProviderDriver {
   private func timedOut(_ id: String) async {
     guard let waiter = resolve(id) else { return }
     waiter.resume(
-      throwing: Failure(failure: Self.failure("Tempo esgotado esperando resposta do Codex.")))
+      throwing: Failure(failure: Self.failure(tr("Tempo esgotado esperando resposta do Codex.", "Timed out waiting for Codex."))))
     await abandon()
   }
 
@@ -690,7 +690,7 @@ actor CodexDriver: ProviderDriver {
       try await send(packet)
     } catch {
       resolve(id)?.resume(
-        throwing: Failure(failure: Self.failure("Falha de rede ao escrever no Codex.")))
+        throwing: Failure(failure: Self.failure(tr("Falha de rede ao escrever no Codex.", "Network error while writing to Codex."))))
     }
   }
 
@@ -706,7 +706,7 @@ actor CodexDriver: ProviderDriver {
 
   private func turnFailure(_ error: AgentJSON) -> ProviderFailure {
     let message = Self.clip(
-      SecretRedactor.redact(error["message"].string ?? "O Codex informou falha no turno."), 500)
+      SecretRedactor.redact(error["message"].string ?? tr("O Codex informou falha no turno.", "Codex reported a failure.")), 500)
     let info = error["codexErrorInfo"]
     let code = info.string ?? info.object.keys.first ?? ""
     let mapped: FailureCause? =

@@ -93,7 +93,7 @@ struct CompanionDocument: Sendable {
             let saved = try JSONDecoder().decode([CompanionArtifact].self, from: data)
             guard data.count <= 4_000_000, Self.valid(saved) else { throw CocoaError(.fileReadCorruptFile) }
             items = saved
-        } catch { validStorage = false; issue = "A biblioteca não pôde ser lida. Os arquivos originais foram preservados." }
+        } catch { validStorage = false; issue = tr("A biblioteca não pôde ser lida. Os arquivos originais foram preservados.", "The library couldn't be read. The original files were kept.") }
     }
     static var productionDirectory: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("HeyChomp/Artifacts") }
     func report(_ error: Error) { issue = error.localizedDescription }
@@ -161,7 +161,7 @@ struct CompanionDocument: Sendable {
         let record = CompanionArtifact(id: id, sourceID: sourceID, title: title, kind: kind, content: content,
             filename: "\(id).\(ext)", date: Date(), diagram: diagram, elements: elements, originalFilename: originalExtension.map { "\(id).\($0)" }, sourceChatID: sourceChatID, sourceMessageID: sourceMessageID)
         var next = items.filter { $0.id != id }; next.insert(record, at: 0)
-        guard Self.valid(next) else { issue = "A biblioteca está cheia. Os resultados existentes foram preservados."; return nil }
+        guard Self.valid(next) else { issue = tr("A biblioteca está cheia. Os resultados existentes foram preservados.", "The library is full. Existing results were kept."); return nil }
         do {
             if let directory {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -173,7 +173,7 @@ struct CompanionDocument: Sendable {
             }
             items = next; issue = nil
             return record
-        } catch { issue = "Não foi possível salvar o resultado: \(error.localizedDescription)"; return nil }
+        } catch { issue = tr("Não foi possível salvar o resultado: \(error.localizedDescription)", "Couldn't save the result: \(error.localizedDescription)"); return nil }
     }
     /// Os arquivos vão para o Lixo com o nome do resultado. Se algo falhar, a lista fica como estava.
     @discardableResult func delete(_ ids: Set<UUID>) -> Bool {
@@ -202,7 +202,7 @@ struct CompanionDocument: Sendable {
             }
             deletedTasks = tasks; items = next; issue = nil
             return true
-        } catch { issue = "Não foi possível apagar: \(error.localizedDescription)"; return false }
+        } catch { issue = tr("Não foi possível apagar: \(error.localizedDescription)", "Couldn't delete: \(error.localizedDescription)"); return false }
     }
     func url(for item: CompanionArtifact) -> URL? {
         guard let stored = items.first(where: { $0.id == item.id }), let directory else { return nil }

@@ -44,7 +44,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private var revealGraceDeadline: ContinuousClock.Instant?
     private var completionTask: Task<Void, Never>?
     private var completionObservation: AnyCancellable?
-    private let preferences: CompanionPreferences
+    let preferences: CompanionPreferences
     private let assistant: AssistantViewModel
     var activation: ActivationController? {
         didSet {
@@ -184,7 +184,7 @@ final class NotchWidgetViewModel: ObservableObject {
                 spatialAssistant?.overlay.voiceSynthesizer.configuration = configuration
             }
         self.spatialAssistant.appCommandHandler = { [weak self] command in
-            guard let self else { return ("O app está sendo encerrado.", false) }
+            guard let self else { return (tr("O app está sendo encerrado.", "The app is quitting."), false) }
             return VoiceAppTools.execute(command, in: self, language: self.spatialAssistant.responseLanguage)
         }
         self.agentRoom.localChat.awakeStatusProvider = { [weak self] in self?.keepAwake }

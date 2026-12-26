@@ -17,6 +17,9 @@ struct GeneralSettingsPage: View {
                 PageCard(title: en ? "On your Mac" : "No seu Mac", spacing: 8) { VStack(spacing: 0) {
                     PageToggle(title: en ? "Open on the screen with the pointer" : "Abrir na tela onde está o cursor", isOn: Binding(get: { notch.followsPointerScreen }, set: { notch.followsPointerScreen = $0 })).pageLine(first: true)
                     PageToggle(title: en ? "Chomp beside the pointer" : "Chomp ao lado do cursor", isOn: $preferences.cursorCompanion).pageLine()
+                    PageSetting(title: en ? "Language" : "Idioma") {
+                        Picker(en ? "Language" : "Idioma", selection: $preferences.language) { ForEach(CompanionIntroductionLanguage.allCases) { Text(verbatim: $0.name).tag($0) } }.labelsHidden().frame(width: 160)
+                    }.pageLine()
                     PageSetting(title: en ? "Currency and units" : "Moeda e medidas") {
                         HStack(spacing: 8) {
                             Picker(en ? "Currency" : "Moeda", selection: $currency) { ForEach(DisplayCurrency.allCases) { Text(verbatim: $0.title(en)).tag($0) } }.labelsHidden().frame(width: 118)
@@ -26,8 +29,7 @@ struct GeneralSettingsPage: View {
                     }.pageLine()
                     PageSetting(title: en ? "Introduction" : "Apresentação") {
                         HStack(spacing: 8) {
-                            Picker(en ? "Language" : "Idioma", selection: $preferences.introductionLanguage) { ForEach(CompanionIntroductionLanguage.allCases) { Text($0.name).tag($0) } }.labelsHidden().frame(width: 118)
-                            Button(lesson.isPreparing ? (en ? "Wait…" : "Já vai…") : (en ? "Lesson" : "Aula")) { LessonPlayer.shared.play(.blackHole, english: preferences.introductionLanguage == .english, calm: !preferences.characterMotion || preferences.usesReducedMotion, voice: preferences.speechConfiguration) }.buttonStyle(IslandActionStyle(height: 28)).disabled(lesson.isPreparing).fixedSize()
+                                                        Button(lesson.isPreparing ? (en ? "Wait…" : "Já vai…") : (en ? "Lesson" : "Aula")) { LessonPlayer.shared.play(.blackHole, english: preferences.language == .english, calm: !preferences.characterMotion || preferences.usesReducedMotion, voice: preferences.speechConfiguration) }.buttonStyle(IslandActionStyle(height: 28)).disabled(lesson.isPreparing).fixedSize()
                             Button(en ? "Review" : "Rever") { preferences.onboardingComplete = false }.buttonStyle(IslandActionStyle(height: 28)).fixedSize()
                         }
                     }.pageLine()
@@ -51,9 +53,6 @@ struct VoiceSettingsPage: View {
         }
     }
     @ViewBuilder private var talking: some View {
-        PageSetting(title: en ? "Speech language" : "Idioma da fala", detail: en ? "For your requests and his replies." : "Dos seus pedidos e das respostas.") {
-            Picker(en ? "Speech language" : "Idioma da fala", selection: $activation.voiceLanguage) { Text(verbatim: "English").tag("en_US"); Text(verbatim: "Português").tag("pt_BR") }.labelsHidden().frame(width: 130)
-        }
         PageSetting(title: en ? "One request" : "Um pedido", detail: en ? "“Open Safari”, “search for recipes” or any question." : "“Abre o Safari”, “pesquise receitas” ou uma pergunta.") {
             Button(activation.isVoiceBusy ? (en ? "Cancel" : "Cancelar") : (en ? "Speak" : "Falar")) { if activation.isVoiceBusy { activation.cancelVoiceCommand() } else { activation.toggleListening() } }.buttonStyle(IslandActionStyle())
         }

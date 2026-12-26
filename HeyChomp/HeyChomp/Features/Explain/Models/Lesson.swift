@@ -20,6 +20,8 @@ enum LessonCard: Sendable, Equatable {
     case curvedSpace
     case analogy([[LessonPair]])
     case lightDisk
+    /// Um cartão que a IA preencheu.
+    case board(LessonBoard)
 }
 
 /// Um cartão entra junto com a frase `line` e leva `span` frases para se desenhar.

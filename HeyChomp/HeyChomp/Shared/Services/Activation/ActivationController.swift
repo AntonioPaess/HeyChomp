@@ -56,12 +56,10 @@ final class ActivationController: ObservableObject {
     @Published private(set) var voicePresented = false
     /// Design previews and QA only: show the listening state without opening the microphone.
     func previewListening(_ on: Bool, transcript text: String = "") { voicePresented = on; isListening = on; transcript = text }
+    /// Segue o idioma do app (`CompanionPreferences.language`), a escolha única.
     @Published var voiceLanguage: String {
-        didSet { defaults.set(voiceLanguage, forKey: "activation.voiceLanguage"); cancelVoiceCommand(); notch.spatialAssistant.responseLanguage = voiceLanguage.replacingOccurrences(of: "_", with: "-") }
+        didSet { guard voiceLanguage != oldValue else { return }; defaults.set(voiceLanguage, forKey: "activation.voiceLanguage"); cancelVoiceCommand(); notch.spatialAssistant.responseLanguage = voiceLanguage.replacingOccurrences(of: "_", with: "-") }
     }
-    /// A apresentação pode estar noutro idioma: enquanto ela está na tela, o microfone e a resposta seguem o dela.
-    var introductionLanguage: String? { didSet { notch.spatialAssistant.responseLanguage = spokenLanguage.replacingOccurrences(of: "_", with: "-") } }
-    private var spokenLanguage: String { introductionLanguage ?? voiceLanguage }
     private var voiceGesture = VoiceShortcutGesture()
     private var voiceShortcutHeld: Bool { voiceGesture.isHeld }
     private var heldShortcutWatchTask: Task<Void, Never>?
@@ -100,6 +98,7 @@ final class ActivationController: ObservableObject {
     private var voicePreparationTask: Task<Void, Never>?
     let conversation = VoiceConversationController()
     private var conversationObservation: AnyCancellable?
+    private var languageObservation: AnyCancellable?
     var isConversing: Bool { conversation.isActive || conversation.isPreparing }
     /// Atalho de voz ou conversa contínua: o ditado e a aula de voz esperam.
     var usesMicrophone: Bool { isVoiceBusy || isConversing }
@@ -135,7 +134,7 @@ final class ActivationController: ObservableObject {
         companionShortcut = saved(.companion, fallback: .companion)
         voiceShortcut = saved(.voice, fallback: .voice)
         clipboardShortcut = saved(.clipboard, fallback: .clipboard)
-        voiceLanguage = defaults.string(forKey: "activation.voiceLanguage") ?? (CompanionIntroductionLanguage.device() == .portuguese ? "pt_BR" : "en_US")
+        voiceLanguage = defaults.string(forKey: AppLanguage.key) ?? CompanionIntroductionLanguage.device().voiceCode
         notch.spatialAssistant.responseLanguage = voiceLanguage.replacingOccurrences(of: "_", with: "-")
         for action in [ShortcutAction.nextOutput, .muteMicrophone] {
             if let data = defaults.data(forKey: "activation.\(action.rawValue).chord"), !defaults.bool(forKey: "activation.\(action.rawValue).disabled"), let chord = try? JSONDecoder().decode(ShortcutChord.self, from: data) { audioShortcuts[action] = chord }
@@ -147,9 +146,12 @@ final class ActivationController: ObservableObject {
         shortcutStatus = companionShortcut.map { "\($0.label) · Starting global shortcut…" } ?? "Shortcut off"
         voiceShortcutStatus = voiceShortcut.map { "\($0.label) · Starting global shortcut…" } ?? "Shortcut off"
         conversationObservation = conversation.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        languageObservation = notch.preferences.$language.dropFirst().sink { [weak self] in self?.voiceLanguage = $0.voiceCode }
         conversation.assistantState = { [weak self] in
             guard let self else { return (false, "") }
             let coordinator = self.notch.spatialAssistant
+            // A voz da aula também sai pelo alto-falante: o microfone não pode ouvi-la como pedido.
+            if coordinator.isTeaching { return (true, coordinator.lastStatus) }
             return (coordinator.overlay.voiceSynthesizer.isSpeaking || coordinator.screenInteraction.phase == .thinking,
                     coordinator.overlay.voiceSynthesizer.lastSpokenText ?? "")
         }
@@ -555,7 +557,7 @@ final class ActivationController: ObservableObject {
         voiceStatus = heldVoiceCapture ? "Listening. Release your shortcut to send" : "Listening. Your command runs when you finish speaking"
         notch.showVoice()
         do {
-            try voiceCapture.start(language: spokenLanguage) { [weak self] event in
+            try voiceCapture.start(language: voiceLanguage) { [weak self] event in
                 guard let self, self.isListening || self.isFinalizing,
                       generation == self.voiceRequestGeneration,
                       captureGeneration == self.voiceCaptureGeneration else { return }
@@ -596,7 +598,7 @@ final class ActivationController: ObservableObject {
         }
         guard captureGeneration == voiceCaptureGeneration else { return }
         notch.spatialAssistant.screenInteraction.onCancel = { [weak self] in self?.cancelVoiceCommand() }
-        notch.spatialAssistant.screenInteraction.beginListening(language: spokenLanguage)
+        notch.spatialAssistant.screenInteraction.beginListening(language: voiceLanguage)
         stopTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -703,7 +705,7 @@ final class ActivationController: ObservableObject {
         DictationController.shared.release()
         voicePresented = true
         notch.showVoice(resetCollapse: true)
-        conversation.start(language: spokenLanguage)
+        conversation.start(language: voiceLanguage)
     }
 
     // Only local, reversible commands are executed by this intent parser.
@@ -721,7 +723,7 @@ final class ActivationController: ObservableObject {
         if answersFirst?(heard) == true { cancelVoiceCommand(); return }
         transcript = heard
         let text = VoiceAddressNormalization.request(heard)
-        notch.spatialAssistant.responseLanguage = spokenLanguage.replacingOccurrences(of: "_", with: "-")
+        notch.spatialAssistant.responseLanguage = voiceLanguage.replacingOccurrences(of: "_", with: "-")
         commandAcknowledged = false
         notch.spatialAssistant.cancelVoiceResponse(preserveGuidance: true)
         let generation = voiceRequestGeneration
@@ -758,7 +760,7 @@ final class ActivationController: ObservableObject {
         case .appAction(let action):
             let result = VoiceAppTools.execute(action, in: notch, language: notch.spatialAssistant.responseLanguage)
             voiceStatus = result.reply
-            notch.spatialAssistant.overlay.voiceSynthesizer.speak(result.reply, language: spokenLanguage.replacingOccurrences(of: "_", with: "-"))
+            notch.spatialAssistant.overlay.voiceSynthesizer.speak(result.reply, language: voiceLanguage.replacingOccurrences(of: "_", with: "-"))
             presentVoiceResult(succeeded: result.succeeded, closeWidget: false)
             if case .show = action { return }
             notch.showVoice()
@@ -766,13 +768,13 @@ final class ActivationController: ObservableObject {
         case .ask(let question):
             if let reply = VoiceAppTools.informationReply(to: question, in: notch, language: notch.spatialAssistant.responseLanguage) {
                 voiceStatus = reply
-                notch.spatialAssistant.overlay.voiceSynthesizer.speak(reply, language: spokenLanguage.replacingOccurrences(of: "_", with: "-"))
+                notch.spatialAssistant.overlay.voiceSynthesizer.speak(reply, language: voiceLanguage.replacingOccurrences(of: "_", with: "-"))
                 presentVoiceResult(succeeded: true, closeWidget: false)
                 notch.showVoice()
                 return
             }
             isExecutingVoiceCommand = true
-            voiceStatus = spokenLanguage.hasPrefix("en") ? "Thinking about your question…" : "Pensando na sua pergunta…"
+            voiceStatus = voiceLanguage.hasPrefix("en") ? "Thinking about your question…" : "Pensando na sua pergunta…"
             notch.showVoice()
             notch.spatialAssistant.answerVoiceQuestion(question) { [weak self] reply, succeeded in
                 guard let self, generation == self.voiceRequestGeneration else { return }

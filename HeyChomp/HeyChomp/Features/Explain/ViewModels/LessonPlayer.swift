@@ -16,6 +16,12 @@ private final class LessonPanel: NSPanel {
     }
 }
 
+/// Mostra uma aula. O app usa o `LessonPlayer`; os testes, um de mentira.
+@MainActor protocol LessonShowing: AnyObject {
+    func show(_ lesson: Lesson, english: Bool, voice: SigVoiceConfiguration, started: @escaping @MainActor () -> Void, finished: @escaping @MainActor (Bool) -> Void)
+    func stop()
+}
+
 /// Passa uma aula por cima da tela. As janelas da pessoa nunca se mexem: o final suga uma foto delas,
 /// que fica só na memória e some junto com a aula.
 @MainActor final class LessonPlayer: ObservableObject {
@@ -28,7 +34,7 @@ private final class LessonPanel: NSPanel {
 
     /// Adianta as falas enquanto a pessoa ainda lê o passo. Pode ser chamado mais de uma vez.
     func prepare(_ lesson: Lesson, english: Bool, voice: SigVoiceConfiguration) {
-        let key = "\(english)|\(voice.enabled)|\(voice.voiceIdentifier ?? "")|\(voice.rate)|\(lesson.title.pt)"
+        let key = "\(english)|\(voice.enabled)|\(voice.voiceIdentifier ?? "")|\(voice.rate)|\(lesson.lines.map { $0.text(english) }.hashValue)"
         guard recording?.key != key else { return }
         recording?.task.cancel()
         recording = (key, Task { await LessonVoices.record(lesson, english: english, voice: voice) })
@@ -36,7 +42,7 @@ private final class LessonPanel: NSPanel {
     private var panel: LessonPanel?, run: Task<Void, Never>?, finished: (@MainActor @Sendable (Bool) -> Void)?
 
     /// `finished` recebe se a aula foi até o fim.
-    func play(_ lesson: Lesson, english: Bool, calm: Bool, voice: SigVoiceConfiguration, over window: NSWindow? = nil, finished: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    func play(_ lesson: Lesson, english: Bool, calm: Bool, voice: SigVoiceConfiguration, over window: NSWindow? = nil, started: (@MainActor () -> Void)? = nil, finished: (@MainActor @Sendable (Bool) -> Void)? = nil) {
         guard !isPlaying, !isPreparing else { return }
         prepare(lesson, english: english, voice: voice)
         isPreparing = true
@@ -46,12 +52,14 @@ private final class LessonPanel: NSPanel {
             // Gravação sem a voz de sempre não fica guardada: da próxima vez, tenta a internet de novo.
             if voice.voiceIdentifier == SigVoiceCatalog.antonio, take?.online != true { recording = nil }
             let shown = calm ? lesson.calm() : lesson
-            await start(shown, english: english, calm: calm, take: take, volume: voice.volume, over: window, finished: finished)
+            await start(shown, english: english, calm: calm, take: take, volume: voice.volume, over: window, started: started, finished: finished)
         }
     }
+    /// Quem pede menos movimento em algum lugar, no app ou no Mac, recebe a aula parada.
+    var calms: @MainActor () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    private func start(_ lesson: Lesson, english: Bool, calm: Bool, take: LessonTake?, volume: Float, over window: NSWindow?, finished: (@MainActor @Sendable (Bool) -> Void)?) async {
-        guard let screen = window?.screen ?? NSApp.keyWindow?.screen ?? NSScreen.main else { isPreparing = false; return }
+    private func start(_ lesson: Lesson, english: Bool, calm: Bool, take: LessonTake?, volume: Float, over window: NSWindow?, started: (@MainActor () -> Void)?, finished: (@MainActor @Sendable (Bool) -> Void)?) async {
+        guard let screen = window?.screen ?? NSApp.keyWindow?.screen ?? NSScreen.main else { isPreparing = false; finished?(false); return }
         let notch = NotchGeometry(screen: screen, compact: true)
         let space = LessonSpace(screen: screen.frame.size, notchWidth: notch.cutoutWidth, notchHeight: notch.cutoutHeight)
         let stage = LessonStage(lesson: lesson, space: space, english: english, spoken: take?.durations ?? [])
@@ -79,6 +87,7 @@ private final class LessonPanel: NSPanel {
         self.panel = panel; self.finished = finished; isPlaying = true
         if let audio { audio.play(atTime: audio.deviceCurrentTime + 0.08) }
         panel.makeKeyAndOrderFront(nil)
+        started?()
         run = Task { [weak self, weak panel] in
             do {
                 if stage.escapes.isFinite {
@@ -131,5 +140,12 @@ private final class LessonPanel: NSPanel {
             if let image = rep.cgImage { context.draw(image, in: window.frame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)) }
         }
         return context.makeImage()
+    }
+}
+
+extension LessonPlayer: LessonShowing {
+    func show(_ lesson: Lesson, english: Bool, voice: SigVoiceConfiguration, started: @escaping @MainActor () -> Void, finished: @escaping @MainActor (Bool) -> Void) {
+        stop()
+        play(lesson, english: english, calm: calms(), voice: voice, started: started) { finished($0) }
     }
 }

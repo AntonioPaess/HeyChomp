@@ -54,12 +54,12 @@ struct ModelGuideRow: Identifiable, Equatable {
 
   static func title(_ work: WorkKind) -> String {
     switch work {
-    case .quick: "Pedido rápido"
-    case .everyday: "Dia a dia"
-    case .hard: "Raciocínio difícil"
-    case .code: "Código"
-    case .research: "Pesquisa"
-    case .writing: "Escrita"
+    case .quick: tr("Pedido rápido", "Quick request")
+    case .everyday: tr("Dia a dia", "Everyday")
+    case .hard: tr("Raciocínio difícil", "Hard reasoning")
+    case .code: tr("Código", "Code")
+    case .research: tr("Pesquisa", "Research")
+    case .writing: tr("Escrita", "Writing")
     }
   }
 }
@@ -92,9 +92,9 @@ struct ProviderRow: Identifiable, Equatable {
 
 @MainActor final class ProvidersViewModel: ObservableObject {
   static let keyProviders: Set<ProviderID> = [.openAI, .xai, .openRouter]
-  static let chooseModel = "Escolha um modelo"
-  static let emptyKeyMessage = "A chave está vazia."
-  static let keychainMessage = "Não foi possível acessar o Keychain."
+  static var chooseModel: String { tr("Escolha um modelo", "Choose a model") }
+  static var emptyKeyMessage: String { tr("A chave está vazia.", "The key is empty.") }
+  static var keychainMessage: String { tr("Não foi possível acessar o Keychain.", "Couldn't access the Keychain.") }
 
   @Published private(set) var rows: [ProviderRow] = []
   @Published private(set) var accessLevels: [String: AccessLevel] = [:]
@@ -112,7 +112,7 @@ struct ProviderRow: Identifiable, Equatable {
   @Published private(set) var signingIn: ProviderID?
   @Published private(set) var signInMessage: [ProviderID: String] = [:]
   private var signInTask: Task<Bool, Never>?
-  static let signInFailed = "Não deu para confirmar a entrada. Tente de novo."
+  static var signInFailed: String { tr("Não deu para confirmar a entrada. Tente de novo.", "Couldn't confirm the sign-in. Try again.") }
   @Published var engineOn: Bool {
     didSet { defaults.set(engineOn, forKey: CompanionPreferences.useAgentEngineKey); if defaults === UserDefaults.standard { GroupWorker.connect() } }
   }
@@ -239,7 +239,7 @@ struct ProviderRow: Identifiable, Equatable {
       else { return nil }
       return ModelGuideRow(
         work: work, model: "\(TurnRunner.providerName(model.provider)), \(ModelName.title(model))",
-        reason: pick.reason, source: pick.source.flatMap(URL.init(string:)))
+        reason: tr(pick.reason, pick.english ?? pick.reason), source: pick.source.flatMap(URL.init(string:)))
     }
     guideDate = guide.updatedAt
     researching = host.researching
@@ -276,10 +276,10 @@ struct ProviderRow: Identifiable, Equatable {
 
   static func state(_ availability: ProviderAvailability) -> String {
     switch availability {
-    case .ready: "Pronto"
-    case .needsLogin: "Falta entrar na conta"
-    case .needsKey: "Falta a chave"
-    case .notInstalled: "Não instalado"
+    case .ready: tr("Pronto", "Ready")
+    case .needsLogin: tr("Falta entrar na conta", "Needs sign-in")
+    case .needsKey: tr("Falta a chave", "Needs a key")
+    case .notInstalled: tr("Não instalado", "Not installed")
     case .unavailable(let message): message
     }
   }
