@@ -85,6 +85,10 @@ enum InterfaceMotion {
     static let feedback = Animation.easeOut(duration: feedbackDuration)
     static let page = Animation.easeOut(duration: pageDuration)
     static let arrival = Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: arrivalDuration)
+    /// O que abre, fecha ou desliza dentro da janela: paleta de comandos, barra lateral, seleção.
+    static let panel = Animation.spring(duration: 0.3, bounce: 0.15)
+    /// Intervalo entre um cartão e o próximo quando a página entra.
+    static let stagger = 0.025
 }
 
 struct WorkspacePageArrival: ViewModifier {
@@ -185,13 +189,14 @@ private struct CompanionButtonBody<Label: View>: View {
     @State private var hovered = false
     var body: some View {
         let still = reduceMotion || preferenceReduceMotion
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         label.font(.system(size: compact ? 12 : 13, weight: .medium))
             .padding(.horizontal, compact ? 10 : 14).padding(.vertical, compact ? 4 : 6)
             .frame(minHeight: compact ? 24 : 28)
             .foregroundStyle(primary ? CompanionStyle.accentOnFill : CompanionStyle.ink)
-            .background(primary ? CompanionStyle.accent : CompanionStyle.edge.opacity(hovered ? 0.10 : 0.06), in: shape)
-            .overlay { if contrast == .increased { shape.strokeBorder(CompanionStyle.edge.opacity(0.6), lineWidth: 1).allowsHitTesting(false) } }
+            .background(primary ? CompanionStyle.accent : CompanionStyle.edge.opacity(hovered ? 0.10 : 0), in: shape)
+            // Contorno fino, como os botões das páginas novas.
+            .overlay { if !primary || contrast == .increased { shape.strokeBorder(CompanionStyle.edge.opacity(contrast == .increased ? 0.6 : 0.18), lineWidth: 1).allowsHitTesting(false) } }
             .opacity(enabled ? (pressed ? 0.85 : 1) : 0.42)
             .scaleEffect(pressed && !still ? 0.97 : 1)
             .animation(still ? .easeInOut(duration: 0.15) : .easeOut(duration: 0.12), value: hovered)
@@ -613,7 +618,7 @@ extension View {
     func glassPanel(radius: CGFloat = 24, live: Bool = false) -> some View {
         modifier(GlassPanelModifier(radius: radius, live: live))
     }
-    /// Panels arrive one after another: 8 pt rise and a fade, ~40 ms apart.
+    /// Panels arrive one after another: 8 pt rise and a fade, 25 ms apart.
     func cascade(_ index: Int) -> some View { modifier(CascadeArrival(index: index)) }
 }
 
@@ -644,7 +649,7 @@ struct CascadeArrival: ViewModifier {
         content.opacity(shown || preview ? 1 : 0).offset(y: shown || preview || reduceMotion ? 0 : 8)
             .onAppear {
                 guard !preview else { return }
-                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.12).delay(Double(index) * 0.04)) { shown = true }
+                withAnimation(reduceMotion ? InterfaceMotion.feedback : InterfaceMotion.arrival.delay(Double(index) * InterfaceMotion.stagger)) { shown = true }
             }
     }
 }

@@ -42,3 +42,5 @@ Vistos nos quadros do vídeo, sem o som. Referência de estilo, não de conteúd
 - **O que o vídeo chama de "AI slop":** gradiente roxo, "Welcome back" com emoji, quatro cartões coloridos e rosca.
 
 Onde usar: Uso de IA (protagonista: o dia, com a hora atual acesa), Sistema (matriz de pontos), Elinor (valor livre) e Rita (foco do dia). Sem dado inventado para encher a tela. O 3D do vídeo só entra se o dado pedir.
+
+- **Uma paleta só (Antônio, 25/12/2026):** nenhum cartão branco ou claro para se destacar no meio dos escuros. O que é mais importante se destaca por tamanho, posição e o verde de destaque. Vale para todas as telas, mesmo onde um board mostra cartão branco (Uso de IA, Rita).

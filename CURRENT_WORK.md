@@ -2,9 +2,80 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: fim da fase 2, personagens e inglês, build 159, 25/12/2026
+
+- **Personagens reagem ao trabalho real:** o motor avisa quando uma ferramenta começa e termina (`EngineEvent.tool`), e `WorkGesture` transforma isso em gesto e legenda na conversa e na ilha. Cada gesto dura no mínimo 0,9 s para dar tempo de ver. Quando o Chomp passa o pedido a um colega, é o colega que aparece trabalhando. Só comemora resposta entregue: antes comemorava até quando falhava.
+- **Removido por falta de uso:** `AgentChatCompanion.swift` (a animação só da Ada) e os testes dela. A Ada usa agora o mesmo caminho dos outros.
+- **iPhone, Watch e widgets em inglês:** `Shared/AppLanguage.swift` decide (português só se o aparelho estiver em português) e `tr("pt", "en")` guarda os dois textos lado a lado. Inclui permissões do sistema (`Shared/InfoPlist.xcstrings`), voz, instruções dos modelos, datas, valores digitados e os pedidos sem modelo ("Remind me to drink water every 2 hours"). A moeda continua sendo o real.
+- **Verificado:** 941 testes no Mac (os novos cobrem ordem dos gestos e quem aparece trabalhando); 33 no iPhone; iPhone, Watch e widgets compilam; 14 telas do iPhone em inglês, 3 em português e a inicial do Watch vistas no simulador; Release 159 assinada e instalada.
+- **Não verificado:** gestos numa conversa real no app instalado (parados, os quadros são parecidos; a diferença está no movimento e na legenda); respostas dos modelos da Apple em inglês; voz em inglês; aparelhos físicos. As descrições dos campos das ferramentas do modelo do iPhone continuam em português.
+- **Git:** PRs 15, 16, 17 e 18 na `main`; o 14 fechou sozinho por já estar contido no 18. `develop` criada.
+- **Próximo:** fase 3 numa branch própria. Primeiro os componentes de desenho e a simulação da animação, para o Antônio aprovar; só o aprovado entra no app.
+
+## Lote: Keep Awake, menu recolhido e páginas do widget, build 157, 25/12/2026
+
+Defeitos apontados pelo Antônio no uso da 156. Com este lote a fase 2 fecha; a próxima é a fase 3.
+
+- **Keep Awake desligava sozinho:** cada instalação reabria o app sem retomar a sessão, e o roteiro local de instalação não passava `--resume-keep-awake-session`. Agora versão nova ou queda retomam a sessão com o prazo original (`awake.build`, `awake.closed`); fechar o app de propósito continua encerrando.
+- **Keep Awake "ligado" e a tela apagava:** a condição "Só ligado na tomada" estava ativa e o Mac estava na bateria. O app parecia ligado sem segurar nada. Agora diz em laranja o que falta (cartão, ilha e menu) e tem o botão "Segurar assim mesmo". O ajuste do Antônio não foi mudado.
+- **Menu recolhido:** o espaço do texto escondido empurrava a seleção para fora da coluna. Logo, ícones e rostos ficam no mesmo centro.
+- **Páginas do widget:** a gaveta lateral só valia para a tela inicial. `PageFit` diz a largura a cada página: na lateral tudo é gaveta de 360; na bolha, no cursor e na barra de menus, uma coluna de 480; no notch, larga. O widget e o menu passaram a usar os cartões da janela (Uso de IA, Timer, Keep Awake, Sistema, Áudio), e as versões antigas foram removidas (`TimerToolsView`, `KeepAwakeView`, `SystemMonitorView`, `AIUsageSummary`). `UtilityTabs` agora desenha `PageChoices`.
+- **Verificado:** 940 testes no Mac (4 novos); Release assinada; 157 instalada e sem relatório de falha; Keep Awake conferido com `pmset -g assertions` usando o mesmo código do app num programa de prova, na bateria: não segura e avisa, segura depois do botão, retoma na versão nova e solta ao parar. Páginas capturadas no notch, na lateral, na bolha e no menu.
+- **Não verificado:** o vídeo enviado pelo Antônio (o macOS negou a leitura da pasta temporária); as páginas foram conferidas por captura com dados de exemplo. iPhone e Watch não usam os arquivos alterados.
+- **Próximo:** fase 3, o Chomp explicar desenhando: passar o desenho pelo motor, com duas IAs, e um momento disso no onboarding.
+
+## Lote: fase 2, animação, build 156, 25/12/2026
+
+O Antônio aprovou a 155 como base. Esta etapa mexe só no movimento: leiaute, cores, personagens e menu ficam iguais.
+
+- **Medida:** cópia otimizada do app com dados de exemplo, 17 páginas, duas voltas, linha principal ocupada nos 850 ms depois de cada troca. Média de 416 ms na 155 para 191 ms na 156. O maior trecho sem responder, em média, foi de 67 para 56 ms; os picos caíram (Chomp de 242 para 88, Conversas de 238 para 133, Uso de IA de 133 para 83). A medida varia uns 20 ms sozinha.
+- **Corrigido:** a troca de página animava a janela inteira e refazia o leiaute das duas páginas a cada quadro, agora só a página que chega se move; a página do Chomp consultava as permissões do macOS ao desenhar, agora lê fora da linha principal (`GrantedAccess`); o gráfico de Uso de IA era recalculado a cada quadro, agora cresce como imagem; a cena 3D do personagem é montada depois que a página entrou.
+- **Ritmo único:** `InterfaceMotion.arrival`, `.panel` e `.stagger` valem para página, cartões, paleta de comandos e barra lateral. Reduzir Movimento continua respeitado.
+- **Verificado:** 936 testes no Mac (2 novos), Release assinada, 156 instalada, sem relatório de falha, cerca de 3% de CPU parada. iPhone e Watch não usam os arquivos alterados e não foram testados de novo.
+- **Não verificado:** a sensação no uso real; a janela do widget no notch de verdade. Só o conteúdo do widget foi medido na 155 (abrir de 4 a 20 ms, Timers de 23 a 41 ms) e ele não foi alterado.
+- **Armadilha:** `Locale` com `pt-BR` no ambiente do SwiftUI relê o arquivo de traduções a cada texto (1,7 ms cada). O app usa `pt_BR`, que é rápido. Não trocar.
+- **Próximo:** o Antônio usar e dizer onde ainda sente tranco; depois, personagens vivos.
+
+## Lote: fase 2, telas e widgets ao lado dos boards, build 155, 25/12/2026
+
+O Antônio pulou as cinco tarefas e a alfa por agora e mandou começar a fase 2 pelas capturas. 24 telas (1050x800 e 1440x900) e os cinco lugares do widget foram capturados e comparados com os boards.
+
+- **Corrigido:** páginas da equipe com rosto e botão "Conversar" no cabeçalho; cartões de número sem vazio embaixo; pedido com a ação exata ("quer apagar um evento"); pedido longo com linhas inteiras e quantas faltam; descrição e pasta do projeto sem corte; cartões do Toni com a mesma altura; compromisso seguinte em Hoje some quando não cabe; bolha sem a bolinha em cima do anel; "Barra de menus" e idioma da apresentação sem corte; "Conversa encerrada" só com conversa aberta; a Elinor não pergunta se a pessoa ainda usa aluguel, luz ou internet.
+- **Verificado:** 934 testes no Mac (2 novos), 30 no iPhone; 155 instalada, sem relatório de falha. As capturas usam dados de exemplo e personagem parado: a cena 3D não entra na imagem. Movimento não foi avaliado.
+- **Diferente dos boards de propósito:** o que não tem dado de verdade ou é de outra fase (copiloto de reunião, caixa de entrada, idade do corpo, compras do Toni, "Não lidas", "Reunir a equipe toda").
+- **Aprovado:** o Antônio aprovou a 155 como base em 25/12. Pares em https://claude.ai/artifact/FTfysZk7huvmz7hoTuXS1N
+- **Próximo:** corrigir o que ele apontar; depois, animação lisa.
+
+## Lote: revisão externa do Astra, build 154, 25/12/2026
+
+Relatório de 29 achados sobre a 153. Todos conferidos no código antes de mexer: 27 confirmados e 2 suspeitas plausíveis (2.4 e 7.6), corrigidas por serem baratas.
+
+- **Permissões:** comando pedido pela própria CLI do Codex também pergunta no "Liberado"; campo obrigatório esquecido não executa; quem assume no meio do turno recebe a resposta do especialista em vez de pedir de novo; revogar acesso avisa se não gravou.
+- **Discordância (1.2):** o Terminal não ganhou confinamento à pasta do projeto, porque quebraria git, npm e compilação, e o Antônio decidiu paridade total dos bots. O texto que prometia o confinamento foi corrigido; o comando sempre pergunta.
+- **Destino dos dados:** anexo mandado com IA privada não segue sozinho para outra; o especialista herda a IA privada; o rascunho de lá não se perde; registros da equipe sem chaves, e apagados junto com a conversa.
+- **Arquivos:** `GuardedFile` (Mac) e `AppModel.reopen` (iPhone) nunca gravam por cima do que não foi lido. "Apagar tudo" que falhou insiste antes de abrir.
+- **Projetos:** o editor não desfaz mudanças feitas enquanto estava aberto; projeto apagado para o trabalho.
+- **Finanças:** saldo zerado não é trocado por extrato antigo; conta com cabeçalho `date` não vira fatura.
+- **iPhone e Watch:** dados do app Saúde não vão para a nuvem da Apple; apagar tudo limpa o Watch; aprovação dupla executa uma vez; foco só começa com pedido claro; microfone não liga depois de a tela fechar.
+- **Outros:** aviso de limite do Antigravity pela cota do modelo em uso; ditado e conversa não disputam o microfone; apresentação segue a conversa do especialista; textos de acesso em inglês.
+- **Verificado:** 932 testes no Mac (15 novos, `ExternalReviewTests`), 30 no iPhone, 6 na função de revogação; Watch compila; 154 instalada, sem relatório de falha. **Só por leitura e compilação, sem teste:** Watch (7.1, 7.3), microfone (5.2, 7.6), conversa da apresentação (6.1), encerramento do Codex (2.4) e as telas de aviso novas.
+- **Falta:** o resto da página de IAs ainda tem textos só em português. A função de revogação continua sem publicar.
+- **Próximo:** cinco tarefas reais do Antônio.
+- **Reversão:** `HeyChomp-153.zip` e `dados-antes-154.zip`.
+
+## Lote: aviso de limite, limites ao vivo, Biblioteca, build 153, 25/12/2026
+
+- **Aviso de limite na conversa** (pedido do Antônio): em 80% da janela curta ou 90% da semanal, mostra a IA, a porcentagem e quando renova. O botão escolhe qual IA assume quando acabar (`EngineSettings.afterLimit`); ela entra na frente das outras reservas e a original volta quando renova. Fechar vale para aquela janela, com mais um aviso em 95%. Aparece na conversa da janela, não no widget nem no grupo.
+- **Limite do Claude e do Antigravity ao vivo** (`LiveLimits`): os dois respondem `/usage` sem abrir turno nem gastar tokens. Antes, o do Claude dependia de abrir o menu de uso do app Claude, e o do Antigravity, do app aberto. As fontes antigas ficaram de reserva. O texto do Claude pode mudar de formato: sem reconhecer, mostra sem leitura.
+- **Biblioteca:** abas no padrão do app, alinhadas ao título, e o Gantt no lugar do Toni.
+- **Verificado:** 917 testes no Mac; iPhone compila; as duas leituras feitas de verdade nesta máquina; aviso e Biblioteca vistos em imagem; instalada, sem relatório de falha. **Não conferido:** o aviso aparecendo na janela com um limite real, e a troca com o limite real no fim.
+- **Tempo:** o Open-Meteo grátis proíbe uso comercial. Ver a fase 4 do ROADMAP.
+- **Próximo:** cinco tarefas reais do Antônio e a revisão do Astra (`docs/revisao-astra-2026-12-25.md`).
+- **Reversão:** `HeyChomp-152.zip` e `dados-antes-153.zip`.
+
 ## Lote: onboarding com o login da Apple, chat de design, 25/12/2026
 
-Pedido do Antônio de 25/12, pelo chat do motor. Base `d3d6f72` (151); ainda não instalado.
+Pedido do Antônio de 25/12, pelo chat do motor. Base `d3d6f72` (151).
 
 - **Login na abertura**, como no iPhone: "Continuar com a Apple" e "Usar sem conta". Entrar leva direto ao nome. Quem já entrou, ou usa a versão sem login (DMG), vê só "Começar". Cancelar não é erro: a linha embaixo do botão muda (`signInNote`).
 - **Nome:** uma pergunta só, "Como você quer ser chamado?", com o nome grande no lugar da caixa e do balão. O nome sugerido vem da Apple ou do usuário do Mac, diz de onde veio e nunca troca o que a pessoa escreveu (`suggestName`).
@@ -12,7 +83,7 @@ Pedido do Antônio de 25/12, pelo chat do motor. Base `d3d6f72` (151); ainda nã
 - **iPhone:** mesmos textos e mesma tela do nome. Mostra cancelamento e erro, que antes não apareciam, e usa só o primeiro nome, sem trocar o que já estava escrito.
 - **Verificado:** 906 testes no Mac e 28 no iPhone; app do Mac compila; cada estado desenhado em pt e en com contas falsas; iPhone visto no simulador. **Não conferido:** login real com a Apple pelo botão novo, no Mac e no iPhone.
 - **Aprovado pelo Antônio em 25/12**, pelas imagens de cada estado.
-- **Próximo:** o chat do motor junta e instala; depois, um login de verdade no Mac e no iPhone.
+- **Instalado na 152**, com os mesmos 906 e 28 testes rodados depois da junção. **Próximo:** um login de verdade no Mac e no iPhone. **Reversão:** `HeyChomp-151.zip` e `dados-antes-152.zip`.
 
 ## Lote: Hoje novo junto, perfil com iniciais, build 151, 25/12/2026
 

@@ -14,7 +14,7 @@ enum CompanionPlacement: String, CaseIterable, Identifiable, Sendable {
         case .bubble: en ? "Floating bubble" : "Bolha flutuante"
         case .cursor: en ? "Beside the pointer" : "Junto do cursor"
         case .side: en ? "Side panel" : "Painel lateral"
-        case .menuBar: en ? "Menu bar only" : "Só na barra de menus"
+        case .menuBar: en ? "Menu bar" : "Barra de menus"
         }
     }
     func detail(_ en: Bool) -> String {
@@ -45,6 +45,8 @@ struct IslandWork: Identifiable, Equatable {
     var steps: Int?
     let source: Source
     var researching = false
+    /// O que a pessoa faz agora, quando o motor conta.
+    var gesture: WorkGesture? = nil
     /// Outros trabalhos da mesma pessoa, que não repetem a linha dela.
     var more = 0
     func line(_ en: Bool) -> String { more == 0 ? detail : detail + (en ? " and \(more) more" : " e mais \(more)") }
@@ -80,7 +82,7 @@ enum IslandApproval: Identifiable, Equatable {
     @MainActor func headline(_ en: Bool) -> String {
         switch self {
         case .engine(let request):
-            EnginePermissionCard.headline(EnginePermissionCard.name(of: request.agent), request.kind, english: en)
+            EnginePermissionCard.headline(request, english: en)
         case .system(let pending): pending.title
         }
     }
@@ -130,8 +132,11 @@ struct IslandSnapshot: Equatable {
         var result: [IslandWork] = []
         if let id = chat.generatingID, let conversation = chat.conversations.first(where: { $0.id == id }) {
             let request = conversation.messages.last(where: { $0.role == .user })?.text ?? conversation.title
-            result.append(IslandWork(id: "chat:" + id, persona: conversation.persona, detail: line(request),
-                                     startedAt: chat.generationStartedAt, source: .chat(id)))
+            // Pedido passado a um colega: quem aparece trabalhando é o colega.
+            var persona = conversation.persona, gesture: WorkGesture? = chat.usesEngine ? chat.gesture : nil
+            if case .teammate(let person)? = gesture { persona = person; gesture = .acting }
+            result.append(IslandWork(id: "chat:" + id, persona: persona, detail: line(request),
+                                     startedAt: chat.generationStartedAt, source: .chat(id), researching: gesture == .researching, gesture: gesture))
         }
         for task in tasks where task.state == .running {
             let steps = task.workflow ?? []
@@ -171,6 +176,10 @@ enum IslandMetrics {
     static let listeningWidth: CGFloat = 480
     static let sideWidth: CGFloat = 360
     static let inset: CGFloat = 16
+    /// Altura de uma página numa coluna só: a do conteúdo quando ele é curto, senão rola.
+    static func columnHeight(_ page: NotchPresentation) -> CGFloat {
+        switch page { case .aiLimits, .system, .audio, .calendar: 600; case .files, .capture, .clipboard, .agentRoom: 480; default: 0 }
+    }
     static let row: CGFloat = 40
     static let maxRows = 4
 

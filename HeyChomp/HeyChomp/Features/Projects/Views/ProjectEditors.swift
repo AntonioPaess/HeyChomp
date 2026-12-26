@@ -58,7 +58,7 @@ struct ProjectEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             SheetHeading(title: isNew ? (en ? "New project" : "Novo projeto") : (en ? "Edit project" : "Editar projeto"),
-                         detail: en ? "The bots you add later only see what is inside it." : "Os bots que você criar depois só enxergam o que está dentro dele.", en: en) { dismiss() }
+                         detail: en ? "The bots you add later only see what is inside it. A Terminal command can reach the rest of the Mac, so it always asks you first." : "Os bots que você criar depois só enxergam o que está dentro dele. Um comando do Terminal alcança o resto do Mac, por isso sempre pergunta antes.", en: en) { dismiss() }
             if isNew {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(en ? "Start from" : "Começar de").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
@@ -156,7 +156,7 @@ struct BotEditor: View {
                 fields
             }.fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .center, spacing: 12) {
-                Text(en ? "Spending, sending, deleting and publishing always ask. A bot can't change its own access." : "Gastar, enviar, apagar e publicar sempre perguntam. O bot não muda o próprio acesso.")
+                Text(en ? "Spending, sending, deleting, publishing and Terminal commands always ask. A bot can't change its own access." : "Gastar, enviar, apagar, publicar e rodar comandos sempre perguntam. O bot não muda o próprio acesso.")
                     .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 Button(en ? "Cancel" : "Cancelar") { dismiss() }.buttonStyle(IslandActionStyle(height: 36)).keyboardShortcut(.cancelAction)
                 Button(isNew ? (en ? "Create bot" : "Criar bot") : (en ? "Save" : "Salvar")) { bot.name = name; save(bot); dismiss() }

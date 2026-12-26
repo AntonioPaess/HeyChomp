@@ -47,6 +47,24 @@ struct EnginePermissionCard: View {
     return "\(agent) \(action)"
   }
 
+  /// Com a ferramenta conhecida, diz a coisa exata: "Gantt quer apagar um evento", não "algo".
+  static func headline(_ request: ActionRequest, english: Bool) -> String {
+    let agent = name(of: request.agent)
+    let exact: String? = switch (request.tool, request.kind) {
+    case ("mail", .send): english ? "wants to send an e-mail" : "quer enviar um e-mail"
+    case ("create_event", .write): english ? "wants to create an event" : "quer criar um evento"
+    case ("update_event", .write): english ? "wants to change an event" : "quer mudar um evento"
+    case ("update_event", .send): english ? "wants to change an event and tell the guests" : "quer mudar um evento e avisar os convidados"
+    case ("delete_event", .delete): english ? "wants to delete an event" : "quer apagar um evento"
+    case ("add_reminder", .write): english ? "wants to create a reminder" : "quer criar um lembrete"
+    case ("write_file", .write), ("edit_file", .write): english ? "wants to change a file" : "quer alterar um arquivo"
+    case ("move_file", .write): english ? "wants to move a file" : "quer mover um arquivo"
+    case ("delete_file", .delete): english ? "wants to delete a file" : "quer apagar um arquivo"
+    default: nil
+    }
+    return exact.map { "\(agent) \($0)" } ?? headline(agent, request.kind, english: english)
+  }
+
   /// Nome comum da ferramenta; uma que o app não conhece aparece como veio.
   static func toolTitle(_ tool: String, english: Bool) -> String {
     switch tool {
@@ -90,8 +108,13 @@ struct EnginePermissionCard: View {
     choice == .deny || !hasDetail || reachedEnd
   }
 
-  private static let detailHeight: CGFloat = 160
+  /// Dez linhas inteiras: a última nunca aparece cortada ao meio.
+  private static let detailLine = ceil(NSLayoutManager().defaultLineHeight(for: .monospacedSystemFont(ofSize: 12, weight: .regular))) + 2
+  private static let detailHeight: CGFloat = 12 + detailLine * 10
+  /// Quantas linhas ainda estão abaixo do que aparece.
+  static func linesLeft(bottom: CGFloat) -> Int { max(0, Int(((bottom - 12 - detailHeight) / detailLine).rounded())) }
   @State private var reachedEnd = false
+  @State private var linesLeft = 0
   private var english: Bool { locale.language.languageCode?.identifier == "en" }
   private var persona: LocalChatPersona? { LocalChatPersona(rawValue: request.agent.id) }
   private var toolName: String { Self.toolTitle(request.tool, english: english) }
@@ -103,7 +126,7 @@ struct EnginePermissionCard: View {
       HStack(spacing: 12) {
         if let persona { AgentRingAvatar(persona: persona, size: 32).accessibilityHidden(true) }
         VStack(alignment: .leading, spacing: 2) {
-          Text(verbatim: Self.headline(agentName, request.kind, english: english))
+          Text(verbatim: Self.headline(request, english: english))
             .font(.system(size: 14, weight: .medium)).foregroundStyle(CompanionStyle.ink)
           Text(verbatim: Self.place(request, english: english))
             .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
@@ -144,11 +167,13 @@ struct EnginePermissionCard: View {
   private func fullText(_ detail: String) -> some View {
     ScrollView {
       Text(verbatim: detail).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .lineSpacing(2).padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background {
           GeometryReader { text in
             let atEnd = text.frame(in: .named("permission-detail")).maxY <= Self.detailHeight + 8
+            let left = Self.linesLeft(bottom: text.frame(in: .named("permission-detail")).maxY)
             Color.clear.onChange(of: atEnd, initial: true) { _, now in if now { reachedEnd = true } }
+              .onChange(of: left, initial: true) { _, now in linesLeft = now }
           }
         }
     }
@@ -163,7 +188,8 @@ struct EnginePermissionCard: View {
 
   private var hint: String? {
     if request.detail != nil, !reachedEnd {
-      return english ? "Scroll to the end to be able to allow it." : "Role até o fim para poder permitir."
+      let left = linesLeft == 0 ? "" : english ? " \(linesLeft) more \(linesLeft == 1 ? "line" : "lines")." : linesLeft == 1 ? " Falta 1 linha." : " Faltam \(linesLeft) linhas."
+      return (english ? "Scroll to the end to be able to allow it." : "Role até o fim para poder permitir.") + left
     }
     guard offered.contains(.always) else { return nil }
     return english

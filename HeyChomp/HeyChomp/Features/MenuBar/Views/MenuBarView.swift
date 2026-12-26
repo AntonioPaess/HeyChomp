@@ -62,7 +62,7 @@ struct MenuBarView: View {
             } else {
                 Button { viewModel.page = .companion } label: { Label("Chomp", systemImage: "chevron.left") }
                     .buttonStyle(.borderless).font(WorkspaceTypography.section).padding(.bottom, 6)
-                toolPage.fixedSize(horizontal: false, vertical: true)
+                toolPage.fixedSize(horizontal: false, vertical: true).environment(\.pageFit, PageFit(width: 300))
             }
         }.padding(10).frame(width: 320).foregroundStyle(CompanionStyle.ink)
             .background { Color(white: 0.085) }.preferredColorScheme(preferences.appearance.colorScheme)
@@ -78,19 +78,22 @@ struct MenuBarView: View {
         switch viewModel.page {
         case .companion: EmptyView()
         case .desktop: ScrollView { DesktopToolsView(model: notch.desktop, compact: true) }.frame(height: 480)
-        case .calendar: CalendarView(model: notch.calendar, events: notch.events, compact: true)
+        case .calendar: tall { CalendarView(model: notch.calendar, events: notch.events, compact: true) }
         case .files: FilesView(model: notch.files, compact: true)
         case .capture: CaptureToolsView(model: notch.capture, compact: true)
-        case .timers: TimerToolsView(compact: true, onStart: { notch.showIsland() })
-        case .ai: AIUsageSummary(compact: true)
-        case .audio: AudioControlsView(compact: true).environmentObject(notch.audio)
+        case .timers: FocusPage(awake: notch.keepAwake, en: en, animates: animates, timerOnly: true, onStart: { notch.showIsland() })
+        case .ai: tall { AIUsageOverview(en: en, onOpenRoom: { notch.showAgentRoom() }) }
+        case .audio: tall { AudioControlsView().environmentObject(notch.audio) }
         case .clipboard: ClipboardHistoryView(clipboard: notch.clipboard, compact: true, dismiss: { notch.hide() })
-        case .system: SystemMonitorView(monitor: notch.monitor, compact: true)
-        case .keepAwake: KeepAwakeView(controller: notch.keepAwake, compact: true)
+        case .system: tall { SystemPage(monitor: notch.monitor, en: en) }
+        case .keepAwake: KeepAwakeCard(controller: notch.keepAwake, en: en, animates: animates)
         case .displayPower: DisplayPowerView(controller: notch.displayPower)
-        case .avatars: CompanionTeamGallery(animates: preferences.characterMotion && !preferences.usesReducedMotion, compact: true)
+        case .avatars: CompanionTeamGallery(animates: animates, compact: true)
         }
     }
+    private var animates: Bool { preferences.characterMotion && !preferences.usesReducedMotion }
+    /// Páginas longas rolam dentro do menu em vez de passar da tela.
+    private func tall<Page: View>(@ViewBuilder _ page: () -> Page) -> some View { ScrollView { page() }.scrollIndicators(.hidden).frame(height: 560) }
 }
 
 /// "Em andamento": the same running rows in the popover and on Hoje.
@@ -153,7 +156,7 @@ struct KeepAwakeRunningRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Circle().fill(CompanionStyle.accent).frame(width: 6, height: 6).accessibilityHidden(true)
+                Circle().fill(controller.missing.isEmpty ? CompanionStyle.accent : .orange).frame(width: 6, height: 6).accessibilityHidden(true)
                 Label("Keep Awake", systemImage: "cup.and.saucer.fill").font(WorkspaceTypography.body)
                 Spacer()
                 if let left = controller.remaining {
@@ -281,11 +284,12 @@ private struct MenuAwakeRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 10) {
-                Circle().fill(CompanionStyle.accent).frame(width: 7, height: 7).frame(width: 22)
+                Circle().fill(controller.missing.isEmpty ? CompanionStyle.accent : .orange).frame(width: 7, height: 7).frame(width: 22)
                 Text(verbatim: "Keep Awake").font(.system(size: 13))
                 Spacer(minLength: 0)
                 Group {
-                    if let left = controller.remaining { Text(Duration.seconds(left).formatted(.time(pattern: .hourMinuteSecond))).monospacedDigit() } else { Text(en ? "on" : "ligado") }
+                    if !controller.missing.isEmpty { Text(verbatim: AwakeCondition.waiting(controller.missing, english: en)) }
+                    else if let left = controller.remaining { Text(Duration.seconds(left).formatted(.time(pattern: .hourMinuteSecond))).monospacedDigit() } else { Text(en ? "on" : "ligado") }
                 }.font(.system(size: 12.5)).foregroundStyle(CompanionStyle.muted)
             }.padding(.horizontal, 8).frame(height: 32).contentShape(Rectangle())
         }.buttonStyle(.plain)

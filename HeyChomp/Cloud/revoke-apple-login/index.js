@@ -36,17 +36,19 @@ export async function clientSecret({ teamID, keyID, privateKey }, clientID, now 
 /// Lê o corpo até o limite, sem confiar no Content-Length.
 async function readBody(request) {
   if (!request.body) return null;
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let size = 0, text = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BODY) { await reader.cancel(); return null; }
-    text += decoder.decode(value, { stream: true });
-  }
-  try { return JSON.parse(text + decoder.decode()); } catch { return null; }
+  // Conexão que cai no meio também é pedido inválido, nunca uma exceção solta.
+  try {
+    const reader = request.body.getReader();
+    const decoder = new TextDecoder();
+    let size = 0, text = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) { await reader.cancel(); return null; }
+      text += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode()); } catch { return null; }
 }
 
 /// POST { "client": "<bundle id>", "code": "<código de autorização>" } → 204 quando revogou.

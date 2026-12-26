@@ -22,22 +22,22 @@ struct ConversationsView: View {
     var body: some View {
         ScreenScroll(spacing: 4) {
             HStack {
-                Text("Conversas").font(Typography.title).accessibilityAddTraits(.isHeader)
+                Text(tr("Conversas", "Chats")).font(Typography.title).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button {
                     withAnimation(Motion.feedback) { isSearching.toggle() }
                     query = ""; searchFocused = isSearching
                 } label: { Image(systemName: isSearching ? "xmark" : "magnifyingglass").frame(width: 40, height: 40).background(Circle().fill(Palette.card)) }
-                    .buttonStyle(.hapticPlain).accessibilityLabel(isSearching ? "Fechar busca" : "Buscar")
+                    .buttonStyle(.hapticPlain).accessibilityLabel(isSearching ? tr("Fechar busca", "Close search") : tr("Buscar", "Search"))
             }
             if isSearching {
-                TextField("Buscar nas conversas", text: $query).focused($searchFocused).submitLabel(.search)
+                TextField(tr("Buscar nas conversas", "Search chats"), text: $query).focused($searchFocused).submitLabel(.search)
                     .padding(13).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.card)).padding(.vertical, 6)
             }
             ForEach(kinds) { kind in
                 Button { router.push(.chat(kind)) } label: { row(kind) }.buttonStyle(.hapticPlain)
             }
-            if kinds.isEmpty { Text("Nada com “\(query)”.").foregroundStyle(Palette.muted).padding(.top, 30).frame(maxWidth: .infinity) }
+            if kinds.isEmpty { Text(tr("Nada com “\(query)”.", "Nothing with “\(query)”.")).foregroundStyle(Palette.muted).padding(.top, 30).frame(maxWidth: .infinity) }
         }
     }
 
@@ -49,7 +49,7 @@ struct ConversationsView: View {
                 HStack {
                     Text(app.title(of: kind)).font(.body.weight(.semibold))
                     Spacer()
-                    if app.thinking == kind { Text("respondendo").font(.footnote).foregroundStyle(Palette.accent) }
+                    if app.thinking == kind { Text(tr("respondendo", "answering")).font(.footnote).foregroundStyle(Palette.accent) }
                     else if let last { Text(Self.stamp(last.date)).font(.footnote).foregroundStyle(Palette.muted) }
                 }
                 Text(preview(kind, last)).font(.subheadline).foregroundStyle(Palette.muted).lineLimit(1)
@@ -62,18 +62,18 @@ struct ConversationsView: View {
     private func preview(_ kind: Conversation.Kind, _ last: ChatMessage?) -> String {
         guard let last else {
             switch kind {
-            case .team: return "Pergunte a todos de uma vez"
+            case .team: return tr("Pergunte a todos de uma vez", "Ask everyone at once")
             case .agent(let agent): return agent.role.capitalizedFirst
             case .bot(let id): return app.bot(id)?.job ?? ""
-            case .project: return "Grupo do projeto"
+            case .project: return tr("Grupo do projeto", "Project group")
             }
         }
-        return last.speaker == .person ? "Você: \(last.text)" : last.text
+        return last.speaker == .person ? tr("Você: \(last.text)", "You: \(last.text)") : last.text
     }
 
     static func stamp(_ date: Date) -> String {
         if Calendar.current.isDateInToday(date) { return Clock.time(date) }
-        if Calendar.current.isDateInYesterday(date) { return "ontem" }
-        return date.formatted(.dateTime.day().month(.twoDigits).locale(Locale(identifier: "pt_BR")))
+        if Calendar.current.isDateInYesterday(date) { return tr("ontem", "yesterday") }
+        return date.formatted(.dateTime.day().month(.twoDigits).locale(AppLanguage.locale))
     }
 }

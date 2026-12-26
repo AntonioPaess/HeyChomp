@@ -21,7 +21,17 @@ enum Sheet: Identifiable, Hashable {
 @MainActor
 @Observable
 final class AppRouter {
-    enum Tab: String, CaseIterable { case today = "Hoje", chats = "Conversas", projects = "Projetos", settings = "Ajustes" }
+    enum Tab: String, CaseIterable {
+        case today, chats, projects, settings
+        var title: String {
+            switch self {
+            case .today: tr("Hoje", "Today")
+            case .chats: tr("Conversas", "Chats")
+            case .projects: tr("Projetos", "Projects")
+            case .settings: tr("Ajustes", "Settings")
+            }
+        }
+    }
 
     var tab = Tab.today
     var path: [Route] = []

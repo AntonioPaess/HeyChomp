@@ -82,10 +82,14 @@ final class OnboardingViewModel: ObservableObject {
 
     func complete(preferences: CompanionPreferences, usage: AIUsageViewModel, codex: CodexUsageViewModel, clipboard: ClipboardViewModel?) {
         about.save(defaults)
-        usage.automaticDetection = allowUsage
-        codex.enabled = allowUsage && detected.contains(.codex)
-        usage.claudeEnabled = allowUsage && detected.contains(.claude)
-        usage.antigravityEnabled = allowUsage && detected.contains(.antigravity)
+        // Ao rever: quem ligou um a um tem a escolha geral desligada. Sem mexer nela, nada muda.
+        let picked = !usage.automaticDetection && (codex.enabled || usage.claudeEnabled || usage.antigravityEnabled)
+        if allowUsage || !picked {
+            usage.automaticDetection = allowUsage
+            codex.enabled = allowUsage && detected.contains(.codex)
+            usage.claudeEnabled = allowUsage && detected.contains(.claude)
+            usage.antigravityEnabled = allowUsage && detected.contains(.antigravity)
+        }
         clipboard?.isEnabled = allowClipboard
         defaults.removeObject(forKey: Self.stepKey)
         preferences.onboardingComplete = true

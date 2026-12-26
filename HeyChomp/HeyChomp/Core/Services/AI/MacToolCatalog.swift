@@ -68,7 +68,11 @@ struct MacToolCatalog: ToolProvider {
   }
 
   static func asksToLookAtScreen(_ text: String) -> Bool {
-    ScreenSemanticInspector.isScreenInspectionIntent(text)
+    // Só o pedido, não o texto colado depois dele; e só quando ele fala da tela. "Traduza o texto
+    // abaixo" ou "explica isso" podem ser sobre a conversa: aí a leitura pede o cartão.
+    let request = String((text.split(whereSeparator: { $0.isNewline || $0 == ":" }).first ?? "").prefix(200))
+    return request.range(of: #"\b(tela|screen|display|cursor)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+      && ScreenSemanticInspector.isScreenInspectionIntent(request)
   }
 
   /// Só o Chomp (e os bots) passam trabalho adiante: especialista chamando especialista

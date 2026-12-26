@@ -35,6 +35,8 @@ struct ChatAttachment: Codable, Equatable, Hashable, Sendable {
     var name: String
     var kind: Kind
     var file: String
+    /// Anexado com uma IA privada escolhida: não segue sozinho para uma de fora.
+    var onlyPrivate: Bool? = nil
     var symbol: String { switch kind { case .document: "doc.text"; case .image: "photo"; case .audio: "waveform" } }
 }
 

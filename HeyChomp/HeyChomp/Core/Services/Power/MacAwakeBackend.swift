@@ -14,8 +14,19 @@ struct AwakeRequest: Codable, Equatable {
     var restoreOnLaunch = false
     var end: Date? = nil
     func eligible(_ context: AwakeContext) -> Bool {
-        (!onlyOnAC || context.onAC) && (!externalDisplayOnly || context.externalDisplay) &&
-        (applications.isEmpty || !Set(applications).isDisjoint(with: context.applications))
+        missing(context).isEmpty
+    }
+    /// As condições que a pessoa ligou e que não valem agora: sem elas o Mac não é segurado.
+    func missing(_ context: AwakeContext) -> [AwakeCondition] {
+        (onlyOnAC && !context.onAC ? [.power] : []) + (externalDisplayOnly && !context.externalDisplay ? [.display] : []) +
+        (applications.isEmpty || !Set(applications).isDisjoint(with: context.applications) ? [] : [.apps])
+    }
+}
+enum AwakeCondition: Equatable, Sendable {
+    case power, display, apps
+    static func waiting(_ missing: [AwakeCondition], english en: Bool) -> String {
+        let names = missing.map { switch $0 { case .power: en ? "the charger" : "a tomada"; case .display: en ? "an external display" : "o monitor externo"; case .apps: en ? "the chosen apps" : "os apps escolhidos" } }
+        return (en ? "Waiting for " : "Esperando ") + names.formatted(.list(type: .and).locale(Locale(identifier: en ? "en_US" : "pt_BR")))
     }
 }
 struct AwakeContext { var onAC = true; var externalDisplay = false; var applications: Set<String> = [] }

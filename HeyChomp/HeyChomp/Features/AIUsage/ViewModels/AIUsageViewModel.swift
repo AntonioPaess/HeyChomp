@@ -36,7 +36,7 @@ import Foundation
     @Published private(set) var automaticAntigravityReport: ClaudeLimitsReport?
     @Published private(set) var historyIsReading = false
     @Published private(set) var historyStatus = "Recent sessions · Partial local history"
-    private let readClaude: @Sendable () throws -> ClaudeLimitsReport?
+    private let readClaude: @Sendable () async throws -> ClaudeLimitsReport?
     private let readAntigravity: @Sendable () async -> ClaudeLimitsReport?
     var effectiveClaudeReport: ClaudeLimitsReport? {
         guard claudeEnabled else { return nil }
@@ -49,14 +49,21 @@ import Foundation
         if let automatic = automaticAntigravityReport, automatic.isCurrentAntigravity() { return automatic }
         return antigravityReport.flatMap { $0.isCurrentAntigravity() ? $0 : nil }
     }
-    var claudeSource: String { effectiveClaudeReport?.capturedAt == automaticClaudeReport?.capturedAt && effectiveClaudeReport != nil ? "Claude desktop · Local history · Renewal time unavailable" : "Imported dated report" }
+    var claudeSource: String { effectiveClaudeReport?.source == LiveLimits.claudeSource ? "Claude Code · /usage" : effectiveClaudeReport?.capturedAt == automaticClaudeReport?.capturedAt && effectiveClaudeReport != nil ? "Claude desktop · Local history · Renewal time unavailable" : "Imported dated report" }
     private var historyTask: Task<Void, Never>?
     private var readRevision = 0
     private var monitorTask: Task<Void, Never>?
     private let analyticsReader = AIAnalyticsReader()
     private let defaults: UserDefaults
     private let read: @Sendable (AIProvider) -> LocalTokenUsage?
-    init(defaults: UserDefaults = .standard, readClaude: @escaping @Sendable () throws -> ClaudeLimitsReport? = { try ClaudePlanHistory.read() }, readAntigravity: @escaping @Sendable () async -> ClaudeLimitsReport? = { await AntigravityPlanHistory.read() }, initialAnalytics: AIAnalytics = AIAnalytics(), initialAccountActivity: CodexAccountActivity? = nil, initialPrices: PriceCatalog? = nil, read: @escaping @Sendable (AIProvider) -> LocalTokenUsage? = { provider in
+    init(defaults: UserDefaults = .standard, readClaude: @escaping @Sendable () async throws -> ClaudeLimitsReport? = {
+        // O histórico do app Claude só anda quando a pessoa abre o menu de uso dele: fica de reserva.
+        if let live = await LiveLimits().claude() { return live }
+        return try ClaudePlanHistory.read()
+    }, readAntigravity: @escaping @Sendable () async -> ClaudeLimitsReport? = {
+        if let live = await LiveLimits().antigravity() { return live }
+        return await AntigravityPlanHistory.read()
+    }, initialAnalytics: AIAnalytics = AIAnalytics(), initialAccountActivity: CodexAccountActivity? = nil, initialPrices: PriceCatalog? = nil, read: @escaping @Sendable (AIProvider) -> LocalTokenUsage? = { provider in
         let configured = ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(fileURLWithPath: $0, isDirectory: true) }
         return LocalTokenReader.read(provider, codexHome: configured)
     }) {
@@ -103,12 +110,13 @@ import Foundation
         let reader = read, claudeReader = readClaude, agyReader = readAntigravity, readsClaude = claudeEnabled, readsAgy = antigravityEnabled
         let providers = AIProvider.allCases.filter { isEnabled($0, codexEnabled: codexEnabled) }
         let worker = Task.detached(priority: .utility) {
+            async let antigravity = readsAgy ? await agyReader() : nil
             var result: [AIProvider: LocalTokenUsage] = [:]
             for provider in providers { result[provider] = reader(provider) }
             let quota: ClaudeLimitsReport?, failure: String?
-            do { quota = readsClaude ? try claudeReader() : nil; failure = nil }
+            do { quota = readsClaude ? try await claudeReader() : nil; failure = nil }
             catch { quota = nil; failure = error.localizedDescription }
-            let agyQuota = readsAgy ? await agyReader() : nil
+            let agyQuota = await antigravity
             return (result, quota, failure, agyQuota)
         }
         let result = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }

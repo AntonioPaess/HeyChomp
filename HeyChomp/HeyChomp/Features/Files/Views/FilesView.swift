@@ -8,6 +8,7 @@ struct FilesView: View {
     /// The window's Library supplies its own tabs and title; it hides this header and picker.
     var showsChrome = true
     @State private var hoveredRow: UUID?
+    @Environment(\.pageFit) private var fit
     @Environment(\.islandPreview) private var preview
     @Environment(\.islandReduceMotion) private var reduceMotion
     @State private var surfaceID = UUID()
@@ -23,7 +24,7 @@ struct FilesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            if showsChrome { HStack(spacing: 12) {
+            if showsChrome && !fit.widget { HStack(spacing: 12) {
                 CompanionTaskCharacter(events: model.events, avatar: .toni, size: compact ? 64 : 78,
                                        animates: !reduceMotion, working: model.isBusy)
                 VStack(alignment: .leading, spacing: 5) {
@@ -33,12 +34,7 @@ struct FilesView: View {
                 }
                 Spacer(minLength: 0)
             } }
-            if !showsChrome { EmptyView() }
-            else if preview {
-                HStack(spacing: 14) { ForEach(FilesViewModel.Page.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).font(.caption.weight(model.page == $0 ? .semibold : .regular)).foregroundStyle(model.page == $0 ? CompanionStyle.accentInk : CompanionStyle.muted) } }
-            } else {
-                Picker("Files page", selection: $model.page) { ForEach(FilesViewModel.Page.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) } }.pickerStyle(.segmented)
-            }
+            if showsChrome { UtilityTabs(choices: FilesViewModel.Page.allCases, selection: $model.page, title: { $0 == .helpers && fit.widget ? "Utilities" : $0.rawValue }) }
             if model.needsReset {
                 Text(LocalizedStringKey(model.status)).font(.callout).foregroundStyle(CompanionStyle.muted)
                 Button("Reset saved list") { confirmClear = true }.buttonStyle(CompanionButtonStyle(compact: compact))

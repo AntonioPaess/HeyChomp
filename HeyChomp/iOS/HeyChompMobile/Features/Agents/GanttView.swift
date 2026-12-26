@@ -2,7 +2,10 @@ import SwiftUI
 
 /// Gantt: agenda do Calendário, lembretes e o diário.
 struct GanttView: View {
-    enum Section: String, CaseIterable { case agenda = "Agenda", journal = "Diário" }
+    enum Section: String, CaseIterable {
+        case agenda, journal
+        var title: String { self == .agenda ? tr("Agenda", "Calendar") : tr("Diário", "Journal") }
+    }
 
     @Environment(AppModel.self) private var app
     @State private var section = Section.agenda
@@ -14,7 +17,7 @@ struct GanttView: View {
     var body: some View {
         ScreenScroll {
             AgentHeader(agent: .gantt)
-            Picker("Seção", selection: $section) { ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            Picker(tr("Seção", "Section"), selection: $section) { ForEach(Section.allCases, id: \.self) { Text($0.title).tag($0) } }
                 .pickerStyle(.segmented).sensoryFeedback(.selection, trigger: section)
             days
             switch section {
@@ -23,7 +26,7 @@ struct GanttView: View {
             }
             if let problem { Text(problem).font(.footnote).foregroundStyle(Palette.destructive) }
             AskBar(agent: .gantt)
-            Text("E-mail: em breve, pelo Mac.").font(.footnote).foregroundStyle(Palette.muted)
+            Text(tr("E-mail: em breve, pelo Mac.", "Email: coming soon, through the Mac.")).font(.footnote).foregroundStyle(Palette.muted)
         }
         .scrollDismissesKeyboard(.interactively)
         .navigationBarTitleDisplayMode(.inline)
@@ -39,7 +42,7 @@ struct GanttView: View {
                 let marked = section == .agenda ? !app.agenda.events(on: date).isEmpty : app.archive.journal.contains { Calendar.current.isDate($0.day, inSameDayAs: date) }
                 Button { day = date } label: {
                     VStack(spacing: 3) {
-                        Text(date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "pt_BR"))).replacingOccurrences(of: ".", with: "")).font(.caption)
+                        Text(date.formatted(.dateTime.weekday(.abbreviated).locale(AppLanguage.locale)).replacingOccurrences(of: ".", with: "")).font(.caption)
                         Text(date.formatted(.dateTime.day())).font(.headline.weight(.medium)).monospacedDigit()
                         Circle().fill(marked ? Agent.gantt.tint : .clear).frame(width: 5, height: 5)
                     }
@@ -48,7 +51,7 @@ struct GanttView: View {
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(isSelected ? Palette.raised : .clear))
                 }
                 .buttonStyle(.hapticPlain)
-                .accessibilityLabel(Clock.day(date) + (marked ? ", tem algo" : "")).accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityLabel(Clock.day(date) + (marked ? tr(", tem algo", ", has something") : "")).accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .onChange(of: section) { day = today }
@@ -61,12 +64,12 @@ struct GanttView: View {
         case .fullAccess:
             let events = app.agenda.events(on: day)
             VStack(alignment: .leading, spacing: 10) {
-                CardTitle(title: Calendar.current.isDateInToday(day) ? "Hoje" : Clock.day(day).capitalizedFirst)
-                if events.isEmpty { Text("Nenhum compromisso.").font(.subheadline).foregroundStyle(Palette.muted) }
+                CardTitle(title: Calendar.current.isDateInToday(day) ? tr("Hoje", "Today") : Clock.day(day).capitalizedFirst)
+                if events.isEmpty { Text(tr("Nenhum compromisso.", "Nothing scheduled.")).font(.subheadline).foregroundStyle(Palette.muted) }
                 ForEach(events) { event in
                     let isNext = event.id == app.agenda.events.first { !$0.isAllDay && $0.end > .now }?.id
                     HStack(alignment: .top, spacing: 12) {
-                        Text(event.isAllDay ? "dia" : Clock.time(event.start)).font(.subheadline).monospacedDigit().foregroundStyle(Palette.muted).frame(width: 46, alignment: .leading)
+                        Text(event.isAllDay ? tr("dia", "day") : Clock.time(event.start)).font(.subheadline).monospacedDigit().foregroundStyle(Palette.muted).lineLimit(1).frame(width: AppLanguage.english ? 72 : 46, alignment: .leading)
                         RoundedRectangle(cornerRadius: 2).fill(isNext ? Palette.accent : Palette.track).frame(width: 3)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(event.title).font(.callout)
@@ -81,9 +84,9 @@ struct GanttView: View {
             }
             .card()
         case .notDetermined:
-            EmptyCard(title: "Ligue o Calendário", text: "O Gantt mostra seu dia e cria os eventos que você pedir.", action: "Liberar Calendário") { Task { await app.agenda.requestCalendar() } }
+            EmptyCard(title: tr("Ligue o Calendário", "Connect Calendar"), text: tr("O Gantt mostra seu dia e cria os eventos que você pedir.", "Gantt shows your day and creates the events you ask for."), action: tr("Liberar Calendário", "Allow Calendar")) { Task { await app.agenda.requestCalendar() } }
         default:
-            EmptyCard(title: "Sem acesso ao Calendário", text: "Libere em Ajustes do iPhone, HeyChomp, Calendários.", action: "Abrir Ajustes", perform: openSettings)
+            EmptyCard(title: tr("Sem acesso ao Calendário", "No access to Calendar"), text: tr("Libere em Ajustes do iPhone, HeyChomp, Calendários.", "Allow it in iPhone Settings, HeyChomp, Calendars."), action: tr("Abrir Ajustes", "Open Settings"), perform: openSettings)
         }
         reminders
     }
@@ -92,23 +95,23 @@ struct GanttView: View {
         if app.agenda.canUseReminders {
             let list = app.agenda.reminders
             VStack(alignment: .leading, spacing: 6) {
-                CardTitle(title: "Lembretes", trailing: list.isEmpty ? nil : "\(list.count)")
-                if list.isEmpty { Text("Nada aberto para os próximos 14 dias.").font(.subheadline).foregroundStyle(Palette.muted) }
+                CardTitle(title: tr("Lembretes", "Reminders"), trailing: list.isEmpty ? nil : "\(list.count)")
+                if list.isEmpty { Text(tr("Nada aberto para os próximos 14 dias.", "Nothing open for the next 14 days.")).font(.subheadline).foregroundStyle(Palette.muted) }
                 ForEach(list.prefix(12)) { item in
                     Button {
-                        Task { do { try await app.agenda.complete(item) } catch { problem = "Não consegui marcar “\(item.title)”." } }
+                        Task { do { try await app.agenda.complete(item) } catch { problem = tr("Não consegui marcar “\(item.title)”.", "I couldn't check off “\(item.title)”.") } }
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "circle").foregroundStyle(Palette.muted)
                             ValueRow(title: item.title, detail: item.due.map { "\(Clock.day($0)), \(Clock.time($0))" })
                         }
                     }
-                    .buttonStyle(.hapticPlain).accessibilityHint("Marca como feito")
+                    .buttonStyle(.hapticPlain).accessibilityHint(tr("Marca como feito", "Marks it as done"))
                 }
             }
             .card()
         } else if app.agenda.reminderAccess == .notDetermined {
-            EmptyCard(title: "Ligue os Lembretes", text: "Os lembretes que você pedir ficam no app Lembretes da Apple.", action: "Liberar Lembretes") { Task { await app.agenda.requestReminders() } }
+            EmptyCard(title: tr("Ligue os Lembretes", "Connect Reminders"), text: tr("Os lembretes que você pedir ficam no app Lembretes da Apple.", "The reminders you ask for live in Apple's Reminders app."), action: tr("Liberar Lembretes", "Allow Reminders")) { Task { await app.agenda.requestReminders() } }
         }
     }
 
@@ -121,8 +124,8 @@ struct GanttView: View {
 
     @ViewBuilder private var journal: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CardTitle(title: Calendar.current.isDateInToday(day) ? "Hoje" : Clock.day(day).capitalizedFirst, trailing: openLabel)
-            if entries.isEmpty { Text("Página em branco.").font(.subheadline).foregroundStyle(Palette.muted) }
+            CardTitle(title: Calendar.current.isDateInToday(day) ? tr("Hoje", "Today") : Clock.day(day).capitalizedFirst, trailing: openLabel)
+            if entries.isEmpty { Text(tr("Página em branco.", "Blank page.")).font(.subheadline).foregroundStyle(Palette.muted) }
             ForEach(entries) { entry in
                 HStack(spacing: 12) {
                     Text(entry.state == .done ? "×" : entry.state == .migrated ? ">" : entry.kind.mark).font(.title3.weight(.semibold)).foregroundStyle(entry.state == .open ? Agent.gantt.tint : Palette.muted).frame(width: 20)
@@ -132,28 +135,28 @@ struct GanttView: View {
                 .padding(.vertical, 3).contentShape(Rectangle())
                 .onTapGesture { toggle(entry) }
                 .accessibilityElement(children: .combine).accessibilityAddTraits(entry.kind == .task ? .isButton : [])
-                .contextMenu { Button("Apagar", systemImage: "trash", role: .destructive) { app.archive.journal.removeAll { $0.id == entry.id } } }
+                .contextMenu { Button(tr("Apagar", "Delete"), systemImage: "trash", role: .destructive) { app.archive.journal.removeAll { $0.id == entry.id } } }
             }
             HStack(spacing: 8) {
                 Menu {
                     ForEach(JournalEntry.Kind.allCases, id: \.self) { item in Button("\(item.mark)  \(item.title)") { kind = item } }
                 } label: { Text(kind.mark).font(.title3.weight(.semibold)).foregroundStyle(Agent.gantt.tint).frame(width: 36, height: 44) }
-                    .accessibilityLabel("Tipo: \(kind.title)")
+                    .accessibilityLabel(tr("Tipo: \(kind.title)", "Type: \(kind.title)"))
                 TextField(kind.title, text: $draft).submitLabel(.done).onSubmit(add)
-                if !draft.trimmingCharacters(in: .whitespaces).isEmpty { Button("Anotar", action: add).foregroundStyle(Palette.accent).padding(.trailing, 12) }
+                if !draft.trimmingCharacters(in: .whitespaces).isEmpty { Button(tr("Anotar", "Add"), action: add).foregroundStyle(Palette.accent).padding(.trailing, 12) }
             }
             .background(RoundedRectangle(cornerRadius: Metrics.insetRadius, style: .continuous).fill(Palette.inset))
         }
         .card()
         if !late.isEmpty, Calendar.current.isDateInToday(day) {
-            EmptyCard(title: late.count == 1 ? "1 tarefa ficou para trás" : "\(late.count) tarefas ficaram para trás", text: late.prefix(3).map(\.text).joined(separator: ", "), action: "Trazer para hoje", perform: migrate)
+            EmptyCard(title: late.count == 1 ? tr("1 tarefa ficou para trás", "1 task was left behind") : tr("\(late.count) tarefas ficaram para trás", "\(late.count) tasks were left behind"), text: late.prefix(3).map(\.text).joined(separator: ", "), action: tr("Trazer para hoje", "Bring to today"), perform: migrate)
         }
-        Text("• tarefa   ○ evento   – nota   × feita   > trazida").font(.footnote).foregroundStyle(Palette.muted)
+        Text(tr("• tarefa   ○ evento   – nota   × feita   > trazida", "• task   ○ event   – note   × done   > moved")).font(.footnote).foregroundStyle(Palette.muted)
     }
 
     private var openLabel: String? {
         let count = entries.filter { $0.kind == .task && $0.state == .open }.count
-        return count == 0 ? nil : count == 1 ? "1 aberta" : "\(count) abertas"
+        return count == 0 ? nil : count == 1 ? tr("1 aberta", "1 open") : tr("\(count) abertas", "\(count) open")
     }
 
     private func toggle(_ entry: JournalEntry) {

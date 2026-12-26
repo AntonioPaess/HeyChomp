@@ -973,59 +973,62 @@ final class NotchWidgetViewModel: ObservableObject {
     private func screenDidChange() {
         updateSnapshot(relayout: false)
         let form = islandForm
-        let height: CGFloat
+        let contentHeight: CGFloat
         switch presentation {
         case .home:
             switch fileReceptionPhase {
-            case .idle: height = homeHeight
-            case .hovering, .receiving, .processing: height = 260
-            case .ready, .failed: height = 324 // Additional space only for the attachment card.
+            case .idle: contentHeight = homeHeight
+            case .hovering, .receiving, .processing: contentHeight = 260
+            case .ready, .failed: contentHeight = 324 // Additional space only for the attachment card.
             }
-        case .focusSetup, .timer: height = 292
-        case .completion, .celebration: height = 112
-        case .island: height = form == .peek ? IslandMetrics.peek(snapshot) : IslandMetrics.notice(snapshot, form: form)
-        case .tools: height = 268
-        case .clipboard: height = !clipboard.isEnabled && clipboard.entries.isEmpty ? 190 : 440
-        case .calendar, .files, .capture: height = 440
-        case .system: height = 410
-        case .keepAwake: height = 292
-        case .displayPower: height = 300
-        case .audio: height = audio.visibleApps.isEmpty ? 290 : 430
-        case .avatars: height = 330
-        case .agentRoom: height = agentRoom.page == .chat ? 404 : min(agentRoom.localChat.conversations.count > 2 ? 450 : 300, (notchScreen?.visibleFrame.height ?? 800) - 80)
-        case .aiLimits: height = min(470, (notchScreen?.visibleFrame.height ?? 700) - 80)
+        case .focusSetup, .timer: contentHeight = 400
+        case .completion, .celebration: contentHeight = 112
+        case .island: contentHeight = form == .peek ? IslandMetrics.peek(snapshot) : IslandMetrics.notice(snapshot, form: form)
+        case .tools: contentHeight = 268
+        case .clipboard: contentHeight = !clipboard.isEnabled && clipboard.entries.isEmpty ? 190 : 440
+        case .calendar, .files, .capture: contentHeight = 440
+        case .system: contentHeight = 470
+        case .keepAwake: contentHeight = 376
+        case .displayPower: contentHeight = 300
+        case .audio: contentHeight = 440
+        case .avatars: contentHeight = 330
+        case .agentRoom: contentHeight = agentRoom.page == .chat ? 404 : min(agentRoom.localChat.conversations.count > 2 ? 450 : 300, (notchScreen?.visibleFrame.height ?? 800) - 80)
+        case .aiLimits: contentHeight = min(470, (notchScreen?.visibleFrame.height ?? 700) - 80)
         }
-        let width: CGFloat
+        let contentWidth: CGFloat
         switch presentation {
         case .island:
             switch form {
-            case .rest: width = 200
-            case .working: width = IslandMetrics.workingWidth
-            case .peek: width = IslandMetrics.peekWidth
-            case .approval, .finished: width = IslandMetrics.noticeWidth
+            case .rest: contentWidth = 200
+            case .working: contentWidth = IslandMetrics.workingWidth
+            case .peek: contentWidth = IslandMetrics.peekWidth
+            case .approval, .finished: contentWidth = IslandMetrics.noticeWidth
             }
         case .home:
             switch homeForm {
-            case .files, .weather: width = 540
-            case .listening: width = IslandMetrics.listeningWidth
-            case .answer, .panel: width = IslandMetrics.panelWidth
+            case .files, .weather: contentWidth = 540
+            case .listening: contentWidth = IslandMetrics.listeningWidth
+            case .answer, .panel: contentWidth = IslandMetrics.panelWidth
             }
         // Sem as margens dos botões flutuantes, cada página fica na largura do conteúdo.
-        case .aiLimits: width = 620
-        case .agentRoom: width = agentRoom.page == .chat ? 500 : 580
-        case .audio, .clipboard, .calendar, .system, .displayPower, .files, .capture: width = 580
-        case .keepAwake, .focusSetup, .timer: width = 540
-        case .tools: width = 480
-        case .completion, .celebration: width = 420
-        case .avatars: width = 520
+        case .aiLimits: contentWidth = 620
+        case .agentRoom: contentWidth = agentRoom.page == .chat ? 500 : 580
+        case .audio, .clipboard, .calendar, .system, .displayPower, .files, .capture: contentWidth = 580
+        case .keepAwake, .focusSetup, .timer: contentWidth = 540
+        case .tools: contentWidth = 480
+        case .completion, .celebration: contentWidth = 420
+        case .avatars: contentWidth = 520
         }
+        // Fora do notch toda página tem a largura do painel daquele lugar, numa coluna só, e altura para ela.
+        let paged = placement.floats && Self.isPage(presentation)
+        let width = paged ? IslandMetrics.panelWidth : contentWidth, height = paged && contentHeight > 190 ? max(contentHeight, IslandMetrics.columnHeight(presentation)) : contentHeight
         if managesWindows, let screen = notchScreen {
             let compact = presentation == .island && (form == .rest || form == .working)
             let measured = NotchGeometry(screen: screen, bodyHeight: height, compact: compact)
             if placement.floats { geometry = floatingGeometry(width: width, height: height, compact: compact, screen: screen) }
             else if compact { geometry = form == .rest ? restGeometry(screen) : measured.cutoutWidth > 0 ? measured : NotchGeometry(width: width, cutoutWidth: 0, cutoutHeight: 0, compact: true) }
             else { geometry = NotchGeometry(width: min(width, screen.frame.width - 176), cutoutWidth: measured.cutoutWidth, cutoutHeight: measured.cutoutHeight, bodyHeight: height) }
-        } else { geometry = NotchGeometry(width: width, cutoutWidth: 0, cutoutHeight: 0, bodyHeight: height, compact: presentation == .island && (form == .rest || form == .working), floating: placement.floats && presentation != .island) }
+        } else { geometry = NotchGeometry(width: isDrawer ? IslandMetrics.sideWidth : width, cutoutWidth: 0, cutoutHeight: 0, bodyHeight: isDrawer ? 760 : height, compact: presentation == .island && (form == .rest || form == .working), floating: placement.floats && presentation != .island) }
         if presentation != .island, !geometry.floating {
             let factor = preferences.widgetSize.scale
             geometry = NotchGeometry(width: min(geometry.width * factor, (notchScreen?.frame.width ?? 1400) - 176), cutoutWidth: geometry.cutoutWidth, cutoutHeight: geometry.cutoutHeight, bodyHeight: min(geometry.bodyHeight * factor, (notchScreen?.visibleFrame.height ?? 900) - 40))
@@ -1090,10 +1093,14 @@ final class NotchWidgetViewModel: ObservableObject {
         return NotchGeometry(width: measured.cutoutWidth > 0 ? measured.cutoutWidth + IslandMetrics.restWing * 2 : 200,
                              cutoutWidth: measured.cutoutWidth, cutoutHeight: measured.cutoutHeight, compact: true)
     }
+    /// As telas que a pessoa abre e fica nelas. Avisos, escuta e respostas são cartões curtos.
+    static func isPage(_ presentation: NotchPresentation) -> Bool { ![.home, .island, .completion, .celebration].contains(presentation) }
+    /// No painel lateral, a tela inicial e todas as páginas são a mesma gaveta, de alto a baixo.
+    var isDrawer: Bool { placement == .side && (Self.isPage(presentation) || presentation == .home && homeForm == .panel && fileReceptionPhase == .idle) }
     private func floatingGeometry(width: CGFloat, height: CGFloat, compact: Bool, screen: NSScreen) -> NotchGeometry {
         let area = screen.visibleFrame, factor = presentation == .island ? 1 : preferences.widgetSize.scale
         // A gaveta ocupa a altura da tela; os outros lugares usam a altura do conteúdo.
-        let drawer = placement == .side && presentation == .home && homeForm == .panel
+        let drawer = isDrawer
         return NotchGeometry(width: min((drawer ? IslandMetrics.sideWidth : width) * factor, area.width - 24), cutoutWidth: 0, cutoutHeight: 0,
                              bodyHeight: drawer ? area.height - 16 : min(height * factor, area.height - 24), compact: false, floating: true)
     }

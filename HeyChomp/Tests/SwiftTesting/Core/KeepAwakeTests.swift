@@ -98,6 +98,37 @@ extension MacContractsTests {
       #expect(restored.request.keepDisplay && restored.enabled && restoredBackend.acquired == [true])
       #expect(restored.request.end == deadline && restored.remaining == 7140 && !restored.request.restoreOnLaunch)
     }
+    @Test("Uma versão nova do app não desliga o Keep Awake; fechar o app de propósito desliga")
+    func survivesUpdates() throws {
+      let store = try TestDefaults(); defer { store.cleanup() }
+      func launch(_ build: String) -> (KeepAwakeViewModel, CoreSampleAwake) {
+        let backend = CoreSampleAwake(), awake = KeepAwakeViewModel(backend: backend, defaults: store.value, build: build)
+        awake.startLifecycle(center: NotificationCenter()); return (awake, backend)
+      }
+      let (first, _) = launch("155"); first.request.mode = .indefinite; first.request.keepDisplay = true; first.start(); first.shutdown()
+      let (updated, held) = launch("156")
+      #expect(updated.enabled && updated.holding && held.acquired == [true])
+      updated.shutdown()
+      let (reopened, _) = launch("156")
+      #expect(!reopened.enabled)
+      reopened.start()   // o app cai sem passar pelo shutdown
+      let (crashed, _) = launch("156")
+      #expect(crashed.enabled && crashed.holding)
+      crashed.stop(); crashed.shutdown()
+      let (stopped, _) = launch("157")
+      #expect(!stopped.enabled)
+      stopped.shutdown(); reopened.stop(); reopened.shutdown()
+    }
+    @Test("Ligado sem segurar o Mac diz o que falta, e liberar a bateria resolve na hora")
+    func saysWhatIsMissing() throws {
+      let store = try TestDefaults(); defer { store.cleanup() }
+      let backend = CoreSampleAwake(); backend.current.onAC = false
+      let awake = KeepAwakeViewModel(backend: backend, defaults: store.value); defer { awake.stop(); awake.shutdown() }
+      awake.request.onlyOnAC = true; awake.start()
+      #expect(awake.enabled && !awake.holding && awake.missing == [.power])
+      awake.useAnywhere()
+      #expect(awake.holding && awake.missing.isEmpty && !awake.request.onlyOnAC)
+    }
     @Test("G14.03 · Repair follow-ups use only a recent user instruction, never assistant tool text")
     func commandRepairContext() {
       let now = Date()

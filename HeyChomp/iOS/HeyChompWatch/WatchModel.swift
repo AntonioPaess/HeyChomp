@@ -23,6 +23,8 @@ final class WatchModel {
     var problem: String?
     var path: [Agent] = []
 
+    /// Muda quando a pessoa apaga tudo: uma resposta pedida antes disso não volta para a tela.
+    @ObservationIgnored private var era = 0
     @ObservationIgnored private let file = JSONFile<TeamSnapshot>("resumo")
     @ObservationIgnored private var link: PhoneLink?
 
@@ -43,6 +45,7 @@ final class WatchModel {
     private func store(_ value: TeamSnapshot) {
         // O contexto do sistema pode chegar depois de uma resposta mais nova.
         guard value.updatedAt >= snapshot.updatedAt || value.updatedAt == .distantPast else { return }
+        if let erased = value.erasedAt, erased != snapshot.erasedAt { chats = [:]; path = []; problem = nil; era += 1 }
         snapshot = value; hasSnapshot = value.updatedAt != .distantPast
         try? file.save(value)
     }
@@ -52,7 +55,7 @@ final class WatchModel {
         if !quietly { isBusy = true }
         defer { if !quietly { isBusy = false } }
         guard let reply = await link?.send(command) else {
-            if !quietly { problem = "Não alcancei o iPhone. Deixe-o por perto e tente de novo."; WKInterfaceDevice.current().play(.failure) }
+            if !quietly { problem = tr("Não alcancei o iPhone. Deixe-o por perto e tente de novo.", "I couldn't reach your iPhone. Keep it nearby and try again."); WKInterfaceDevice.current().play(.failure) }
             return nil
         }
         if let snapshot = reply.snapshot { store(snapshot) }
@@ -68,7 +71,7 @@ final class WatchModel {
         guard !text.isEmpty, !isBusy else { return }
         chats[agent, default: []].append(Line(text: text))
         let earlier = Array((chats[agent] ?? []).dropLast())
-        let reply: WatchReply?
+        let reply: WatchReply?, asked = era
         // Sem o iPhone por perto, ou sem modelo nele, o Watch responde sozinho.
         if WatchBrain.isReady, !isReachable || !snapshot.canChat {
             isBusy = true
@@ -76,9 +79,10 @@ final class WatchModel {
             isBusy = false
             WKInterfaceDevice.current().play(reply?.failure == nil ? .success : .failure)
         } else { reply = await send(.ask(agent: agent, text: text)) }
+        guard asked == era else { return }
         problem = nil
         if let answer = reply?.text { chats[agent, default: []].append(Line(speaker: reply?.speaker ?? agent, text: answer)) }
-        else { chats[agent, default: []].append(Line(speaker: agent, text: reply?.failure ?? "Não alcancei o iPhone. Deixe-o por perto e tente de novo.", isFailure: true)) }
+        else { chats[agent, default: []].append(Line(speaker: agent, text: reply?.failure ?? tr("Não alcancei o iPhone. Deixe-o por perto e tente de novo.", "I couldn't reach your iPhone. Keep it nearby and try again."), isFailure: true)) }
     }
 }
 

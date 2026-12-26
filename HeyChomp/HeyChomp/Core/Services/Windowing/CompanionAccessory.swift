@@ -183,7 +183,8 @@ struct CompanionBubble: View {
             if !state.approvals.isEmpty {
                 Text(verbatim: "\(state.approvals.count)").font(.system(size: 10, weight: .bold)).monospacedDigit()
                     .foregroundStyle(CompanionStyle.accentOnFill).frame(width: 18, height: 18).background(CompanionStyle.accent, in: Circle())
-            } else if !state.works.isEmpty {
+            } else if let work = state.works.first, work.progress == nil {
+                // Com etapas o anel já conta o andamento; a bolinha em cima dele parecia um defeito.
                 Circle().fill(CompanionStyle.accent).frame(width: 8, height: 8).padding(4)
             }
         }

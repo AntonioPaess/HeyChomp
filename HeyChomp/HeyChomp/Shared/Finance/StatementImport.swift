@@ -51,6 +51,19 @@ struct ParsedStatement: Hashable, Sendable {
     var balanceDate: Date?
     var isCard = false
     var lines: [Line]
+    /// CSV de fatura com compras positivas: os sinais foram virados na leitura. `nil` no OFX.
+    var flipped: Bool? = nil
+
+    /// A pessoa corrigiu o tipo do arquivo: os sinais voltam aos do arquivo ou viram de novo.
+    mutating func setCard(_ card: Bool) {
+        isCard = card
+        guard let flipped else { return }
+        let positive = lines.filter { ($0.amount > 0) != flipped }.count
+        let wanted = card && positive * 2 >= lines.count
+        guard wanted != flipped else { return }
+        for index in lines.indices { lines[index].amount.negate() }
+        self.flipped = wanted
+    }
 }
 
 enum StatementError: Error, Equatable {
@@ -127,15 +140,18 @@ enum StatementParser {
                   let title = names.firstIndex(where: { ["descricao", "title", "historico", "lancamento", "estabelecimento", "detalhes", "memo"].contains($0) }),
                   let amount = names.firstIndex(where: { $0.hasPrefix("valor") || $0 == "amount" }) else { continue }
             let id = names.firstIndex { $0 == "identificador" || $0 == "id" }
-            // Fatura do Nubank: date,title,amount, com compras positivas.
-            let isCard = names[date] == "date" || names.contains("estabelecimento")
             let lines = rows.dropFirst(index + 1).compactMap { row -> ParsedStatement.Line? in
                 let cells = fields(row, separator)
                 guard cells.count > max(date, title, amount), let day = csvDate(cells[date], calendar), let value = csvAmount(cells[amount]) else { return nil }
                 let external = id.flatMap { $0 < cells.count && !cells[$0].isEmpty ? cells[$0] : nil }
-                return .init(externalID: external, date: day, title: cells[title].isEmpty ? "Sem descrição" : cells[title], amount: isCard ? -value : value)
+                return .init(externalID: external, date: day, title: cells[title].isEmpty ? "Sem descrição" : cells[title], amount: value)
             }
-            return ParsedStatement(isCard: isCard, lines: lines)
+            // A fatura do Nubank é date,title,amount com compras positivas. Uma conta com esse mesmo
+            // cabeçalho tem os gastos negativos.
+            let purchases = lines.filter { $0.amount > 0 }.count
+            var statement = ParsedStatement(lines: lines, flipped: false)
+            statement.setCard(names.contains("estabelecimento") || names[date] == "date" && purchases * 2 >= lines.count)
+            return statement
         }
         throw StatementError.unknownFormat
     }
@@ -186,7 +202,7 @@ extension FinanceBook {
             added += 1
         }
         transactions.sort { ($1.date, $1.id) < ($0.date, $0.id) }
-        if accounts[index].kind != .card, let balance = statement.balance, (statement.balanceDate ?? .now) >= calendar.startOfDay(for: accounts[index].updatedAt) || accounts[index].balance == 0 {
+        if accounts[index].kind != .card, let balance = statement.balance, (statement.balanceDate ?? .now) >= calendar.startOfDay(for: accounts[index].updatedAt) {
             accounts[index].balance = balance
             accounts[index].updatedAt = statement.balanceDate ?? .now
         }

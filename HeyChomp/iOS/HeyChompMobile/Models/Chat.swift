@@ -26,38 +26,38 @@ struct ProposedAction: Codable, Identifiable, Hashable, Sendable {
 
     var verb: String {
         switch kind {
-        case .reminder: "Criar lembrete"
-        case .event: "Criar evento"
-        case .journal: "Anotar no diário"
-        case .focus: "Começar foco"
-        case .repeating: "Lembrar de tempos em tempos"
-        case .bill: "Guardar conta a pagar"
-        case .call: "Ligar"
-        case .message: "Preparar mensagem"
-        case .place: "Procurar no Mapas"
+        case .reminder: tr("Criar lembrete", "Create reminder")
+        case .event: tr("Criar evento", "Create event")
+        case .journal: tr("Anotar no diário", "Write in the journal")
+        case .focus: tr("Começar foco", "Start focus")
+        case .repeating: tr("Lembrar de tempos em tempos", "Remind from time to time")
+        case .bill: tr("Guardar conta a pagar", "Save a bill")
+        case .call: tr("Ligar", "Call")
+        case .message: tr("Preparar mensagem", "Prepare message")
+        case .place: tr("Procurar no Mapas", "Search in Maps")
         }
     }
 
     var detail: String {
         switch kind {
-        case .reminder: date.map { "\(Clock.day($0)), \(Clock.time($0))" } ?? "sem horário"
+        case .reminder: date.map { "\(Clock.day($0)), \(Clock.time($0))" } ?? tr("sem horário", "no time")
         case .event: date.map { "\(Clock.day($0)), \(Clock.time($0)) · \(Clock.span(minutes: minutes ?? 60))" } ?? ""
-        case .journal: "no diário de hoje"
+        case .journal: tr("no diário de hoje", "in today's journal")
         case .focus: Clock.span(minutes: minutes ?? 25)
-        case .repeating: "a cada \(Clock.span(minutes: minutes ?? 120)), das 8h às 22h"
-        case .bill: [amount.map { Money.text($0, cents: true) }, date.map(Clock.day), repeatsMonthly ? "todo mês" : nil].compactMap { $0 }.joined(separator: " · ")
+        case .repeating: tr("a cada \(Clock.span(minutes: minutes ?? 120)), das 8h às 22h", "every \(Clock.span(minutes: minutes ?? 120)), from 8 AM to 10 PM")
+        case .bill: [amount.map { Money.shown($0, cents: true) }, date.map(Clock.day), repeatsMonthly ? tr("todo mês", "every month") : nil].compactMap { $0 }.joined(separator: " · ")
         case .call: phone ?? ""
-        case .message: "abre o WhatsApp; você escolhe para quem e toca em enviar"
-        case .place: "abre o app Mapas"
+        case .message: tr("abre o WhatsApp; você escolhe para quem e toca em enviar", "opens WhatsApp; you choose who and tap send")
+        case .place: tr("abre o app Mapas", "opens the Maps app")
         }
     }
 
     var doneText: String {
         switch kind {
-        case .call: "Abri o telefone"
-        case .message: "Abri o WhatsApp"
-        case .place: "Abri o Mapas"
-        default: "Feito"
+        case .call: tr("Abri o telefone", "Opened the phone")
+        case .message: tr("Abri o WhatsApp", "Opened WhatsApp")
+        case .place: tr("Abri o Mapas", "Opened Maps")
+        default: tr("Feito", "Done")
         }
     }
 
@@ -112,7 +112,7 @@ struct JournalEntry: Codable, Identifiable, Hashable, Sendable {
     enum Kind: String, Codable, CaseIterable, Sendable {
         case task, event, note
         var mark: String { switch self { case .task: "•"; case .event: "○"; case .note: "–" } }
-        var title: String { switch self { case .task: "Tarefa"; case .event: "Evento"; case .note: "Nota" } }
+        var title: String { switch self { case .task: tr("Tarefa", "Task"); case .event: tr("Evento", "Event"); case .note: tr("Nota", "Note") } }
     }
 
     enum State: String, Codable, Sendable { case open, done, migrated }
@@ -132,17 +132,17 @@ struct Profile: Codable, Hashable, Sendable {
 
         var title: String {
             switch self {
-            case .always: "Sempre perguntar"
-            case .important: "Perguntar no que importa"
-            case .act: "Fazer e me contar depois"
+            case .always: tr("Sempre perguntar", "Always ask")
+            case .important: tr("Perguntar no que importa", "Ask when it matters")
+            case .act: tr("Fazer e me contar depois", "Do it and tell me later")
             }
         }
 
         var detail: String {
             switch self {
-            case .always: "antes de qualquer ação"
-            case .important: "agenda, dinheiro, ligar e enviar"
-            case .act: "ligar e enviar ainda pedem Permitir"
+            case .always: tr("antes de qualquer ação", "before any action")
+            case .important: tr("agenda, dinheiro, ligar e enviar", "calendar, money, calls and sending")
+            case .act: tr("ligar e enviar ainda pedem Permitir", "calls and sending still ask you to Allow")
             }
         }
 

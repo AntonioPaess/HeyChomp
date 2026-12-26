@@ -52,6 +52,7 @@ struct LocalChatPrompt: View {
                     }.frame(height: 36)
                 }
                 if !preview, chat.usesEngine { EngineScreenNotice(host: .shared) }
+                if !preview, !compact, chat.usesEngine { LimitNotice(chat: chat, host: .shared, conversation: conversation, en: en) }
                 if !preview, let request = permissions.pending.first {
                     EnginePermissionCard(request: request) { choice in
                         permissions.answer(request.idempotencyKey, allow: choice != .deny, always: choice == .always)
@@ -82,19 +83,9 @@ struct LocalChatPrompt: View {
     private var headerBar: some View {
         HStack(spacing: 8) {
             ZStack {
-                if conversation.persona == .ada { AgentChatCompanion(
-                    state: chat.states[conversation.id] ?? .ready,
-                    active: active,
-                    size: compact ? 26 : 40,
-                    conversationID: conversation.id,
-                    failureID: chat.failures[conversation.id],
-                    submissionID: chat.submitted[conversation.id]
-                )
-                .allowsHitTesting(false)
-                } else {
-                    PersonaChatAvatar(persona: conversation.persona, working: working, active: active && !reduceMotion && !preview, size: compact ? 26 : 40)
-                        .allowsHitTesting(false)
-                }
+                PersonaChatAvatar(persona: conversation.persona, gesture: working ? chat.gesture : nil, state: chat.states[conversation.id] ?? .ready,
+                                  active: active && !reduceMotion && !preview, size: compact ? 26 : 40)
+                    .allowsHitTesting(false)
             }.frame(width: compact ? 30 : 46, height: compact ? 30 : 46)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
@@ -105,7 +96,7 @@ struct LocalChatPrompt: View {
                         .fill(working ? CompanionStyle.accent : chat.readiness.available ? CompanionStyle.wash(conversation.persona) : Color.secondary.opacity(0.5))
                         .frame(width: 5.5, height: 5.5).accessibilityHidden(true)
                 }.accessibilityElement(children: .combine)
-                    .accessibilityValue(working ? (en ? "Preparing reply" : "Preparando resposta") : chat.readiness.available ? (en ? "Ready" : "Pronto") : (en ? "Model unavailable" : "Modelo indisponível"))
+                    .accessibilityValue(working ? chat.gesture.title(en) : chat.readiness.available ? (en ? "Ready" : "Pronto") : (en ? "Model unavailable" : "Modelo indisponível"))
             }
             .layoutPriority(1)
             Spacer(minLength: 4)
@@ -170,7 +161,7 @@ struct LocalChatPrompt: View {
             } else {
                 // Each specialist greets you in their own way, says who they are and offers a start.
                 VStack(spacing: 12) {
-                    PersonaChatAvatar(persona: conversation.persona, working: working, active: active && !reduceMotion && !preview, size: 120)
+                    PersonaChatAvatar(persona: conversation.persona, gesture: working ? chat.gesture : nil, state: chat.states[conversation.id] ?? .ready, active: active && !reduceMotion && !preview, size: 120)
                         .frame(height: 130)
                     Text(CompanionTeamProfile.of(conversation.persona, en: en).intro)
                         .font(.system(size: 15)).multilineTextAlignment(.center).frame(maxWidth: 460)
@@ -348,6 +339,11 @@ enum PersonaChatMotion {
     static func thinking(_ persona: LocalChatPersona) -> CompanionAnimation {
         switch persona { case .sig: .thinking; case .rita: .searching; case .ada: .working; case .gantt: .question; case .elinor: .voiceThinking; case .toni: .listening }
     }
+    /// Só comemora resposta entregue. Falha tem gesto de falha, e parar a pedido não tem gesto.
+    static func next(_ persona: LocalChatPersona, gesture: WorkGesture?, state: CodingAgentState) -> CompanionAnimation? {
+        if let gesture { return gesture.animation(persona) }
+        return switch state { case .completed: done(persona); case .failed: .failure; default: nil }
+    }
     static func done(_ persona: LocalChatPersona) -> CompanionAnimation {
         switch persona { case .sig: .happy; case .rita: .love; case .ada: .completed; case .gantt: .proud; case .elinor: .understood; case .toni: .happy }
     }
@@ -365,15 +361,20 @@ enum PersonaChatMotion {
 
 struct PersonaChatAvatar: View {
     let persona: LocalChatPersona
-    let working: Bool
+    /// `nil`: não está respondendo.
+    let gesture: WorkGesture?
+    let state: CodingAgentState
     let active: Bool
     var size: CGFloat = 40
     @State private var motion: CompanionAnimation?
     @State private var replay = 0
     var body: some View {
         CompanionCharacter(size: size, avatar: persona.avatar, animates: active, animation: active ? motion : nil, replay: replay)
-            .onAppear { play(PersonaChatMotion.greeting(persona)) }
-            .onChange(of: working) { _, now in play(now ? PersonaChatMotion.thinking(persona) : PersonaChatMotion.done(persona)) }
+            .onAppear {
+                // Quem aparece no meio do trabalho já aparece trabalhando.
+                play(gesture.flatMap { PersonaChatMotion.next(persona, gesture: $0, state: state) } ?? PersonaChatMotion.greeting(persona))
+            }
+            .onChange(of: gesture) { _, now in if let next = PersonaChatMotion.next(persona, gesture: now, state: state) { play(next) } else { motion = nil } }
             .onChange(of: persona) { _, _ in play(PersonaChatMotion.greeting(persona)) }
             .accessibilityHidden(true)
     }

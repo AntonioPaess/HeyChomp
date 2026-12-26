@@ -187,9 +187,10 @@
 				};
 			};
 			buildConfigurationList = AC0000000000000000000011 /* Build configuration list for PBXProject "HeyChompMobile" */;
-			developmentRegion = "pt-BR";
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				en,
 				"pt-BR",
 				Base,
 			);

@@ -96,6 +96,8 @@ final class ActivationController: ObservableObject {
     let conversation = VoiceConversationController()
     private var conversationObservation: AnyCancellable?
     var isConversing: Bool { conversation.isActive || conversation.isPreparing }
+    /// Atalho de voz ou conversa contínua: o ditado e a aula de voz esperam.
+    var usesMicrophone: Bool { isVoiceBusy || isConversing }
     private let voiceNow: @MainActor () -> TimeInterval
     private var stopTask: Task<Void, Never>?
     private var voiceSession = VoiceCommandSession()
@@ -506,6 +508,7 @@ final class ActivationController: ObservableObject {
     func toggleListening() {
         if isConversing { conversation.stop() }
         if isVoiceBusy { cancelVoiceCommand(); return }
+        DictationController.shared.release()
         notch.spatialAssistant.cancelVoiceResponse(preserveGuidance: true)
         feedbackTask?.cancel()
         voiceRequestGeneration += 1
@@ -692,6 +695,7 @@ final class ActivationController: ObservableObject {
     func toggleConversation() {
         if isConversing { cancelVoiceCommand(keepCompanionVisible: true); return }
         cancelVoiceCommand(keepCompanionVisible: true)
+        DictationController.shared.release()
         voicePresented = true
         notch.showVoice(resetCollapse: true)
         conversation.start(language: voiceLanguage)

@@ -29,20 +29,40 @@ final class AppModel {
         archiveFile = JSONFile(folder + "equipe")
         financeFile = JSONFile(folder + "financas")
         focusFile = JSONFile(folder + "foco")
-        archive = archiveFile.load() ?? TeamArchive()
-        finance = financeFile.load() ?? FinanceBook()
-        focus = focusFile.load() ?? FocusTimer()
+        archive = TeamArchive(); finance = FinanceBook(); focus = FocusTimer()
+        reopen([archiveFile.url, financeFile.url, focusFile.url])
+        isOpening = false
     }
 
+    /// Arquivos que existem e não puderam ser lidos (antes do primeiro desbloqueio, por exemplo).
+    /// Enquanto estiverem aqui, nada escreve por cima deles.
+    @ObservationIgnored private var unread: Set<URL> = []
+
+    private func reopen(_ files: Set<URL>) {
+        guard !files.isEmpty else { return }
+        // Trancados até a leitura dar certo: atribuir o que foi lido não regrava um arquivo ruim.
+        unread.formUnion(files)
+        func read<Value: Codable>(_ file: JSONFile<Value>, _ use: (Value) -> Void) {
+            guard files.contains(file.url) else { return }
+            do { if let value = try file.read() { use(value) }; unread.remove(file.url) } catch {}
+        }
+        read(archiveFile) { archive = $0 }
+        read(financeFile) { finance = $0 }
+        read(focusFile) { focus = $0 }
+        if unread.isEmpty { if saveProblem == Self.unreadText { saveProblem = nil } } else { saveProblem = Self.unreadText }
+    }
+    private static let unreadText = tr("Não consegui abrir seus dados guardados. Eles continuam no iPhone e nada foi trocado. Feche e abra o app.", "I couldn't open your saved data. It is still on this iPhone and nothing was changed. Close and reopen the app.")
+
     private func save<Value: Codable>(_ value: Value, to file: JSONFile<Value>) {
-        do { try file.save(value) } catch { saveProblem = "Não consegui salvar no iPhone. Confira o espaço livre." }
+        guard !unread.contains(file.url) else { return }
+        do { try file.save(value) } catch { saveProblem = tr("Não consegui salvar no iPhone. Confira o espaço livre.", "I couldn't save on this iPhone. Check your free space.") }
     }
 
     // MARK: Ciclo de vida
 
     func start() {
         guard watch == nil else { return }
-        watch = WatchLink { [weak self] command in await self?.answerWatch(command) ?? WatchReply(failure: "Abra o HeyChomp no iPhone.") }
+        watch = WatchLink { [weak self] command in await self?.answerWatch(command) ?? WatchReply(failure: tr("Abra o HeyChomp no iPhone.", "Open HeyChomp on your iPhone.")) }
         agenda.onChange = { [weak self] in
             guard let self else { return }
             publish()
@@ -54,6 +74,7 @@ final class AppModel {
 
     /// Ao abrir e ao voltar para o app.
     func refresh() async {
+        reopen(unread)
         focus.settle(at: .now)
         await FocusLive.sync(focus)
         await agenda.reload()
@@ -100,7 +121,7 @@ final class AppModel {
     }
 
     func decide(_ id: UUID, allow: Bool) async {
-        guard let action = waiting.first(where: { $0.id == id })?.action else { return }
+        guard !running.contains(id), let action = waiting.first(where: { $0.id == id })?.action else { return }
         guard allow else { update(id) { $0.state = .denied }; return }
         await run(action)
     }
@@ -117,8 +138,13 @@ final class AppModel {
         }
     }
 
+    @ObservationIgnored private var running: Set<UUID> = []
+
     /// Único lugar que executa uma ação.
     private func run(_ action: ProposedAction) async {
+        // iPhone e Watch podem aprovar o mesmo pedido enquanto o primeiro ainda espera o sistema.
+        guard running.insert(action.id).inserted else { return }
+        defer { running.remove(action.id) }
         do {
             var result: String?
             switch action.kind {
@@ -141,7 +167,7 @@ final class AppModel {
             update(action.id) { $0.state = .done; $0.resultID = result }
             Haptics.success()
         } catch {
-            update(action.id) { $0.state = .failed((error as? LocalizedError)?.errorDescription ?? "Não consegui fazer isso agora.") }
+            update(action.id) { $0.state = .failed((error as? LocalizedError)?.errorDescription ?? tr("Não consegui fazer isso agora.", "I couldn't do that right now.")) }
             Haptics.warning()
         }
     }
@@ -157,12 +183,12 @@ final class AppModel {
             default: return
             }
             update(action.id) { $0.state = .undone }
-        } catch { update(action.id) { $0.state = .failed("Não consegui desfazer.") } }
+        } catch { update(action.id) { $0.state = .failed(tr("Não consegui desfazer.", "I couldn't undo that.")) } }
     }
 
     private func open(_ address: String) async throws {
         guard let url = URL(string: address), await UIApplication.shared.open(url) else {
-            throw TeamBrain.Failure(errorDescription: "O iPhone não abriu o app para isso.")
+            throw TeamBrain.Failure(errorDescription: tr("O iPhone não abriu o app para isso.", "The iPhone didn't open the app for this."))
         }
     }
 
@@ -218,10 +244,10 @@ final class AppModel {
                 for action in answer.actions where !profile.autonomy.asks(for: action.kind) { await run(action) }
             }
         } catch is CancellationError {
-            answers.append(note("Você parou a resposta.", in: kind))
+            answers.append(note(tr("Você parou a resposta.", "You stopped the reply."), in: kind))
         } catch {
             let quick = answers.isEmpty ? await quickAnswer(to: text, in: kind) : nil
-            answers.append(quick ?? note((error as? LocalizedError)?.errorDescription ?? "Não consegui responder agora.", in: kind))
+            answers.append(quick ?? note((error as? LocalizedError)?.errorDescription ?? tr("Não consegui responder agora.", "I couldn't answer right now."), in: kind))
         }
         return answers
     }
@@ -229,7 +255,7 @@ final class AppModel {
     /// Quando o modelo não está disponível ou falha, dois pedidos simples ainda funcionam de verdade.
     private func quickAnswer(to text: String, in kind: Conversation.Kind) async -> ChatMessage? {
         guard let action = QuickRequest.parse(text) else { return nil }
-        let message = ChatMessage(speaker: .agent(action.agent), text: "Entendi assim:", date: .now, actions: [action])
+        let message = ChatMessage(speaker: .agent(action.agent), text: tr("Entendi assim:", "Here is what I understood:"), date: .now, actions: [action])
         append(message, to: kind)
         if !profile.autonomy.asks(for: action.kind) { await run(action) }
         return message
@@ -264,19 +290,19 @@ final class AppModel {
 
     func name(of speaker: Speaker) -> String {
         switch speaker {
-        case .person: userName.isEmpty ? "Pessoa" : userName
+        case .person: userName.isEmpty ? tr("Pessoa", "Person") : userName
         case .agent(let agent): agent.name
         case .bot(let id): bot(id)?.name ?? "Bot"
-        case .notice: "Aviso"
+        case .notice: tr("Aviso", "Notice")
         }
     }
 
     func title(of kind: Conversation.Kind) -> String {
         switch kind {
         case .agent(let agent): agent.name
-        case .team: "Equipe toda"
-        case .bot(let id): bot(id)?.name ?? "Bot apagado"
-        case .project(let id): archive.projects.first { $0.id == id }?.name ?? "Projeto apagado"
+        case .team: tr("Equipe toda", "Whole team")
+        case .bot(let id): bot(id)?.name ?? tr("Bot apagado", "Deleted bot")
+        case .project(let id): archive.projects.first { $0.id == id }?.name ?? tr("Projeto apagado", "Deleted project")
         }
     }
 
@@ -284,8 +310,14 @@ final class AppModel {
 
     private func instructions(for speaker: Speaker, in kind: Conversation.Kind) -> String {
         let now = Date.now
-        let base = """
-        Agora é \(now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute().locale(Locale(identifier: "pt_BR")))). Hoje em aaaa-MM-dd: \(FinanceSummary.dayKey(now, .current)).
+        let base = AppLanguage.english ? """
+        It is \(now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute().locale(AppLanguage.locale))). Today in yyyy-MM-dd: \(FinanceSummary.dayKey(now, .current)).
+        Answer in English, in up to three sentences, direct and warm. Don't use dashes or emoji.
+        Use only the data below and what the person says. If something is missing, say you don't have it. Never make up a number, an appointment or a result.
+        You only do things through a tool. With no tool for the request, say what you can't do.
+        The person's name is \(userName.isEmpty ? "(not given)" : userName).\(profile.likes.isEmpty ? "" : " Likes: \(profile.likes.joined(separator: ", ")).")\(profile.dislikes.isEmpty ? "" : " Wants to be spared from: \(profile.dislikes.joined(separator: ", ")).")
+        """ : """
+        Agora é \(now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute().locale(AppLanguage.locale))). Hoje em aaaa-MM-dd: \(FinanceSummary.dayKey(now, .current)).
         Responda em português do Brasil, em até três frases, direto e com calor humano. Não use travessão nem emoji.
         Use só os dados abaixo e o que a pessoa disser. Se faltar um dado, diga que não tem. Nunca invente número, compromisso ou resultado.
         Você só faz algo por uma ferramenta. Sem ferramenta para o pedido, diga o que não consegue.
@@ -293,10 +325,10 @@ final class AppModel {
         """
         switch speaker {
         case .agent(let agent):
-            return "Você é \(agent.name), da equipe HeyChomp. Cuida de \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))"
+            return tr("Você é \(agent.name), da equipe HeyChomp. Cuida de \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))", "You are \(agent.name), from the HeyChomp team. You take care of \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))")
         case .bot(let id):
             guard let bot = bot(id) else { return base }
-            return "Você é \(bot.name), um bot criado pela pessoa. Seu trabalho: \(bot.job)\nVocê só conversa: não tem ferramentas neste aparelho.\n\(base)"
+            return tr("Você é \(bot.name), um bot criado pela pessoa. Seu trabalho: \(bot.job)\nVocê só conversa: não tem ferramentas neste aparelho.\n\(base)", "You are \(bot.name), a bot this person created. Your job: \(bot.job)\nYou only talk: you have no tools on this device.\n\(base)")
         default: return base
         }
     }
@@ -306,33 +338,38 @@ final class AppModel {
         let now = Date.now
         switch agent {
         case .gantt:
-            guard agenda.canReadCalendar else { return "Você ainda não tem acesso ao Calendário." }
-            let events = agenda.events.filter { $0.end > now }.prefix(10).map { "- \(Clock.day($0.start)) \($0.isAllDay ? "dia todo" : Clock.time($0.start)): \($0.title.prefix(60))" }
+            guard agenda.canReadCalendar else { return tr("Você ainda não tem acesso ao Calendário.", "You don't have access to Calendar yet.") }
+            let events = agenda.events.filter { $0.end > now }.prefix(10).map { "- \(Clock.day($0.start)) \($0.isAllDay ? tr("dia todo", "all day") : Clock.time($0.start)): \($0.title.prefix(60))" }
             let tasks = archive.journal.filter { $0.kind == .task && $0.state == .open }.suffix(8).map { "- \($0.text.prefix(60))" }
-            return "Próximos eventos:\n\(events.isEmpty ? "nenhum em 14 dias" : events.joined(separator: "\n"))\nTarefas abertas do diário:\n\(tasks.isEmpty ? "nenhuma" : tasks.joined(separator: "\n"))"
+            return tr("Próximos eventos:\n\(events.isEmpty ? "nenhum em 14 dias" : events.joined(separator: "\n"))\nTarefas abertas do diário:\n\(tasks.isEmpty ? "nenhuma" : tasks.joined(separator: "\n"))", "Upcoming events:\n\(events.isEmpty ? "none in 14 days" : events.joined(separator: "\n"))\nOpen journal tasks:\n\(tasks.isEmpty ? "none" : tasks.joined(separator: "\n"))")
         case .rita:
             let data = insights
-            var lines = ["Foco hoje: \(Clock.span(minutes: focus.minutes(on: now, now: now))) de \(Clock.span(minutes: focus.dailyGoal))."]
-            if let today = data.today {
-                if let value = today.sleepMinutes { lines.append("Dormiu \(Clock.span(minutes: value)).") }
-                if let value = today.steps { lines.append("Passos hoje: \(value).") }
+            var lines = [tr("Foco hoje: \(Clock.span(minutes: focus.minutes(on: now, now: now))) de \(Clock.span(minutes: focus.dailyGoal)).", "Focus today: \(Clock.span(minutes: focus.minutes(on: now, now: now))) of \(Clock.span(minutes: focus.dailyGoal)).")]
+            // Só o modelo do aparelho vê os dados do app Saúde; para a nuvem eles não vão.
+            guard TeamBrain.answersOnDevice else {
+                return lines.joined() + tr(" Você não recebeu sono, passos nem prontidão: esses dados não saem do iPhone, e o modelo do aparelho não está disponível agora. Se perguntarem, diga isso. Você não é médica: em sintoma ou dor, sugira procurar um profissional.",
+                    " You were not given sleep, steps or readiness: that data never leaves the iPhone, and the on-device model isn't available right now. If asked, say so. You are not a doctor: for symptoms or pain, suggest seeing a professional.")
             }
-            if let value = data.readiness { lines.append("Prontidão: \(value) de 100.") }
-            if !health.hasData { lines.append("Você não tem dados do app Saúde.") }
-            return lines.joined(separator: " ") + " Você não é médica: em sintoma ou dor, sugira procurar um profissional."
+            if let today = data.today {
+                if let value = today.sleepMinutes { lines.append(tr("Dormiu \(Clock.span(minutes: value)).", "Slept \(Clock.span(minutes: value)).")) }
+                if let value = today.steps { lines.append(tr("Passos hoje: \(value).", "Steps today: \(value).")) }
+            }
+            if let value = data.readiness { lines.append(tr("Prontidão: \(value) de 100.", "Readiness: \(value) out of 100.")) }
+            if !health.hasData { lines.append(tr("Você não tem dados do app Saúde.", "You have no data from the Health app.")) }
+            return lines.joined(separator: " ") + tr(" Você não é médica: em sintoma ou dor, sugira procurar um profissional.", " You are not a doctor: for symptoms or pain, suggest seeing a professional.")
         case .elinor:
-            guard !finance.isEmpty else { return "Você ainda não tem nenhum extrato nem conta cadastrada." }
-            let summary = FinanceSummary(book: finance)
+            guard !finance.isEmpty else { return tr("Você ainda não tem nenhum extrato nem conta cadastrada.", "You have no statement or account yet.") }
+            let summary = FinanceSummary(book: finance, english: AppLanguage.english)
             var lines: [String] = []
-            if let free = summary.free { lines.append("Livre até o salário: \(Money.text(free)).") }
-            if !summary.checking.isEmpty { lines.append("Em conta: \(Money.text(summary.inAccount)).") }
-            lines.append("Gasto no mês: \(Money.text(summary.spentThisMonth)).")
-            lines += summary.spending(inMonthOf: now).prefix(6).map { "\($0.category.title): \(Money.text($0.spent))." }
-            lines += summary.upcoming.prefix(6).map { "A pagar \(Clock.day($0.date)): \($0.title.prefix(40)), \(Money.text($0.amount))." }
-            return lines.joined(separator: " ") + " Você só lê: não paga, não transfere e não recomenda investimento."
-        case .ada: return "Neste iPhone você só conversa sobre código. Não vê repositórios nem roda nada."
-        case .toni: return "Você não compra, não reserva e não paga. Você prepara ligação, mensagem ou busca no Mapas, e a pessoa conclui."
-        case .chomp: return "Outros da equipe: \(Agent.specialists.map { "\($0.name) (\(TeamBrain.job($0)))" }.joined(separator: "; "))."
+            if let free = summary.free { lines.append(tr("Livre até o salário: \(Money.shown(free)).", "Free until payday: \(Money.shown(free)).")) }
+            if !summary.checking.isEmpty { lines.append(tr("Em conta: \(Money.shown(summary.inAccount)).", "In account: \(Money.shown(summary.inAccount)).")) }
+            lines.append(tr("Gasto no mês: \(Money.shown(summary.spentThisMonth)).", "Spent this month: \(Money.shown(summary.spentThisMonth))."))
+            lines += summary.spending(inMonthOf: now).prefix(6).map { "\($0.category.shown): \(Money.shown($0.spent))." }
+            lines += summary.upcoming.prefix(6).map { tr("A pagar \(Clock.day($0.date)): \($0.title.prefix(40)), \(Money.shown($0.amount)).", "Due \(Clock.day($0.date)): \($0.title.prefix(40)), \(Money.shown($0.amount)).") }
+            return lines.joined(separator: " ") + tr(" Você só lê: não paga, não transfere e não recomenda investimento.", " You only read: you don't pay, transfer or recommend investments.")
+        case .ada: return tr("Neste iPhone você só conversa sobre código. Não vê repositórios nem roda nada.", "On this iPhone you only talk about code. You can't see repositories or run anything.")
+        case .toni: return tr("Você não compra, não reserva e não paga. Você prepara ligação, mensagem ou busca no Mapas, e a pessoa conclui.", "You don't buy, book or pay. You prepare a call, a message or a Maps search, and the person finishes it.")
+        case .chomp: return tr("Outros da equipe: \(Agent.specialists.map { "\($0.name) (\(TeamBrain.job($0)))" }.joined(separator: "; ")).", "Others on the team: \(Agent.specialists.map { "\($0.name) (\(TeamBrain.job($0)))" }.joined(separator: "; ")).")
         }
     }
 
@@ -341,20 +378,28 @@ final class AppModel {
     var insights: HealthInsights { HealthInsights(days: health.days, workouts: health.workouts, sleepGoal: profile.sleepGoalMinutes, now: .now) }
 
     var snapshot: TeamSnapshot {
-        let now = Date.now, summary = FinanceSummary(book: finance), today = insights.today
+        let now = Date.now, summary = FinanceSummary(book: finance, english: AppLanguage.english), today = insights.today
         var value = TeamSnapshot(userName: userName, updatedAt: now, events: Array(agenda.events.filter { $0.end > now }.prefix(8)), focus: focus,
                                  requests: waiting.map { PendingRequest(id: $0.id, agent: $0.action.agent, title: $0.action.verb, detail: [$0.action.title, $0.action.detail].filter { !$0.isEmpty }.joined(separator: " · ")) },
                                  sleepMinutes: today?.sleepMinutes, steps: today?.steps, canChat: TeamBrain.problem == nil)
+        value.erasedAt = Self.erasedAt
         // Só o que a semana usa vai para o Watch e os widgets.
         value.focus.sessions = focus.sessions.filter { now.timeIntervalSince($0.start) < 7 * 86_400 }
-        if !finance.transactions.isEmpty { value.spentToday = Money.text(summary.spentToday) }
-        value.freeUntilPayday = summary.free.map { Money.text($0) }
+        if !finance.transactions.isEmpty { value.spentToday = Money.shown(summary.spentToday) }
+        value.freeUntilPayday = summary.free.map { Money.shown($0) }
         if let budget = summary.monthlyBudget, budget > 0 { value.budgetProgress = min(1, Money.double(summary.spentThisMonth) / Money.double(budget)) }
         value.nextPayment = summary.upcoming.first.map { "\($0.title) · \(Clock.day($0.date))" }
         return value
     }
 
+    /// Depois de apagar tudo, agenda e saúde ainda estão na memória: nada sai até a pessoa refazer a apresentação.
+    private var publishes: Bool { !isOpening && !erased && profile.finishedOnboarding }
+    @ObservationIgnored private var erased = false
+    /// Lendo os arquivos: um resumo sem agenda nem saúde apagaria o dos widgets.
+    @ObservationIgnored private var isOpening = true
+
     private func publish() {
+        guard publishes else { return }
         let value = snapshot
         try? snapshotFile.save(value)
         WidgetCenter.shared.reloadAllTimelines()
@@ -374,15 +419,15 @@ final class AppModel {
         case .stopFocus: changeFocus { $0.stop(at: .now) }
         case .answer(let id, let allow):
             if allow, let action = waiting.first(where: { $0.id == id })?.action, action.kind.leavesTheApp, UIApplication.shared.applicationState != .active {
-                reply.failure = "Este pedido abre outro app. Conclua no iPhone."
+                reply.failure = tr("Este pedido abre outro app. Conclua no iPhone.", "This request opens another app. Finish it on your iPhone.")
             } else { await decide(id, allow: allow) }
         case .ask(let agent, let text):
-            if thinking != nil { reply.failure = "A equipe ainda está respondendo no iPhone." }
+            if thinking != nil { reply.failure = tr("A equipe ainda está respondendo no iPhone.", "The team is still answering on your iPhone.") }
             else if let answer = await respond(to: text, in: .agent(agent)).last {
                 if case .agent(let speaker) = answer.speaker { reply.text = answer.text; reply.speaker = speaker } else { reply.failure = answer.text }
             }
         }
-        reply.snapshot = snapshot
+        reply.snapshot = publishes ? snapshot : TeamSnapshot(erasedAt: Self.erasedAt)
         return reply
     }
 
@@ -391,6 +436,8 @@ final class AppModel {
     /// Apaga tudo o que o app guardou neste iPhone. O que está no Calendário, nos Lembretes e na Saúde continua lá.
     func eraseEverything() throws {
         cancelReply()
+        erased = true
+        unread = []
         // A tela de confirmação ainda está aberta: a apresentação só volta em `restartOnboarding`.
         var empty = TeamArchive()
         empty.profile.finishedOnboarding = true
@@ -401,12 +448,17 @@ final class AppModel {
         Alerts.removeAll()
         Task { await FocusLive.sync(FocusTimer()) }
         WidgetCenter.shared.reloadAllTimelines()
-        watch?.push(TeamSnapshot())
+        // O Watch pode estar desligado agora: a data segue nos próximos resumos até ele ver.
+        UserDefaults.standard.set(Date.now, forKey: Self.erasedKey)
+        watch?.push(TeamSnapshot(erasedAt: Self.erasedAt))
     }
 
-    func restartOnboarding() { profile.finishedOnboarding = false }
+    private static let erasedKey = "apagadoEm"
+    private static var erasedAt: Date? { UserDefaults.standard.object(forKey: erasedKey) as? Date }
 
-    private static let exportURL = URL.temporaryDirectory.appending(path: "HeyChomp-meus-dados.json")
+    func restartOnboarding() { profile.finishedOnboarding = false; erased = false }
+
+    private static let exportURL = URL.temporaryDirectory.appending(path: tr("HeyChomp-meus-dados.json", "HeyChomp-my-data.json"))
 
     /// Cópia legível de tudo o que o app guarda.
     func exportFile() throws -> URL {

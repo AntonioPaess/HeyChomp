@@ -8,6 +8,22 @@ extension EnvironmentValues {
     var pageHeight: CGFloat { get { self[PageHeightKey.self] } set { self[PageHeightKey.self] = newValue } }
 }
 
+/// Quanto espaço a página tem. Na janela, o de sempre; no widget, a largura do lugar onde ele está:
+/// a gaveta lateral é uma coluna, o notch é mais largo. Os cartões são os mesmos.
+struct PageFit: Equatable {
+    var width: CGFloat?
+    static let window = PageFit()
+    var widget: Bool { width != nil }
+    /// Um cartão embaixo do outro.
+    var column: Bool { width.map { $0 < 470 } ?? false }
+    /// A gaveta lateral: nem duas colunas pequenas de texto cabem.
+    var slim: Bool { width.map { $0 < 400 } ?? false }
+}
+extension EnvironmentValues {
+    private struct PageFitKey: EnvironmentKey { static let defaultValue = PageFit.window }
+    var pageFit: PageFit { get { self[PageFitKey.self] } set { self[PageFitKey.self] = newValue } }
+}
+
 enum PageGrid {
     static let gap: CGFloat = 14
     /// O que sobra para os cartões, tirando a margem e o título da página.
@@ -18,8 +34,13 @@ enum PageGrid {
 struct PageRow<Content: View>: View {
     var height: CGFloat = 0
     @ViewBuilder var content: Content
+    @Environment(\.pageFit) private var fit
     var body: some View {
-        HStack(alignment: .top, spacing: PageGrid.gap) { content }.frame(minHeight: height).fixedSize(horizontal: false, vertical: true)
+        if fit.column { VStack(spacing: 10) { content }.fixedSize(horizontal: false, vertical: true) }
+        else { row }
+    }
+    private var row: some View {
+        HStack(alignment: .top, spacing: fit.widget ? 10 : PageGrid.gap) { content }.frame(minHeight: height).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -41,7 +62,8 @@ struct PageColumns<Main: View, Side: View>: View {
 struct PageTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(verbatim: text).font(.system(size: 20, weight: .light)).lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader) }
+    @Environment(\.pageFit) private var fit
+    var body: some View { Text(verbatim: text).font(.system(size: fit.widget ? 16 : 20, weight: .light)).lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader) }
 }
 
 /// Cartão de página: título leve, algo pequeno à direita e o conteúdo.
@@ -50,12 +72,13 @@ struct PageCard<Trailing: View, Content: View>: View {
     var spacing: CGFloat = 14
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
+    @Environment(\.pageFit) private var fit
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) {
             if let title { HStack(alignment: .firstTextBaseline, spacing: 10) { PageTitle(title); Spacer(minLength: 0); trailing.font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }.frame(minHeight: 26) }
             content
         }
-        .font(.system(size: 13)).padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).dashCard()
+        .font(.system(size: 13)).padding(fit.widget ? 16 : 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).dashCard(radius: fit.widget ? 18 : 24)
     }
 }
 extension PageCard where Trailing == EmptyView {
@@ -71,8 +94,9 @@ struct PageChoices<Value: Hashable>: View {
     var columns: Int
     var height: CGFloat = 36
     let title: (Value) -> String
+    @Environment(\.pageFit) private var fit
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: fit.slim && columns > 3 ? 3 : columns), spacing: 8) {
             ForEach(values, id: \.self) { value in
                 let on = selection == value, shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                 Button { selection = value } label: {
@@ -168,7 +192,7 @@ struct DayFigure<Shape: View>: View {
     @State private var hovering = false
     @State private var width: CGFloat = 0
     /// Cartão estreito fica só com o número: a forma espremida não se lê e sai pela borda.
-    private var showsShape: Bool { width >= 210 }
+    private var showsShape: Bool { width >= (wide ? 430 : 210) }
     var body: some View {
         Button(action: action) {
             HStack(alignment: .bottom, spacing: 12) {

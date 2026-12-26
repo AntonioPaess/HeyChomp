@@ -1,59 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct AIUsageSummary: View {
-    @Environment(\.workspaceGlass) private var workspace
-    @EnvironmentObject private var usage: AIUsageViewModel
-    @EnvironmentObject private var codex: CodexUsageViewModel
-    @EnvironmentObject private var notch: NotchWidgetViewModel
-    var compact = false
-    var onOpen: (() -> Void)?
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                if let provider = usage.usedProviders(codex: codex).first { ProviderMark(provider: provider) }
-                else { Image(systemName: "chart.bar.xaxis").font(.title3).foregroundStyle(CompanionStyle.accentInk) }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("AI limits").font(.headline)
-                    Text("Usage, resets & spending").font(.caption).foregroundStyle(CompanionStyle.muted)
-                }
-                Spacer()
-                ForEach(usage.usedProviders(codex: codex).dropFirst()) { ProviderMark(provider: $0, size: 24) }
-            }
-            if codex.enabled, let bucket = codex.bucket {
-                TimelineView(.periodic(from: .now, by: 60)) { context in
-                    VStack(alignment: .leading, spacing: 5) {
-                        ForEach(Array([bucket.primary, bucket.secondary].compactMap { $0 }.enumerated()), id: \.offset) { _, window in
-                            HStack {
-                                Text(window.title).font(.caption)
-                                Spacer()
-                                Text(window.remainingPercent(at: context.date).map { "\($0)% left" } ?? "Refresh due")
-                                    .font(.caption.weight(.semibold)).foregroundStyle(CompanionStyle.accentInk)
-                            }
-                            if let reset = window.resetDate {
-                                Text("Resets \(reset.formatted(date: .abbreviated, time: .shortened))")
-                                    .font(.caption2).foregroundStyle(CompanionStyle.muted)
-                            }
-                        }
-                    }
-                }
-            }
-            Button("View AI limits") { if let onOpen { onOpen() } else { notch.showAILimits() } }
-                .buttonStyle(CompanionButtonStyle()).focusEffectDisabled()
-        }.modifier(AISummarySurface(workspace: workspace, compact: compact))
-            .task(id: codex.enabled) { await codex.refreshWhileVisible() }
-    }
-}
-
-private struct AISummarySurface: ViewModifier {
-    let workspace: Bool
-    let compact: Bool
-    func body(content: Content) -> some View {
-        if workspace { content.companionCard() }
-        else { content.padding(compact ? 14 : 20).background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 16)) }
-    }
-}
-
 struct AIUsageDetailsView: View {
     @EnvironmentObject private var codex: CodexUsageViewModel
     @EnvironmentObject private var usage: AIUsageViewModel
@@ -173,7 +120,7 @@ struct AIUsageDetailsView: View {
                             ForEach(Array((report.scoped ?? [report.primary, report.secondary].compactMap { $0 }).enumerated()), id: \.offset) { _, window in
                                 AntigravityAllowanceView(window: window, now: context.date)
                             }
-                            Text("Antigravity local server · " + report.capturedAt.formatted(date: .abbreviated, time: .shortened))
+                            Text("Antigravity · " + report.capturedAt.formatted(date: .abbreviated, time: .shortened))
                                 .font(.caption2).foregroundStyle(CompanionStyle.muted)
                         }
                     } else {

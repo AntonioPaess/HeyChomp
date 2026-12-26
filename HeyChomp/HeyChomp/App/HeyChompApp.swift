@@ -20,7 +20,7 @@ struct HeyChompApp: App {
         // Antes de qualquer tela ler preferências ou arquivos.
         LegacyName.run()
         // Apagar conta termina aqui, antes de qualquer tela carregar os dados.
-        PersonalDataEraser().runIfPending(finishing: true)
+        PersonalDataEraser().finishBeforeOpening()
         let preferences = CompanionPreferences()
         let codexUsage = CodexUsageViewModel()
         let aiUsage = AIUsageViewModel()
@@ -35,9 +35,10 @@ struct HeyChompApp: App {
         aiUsage.startMonitoring(codex: codexUsage)
         ProjectsViewModel.shared.price = { aiUsage.price($0, $1) }
         Connection.start()
-        EngineChatGenerator.record = { use, persona, request, answer, failed, from in
-            ProjectsViewModel.shared.record(use, bot: persona.rawValue, request: request, answer: answer, failed: failed, in: ProjectBook.board, from: from)
+        EngineChatGenerator.record = { use, persona, request, answer, failed, from, conversation in
+            ProjectsViewModel.shared.record(use, bot: persona.rawValue, request: request, answer: answer, failed: failed, in: ProjectBook.board, from: from, conversation: conversation)
         }
+        LocalChatViewModel.deleted = { ProjectsViewModel.shared.forget($0) }
         ProjectsViewModel.shared.recovery = aiUsage.$analytics.receive(on: RunLoop.main).sink { found in MainActor.assumeIsolated { ProjectsViewModel.shared.recover(found.points) } }
         ProjectsViewModel.shared.refreshPrices = { await aiUsage.refreshPricing(providers: [.codex, .claude], force: true) }
         notch.observeAIActivity()

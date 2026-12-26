@@ -40,7 +40,7 @@ struct SnapshotProvider: TimelineProvider {
 private func link(_ agent: Agent) -> URL { URL(string: "heychomp://agente/\(agent.rawValue)")! }
 
 private struct NeedsApp: View {
-    var text = "Abra o HeyChomp"
+    var text = tr("Abra o HeyChomp", "Open HeyChomp")
     var body: some View { Text(text).font(.footnote).foregroundStyle(Palette.muted) }
 }
 
@@ -64,7 +64,7 @@ private extension View {
 struct AgendaWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "agenda", provider: SnapshotProvider()) { AgendaContent(entry: $0).dark(link(.gantt)) }
-            .configurationDisplayName("Próximos").description("Seus próximos compromissos, com o Gantt.")
+            .configurationDisplayName(tr("Próximos", "Upcoming")).description(tr("Seus próximos compromissos, com o Gantt.", "Your next appointments, with Gantt."))
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -76,18 +76,18 @@ private struct AgendaContent: View {
     var body: some View {
         let events = entry.snapshot?.events.filter { !$0.isAllDay && $0.end > entry.date } ?? [], next = events.first
         switch family {
-        case .accessoryInline: Text(next.map { "\(when($0)) \($0.title)" } ?? "Sem compromissos")
+        case .accessoryInline: Text(next.map { "\(when($0)) \($0.title)" } ?? tr("Sem compromissos", "Nothing scheduled"))
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Text("Próximo").font(.caption).foregroundStyle(.secondary)
-                Text(next.map(when) ?? "Livre").font(.headline)
-                Text(next?.title ?? "nada em 14 dias").font(.subheadline).lineLimit(1)
+                Text(tr("Próximo", "Next")).font(.caption).foregroundStyle(.secondary)
+                Text(next.map(when) ?? tr("Livre", "Free")).font(.headline)
+                Text(next?.title ?? tr("nada em 14 dias", "nothing in 14 days")).font(.subheadline).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .systemMedium:
             VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 10) { AgentAvatar(agent: .gantt, size: 30); Text("Próximos").font(.subheadline.weight(.medium)) }
-                if entry.snapshot == nil { NeedsApp() } else if events.isEmpty { NeedsApp(text: "Nada em 14 dias.") }
+                HStack(spacing: 10) { AgentAvatar(agent: .gantt, size: 30); Text(tr("Próximos", "Upcoming")).font(.subheadline.weight(.medium)) }
+                if entry.snapshot == nil { NeedsApp() } else if events.isEmpty { NeedsApp(text: tr("Nada em 14 dias.", "Nothing in 14 days.")) }
                 ForEach(events.prefix(3)) { event in
                     HStack(spacing: 10) {
                         Text(when(event)).font(.footnote).monospacedDigit().foregroundStyle(Palette.muted).frame(width: 74, alignment: .leading)
@@ -103,10 +103,10 @@ private struct AgendaContent: View {
                 AgentAvatar(agent: .gantt, size: 34)
                 Spacer()
                 if let next {
-                    Text(Calendar.current.isDate(next.start, inSameDayAs: entry.date) ? "Próximo" : Clock.relative(next.start, now: entry.date)).font(.footnote).foregroundStyle(Palette.muted)
+                    Text(Calendar.current.isDate(next.start, inSameDayAs: entry.date) ? tr("Próximo", "Next") : Clock.relative(next.start, now: entry.date)).font(.footnote).foregroundStyle(Palette.muted)
                     Text(Clock.time(next.start)).font(.title.weight(.light)).monospacedDigit()
                     Text(next.title).font(.footnote).lineLimit(2)
-                } else { NeedsApp(text: entry.snapshot == nil ? "Abra o HeyChomp" : "Nada em 14 dias.") }
+                } else { NeedsApp(text: entry.snapshot == nil ? tr("Abra o HeyChomp", "Open HeyChomp") : tr("Nada em 14 dias.", "Nothing in 14 days.")) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -122,7 +122,7 @@ private struct AgendaContent: View {
 struct FocusWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "foco", provider: SnapshotProvider()) { FocusContent(entry: $0).dark(link(.rita)) }
-            .configurationDisplayName("Foco").description("O foco de hoje, com a Rita.")
+            .configurationDisplayName(tr("Foco", "Focus")).description(tr("O foco de hoje, com a Rita.", "Today's focus, with Rita."))
             .supportedFamilies([.systemSmall, .accessoryCircular])
     }
 }
@@ -136,16 +136,16 @@ private struct FocusContent: View {
         let _ = focus.settle(at: entry.date)
         let minutes = focus.minutes(on: entry.date, now: entry.date), goal = Double(minutes) / Double(max(1, focus.dailyGoal))
         if family == .accessoryCircular {
-            Gauge(value: min(1, goal)) { Text("foco") } currentValueLabel: { Text("\(minutes)") }.gaugeStyle(.accessoryCircular)
+            Gauge(value: min(1, goal)) { Text(tr("foco", "focus")) } currentValueLabel: { Text("\(minutes)") }.gaugeStyle(.accessoryCircular)
         } else {
             VStack(alignment: .leading, spacing: 3) {
                 AgentAvatar(agent: .rita, size: 34)
                 Spacer()
                 if let end = focus.endsAt, let start = focus.startedAt {
-                    Text("Foco agora").font(.footnote).foregroundStyle(Palette.muted)
+                    Text(tr("Foco agora", "Focus now")).font(.footnote).foregroundStyle(Palette.muted)
                     Text(timerInterval: min(start, end)...end, countsDown: true).font(.title.weight(.light)).monospacedDigit()
                 } else {
-                    Text(focus.isPaused ? "Foco pausado" : "Foco hoje").font(.footnote).foregroundStyle(Palette.muted)
+                    Text(focus.isPaused ? tr("Foco pausado", "Focus paused") : tr("Foco hoje", "Focus today")).font(.footnote).foregroundStyle(Palette.muted)
                     Text(focus.isPaused ? Clock.countdown(focus.remaining(at: entry.date)) : Clock.span(minutes: minutes)).font(.title.weight(.light)).monospacedDigit()
                 }
                 Track(progress: goal).padding(.top, 4)
@@ -160,7 +160,7 @@ private struct FocusContent: View {
 struct MoneyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "dinheiro", provider: SnapshotProvider()) { MoneyContent(entry: $0).dark(link(.elinor)) }
-            .configurationDisplayName("Finanças").description("Quanto está livre até o salário, com a Elinor.")
+            .configurationDisplayName(tr("Finanças", "Finances")).description(tr("Quanto está livre até o salário, com a Elinor.", "What is free until payday, with Elinor."))
             .supportedFamilies([.systemSmall])
     }
 }
@@ -172,10 +172,10 @@ private struct MoneyContent: View {
         VStack(alignment: .leading, spacing: 3) {
             AgentAvatar(agent: .elinor, size: 34)
             Spacer()
-            if let free = entry.snapshot?.freeUntilPayday { value("Livre até o salário", free) }
-            else if let spent = entry.snapshot?.spentToday { value("Gasto hoje", spent) }
-            else if let next = entry.snapshot?.nextPayment { Text("A pagar").font(.footnote).foregroundStyle(Palette.muted); Text(next).font(.subheadline) }
-            else { NeedsApp(text: entry.snapshot == nil ? "Abra o HeyChomp" : "Importe um extrato no app.") }
+            if let free = entry.snapshot?.freeUntilPayday { value(tr("Livre até o salário", "Free until payday"), free) }
+            else if let spent = entry.snapshot?.spentToday { value(tr("Gasto hoje", "Spent today"), spent) }
+            else if let next = entry.snapshot?.nextPayment { Text(tr("A pagar", "Due")).font(.footnote).foregroundStyle(Palette.muted); Text(next).font(.subheadline) }
+            else { NeedsApp(text: entry.snapshot == nil ? tr("Abra o HeyChomp", "Open HeyChomp") : tr("Importe um extrato no app.", "Import a statement in the app.")) }
             if let progress = entry.snapshot?.budgetProgress { Track(progress: progress).padding(.top, 4) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -194,7 +194,7 @@ private struct MoneyContent: View {
 struct RequestsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "pedidos", provider: SnapshotProvider()) { RequestsContent(entry: $0).dark(URL(string: "heychomp://hoje")!) }
-            .configurationDisplayName("Precisa de você").description("O que a equipe está esperando você decidir.")
+            .configurationDisplayName(tr("Precisa de você", "Needs you")).description(tr("O que a equipe está esperando você decidir.", "What the team is waiting for you to decide."))
             .supportedFamilies([.systemMedium])
     }
 }
@@ -205,14 +205,14 @@ private struct RequestsContent: View {
     var body: some View {
         let requests = entry.snapshot?.requests ?? []
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text("Precisa de você").font(.subheadline.weight(.medium)); Spacer(); if !requests.isEmpty { Text("\(requests.count)").font(.footnote).foregroundStyle(Palette.muted) } }
-            if requests.isEmpty { NeedsApp(text: entry.snapshot == nil ? "Abra o HeyChomp" : "Nada esperando você.") }
+            HStack { Text(tr("Precisa de você", "Needs you")).font(.subheadline.weight(.medium)); Spacer(); if !requests.isEmpty { Text("\(requests.count)").font(.footnote).foregroundStyle(Palette.muted) } }
+            if requests.isEmpty { NeedsApp(text: entry.snapshot == nil ? tr("Abra o HeyChomp", "Open HeyChomp") : tr("Nada esperando você.", "Nothing waiting for you.")) }
             ForEach(requests.prefix(2)) { item in
                 HStack(spacing: 10) {
                     AgentAvatar(agent: item.agent, size: 32)
                     VStack(alignment: .leading, spacing: 0) { Text(item.title).font(.subheadline); Text(item.detail).font(.caption).foregroundStyle(Palette.muted).lineLimit(1) }
                     Spacer()
-                    Text("Ver").font(.footnote).foregroundStyle(Palette.accent)
+                    Text(tr("Ver", "View")).font(.footnote).foregroundStyle(Palette.accent)
                 }
             }
             Spacer(minLength: 0)
@@ -226,7 +226,7 @@ private struct RequestsContent: View {
 struct ChompWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "chomp", provider: SnapshotProvider()) { _ in ChompContent().dark(URL(string: "heychomp://conversa/chomp")!) }
-            .configurationDisplayName("Falar com o Chomp").description("Abre a conversa.")
+            .configurationDisplayName(tr("Falar com o Chomp", "Talk to Chomp")).description(tr("Abre a conversa.", "Opens the chat."))
             .supportedFamilies([.systemSmall, .accessoryCircular])
     }
 }
@@ -236,7 +236,7 @@ private struct ChompContent: View {
 
     var body: some View {
         if family == .accessoryCircular { Image(decorative: Agent.chomp.face).resizable().scaledToFit().padding(8) }
-        else { VStack(spacing: 10) { Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 76); Text("Falar com o Chomp").font(.footnote) } }
+        else { VStack(spacing: 10) { Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 76); Text(tr("Falar com o Chomp", "Talk to Chomp")).font(.footnote) } }
     }
 }
 
@@ -271,7 +271,7 @@ struct FocusLiveActivity: Widget {
     }
 
     private func title(_ context: ActivityViewContext<FocusActivity>) -> String {
-        context.isStale ? "Foco concluído" : context.state.paused != nil ? "Foco pausado" : "Foco de \(context.attributes.minutes) min"
+        context.isStale ? tr("Foco concluído", "Focus finished") : context.state.paused != nil ? tr("Foco pausado", "Focus paused") : tr("Foco de \(context.attributes.minutes) min", "\(context.attributes.minutes) min focus")
     }
 
     @ViewBuilder private func remaining(_ context: ActivityViewContext<FocusActivity>) -> some View {

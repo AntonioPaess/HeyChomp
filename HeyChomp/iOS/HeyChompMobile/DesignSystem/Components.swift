@@ -164,7 +164,7 @@ struct AskBar: View {
             Button { router.voice = .agent(agent) } label: {
                 Image(systemName: "mic").font(.body).foregroundStyle(Palette.ink).frame(width: 48, height: 48).contentShape(Rectangle())
             }
-            .accessibilityLabel("Falar com \(agent.name)")
+            .accessibilityLabel(tr("Falar com \(agent.name)", "Talk to \(agent.name)"))
         }
         .buttonStyle(.hapticPlain)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.card))

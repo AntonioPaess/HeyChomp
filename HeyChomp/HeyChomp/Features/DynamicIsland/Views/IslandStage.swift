@@ -72,7 +72,7 @@ struct IslandStage: View {
             if let work = state.works.first {
                 Button { open(work) } label: {
                     VStack(alignment: .leading, spacing: 6) {
-                        caption(work.persona, scene.act == .researching ? (en ? "researching" : "pesquisando") : (en ? "working" : "trabalhando"))
+                        caption(work.persona, work.gesture?.title(en) ?? (scene.act == .researching ? (en ? "researching" : "pesquisando") : (en ? "working" : "trabalhando")))
                         Text(verbatim: work.title).font(.system(size: 20, weight: .light)).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                         IslandWorkMeter(work: work, en: en)

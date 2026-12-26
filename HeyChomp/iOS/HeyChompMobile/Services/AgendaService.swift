@@ -44,7 +44,7 @@ final class AgendaService {
         let today = Calendar.current.startOfDay(for: .now)
         guard let end = Calendar.current.date(byAdding: .day, value: 14, to: today) else { return }
         events = canReadCalendar ? store.events(matching: store.predicateForEvents(withStart: today, end: end, calendars: nil)).map {
-            DayEvent(id: "\($0.eventIdentifier ?? $0.calendarItemIdentifier)-\($0.startDate.timeIntervalSince1970)", title: $0.title ?? "Sem título", start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay, location: $0.location?.split(whereSeparator: \.isNewline).first.map(String.init))
+            DayEvent(id: "\($0.eventIdentifier ?? $0.calendarItemIdentifier)-\($0.startDate.timeIntervalSince1970)", title: $0.title ?? tr("Sem título", "Untitled"), start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay, location: $0.location?.split(whereSeparator: \.isNewline).first.map(String.init))
         }
         .sorted { ($0.start, $0.title) < ($1.start, $1.title) } : []
         reminders = canUseReminders ? await openReminders(until: end) : []
@@ -56,7 +56,7 @@ final class AgendaService {
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { items in
                 let list = (items ?? []).map { item in
-                    Reminder(id: item.calendarItemIdentifier, title: item.title ?? "Sem título", due: item.dueDateComponents.flatMap { Calendar.current.date(from: $0) })
+                    Reminder(id: item.calendarItemIdentifier, title: item.title ?? tr("Sem título", "Untitled"), due: item.dueDateComponents.flatMap { Calendar.current.date(from: $0) })
                 }
                 continuation.resume(returning: list.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) })
             }
@@ -74,15 +74,15 @@ final class AgendaService {
         case noAccess(String), noCalendar
         var errorDescription: String? {
             switch self {
-            case .noAccess(let app): "Sem acesso a \(app). Libere em Ajustes do iPhone, HeyChomp."
-            case .noCalendar: "Não achei onde salvar. Confira o app Calendário."
+            case .noAccess(let app): tr("Sem acesso a \(app). Libere em Ajustes do iPhone, HeyChomp.", "No access to \(app). Allow it in iPhone Settings, HeyChomp.")
+            case .noCalendar: tr("Não achei onde salvar. Confira o app Calendário.", "I couldn't find where to save. Check the Calendar app.")
             }
         }
     }
 
     func createEvent(title: String, start: Date, minutes: Int) async throws -> String {
         if calendarAccess == .notDetermined { await requestCalendar() }
-        guard canReadCalendar else { throw Failure.noAccess("Calendário") }
+        guard canReadCalendar else { throw Failure.noAccess(tr("Calendário", "Calendar")) }
         guard let calendar = store.defaultCalendarForNewEvents else { throw Failure.noCalendar }
         let event = EKEvent(eventStore: store)
         event.title = title; event.startDate = start; event.endDate = start.addingTimeInterval(Double(minutes) * 60); event.calendar = calendar
@@ -93,7 +93,7 @@ final class AgendaService {
 
     func createReminder(title: String, date: Date?) async throws -> String {
         if reminderAccess == .notDetermined { await requestReminders() }
-        guard canUseReminders else { throw Failure.noAccess("Lembretes") }
+        guard canUseReminders else { throw Failure.noAccess(tr("Lembretes", "Reminders")) }
         guard let list = store.defaultCalendarForNewReminders() else { throw Failure.noCalendar }
         let item = EKReminder(eventStore: store)
         item.title = title; item.calendar = list

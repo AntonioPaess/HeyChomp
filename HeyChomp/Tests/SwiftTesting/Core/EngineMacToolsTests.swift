@@ -164,6 +164,8 @@ extension LogicTests {
       #expect(permissionCards(explicit.events) == 0, "\(explicit.events)")
       #expect(calls.items.first?.first == "read_screen")
       #expect(explicit.driver.result == "ok read_screen")
+      let uses = explicit.events.compactMap { event -> ToolUse?? in if case .tool(let use) = event { return .some(use) } else { return nil } }
+      #expect(uses == [ToolUse(name: "read_screen"), nil], "\(explicit.events)")
 
       let otherCalls = Calls()
       let implicit = await turn(.codex, text: "me conta uma piada", calls: otherCalls)

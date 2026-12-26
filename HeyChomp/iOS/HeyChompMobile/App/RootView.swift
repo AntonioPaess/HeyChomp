@@ -28,7 +28,7 @@ struct RootView: View {
             .buttonStyle(.haptic)
         }
         .fullScreenCover(item: $router.voice) { kind in VoiceView(kind: kind).buttonStyle(.haptic) }
-        .alert("Não salvou", isPresented: Binding(get: { app.saveProblem != nil }, set: { if !$0 { app.saveProblem = nil } })) {
+        .alert(tr("Não salvou", "Not saved"), isPresented: Binding(get: { app.saveProblem != nil }, set: { if !$0 { app.saveProblem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(app.saveProblem ?? "") }
         .onOpenURL { url in if app.profile.finishedOnboarding { router.open(url) } }
@@ -84,7 +84,7 @@ private struct MainTabs: View {
             HStack(spacing: 0) {
                 ForEach(AppRouter.Tab.allCases, id: \.self) { tab in
                     Button { router.tab = tab } label: {
-                        Text(tab.rawValue).font(.footnote.weight(router.tab == tab ? .semibold : .regular))
+                        Text(tab.title).font(.footnote.weight(router.tab == tab ? .semibold : .regular))
                             .foregroundStyle(router.tab == tab ? Palette.ink : Palette.muted)
                             .frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
                     }

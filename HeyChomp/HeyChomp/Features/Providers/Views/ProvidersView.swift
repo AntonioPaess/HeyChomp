@@ -3,8 +3,10 @@ import SwiftUI
 /// Ajustes, aba "Modelos de IA": quais modelos o motor pode usar, as chaves e o acesso de cada agente.
 struct ProvidersView: View {
   @StateObject private var model: ProvidersViewModel
+  private let en: Bool
 
-  init(model: @autoclosure @escaping () -> ProvidersViewModel) {
+  init(model: @autoclosure @escaping () -> ProvidersViewModel, en: Bool = false) {
+    self.en = en
     _model = StateObject(wrappedValue: model())
   }
 
@@ -119,12 +121,12 @@ struct ProvidersView: View {
   }
 
   private var access: some View {
-    ToolGroup(title: "Acesso dos agentes") {
+    ToolGroup(title: en ? "Agent access" : "Acesso dos agentes") {
       ForEach(Self.levels, id: \.self) { level in
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-          Text(verbatim: ProvidersViewModel.title(level)).font(.system(size: 13, weight: .medium))
+          Text(verbatim: ProvidersViewModel.title(level, en)).font(.system(size: 13, weight: .medium))
             .frame(width: 136, alignment: .leading)
-          Text(verbatim: ProvidersViewModel.explanation(level)).font(.system(size: 12))
+          Text(verbatim: ProvidersViewModel.explanation(level, en)).font(.system(size: 12))
             .foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
         }
       }
@@ -139,23 +141,27 @@ struct ProvidersView: View {
             set: { level in Task { await model.setAccess(persona, level) } })
           ) {
             ForEach(Self.levels, id: \.self) { level in
-              Text(verbatim: ProvidersViewModel.title(level)).tag(level)
+              Text(verbatim: ProvidersViewModel.title(level, en)).tag(level)
             }
           }
           .labelsHidden().frame(width: 170)
         }
         if let always = model.grants[persona.rawValue], !always.isEmpty {
           HStack(alignment: .firstTextBaseline) {
-            Text(verbatim: "Sempre permitido: " + always.map { EnginePermissionCard.toolTitle($0, english: false) }.joined(separator: ", "))
+            Text(verbatim: (en ? "Always allowed: " : "Sempre permitido: ") + always.map { EnginePermissionCard.toolTitle($0, english: en) }.joined(separator: ", "))
               .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
               .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            Button("Revogar") { Task { await model.revokeGrants(persona) } }
+            Button(en ? "Revoke" : "Revogar") { Task { await model.revokeGrants(persona) } }
               .buttonStyle(CompanionButtonStyle(compact: true))
           }.padding(.leading, 40)
         }
       }
-      Text(verbatim: "Gastar sempre pede permissão. Enviar, apagar e publicar também, a menos que você escolha “Sempre para este bot”.")
+      if model.accessNotSaved {
+        Text(verbatim: en ? "This change works now, but I couldn't save it: the previous access would return when HeyChomp reopens. Check the free space and change it again." : "A mudança vale agora, mas não consegui gravar: ao reabrir o HeyChomp, voltaria o acesso anterior. Confira o espaço livre e mude de novo.")
+          .font(.system(size: 12)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+      }
+      Text(verbatim: en ? "Spending always asks. Sending, deleting, publishing and Terminal commands ask too, unless you choose “Always for this bot”." : "Gastar sempre pede permissão. Enviar, apagar, publicar e rodar comandos também, a menos que você escolha “Sempre para este bot”.")
         .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 14).padding(.vertical, 11).frame(maxWidth: .infinity, alignment: .leading)
         .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))

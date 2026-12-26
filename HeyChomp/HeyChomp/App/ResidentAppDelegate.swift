@@ -14,7 +14,7 @@ final class ResidentAppDelegate: NSObject, NSApplicationDelegate, UNUserNotifica
     private var finishedLaunching = false
     var activation: ActivationController? {
         didSet {
-            DictationController.shared.voiceBusy = { [weak activation] in activation?.isVoiceBusy == true }
+            DictationController.shared.voiceBusy = { [weak activation] in activation?.usesMicrophone == true }
             if finishedLaunching { activation?.startGlobalShortcuts() }
         }
     }

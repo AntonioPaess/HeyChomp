@@ -41,7 +41,10 @@ struct RepeatedCharge: Identifiable, Hashable, Sendable {
     var title: String
     var amount: Decimal
     var months: Int
+    var category = MoneyCategory.other
     var id: String { key }
+    /// Aluguel, luz e internet se repetem porque a pessoa mora ali: perguntar se ainda usa não ajuda.
+    var canBeForgotten: Bool { category != .home }
 }
 
 /// Compra parcelada, lida de "Parcela 3/10" no extrato.
@@ -188,7 +191,7 @@ struct FinanceSummary: Sendable {
             while let month = calendar.date(byAdding: .month, value: -months, to: last.date),
                   byMonth[calendar.dateComponents([.year, .month], from: month)] != nil { months += 1 }
             guard months >= 3 else { return nil }
-            return RepeatedCharge(key: key, title: last.title, amount: -last.amount, months: months)
+            return RepeatedCharge(key: key, title: last.title, amount: -last.amount, months: months, category: last.category)
         }
         .sorted { ($1.amount, $0.key) < ($0.amount, $1.key) }
     }

@@ -6,8 +6,9 @@ struct CompanionTeamGallery: View {
     var compact = false
     var onAda: (() -> Void)?
     @State private var inspected: CompanionAvatar?
+    @Environment(\.pageFit) private var fit
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: fit.slim ? 2 : 3), spacing: 12) {
             ForEach(CompanionAvatar.allCases) { member in
                 CompanionInteraction(action: {
                     if member == .ada, let onAda { onAda() }

@@ -51,6 +51,12 @@ extension LogicTests {
             #expect(summary.free == 800)
         }
 
+        @Test("G36.03b finance: rent repeats but is never asked about as something forgotten")
+        func rent() {
+            #expect(!RepeatedCharge(key: "aluguel", title: "Aluguel", amount: 1450, months: 6, category: .home).canBeForgotten)
+            #expect(RepeatedCharge(key: "filmes", title: "Filmes", amount: 44, months: 6, category: .subscriptions).canBeForgotten)
+        }
+
         @Test("G36.04 journal: open tasks stay as leftovers until done or brought to today")
         func journal() throws {
             let root = folder(), url = root.appendingPathComponent("journal.json")

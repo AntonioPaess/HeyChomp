@@ -6,6 +6,8 @@ struct FocusPage: View {
     @ObservedObject var awake: KeepAwakeViewModel
     let en: Bool
     let animates: Bool
+    /// No widget: só o timer. O Keep Awake tem página própria.
+    var timerOnly = false
     var onStart: () -> Void
     @EnvironmentObject private var assistant: AssistantViewModel
     @Environment(\.pageHeight) private var pageHeight
@@ -23,8 +25,10 @@ struct FocusPage: View {
 
     var body: some View {
         VStack(spacing: PageGrid.gap) {
+            if timerOnly { main; if mode == .pomodoro { rhythm } } else {
             PageRow { main; KeepAwakeCard(controller: awake, en: en, animates: animates) }.cascade(1)
             PageRow(height: min(380, PageGrid.body(pageHeight) - 330)) { week; rhythm }.cascade(2)
+            }
         }
         .onAppear {
             minutes = Double(clock.timerMinutes); focusMinutes = Double(assistant.focusMinutes)
@@ -109,21 +113,22 @@ struct UtilityCard<Action: View, Controls: View>: View {
     var countsDown = true
     @ViewBuilder var action: Action
     @ViewBuilder var controls: Controls
+    @Environment(\.pageFit) private var fit
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
-                IslandActor(persona: persona, animation: animation, size: 84, animates: animates)
+                IslandActor(persona: persona, animation: animation, size: fit.widget ? 68 : 84, animates: animates)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) { PageTitle(title); if let note { Text(verbatim: note).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1) } }
                     HStack(alignment: .center, spacing: 10) {
-                        Text(verbatim: number).font(.system(size: 52, weight: .thin)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText(countsDown: countsDown))
+                        Text(verbatim: number).font(.system(size: fit.widget ? 42 : 52, weight: .thin)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText(countsDown: countsDown))
                         Spacer(minLength: 0)
                         action.fixedSize()
-                    }.frame(height: 58)
+                    }.frame(height: fit.widget ? 46 : 58)
                 }
             }
             controls
-        }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).dashCard()
+        }.padding(fit.widget ? 16 : 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).dashCard(radius: fit.widget ? 18 : 24)
     }
 }
 

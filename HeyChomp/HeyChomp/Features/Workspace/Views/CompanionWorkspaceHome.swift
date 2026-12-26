@@ -425,6 +425,7 @@ struct CompanionWorkspaceHome: View {
     }
     private func isWorking(_ person: LocalChatPersona) -> Bool {
         if chat.generatingID.flatMap({ id in chat.conversations.first { $0.id == id }?.persona }) == person { return true }
+        if chat.generatingID != nil, chat.gesture == .teammate(person) { return true }
         return coordinator.taskJournal.tasks.contains { task in
             task.state == .running && task.workflow?.first(where: { $0.result == nil }).map { $0.kind == .research ? person == .sig : $0.persona == person } == true
         }
@@ -860,11 +861,10 @@ private struct BoardTile: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.75)
             Text(verbatim: value).font(.system(size: 36, weight: .thin).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.35)
-            Spacer(minLength: 0)
-            Text(verbatim: detail.isEmpty ? " " : detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.8)
+            if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.8) }
         }
         // Every tile in a row has the same size, whatever its number.
-        .padding(16).frame(maxWidth: .infinity, minHeight: 118, maxHeight: 118, alignment: .topLeading)
+        .padding(16).frame(maxWidth: .infinity, minHeight: detail.isEmpty ? 92 : 118, maxHeight: detail.isEmpty ? 92 : 118, alignment: .topLeading)
         .glassPanel(radius: 20)
     }
 }
@@ -1092,6 +1092,9 @@ private struct AdaBoard: View {
 // what is running, the automations and the permissions each teammate relies on
 // (herdr, Vorssaint's permissions page). Not a copy of Hoje.
 struct ChompBoard: View {
+    @State private var access = GrantedAccess.last
+    /// O macOS responde por outro processo e pode demorar: nunca perguntar ao desenhar a página.
+    private func readAccess() async { access = await GrantedAccess.read() }
     let go: (AppSection) -> Void
     let en: Bool
     @ObservedObject var projects = ProjectsViewModel.shared
@@ -1165,14 +1168,16 @@ struct ChompBoard: View {
             }
         }
         ToolGroup(title: LocalizedStringKey(en ? "Permissions" : "Permissões"), detail: LocalizedStringKey(en ? "What each teammate can use" : "O que cada um pode usar")) {
-            permission(en ? "Accessibility" : "Acessibilidade", symbol: "hand.raised", users: [.sig], granted: AXIsProcessTrusted())
+            permission(en ? "Accessibility" : "Acessibilidade", symbol: "hand.raised", users: [.sig], granted: access?.control)
             Divider()
-            permission(en ? "Screen recording" : "Gravação de tela", symbol: "rectangle.dashed.badge.record", users: [.sig], granted: CGPreflightScreenCaptureAccess())
+            permission(en ? "Screen recording" : "Gravação de tela", symbol: "rectangle.dashed.badge.record", users: [.sig], granted: access?.screen)
             Divider()
             permission(en ? "Calendar" : "Agenda", symbol: "calendar", users: [.gantt], granted: notch.calendar.accessState == .fullAccess)
             Divider()
-            permission(en ? "Microphone" : "Microfone", symbol: "mic", users: [.sig], granted: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+            permission(en ? "Microphone" : "Microfone", symbol: "mic", users: [.sig], granted: access?.microphone)
         }
+        .task { await readAccess() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await readAccess() } }
         ToolGroup(title: LocalizedStringKey(en ? "This Mac" : "Este Mac")) {
             ForEach([AppSection.desktop, .displayPower, .keepAwake, .capture, .audio, .system, .settings]) { section in
                 BoardLink(section: section, en: en, go: go)
@@ -1244,15 +1249,29 @@ struct ChompBoard: View {
             .accessibilityLabel("\(person(run.from).title) → \(person(run.bot).title): \(run.request)")
     }
 
-    private func permission(_ title: String, symbol: String, users: [LocalChatPersona], granted: Bool) -> some View {
+    private func permission(_ title: String, symbol: String, users: [LocalChatPersona], granted: Bool?) -> some View {
         HStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 12, weight: .medium)).frame(width: 28, height: 28)
                 .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             Text(verbatim: title).font(.system(size: 12, weight: .semibold))
             HStack(spacing: -4) { ForEach(users, id: \.self) { AgentRingAvatar(persona: $0, size: 18) } }
             Spacer(minLength: 4)
-            StatusPill(text: LocalizedStringKey(granted ? (en ? "Allowed" : "Permitido") : (en ? "Not allowed" : "Sem acesso")), on: granted)
+            if let granted { StatusPill(text: LocalizedStringKey(granted ? (en ? "Allowed" : "Permitido") : (en ? "Not allowed" : "Sem acesso")), on: granted) }
         }
+    }
+}
+
+/// O que o macOS liberou para o app, lido fora da linha principal.
+struct GrantedAccess: Equatable, Sendable {
+    var control: Bool, screen: Bool, microphone: Bool
+    /// A última resposta, para a página já abrir preenchida.
+    @MainActor private(set) static var last: GrantedAccess?
+    @MainActor static func read() async -> GrantedAccess {
+        let now = await Task.detached(priority: .userInitiated) {
+            GrantedAccess(control: AXIsProcessTrusted(), screen: CGPreflightScreenCaptureAccess(), microphone: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+        }.value
+        last = now
+        return now
     }
 }
 
@@ -1389,7 +1408,7 @@ private struct ToniBoard: View {
                     Button(en ? "Call" : "Ligar") { open(AssistantLinks.call(phone)) }.buttonStyle(FinanceButton()).disabled(AssistantLinks.call(phone) == nil)
                 }
             }
-        }
+        }.fixedSize(horizontal: false, vertical: true)
         ComingSoon(title: en ? "Ordering, booking and buying" : "Pedir comida, reservar e comprar", detail: en ? "When it arrives, Toni will ask before every payment, call or message." : "Quando chegar, o Toni pergunta antes de cada pagamento, ligação ou mensagem.", symbol: "bag", en: en)
     }
 
@@ -1403,7 +1422,7 @@ private struct ToniBoard: View {
             }
             content()
         }
-        .textFieldStyle(BoardFieldStyle()).padding(22).frame(maxWidth: .infinity, minHeight: 210, alignment: .topLeading).glassPanel(radius: 24)
+        .textFieldStyle(BoardFieldStyle()).padding(22).frame(maxWidth: .infinity, minHeight: 210, maxHeight: .infinity, alignment: .topLeading).glassPanel(radius: 24)
     }
 }
 

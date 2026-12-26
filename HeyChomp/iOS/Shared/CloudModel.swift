@@ -23,9 +23,9 @@ enum CloudModel {
     static func explain(_ error: any Error) -> String? {
         guard let error = error as? PrivateCloudComputeLanguageModel.Error else { return nil }
         switch error {
-        case .quotaLimitReached: return "O limite de uso do modelo na nuvem da Apple acabou por agora. Tente mais tarde."
-        case .networkFailure: return "Sem conexão com o modelo na nuvem da Apple. Confira a internet."
-        default: return "O modelo na nuvem da Apple não respondeu agora. Tente de novo."
+        case .quotaLimitReached: return tr("O limite de uso do modelo na nuvem da Apple acabou por agora. Tente mais tarde.", "The usage limit for Apple's cloud model is used up for now. Try again later.")
+        case .networkFailure: return tr("Sem conexão com o modelo na nuvem da Apple. Confira a internet.", "Can't reach Apple's cloud model. Check your internet connection.")
+        default: return tr("O modelo na nuvem da Apple não respondeu agora. Tente de novo.", "Apple's cloud model didn't respond. Try again.")
         }
     }
 }

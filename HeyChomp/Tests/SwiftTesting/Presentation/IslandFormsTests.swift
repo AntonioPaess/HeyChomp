@@ -13,6 +13,22 @@ extension MacContractsTests {
                           idempotencyKey: key, userInitiated: true, background: false, requestedAt: .now, detail: detail)
         }
 
+        @Test("Widget · cada página tem a forma do lugar: gaveta na lateral, coluna no cartão solto, larga no notch") func pagesFollowThePlace() throws {
+            let (f, _) = try make(), notch = f.notch; defer { f.cleanup() }
+            let pages: [() -> Void] = [notch.showAILimits, notch.showTimer, notch.showKeepAwake, notch.showCalendar, notch.showCapture, notch.showClipboard,
+                                       notch.showSystem, notch.showDisplayPower, notch.showAudio, notch.showAvatars, notch.showAgentRoom, notch.showTools]
+            func widths(_ place: CompanionPlacement) -> Set<CGFloat> { f.preferences.savedPlacement = place; return Set(pages.map { open in open(); return notch.geometry.width }) }
+            #expect(widths(.side) == [IslandMetrics.sideWidth])
+            notch.showAILimits(); #expect(notch.geometry.height > notch.geometry.width * 1.5)
+            for place in [CompanionPlacement.bubble, .cursor, .menuBar] { #expect(widths(place) == [IslandMetrics.panelWidth]) }
+            #expect(widths(.notch).allSatisfy { $0 >= 480 })
+        }
+        @Test("Widget · os cartões empilham quando o lugar é estreito e ficam como estavam na janela") func pageFit() {
+            #expect(!PageFit.window.widget && !PageFit.window.column && !PageFit.window.slim)
+            #expect(PageFit(width: 328).slim && PageFit(width: 328).column)
+            #expect(PageFit(width: 448).column && !PageFit(width: 448).slim)
+            #expect(PageFit(width: 568).widget && !PageFit(width: 568).column)
+        }
         @Test("Ilha · sem nada acontecendo repousa; trabalho, pedido e resposta trocam a forma") func forms() async throws {
             let (f, center) = try make(), notch = f.notch; defer { f.cleanup() }
             #expect(notch.islandForm == .rest && notch.homeForm == .panel && !notch.hasIslandActivity)
@@ -32,6 +48,18 @@ extension MacContractsTests {
             notch.answer(try #require(notch.snapshot.approvals.first), allow: false)
             let result = await answer.value
             #expect(!result.allow && !result.always && notch.snapshot.approvals.isEmpty)
+        }
+
+        @Test("Pedido · o título diz a coisa exata quando a ferramenta é conhecida e quantas linhas faltam ler") func headline() {
+            func title(_ tool: String, _ kind: ActionKind) -> String {
+                EnginePermissionCard.headline(ActionRequest(agent: AgentRef(role: .gantt, id: "gantt", project: nil), tool: tool, kind: kind, target: "", summary: "",
+                                                            idempotencyKey: tool, userInitiated: true, background: false, requestedAt: .now), english: false)
+            }
+            #expect(title("mail", .send) == "Gantt quer enviar um e-mail")
+            #expect(title("delete_event", .delete) == "Gantt quer apagar um evento")
+            #expect(title("update_event", .send) == "Gantt quer mudar um evento e avisar os convidados")
+            #expect(title("ferramenta_nova", .send) == "Gantt quer enviar algo")
+            #expect(EnginePermissionCard.linesLeft(bottom: 0) == 0 && EnginePermissionCard.linesLeft(bottom: 400) > 0)
         }
 
         @Test("Ilha · quem termina aparece uma vez, sem inventar etapas para trabalho sem etapas") func finish() throws {
@@ -171,5 +199,17 @@ extension MacContractsTests {
             #expect(days == [0, 0, 0, 0, 1, 0, 2])
             #expect(TodayNumbers.duration(50) == "50min" && TodayNumbers.duration(120) == "2h" && TodayNumbers.duration(125) == "2h05")
         }
+    }
+}
+
+@Suite struct MotionTests {
+    /// Uma página inteira precisa terminar de entrar em menos de meio segundo, até o último cartão.
+    @Test func pagesArriveQuickly() {
+        #expect(InterfaceMotion.arrivalDuration + 6 * InterfaceMotion.stagger < 0.5)
+    }
+    /// A página do Chomp abre com a última resposta do macOS, sem perguntar de novo ao desenhar.
+    @MainActor @Test func accessIsRememberedAfterReading() async {
+        let read = await GrantedAccess.read()
+        #expect(GrantedAccess.last == read)
     }
 }

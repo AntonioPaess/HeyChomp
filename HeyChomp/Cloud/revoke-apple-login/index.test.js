@@ -69,6 +69,17 @@ test("recusa pedidos inválidos sem falar com a Apple", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("uma conexão que cai no meio vira erro 400, sem falar com a Apple", async () => {
+  const { calls, fetchApple } = apple();
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode('{"client":')); },
+    pull(controller) { controller.error(new Error("caiu")); },
+  });
+  const request = new Request("https://example.test", { method: "POST", body, duplex: "half" });
+  assert.equal((await handle(request, env, fetchApple)).status, 400);
+  assert.equal(calls.length, 0);
+});
+
 test("nunca responde 204 quando a Apple não revogou", async () => {
   const tokens = { status: 200, body: { refresh_token: "r1" } };
   const cases = [

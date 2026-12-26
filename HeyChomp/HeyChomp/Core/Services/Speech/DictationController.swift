@@ -83,6 +83,9 @@ import Speech
         read = { "" }; write = { _ in }; fail = { _ in }
     }
 
+    /// Outra parte do app vai ouvir: um microfone, um dono.
+    func release() { if phase != .idle { cancel() } }
+
     private func receive(_ event: VoiceCaptureEvent, token: Int) {
         guard token == run else { return }
         switch event {

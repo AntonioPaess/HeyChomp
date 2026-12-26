@@ -378,6 +378,8 @@ struct CompanionCharacter: View {
     @Environment(\.islandPreview) private var staticPreview
     @Environment(\.companionMotionEnabled) private var preferenceMotion
     @State private var sceneSettled = false
+    /// A cena 3D só é montada depois que a página termina de entrar; até lá o retrato segura o lugar.
+    @State private var arrived = false
     var body: some View {
         let moves = animates && preferenceMotion && !reducedMotion && !preferenceReducedMotion
         let resolved = animation ?? CompanionAnimation.resolve(voice: voicePhase, mood: joyful ? .happy : mood,
@@ -403,7 +405,7 @@ struct CompanionCharacter: View {
                         .offset(x: leans ? gaze.width * size * 0.012 : 0, y: leans ? gaze.height * size * 0.008 : 0)
                         .animation(.spring(duration: 0.35, bounce: 0.2), value: gaze)
                         .opacity(covered ? 0 : 1).animation(nil, value: covered)
-                    if !still {
+                    if !still && (arrived || previewTime != nil) {
                         CompanionScene(avatar: avatar, animation: motion, time: previewTime ?? Date.timeIntervalSinceReferenceDate,
                                        animates: moves, gaze: gaze == .zero ? nil : gaze, replay: replay, preview: previewTime != nil, settled: { sceneSettled = true })
                             .id(avatar).transition(.identity)
@@ -411,6 +413,11 @@ struct CompanionCharacter: View {
                 }
                 .onChange(of: still) { _, still in if still { sceneSettled = false } }
                 .onChange(of: avatar) { sceneSettled = false }
+                .task {
+                    guard !arrived else { return }
+                    try? await Task.sleep(for: .seconds(InterfaceMotion.arrivalDuration + 0.05))
+                    if !Task.isCancelled { arrived = true }
+                }
             }
         }.frame(width: size, height: size).allowsHitTesting(false).accessibilityHidden(true)
     }

@@ -2,6 +2,12 @@ import Foundation
 
 /// Eventos do turno para a interface. Todo turno termina com exatamente um
 /// `.finished` ou `.failed`.
+/// Só o nome da ferramenta e o colega chamado: nada do pedido nem do conteúdo.
+struct ToolUse: Codable, Sendable, Equatable {
+  var name: String
+  var agent: String? = nil
+}
+
 enum EngineEvent: Codable, Sendable, Equatable {
   case started(ModelRef)
   case text(String)
@@ -12,6 +18,8 @@ enum EngineEvent: Codable, Sendable, Equatable {
   case denied(ActionRequest, reason: String)
   /// O que o modelo consumiu, quando informa. Pode vir mais de uma vez no turno.
   case spent(ModelRef, TurnSpend)
+  /// Ferramenta que começou a rodar; `agent` é o colega chamado. `nil`: voltou a pensar.
+  case tool(ToolUse?)
   case finished(String, FinishVerdict)
   case failed(String)
 }
@@ -337,11 +345,16 @@ actor TurnRunner {
   private struct TrackedExecutor: ToolExecutor {
     let base: any ToolExecutor
     let activity: ToolActivity
+    let emit: @Sendable (EngineEvent) -> Void
     func execute(
       _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
     ) async -> ToolOutcome {
       let started = activity.begin()
-      defer { activity.end(started) }
+      emit(.tool(ToolUse(name: name, agent: name == "ask_agent" ? arguments["agent"]?.plainText : nil)))
+      defer {
+        activity.end(started)
+        if !activity.busy { emit(.tool(nil)) }
+      }
       return await base.execute(name, arguments: arguments, agent: agent, userText: userText)
     }
   }
@@ -357,7 +370,7 @@ actor TurnRunner {
     let screenShared = self.screenShared
     return ToolSession(
       turnID: UUID().uuidString, specs: specs, agent: request.agent, userText: request.text,
-      history: transcript, executor: TrackedExecutor(base: tools.executor(for: request), activity: activity),
+      history: transcript, executor: TrackedExecutor(base: tools.executor(for: request), activity: activity, emit: emit),
       authorize: { [weak self] action in
         guard let self else { return false }
         let started = activity.begin()

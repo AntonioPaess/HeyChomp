@@ -76,6 +76,45 @@ struct TeamTests {
         #expect(QuickRequest.parse("Começa um foco de 25 minutos")?.minutes == 25)
         #expect(QuickRequest.parse("Me lembra de ligar para a escola") == nil)
         #expect(QuickRequest.parse("Me lembra de piscar a cada 5 minutos") == nil)
+        for text in ["Rita, quero um foco de 40 minutos", "foco de 40 min", "Inicia uma sessão de foco de 40 minutos", "pode começar um foco de 40 minutos"] {
+            #expect(QuickRequest.parse(text)?.minutes == 40, "\(text)")
+        }
+        for text in ["Não quero foco de 25 minutos", "Ontem fiz foco de 25 minutos", "Vale a pena um foco de 25 minutos?", "Cancela o foco de 25 minutos", "Li que foco de 25 minutos ajuda"] {
+            #expect(QuickRequest.parse(text) == nil, "\(text)")
+        }
+    }
+
+    @Test("Em inglês, os mesmos pedidos simples funcionam sem modelo")
+    func quickInEnglish() {
+        let water = QuickRequest.parse("Remind me to drink water every 2 hours")
+        #expect(water?.kind == .repeating && water?.title == "Drink water" && water?.minutes == 120)
+        #expect(QuickRequest.parse("remind me to stretch every half hour")?.minutes == 30)
+        #expect(QuickRequest.parse("Remind me to stand every hour")?.minutes == 60)
+        #expect(QuickRequest.parse("Remind me to call the school tomorrow") == nil)
+        for text in ["Start a 40 minute focus", "Rita, start a 40-minute focus session now", "focus for 40 minutes", "I want to start a 40 min focus."] {
+            #expect(QuickRequest.parse(text)?.minutes == 40, "\(text)")
+        }
+        for text in ["Don't start a 25 minute focus", "Is a 25 minute focus worth it?", "I did a 25 minute focus yesterday", "Start a 25 minute focus tomorrow", "Cancel the 25 minute focus"] {
+            #expect(QuickRequest.parse(text) == nil, "\(text)")
+        }
+    }
+
+    @Test("Só português abre em português; qualquer outro idioma abre em inglês")
+    func language() {
+        #expect(!AppLanguage.isEnglish(["pt-BR", "en-US"]))
+        #expect(!AppLanguage.isEnglish(["pt-PT"]))
+        #expect(AppLanguage.isEnglish(["en-US", "pt-BR"]))
+        #expect(AppLanguage.isEnglish(["fr-FR"]))
+        #expect(AppLanguage.isEnglish([]))
+    }
+
+    @Test("Valor digitado segue a vírgula de cada idioma")
+    func typedAmount() {
+        #expect(Money.entered("1,234.50", english: true) == Decimal(string: "1234.5"))
+        #expect(Money.entered("1,234", english: true) == 1234)
+        #expect(Money.entered("12.50", english: true) == Decimal(string: "12.5"))
+        #expect(Money.entered("12,50", english: true) == Decimal(string: "12.5"))
+        #expect(Money.entered("1.234,50", english: false) == Decimal(string: "1234.5"))
     }
 
     @Test("Ligar, mensagem e mapa perguntam em qualquer nível")
@@ -98,6 +137,33 @@ struct TeamTests {
         let done = try #require(app.archive.conversations[0].messages[0].actions.first)
         await app.undo(done)
         #expect(app.archive.journal.isEmpty)
+    }
+
+    @Test("Duas aprovações ao mesmo tempo executam uma vez")
+    func approveTogether() async {
+        let app = AppModel(folder: "teste-\(UUID().uuidString)-")
+        defer { try? app.eraseEverything() }
+        let action = ProposedAction(agent: .gantt, kind: .journal, title: "Comprar pão")
+        app.archive.conversations = [Conversation(kind: .agent(.gantt), messages: [ChatMessage(speaker: .agent(.gantt), text: "ok", date: .now, actions: [action])])]
+        async let first: Void = app.decide(action.id, allow: true)
+        async let second: Void = app.decide(action.id, allow: true)
+        _ = await (first, second)
+        #expect(app.archive.journal.count == 1)
+    }
+
+    @Test("Arquivo que não pôde ser lido fica como está, e volta quando a leitura volta")
+    func locked() async throws {
+        let folder = "teste-\(UUID().uuidString)-", files = FileManager.default
+        AppModel(folder: folder).userName = "Alex"
+        let url = JSONFile<TeamArchive>(folder + "equipe").url, original = try Data(contentsOf: url)
+        try files.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        let app = AppModel(folder: folder)
+        defer { try? app.eraseEverything() }
+        #expect(app.saveProblem != nil)
+        app.archive.journal = []
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        #expect(try Data(contentsOf: url) == original)
+        #expect(AppModel(folder: folder).userName == "Alex")
     }
 
     @Test("Negar não executa nada")

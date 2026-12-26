@@ -46,9 +46,9 @@ struct CompanionArtifactShelf: View {
                 }
             }
             if library.items.isEmpty && !showsHeader {
-                // Library page: a calm, centered empty state with Toni, who keeps your results.
+                // Library page: a calm, centered empty state with Gantt, who looks after your files.
                 VStack(spacing: 10) {
-                    CompanionCharacter(size: 96, avatar: .toni, animates: false).frame(height: 104).accessibilityHidden(true)
+                    CompanionCharacter(size: 96, avatar: LocalChatPersona.gantt.avatar, animates: false).frame(height: 104).accessibilityHidden(true)
                     Text(en ? "A home for your results" : "Um lugar para seus resultados").font(.system(size: 15, weight: .semibold))
                     Text(en ? "Save a reply from chat, create a diagram or import a document. Your files stay on this Mac." : "Salve uma resposta do chat, crie um diagrama ou importe um documento. Seus arquivos ficam neste Mac.")
                         .font(WorkspaceTypography.body).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).frame(maxWidth: 380)

@@ -19,55 +19,55 @@ struct AccountView: View {
                 HStack(spacing: 14) {
                     PersonBadge(name: app.userName, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        TextField("Seu nome", text: $app.userName).textContentType(.givenName).submitLabel(.done)
-                        Text(account.account?.summary(english: false) ?? "Sem conta, só neste iPhone").font(.footnote).foregroundStyle(Palette.muted)
+                        TextField(tr("Seu nome", "Your name"), text: $app.userName).textContentType(.givenName).submitLabel(.done)
+                        Text(account.account?.summary(english: AppLanguage.english) ?? tr("Sem conta, só neste iPhone", "No account, only on this iPhone")).font(.footnote).foregroundStyle(Palette.muted)
                     }
                 }
                 .padding(.vertical, 4)
                 if account.isAvailable, account.account == nil { AppleButton().padding(.vertical, 6) }
             } footer: {
                 if let issue = account.issue {
-                    Text(issue.message(english: false)).foregroundStyle(Palette.destructive)
+                    Text(issue.message(english: AppLanguage.english)).foregroundStyle(Palette.destructive)
                 } else if account.account == nil {
                     Text(account.isAvailable
-                         ? "Pedimos só nome e e-mail, e você pode ocultar o e-mail pela Apple. O app funciona sem conta, e entrar ainda não sincroniza nada."
-                         : "O app funciona sem conta. Entrar com a Apple ainda não está disponível.")
+                         ? tr("Pedimos só nome e e-mail, e você pode ocultar o e-mail pela Apple. O app funciona sem conta, e entrar ainda não sincroniza nada.", "We only ask for name and email, and you can hide your email with Apple. The app works without an account, and signing in doesn't sync anything yet.")
+                         : tr("O app funciona sem conta. Entrar com a Apple ainda não está disponível.", "The app works without an account. Sign in with Apple isn't available yet."))
                         .foregroundStyle(Palette.muted)
                 }
             }
 
             Section {
                 if let export {
-                    ShareLink(item: export) { Text("Salvar ou enviar o arquivo").foregroundStyle(Palette.accent) }
+                    ShareLink(item: export) { Text(tr("Salvar ou enviar o arquivo", "Save or send the file")).foregroundStyle(Palette.accent) }
                 } else {
-                    Button("Baixar meus dados") {
+                    Button(tr("Baixar meus dados", "Download my data")) {
                         do { export = try app.exportFile() } catch { exportFailed = true }
                     }
                     .foregroundStyle(Palette.ink)
                 }
-            } header: { Text("Privacidade e dados") } footer: {
-                Text(exportFailed ? "Não consegui criar o arquivo. Confira o espaço livre." : "Conversas, projetos, diário, finanças e foco, num arquivo JSON. Os dados da Saúde não são copiados pelo app.")
+            } header: { Text(tr("Privacidade e dados", "Privacy and data")) } footer: {
+                Text(exportFailed ? tr("Não consegui criar o arquivo. Confira o espaço livre.", "I couldn't create the file. Check your free space.") : tr("Conversas, projetos, diário, finanças e foco, num arquivo JSON. Os dados da Saúde não são copiados pelo app.", "Chats, projects, journal, finances and focus, in a JSON file. The app doesn't copy Health data."))
                     .foregroundStyle(exportFailed ? Palette.destructive : Palette.muted)
             }
 
-            Section("Documentos") {
+            Section(tr("Documentos", "Documents")) {
                 ForEach(LegalDocument.allCases) { document in
                     if document.url != nil {
-                        Button { openDocument = document } label: { ValueRow(title: document.title(english: false), opens: true) }.buttonStyle(.hapticPlain)
+                        Button { openDocument = document } label: { ValueRow(title: document.title(english: AppLanguage.english), opens: true) }.buttonStyle(.hapticPlain)
                     } else {
-                        LabeledContent(document.title(english: false)) { Text("Ainda indisponível").foregroundStyle(Palette.muted) }
+                        LabeledContent(document.title(english: AppLanguage.english)) { Text(tr("Ainda indisponível", "Not available yet")).foregroundStyle(Palette.muted) }
                     }
                 }
             }
 
             Section {
-                if account.account != nil { Button("Sair desta conta") { account.signOut() }.foregroundStyle(Palette.accent) }
-                Button(account.account == nil ? "Apagar tudo deste iPhone" : "Apagar conta", role: .destructive) { router.push(.deleteAccount) }.foregroundStyle(Palette.destructive)
+                if account.account != nil { Button(tr("Sair desta conta", "Sign out")) { account.signOut() }.foregroundStyle(Palette.accent) }
+                Button(account.account == nil ? tr("Apagar tudo deste iPhone", "Delete everything on this iPhone") : tr("Apagar conta", "Delete account"), role: .destructive) { router.push(.deleteAccount) }.foregroundStyle(Palette.destructive)
             } footer: { Text(Bundle.main.versionLabel).foregroundStyle(Palette.muted).frame(maxWidth: .infinity).padding(.top, 12) }
         }
         .scrollContentBackground(.hidden)
         .screen()
-        .navigationTitle("Conta").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(tr("Conta", "Account")).navigationBarTitleDisplayMode(.inline)
         .onAppear { account.issue = nil }
         .sheet(item: $openDocument) { document in
             if let url = document.url { SafariPage(url: url).ignoresSafeArea() }

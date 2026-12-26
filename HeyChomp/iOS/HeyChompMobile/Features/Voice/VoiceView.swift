@@ -34,11 +34,11 @@ struct VoiceView: View {
             Spacer()
             HStack(spacing: 34) {
                 if speech.phase == .listening {
-                    control("arrow.up", "Enviar", Palette.accent, Palette.onAccent, action: send).disabled(speech.transcript.isEmpty)
+                    control("arrow.up", tr("Enviar", "Send"), Palette.accent, Palette.onAccent, action: send).disabled(speech.transcript.isEmpty)
                 } else {
-                    control("mic", "Falar", Palette.raised, Palette.ink) { answer = nil; output.stop(); Task { await speech.start() } }.disabled(isBusy)
+                    control("mic", tr("Falar", "Talk"), Palette.raised, Palette.ink) { answer = nil; output.stop(); Task { await speech.start() } }.disabled(isBusy)
                 }
-                control("xmark", "Encerrar", Palette.destructive, .black) { dismiss() }
+                control("xmark", tr("Encerrar", "End"), Palette.destructive, .black) { dismiss() }
             }
         }
         .padding(24)
@@ -50,9 +50,9 @@ struct VoiceView: View {
     }
 
     private func status(now: Date) -> String {
-        if isBusy { return "Pensando" }
-        if let start = speech.startedAt { return "Ouvindo · \(Int(now.timeIntervalSince(start)) / 60):\(String(format: "%02d", max(0, Int(now.timeIntervalSince(start))) % 60))" }
-        return answer == nil ? "Microfone fechado" : "Resposta"
+        if isBusy { return tr("Pensando", "Thinking") }
+        if let start = speech.startedAt { return tr("Ouvindo", "Listening") + " · \(Int(now.timeIntervalSince(start)) / 60):\(String(format: "%02d", max(0, Int(now.timeIntervalSince(start))) % 60))" }
+        return answer == nil ? tr("Microfone fechado", "Microphone off") : tr("Resposta", "Reply")
     }
 
     private func send() {
@@ -62,7 +62,7 @@ struct VoiceView: View {
             let replies = await app.respond(to: text, in: kind)
             let spoken = replies.map(\.text).joined(separator: " ")
             guard !spoken.isEmpty else { return }
-            answer = spoken + (replies.contains { $0.actions.contains { action in app.waiting.contains { $0.id == action.id } } } ? "\nAbra a conversa para permitir." : "")
+            answer = spoken + (replies.contains { $0.actions.contains { action in app.waiting.contains { $0.id == action.id } } } ? tr("\nAbra a conversa para permitir.", "\nOpen the chat to allow it.") : "")
             output.say(spoken)
         }
     }

@@ -105,7 +105,13 @@ enum LocalCodexUsage {
         defer {
             termination.cancel()
             try? input.fileHandleForWriting.close()
-            if process.isRunning { process.terminate() }
+            // `termination` cancelado não força mais nada: quem ignora o pedido é encerrado aqui.
+            if process.isRunning {
+                process.terminate()
+                DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
+                    if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+                }
+            }
             try? output.fileHandleForReading.close()
         }
         var buffered = Data()

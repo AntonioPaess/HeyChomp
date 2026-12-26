@@ -7,6 +7,7 @@ struct AudioControlsView: View {
     @State private var page: AudioPage = .mixer
     @State private var unmutedGains: [String: Float] = [:]
     var compact = false
+    @Environment(\.pageFit) private var fit
 
     @EnvironmentObject private var activation: ActivationController
     private var en: Bool { activation.voiceLanguage.hasPrefix("en") }
@@ -76,11 +77,11 @@ struct AudioControlsView: View {
     }
     private func appRow(_ app: AudioApplicationInfo) -> some View {
         let gain = audio.routedApps.contains(app.id) ? audio.gains[app.id] ?? 1 : 1, live = !app.processes.isEmpty
-        return HStack(spacing: 14) {
+        return HStack(spacing: fit.slim ? 8 : 14) {
             if let icon = AudioAppIdentity.icon(for: app) { Image(nsImage: icon).resizable().scaledToFit().frame(width: 26, height: 26) } else { Image(systemName: "waveform").frame(width: 26) }
-            Text(verbatim: app.name).lineLimit(1).frame(width: 84, alignment: .leading)
+            Text(verbatim: app.name).lineLimit(1).frame(width: fit.slim ? 58 : 84, alignment: .leading)
             HorizontalAudioSlider(value: gain, enabled: live) { audio.setGain($0, app: app) }.accessibilityLabel(app.name)
-            Text(verbatim: live ? "\(Int((gain * 100).rounded()))%" : (en ? "quiet" : "em silêncio")).font(.system(size: 12)).monospacedDigit().foregroundStyle(CompanionStyle.muted).frame(width: 66, alignment: .trailing)
+            Text(verbatim: live ? "\(Int((gain * 100).rounded()))%" : (en ? "quiet" : "em silêncio")).font(.system(size: 12)).monospacedDigit().foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.7).frame(width: fit.slim ? 40 : 66, alignment: .trailing)
             Button { if gain > 0 { unmutedGains[app.id] = gain; audio.setGain(0, app: app) } else { audio.setGain(unmutedGains[app.id] ?? 1, app: app) } } label: { Image(systemName: gain == 0 ? "speaker.slash" : "speaker.wave.2").frame(width: 28, height: 28).contentShape(Rectangle()) }
                 .buttonStyle(.plain).disabled(!live).accessibilityLabel(gain == 0 ? "Unmute \(app.name)" : "Mute \(app.name)")
             Menu {
@@ -93,7 +94,7 @@ struct AudioControlsView: View {
         PageCard(title: en ? "Preferred devices" : "Aparelhos preferidos") {
             PageToggle(title: en ? "Switch by itself when one connects" : "Trocar sozinho quando um conectar", detail: en ? "Your choice stays until something connects or disconnects." : "A sua escolha vale até algo conectar ou desconectar.", isOn: $audio.automaticDevices)
             if audio.state.devices.isEmpty { Text(en ? "No devices found." : "Nenhum aparelho encontrado.").foregroundStyle(CompanionStyle.muted) }
-            else { HStack(alignment: .top, spacing: 24) { priorityList(input: false); priorityList(input: true) } }
+            else { (fit.column ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(alignment: .top, spacing: 24))) { priorityList(input: false); priorityList(input: true) } }
         }
     }
     private var shortcuts: some View {

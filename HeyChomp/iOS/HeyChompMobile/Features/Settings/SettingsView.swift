@@ -10,47 +10,47 @@ struct SettingsView: View {
 
     var body: some View {
         ScreenScroll {
-            Text("Ajustes").font(Typography.title).accessibilityAddTraits(.isHeader)
+            Text(tr("Ajustes", "Settings")).font(Typography.title).accessibilityAddTraits(.isHeader)
             link(.account) {
                 HStack(spacing: 14) {
                     PersonBadge(name: app.userName, size: 44)
-                    ValueRow(title: app.userName.isEmpty ? "Sua conta" : app.userName, detail: "Conta, privacidade e dados", opens: true)
+                    ValueRow(title: app.userName.isEmpty ? tr("Sua conta", "Your account") : app.userName, detail: tr("Conta, privacidade e dados", "Account, privacy and data"), opens: true)
                 }
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                CardTitle(title: "Quanto a equipe faz sozinha")
+                CardTitle(title: tr("Quanto a equipe faz sozinha", "How much the team does on its own"))
                 AutonomyPicker()
             }
             .card()
 
             VStack(alignment: .leading, spacing: 8) {
-                CardTitle(title: "Avisos")
-                alertToggle("15 minutos antes de cada evento", \.eventAlerts) { on in await Alerts.events(app.agenda.events, on: on) }
-                alertToggle("Bom dia, às 8h", \.morningSummary) { on in Alerts.morning(on) }
-                alertToggle("Levantar de hora em hora", \.standReminders) { on in await Alerts.stand(on) }
-                if alerts == .denied { Text("As notificações estão desligadas nos Ajustes do iPhone.").font(.footnote).foregroundStyle(Palette.warning) }
+                CardTitle(title: tr("Avisos", "Alerts"))
+                alertToggle(tr("15 minutos antes de cada evento", "15 minutes before each event"), \.eventAlerts) { on in await Alerts.events(app.agenda.events, on: on) }
+                alertToggle(tr("Bom dia, às 8h", "Good morning, at 8 AM"), \.morningSummary) { on in Alerts.morning(on) }
+                alertToggle(tr("Levantar de hora em hora", "Stand up every hour"), \.standReminders) { on in await Alerts.stand(on) }
+                if alerts == .denied { Text(tr("As notificações estão desligadas nos Ajustes do iPhone.", "Notifications are turned off in iPhone Settings.")).font(.footnote).foregroundStyle(Palette.warning) }
             }
             .card()
 
             VStack(alignment: .leading, spacing: 4) {
-                CardTitle(title: "Metas")
-                Stepper("Foco: \(Clock.span(minutes: app.focus.dailyGoal)) por dia", value: Binding(get: { app.focus.dailyGoal }, set: { value in app.changeFocus { $0.dailyGoal = value } }), in: 15...600, step: 15)
-                Stepper("Sono: \(Clock.span(minutes: app.profile.sleepGoalMinutes))", value: Binding(get: { app.profile.sleepGoalMinutes }, set: { app.profile.sleepGoalMinutes = $0 }), in: 300...660, step: 15)
-                Stepper("Passos: \(app.profile.stepGoal.formatted(.number.locale(Locale(identifier: "pt_BR"))))", value: Binding(get: { app.profile.stepGoal }, set: { app.profile.stepGoal = $0 }), in: 1000...30000, step: 500)
+                CardTitle(title: tr("Metas", "Goals"))
+                Stepper(tr("Foco: \(Clock.span(minutes: app.focus.dailyGoal)) por dia", "Focus: \(Clock.span(minutes: app.focus.dailyGoal)) a day"), value: Binding(get: { app.focus.dailyGoal }, set: { value in app.changeFocus { $0.dailyGoal = value } }), in: 15...600, step: 15)
+                Stepper(tr("Sono: \(Clock.span(minutes: app.profile.sleepGoalMinutes))", "Sleep: \(Clock.span(minutes: app.profile.sleepGoalMinutes))"), value: Binding(get: { app.profile.sleepGoalMinutes }, set: { app.profile.sleepGoalMinutes = $0 }), in: 300...660, step: 15)
+                Stepper(tr("Passos: \(app.profile.stepGoal.formatted(.number.locale(AppLanguage.locale)))", "Steps: \(app.profile.stepGoal.formatted(.number.locale(AppLanguage.locale)))"), value: Binding(get: { app.profile.stepGoal }, set: { app.profile.stepGoal = $0 }), in: 1000...30000, step: 500)
             }
             .font(.callout).card()
 
             VStack(alignment: .leading, spacing: 2) {
-                CardTitle(title: "O que a equipe usa")
+                CardTitle(title: tr("O que a equipe usa", "What the team uses"))
                 AccessRows()
             }
             .card()
 
-            link(.appIcon) { ValueRow(title: "Ícone do app", opens: true) }
-            link(.mac) { ValueRow(title: "Mac", value: "em breve", tint: Palette.muted, opens: true) }
+            link(.appIcon) { ValueRow(title: tr("Ícone do app", "App icon"), opens: true) }
+            link(.mac) { ValueRow(title: "Mac", value: tr("em breve", "coming soon"), tint: Palette.muted, opens: true) }
             if let problem = TeamBrain.problem { Text(problem).font(.footnote).foregroundStyle(Palette.muted) }
-            else { Text("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.").font(.footnote).foregroundStyle(Palette.muted) }
+            else { Text(tr("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.", "Conversations use Apple's model, on the iPhone itself. Nothing goes to a server.")).font(.footnote).foregroundStyle(Palette.muted) }
         }
         .task(id: phase) { alerts = await Alerts.status() }
     }
@@ -110,15 +110,15 @@ struct AccessRows: View {
 
     var body: some View {
         Group {
-            row(.gantt, "Calendário", "Gantt mostra seu dia", app.agenda.canReadCalendar ? .allowed : app.agenda.calendarAccess == .notDetermined ? .ask : .denied) { await app.agenda.requestCalendar() }
-            row(.gantt, "Lembretes", "Gantt cria o que você pedir", app.agenda.canUseReminders ? .allowed : app.agenda.reminderAccess == .notDetermined ? .ask : .denied) { await app.agenda.requestReminders() }
+            row(.gantt, tr("Calendário", "Calendar"), tr("Gantt mostra seu dia", "Gantt shows your day"), app.agenda.canReadCalendar ? .allowed : app.agenda.calendarAccess == .notDetermined ? .ask : .denied) { await app.agenda.requestCalendar() }
+            row(.gantt, tr("Lembretes", "Reminders"), tr("Gantt cria o que você pedir", "Gantt creates what you ask for"), app.agenda.canUseReminders ? .allowed : app.agenda.reminderAccess == .notDetermined ? .ask : .denied) { await app.agenda.requestReminders() }
             if app.health.isAvailable {
-                row(.rita, "Saúde", "Rita lê sono, passos e treinos", app.health.hasAsked ? .asked : .ask) { await app.health.request() }
+                row(.rita, tr("Saúde", "Health"), tr("Rita lê sono, passos e treinos", "Rita reads sleep, steps and workouts"), app.health.hasAsked ? .asked : .ask) { await app.health.request() }
             }
             if includesAlerts {
-                row(.chomp, "Notificações", "foco, eventos e lembretes", alerts == .authorized ? .allowed : alerts == .denied ? .denied : .ask) { await Alerts.request() }
+                row(.chomp, tr("Notificações", "Notifications"), tr("foco, eventos e lembretes", "focus, events and reminders"), alerts == .authorized ? .allowed : alerts == .denied ? .denied : .ask) { await Alerts.request() }
             }
-            row(.chomp, "Microfone e fala", "só enquanto você fala com alguém", canHear ? .allowed : askedToHear ? .denied : .ask) { _ = await SpeechInput.requestAccess() }
+            row(.chomp, tr("Microfone e fala", "Microphone and speech"), tr("só enquanto você fala com alguém", "only while you talk to someone"), canHear ? .allowed : askedToHear ? .denied : .ask) { _ = await SpeechInput.requestAccess() }
         }
         .task(id: phase) { await update() }
     }
@@ -138,11 +138,11 @@ struct AccessRows: View {
             }
             Spacer(minLength: 6)
             switch status {
-            case .allowed: Text("Liberado").font(.subheadline).foregroundStyle(Palette.muted)
+            case .allowed: Text(tr("Liberado", "Allowed")).font(.subheadline).foregroundStyle(Palette.muted)
             // O iOS não conta ao app se a leitura da Saúde foi negada.
-            case .asked: Text("Pedido").font(.subheadline).foregroundStyle(Palette.muted)
-            case .ask: Button("Permitir") { Task { await request(); await update() } }.font(.subheadline.weight(.medium)).foregroundStyle(Palette.accent)
-            case .denied: Button("Ajustes") { openSettings() }.font(.subheadline.weight(.medium)).foregroundStyle(Palette.warning)
+            case .asked: Text(tr("Pedido", "Asked")).font(.subheadline).foregroundStyle(Palette.muted)
+            case .ask: Button(tr("Permitir", "Allow")) { Task { await request(); await update() } }.font(.subheadline.weight(.medium)).foregroundStyle(Palette.accent)
+            case .denied: Button(tr("Ajustes", "Settings")) { openSettings() }.font(.subheadline.weight(.medium)).foregroundStyle(Palette.warning)
             }
         }
         .padding(.vertical, 7)
@@ -153,10 +153,10 @@ struct AccessRows: View {
 struct MacView: View {
     var body: some View {
         ScreenScroll {
-            EmptyCard(title: "Ligar ao Mac: em breve", text: "O HeyChomp do Mac e o do iPhone ainda não conversam. Cada um guarda o que é dele.")
+            EmptyCard(title: tr("Ligar ao Mac: em breve", "Link to the Mac: coming soon"), text: tr("O HeyChomp do Mac e o do iPhone ainda não conversam. Cada um guarda o que é dele.", "HeyChomp for Mac and for iPhone don't talk to each other yet. Each keeps its own data."))
             VStack(alignment: .leading, spacing: 4) {
-                CardTitle(title: "O que depende disso")
-                ForEach(["Ver e aprovar o que roda no Mac", "PRs e uso de IA com a Ada", "E-mail com o Gantt", "Bots que usam arquivos e código", "Cofre de senhas"], id: \.self) { ValueRow(title: $0) }
+                CardTitle(title: tr("O que depende disso", "What depends on it"))
+                ForEach([tr("Ver e aprovar o que roda no Mac", "See and approve what runs on the Mac"), tr("PRs e uso de IA com a Ada", "PRs and AI usage with Ada"), tr("E-mail com o Gantt", "Email with Gantt"), tr("Bots que usam arquivos e código", "Bots that use files and code"), tr("Cofre de senhas", "Password vault")], id: \.self) { ValueRow(title: $0) }
             }
             .card()
         }

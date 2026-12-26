@@ -10,10 +10,11 @@ struct CaptureToolsView: View {
     @State private var ink = CaptureInk.lavender
     @State private var annotationText = ""
     @State private var stroke: [CGPoint] = []
+    @Environment(\.pageFit) private var fit
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             // On the workspace page the agent header already introduces Toni.
-            if compact { HStack(spacing: 12) {
+            if compact && !fit.widget { HStack(spacing: 12) {
                 CompanionTaskCharacter(events: model.events, avatar: .toni, size: compact ? 64 : 78,
                                        animates: !reduceMotion, working: model.isBusy && !model.isSelecting)
                 VStack(alignment: .leading, spacing: 5) {
@@ -23,11 +24,14 @@ struct CaptureToolsView: View {
                 }
                 Spacer(minLength: 0)
             } }
-            HStack(spacing: 10) {
-                Button("Select an area") { model.selectRegion() }.buttonStyle(CompanionButtonStyle(primary: true, compact: compact))
+            let row = fit.column ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            row {
+                Button("Select an area") { model.selectRegion() }.buttonStyle(IslandActionStyle(primary: true, height: 34, wide: fit.column))
                     .disabled(model.accessState != .allowed || model.isBusy || model.isSamplingColor)
-                Button("Bring an image") { model.chooseImage() }.buttonStyle(CompanionButtonStyle(compact: compact)).disabled(model.isBusy || model.isSamplingColor)
-                if !compact { Button("Pick a color") { model.sampleColor() }.buttonStyle(CompanionButtonStyle(compact: compact)).disabled(model.isBusy || model.isSamplingColor) }
+                HStack(spacing: 10) {
+                Button("Bring an image") { model.chooseImage() }.buttonStyle(IslandActionStyle(height: 34, wide: fit.column)).disabled(model.isBusy || model.isSamplingColor)
+                if !compact { Button("Pick a color") { model.sampleColor() }.buttonStyle(IslandActionStyle(height: 34, wide: fit.column)).disabled(model.isBusy || model.isSamplingColor) }
+                }
             }
             if model.accessState != .allowed {
                 VStack(alignment: .leading, spacing: 10) {
@@ -37,7 +41,7 @@ struct CaptureToolsView: View {
                         Button("Allow screen access") { model.requestAccess() }
                         Button("Open System Settings") { model.openAccessSettings() }
                     }.font(.caption).buttonStyle(.plain).foregroundStyle(CompanionStyle.accentInk).disabled(model.isBusy)
-                }.padding(14).background(CompanionStyle.edge.opacity(0.04), in: RoundedRectangle(cornerRadius: 14))
+                }.padding(16).frame(maxWidth: .infinity, alignment: .leading).dashCard(radius: 18)
             }
             if let image = model.image, let photo = model.previewImage {
                 HStack {

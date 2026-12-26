@@ -64,9 +64,10 @@ struct ContentView: View {
             if viewModel.section == .overview {
                 DashAskBar(en: en, type: { paletteOpen = true }, speak: { activation.toggleListening() })
                     .padding(.bottom, 22).padding(.leading, sidebarExpanded ? 224 : 80)
+                    .transition(.opacity.animation(pageMotion))
             }
             if paletteOpen {
-                CommandPalette(en: en, close: { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { paletteOpen = false } },
+                CommandPalette(en: en, close: { withAnimation(InterfaceMotion.panel) { paletteOpen = false } },
                                go: { viewModel.section = $0 }, ask: { text in
                                    let room = notch.agentRoom
                                    Task { if await room.localChat.openPersona(.sig) != nil { room.localChat.draft = text; room.page = .chat; viewModel.section = .agentRoom } }
@@ -75,16 +76,15 @@ struct ContentView: View {
                     .zIndex(20)
             }
         }
-        .animation(.spring(duration: 0.38, bounce: 0.12), value: viewModel.section)
         .background {
             // Global shortcuts, shown in tooltips and in the command menu.
             Group {
-                Button("") { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { paletteOpen.toggle() } }.keyboardShortcut("k", modifiers: .command)
+                Button("") { withAnimation(InterfaceMotion.panel) { paletteOpen.toggle() } }.keyboardShortcut("k", modifiers: .command)
                 Button("") { viewModel.section = .overview }.keyboardShortcut("1", modifiers: .command)
                 Button("") { viewModel.section = .agentRoom }.keyboardShortcut("2", modifiers: .command)
                 Button("") { viewModel.section = .aiLimits }.keyboardShortcut("3", modifiers: .command)
                 Button("") { viewModel.section = .settings }.keyboardShortcut("4", modifiers: .command)
-                Button("") { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { paletteOpen = false } }.keyboardShortcut(.cancelAction).disabled(!paletteOpen)
+                Button("") { withAnimation(InterfaceMotion.panel) { paletteOpen = false } }.keyboardShortcut(.cancelAction).disabled(!paletteOpen)
             }.opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
         }
         .frame(minWidth: 1040, minHeight: 720)
@@ -102,6 +102,8 @@ struct ContentView: View {
         }
     }
 
+    private var reducesMotion: Bool { preferences.usesReducedMotion || systemReducedMotion }
+    private var pageMotion: Animation { reducesMotion ? .easeOut(duration: InterfaceMotion.feedbackDuration) : InterfaceMotion.arrival }
     private var pageContent: some View {
         Group {
             if scrollable && ![.agentRoom, .projects].contains(viewModel.section) {
@@ -109,7 +111,8 @@ struct ContentView: View {
             } else { page }
         }
         .id(viewModel.section)
-        .transition(.opacity.combined(with: .offset(y: 6)))
+        // Só a chegada se move. Animar a janela inteira refazia o layout das duas páginas a cada quadro.
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: reducesMotion ? 0 : 6)).animation(pageMotion), removal: .identity))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
@@ -229,12 +232,17 @@ struct ContentView: View {
 
     private var en: Bool { activation.voiceLanguage.hasPrefix("en") }
 
+    private func talk(to person: LocalChatPersona) {
+        Task { if await notch.agentRoom.localChat.openPersona(person) != nil { notch.agentRoom.page = .chat; viewModel.section = .agentRoom } }
+    }
+
     private var page: some View {
         VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) {
             if [.aiLimits, .agentRoom, .projects].contains(viewModel.section) {
             } else if let owner = viewModel.section.owner {
                 ToolPageHeading(title: viewModel.section.title(english: en), subtitle: viewModel.section.subtitle(english: en), owner: owner,
-                                en: en, animates: preferences.characterMotion && !preferences.usesReducedMotion)
+                                en: en, animates: preferences.characterMotion && !preferences.usesReducedMotion,
+                                talk: viewModel.section.boardPersona.map { person in { talk(to: person) } })
             } else if viewModel.section != .overview {
                 WorkspacePageHeading(title: viewModel.section.title(english: en), subtitle: viewModel.section.subtitle(english: en))
             }
@@ -264,7 +272,7 @@ struct ContentView: View {
                 case "widget":
                     IslandLayoutEditor(preferences: preferences, onPreview: { notch.show() })
                 case "input": inputSettings
-                case "models": ProvidersView(model: .production())
+                case "models": ProvidersView(model: .production(), en: en)
                 case "alerts":
                     AlertsSettingsPage(nudges: notch.ritaNudges, events: notch.files.events, calendar: notch.calendar, en: en, animates: animates)
                 default:
@@ -300,9 +308,7 @@ struct ContentView: View {
                 AIUsageOverview(en: en, onOpenRoom: { viewModel.section = .agentRoom })
             case .chompBoard, .ritaBoard, .adaBoard, .ganttBoard, .elinorBoard, .toniBoard:
                 if let person = viewModel.section.boardPersona {
-                    AgentBoard(persona: person, go: { viewModel.section = $0 }, chat: { person in
-                        Task { if await notch.agentRoom.localChat.openPersona(person) != nil { notch.agentRoom.page = .chat; viewModel.section = .agentRoom } }
-                    }, speak: { activation.toggleListening() })
+                    AgentBoard(persona: person, go: { viewModel.section = $0 }, chat: talk, speak: { activation.toggleListening() })
                 }
             }
         }
@@ -692,9 +698,9 @@ private struct WorkspaceNavigationStyle: ButtonStyle {
     }
 }
 
-/// Biblioteca: one native tab bar (results, shelf, downloads, file helpers) over a calm,
-/// Finder-like content area. Toni's character appears only in the empty state.
-private struct LibraryPage: View {
+/// Biblioteca: one tab row (results, shelf, downloads, file helpers) over a calm,
+/// Finder-like content area. Gantt's character appears only in the empty state.
+struct LibraryPage: View {
     enum Tab: Hashable { case results, shelf, downloads, helpers }
     @ObservedObject var files: FilesViewModel
     @ObservedObject var artifacts: CompanionArtifactLibrary
@@ -720,11 +726,8 @@ private struct LibraryPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Picker(en ? "Library section" : "Seção da biblioteca", selection: Binding(get: { tab }, set: { select($0) })) {
-                ForEach([Tab.results, .shelf, .downloads, .helpers], id: \.self) { Text(title($0)).tag($0) }
-            }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .frame(maxWidth: .infinity, alignment: .center)
+            PageChoices(values: [Tab.results, .shelf, .downloads, .helpers], selection: Binding(get: { tab }, set: { select($0) }), columns: 4, title: title)
+                .frame(maxWidth: 560).accessibilityElement(children: .contain).accessibilityLabel(en ? "Library section" : "Seção da biblioteca")
             switch tab {
             case .results:
                 CompanionArtifactShelf(library: artifacts, language: language, openSource: openSource, showsHeader: false)
@@ -748,28 +751,33 @@ private struct LibraryPage: View {
 
 /// Tool page header: a quiet card with the page's title, and the teammate who looks after
 /// the tool peeking over its edge (the same signature as the island and the Today page).
-private struct ToolPageHeading: View {
+struct ToolPageHeading: View {
     let title: String
     let subtitle: String
     let owner: LocalChatPersona
     let en: Bool
     let animates: Bool
+    /// Na página de uma pessoa da equipe: o rosto fica ao lado do nome e o botão abre a conversa.
+    var talk: (() -> Void)?
     /// A page title in the dashboard's language: large and thin, a grey line under it and,
     /// on the right, a glass chip with the owner's face (their colour only in the ring).
     var body: some View {
-        HStack(alignment: .bottom, spacing: 12) {
+        HStack(alignment: talk == nil ? .bottom : .center, spacing: talk == nil ? 12 : 16) {
+            if talk != nil { AgentRingAvatar(persona: owner, size: 64).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 44, weight: .thin)).foregroundStyle(CompanionStyle.ink).lineLimit(1).minimumScaleFactor(0.7)
                 Text(subtitle).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
             }
             Spacer(minLength: 8)
-            HStack(spacing: 8) {
+            if let talk {
+                Button(en ? "Chat" : "Conversar", action: talk).buttonStyle(IslandActionStyle(primary: true, height: 36)).fixedSize()
+            } else { HStack(spacing: 8) {
                 AgentRingAvatar(persona: owner, size: 28)
                 Text(en ? "With \(owner.title)" : "Com \(owner.title == "Rita" || owner.title == "Ada" || owner.title == "Elinor" ? "a" : "o") \(owner.title)")
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.ink)
             }
             .padding(.leading, 5).padding(.trailing, 14).frame(height: 38)
-            .glassPanel(radius: 12)
+            .glassPanel(radius: 12) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 4)
@@ -827,7 +835,7 @@ struct DashSidebar: View {
     @State private var toolsOpen = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let toolPages: [AppSection] = AppSection.tools
-    private var motion: Animation { reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.42, bounce: 0.18) }
+    private var motion: Animation { reduceMotion ? .easeOut(duration: 0.15) : InterfaceMotion.panel }
     private var selectedPlace: String {
         switch section {
         case .overview: "today"
@@ -844,7 +852,7 @@ struct DashSidebar: View {
                 ChompMark(size: 36)
                 if expanded { Text("HeyChomp").font(.system(size: 17, weight: .semibold)).foregroundStyle(CompanionStyle.ink).transition(.opacity) }
             }
-            .padding(.horizontal, 8).padding(.bottom, 14)
+            .padding(.horizontal, expanded ? 8 : 4).padding(.bottom, 14)
             row("today", title: en ? "Today" : "Hoje", symbol: "square.grid.2x2", shortcut: "⌘1") { section = .overview }
             row("chats", title: en ? "Conversations" : "Conversas", symbol: "bubble.left", shortcut: "⌘2") { section = .agentRoom }
             row("projects", title: en ? "Projects" : "Projetos", symbol: "briefcase") { section = .projects }
@@ -862,7 +870,7 @@ struct DashSidebar: View {
             if expanded {
                 Text(en ? "TEAM" : "EQUIPE").font(.system(size: 10, weight: .medium)).tracking(1.4).foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(expanded ? 50 : 40), spacing: 6), count: expanded ? 3 : 1), alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(expanded ? 50 : 40), spacing: 6), count: expanded ? 3 : 1), alignment: expanded ? .leading : .center, spacing: 8) {
                 ForEach([LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni], id: \.self) { person in
                     Button { section = .board(person) } label: {
                         AgentRingAvatar(persona: person, size: expanded ? 40 : 34)
@@ -871,7 +879,7 @@ struct DashSidebar: View {
                     .buttonStyle(PressScale()).focusEffectDisabled()
                     .help(person.title).accessibilityLabel(person.title)
                 }
-            }.padding(.horizontal, 4)
+            }.padding(.horizontal, expanded ? 4 : 2)
             Button { withAnimation(motion) { expanded.toggle(); toolsOpen = false } } label: {
                 Image(systemName: "sidebar.left").font(.system(size: 13, weight: .medium)).foregroundStyle(CompanionStyle.muted)
                     .frame(width: 34, height: 30).contentShape(Rectangle())
@@ -890,7 +898,8 @@ struct DashSidebar: View {
     private func row(_ id: String, title: String, symbol: String, shortcut: String? = nil, chevron: Bool = false, action: @escaping () -> Void) -> some View {
         let on = selectedPlace == id || (id == "tools" && toolsOpen)
         return Button(action: action) {
-            HStack(spacing: 12) {
+            // Recolhida, sobra só o ícone: qualquer espaço a mais empurrava a seleção para fora da coluna.
+            HStack(spacing: expanded ? 12 : 0) {
                 Image(systemName: symbol).font(.system(size: 15, weight: .regular)).frame(width: 22)
                 if expanded { Text(title).font(.system(size: 14)).lineLimit(1).transition(.opacity) }
                 Spacer(minLength: 0)

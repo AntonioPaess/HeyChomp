@@ -26,7 +26,7 @@ struct AppIconPickerView: View {
                     }
                 }
 
-                Text("O ícone acompanha o tema claro, escuro ou tingido do iPhone. O Chomp continua sendo quem responde no app.")
+                Text(tr("O ícone acompanha o tema claro, escuro ou tingido do iPhone. O Chomp continua sendo quem responde no app.", "The icon follows the iPhone's light, dark or tinted theme. Chomp is still the one who answers in the app."))
                     .font(Typography.footnote)
                     .foregroundStyle(Palette.muted)
                     .padding(.horizontal, 4)
@@ -34,9 +34,9 @@ struct AppIconPickerView: View {
             .padding(Metrics.screenPadding)
         }
         .background(Palette.page.ignoresSafeArea())
-        .navigationTitle("Ícone do app")
+        .navigationTitle(tr("Ícone do app", "App icon"))
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Ícone", isPresented: Binding(get: { viewModel.errorMessage != nil }, set: { if !$0 { viewModel.errorMessage = nil } })) {
+        .alert(tr("Ícone", "Icon"), isPresented: Binding(get: { viewModel.errorMessage != nil }, set: { if !$0 { viewModel.errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(viewModel.errorMessage ?? "")
@@ -75,7 +75,7 @@ private struct IconOption: View {
                 .foregroundStyle(isSelected ? Palette.ink : Palette.muted)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Ícone \(agent.name)")
+        .accessibilityLabel(tr("Ícone \(agent.name)", "\(agent.name) icon"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
