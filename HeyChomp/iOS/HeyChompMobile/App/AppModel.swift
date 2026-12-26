@@ -286,6 +286,30 @@ final class AppModel {
         }
     }
 
+    func project(_ id: UUID) -> Project? { archive.projects.first { $0.id == id } }
+    func project(of bot: UUID) -> Project? { archive.projects.first { $0.bots.contains { $0.id == bot } } }
+
+    /// Quantas vezes o bot respondeu, em particular e no grupo.
+    func answers(of bot: UUID) -> Int {
+        archive.conversations.reduce(0) { $0 + $1.messages.count { $0.speaker == .bot(bot) } }
+    }
+
+    /// A última mensagem do projeto, no grupo ou com um bot.
+    func lastTalk(in project: Project) -> Date? {
+        ([.project(project.id)] + project.bots.map { .bot($0.id) }).compactMap { conversation($0).messages.last?.date }.max()
+    }
+
+    func deleteProject(_ id: UUID) {
+        clear(.project(id))
+        project(id)?.bots.forEach { clear(.bot($0.id)) }
+        archive.projects.removeAll { $0.id == id }
+    }
+
+    func deleteBot(_ id: UUID) {
+        clear(.bot(id))
+        for index in archive.projects.indices { archive.projects[index].bots.removeAll { $0.id == id } }
+    }
+
     func bot(_ id: UUID) -> Bot? { archive.projects.lazy.flatMap(\.bots).first { $0.id == id } }
 
     func name(of speaker: Speaker) -> String {
@@ -328,7 +352,9 @@ final class AppModel {
             return tr("Você é \(agent.name), da equipe HeyChomp. Cuida de \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))", "You are \(agent.name), from the HeyChomp team. You take care of \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))")
         case .bot(let id):
             guard let bot = bot(id) else { return base }
-            return tr("Você é \(bot.name), um bot criado pela pessoa. Seu trabalho: \(bot.job)\nVocê só conversa: não tem ferramentas neste aparelho.\n\(base)", "You are \(bot.name), a bot this person created. Your job: \(bot.job)\nYou only talk: you have no tools on this device.\n\(base)")
+            let project = project(of: id), about = project?.about ?? ""
+            let place = project.map { about.isEmpty ? $0.name : "\($0.name) (\(about))" } ?? ""
+            return tr("Você é \(bot.name), um bot criado pela pessoa para o projeto \(place). Seu trabalho: \(bot.job)\nVocê só conversa: não tem ferramentas neste aparelho.\n\(base)", "You are \(bot.name), a bot this person created for the project \(place). Your job: \(bot.job)\nYou only talk: you have no tools on this device.\n\(base)")
         default: return base
         }
     }

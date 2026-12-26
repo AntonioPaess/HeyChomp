@@ -19,6 +19,15 @@ final class AgendaService {
     @ObservationIgnored private let store = EKEventStore()
     @ObservationIgnored var onChange: @MainActor () -> Void = {}
 
+    /// O que a pessoa respondeu nesta abertura do app. No aparelho, o iOS pode seguir dizendo
+    /// "nunca perguntado" depois da resposta; valer pela resposta evita um botão que não faz nada.
+    @ObservationIgnored private var answers: [EKEntityType: Bool] = [:]
+
+    static func access(_ status: EKAuthorizationStatus, answer: Bool?) -> EKAuthorizationStatus {
+        guard status == .notDetermined, let answer else { return status }
+        return answer ? .fullAccess : .denied
+    }
+
     var canReadCalendar: Bool { calendarAccess == .fullAccess }
     var canUseReminders: Bool { reminderAccess == .fullAccess }
 
@@ -28,19 +37,21 @@ final class AgendaService {
     }
 
     func requestCalendar() async {
-        _ = try? await store.requestFullAccessToEvents()
+        answers[.event] = (try? await store.requestFullAccessToEvents()) ?? false
+        store.reset()
         await reload()
     }
 
     func requestReminders() async {
-        _ = try? await store.requestFullAccessToReminders()
+        answers[.reminder] = (try? await store.requestFullAccessToReminders()) ?? false
+        store.reset()
         await reload()
     }
 
     /// Hoje e os próximos 13 dias.
     func reload() async {
-        calendarAccess = EKEventStore.authorizationStatus(for: .event)
-        reminderAccess = EKEventStore.authorizationStatus(for: .reminder)
+        calendarAccess = Self.access(EKEventStore.authorizationStatus(for: .event), answer: answers[.event])
+        reminderAccess = Self.access(EKEventStore.authorizationStatus(for: .reminder), answer: answers[.reminder])
         let today = Calendar.current.startOfDay(for: .now)
         guard let end = Calendar.current.date(byAdding: .day, value: 14, to: today) else { return }
         events = canReadCalendar ? store.events(matching: store.predicateForEvents(withStart: today, end: end, calendars: nil)).map {

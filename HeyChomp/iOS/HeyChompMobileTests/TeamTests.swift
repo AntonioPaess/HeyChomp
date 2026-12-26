@@ -189,6 +189,37 @@ struct TeamTests {
         #expect(AppModel(folder: folder).userName.isEmpty)
     }
 
+    @Test("Projeto e bot gravados antes de ter descrição e função continuam abrindo")
+    func oldProject() throws {
+        let json = #"{"id":"6F0C1D1E-0000-4000-8000-000000000001","name":"Antigo","bots":[{"id":"6F0C1D1E-0000-4000-8000-000000000002","name":"Dev","job":"Ajuda","color":1,"trait":"cap"}]}"#
+        let project = try JSONDecoder().decode(Project.self, from: Data(json.utf8))
+        #expect(project.about == nil && project.bots.first?.role == nil && project.bots.first?.trait == .cap)
+    }
+
+    @Test("Apagar um bot leva só a conversa dele; apagar o projeto leva todas")
+    func deleteProject() throws {
+        let app = AppModel(folder: "teste-\(UUID().uuidString)-")
+        let project = Project(name: "App", bots: StarterTeam.app.bots, about: "Entregas")
+        app.archive.projects = [project]
+        let bot = project.bots[0], other = project.bots[1]
+        app.archive.conversations = [bot, other].map { Conversation(kind: .bot($0.id), messages: [ChatMessage(speaker: .bot($0.id), text: "Oi", date: .now)]) }
+            + [Conversation(kind: .project(project.id), messages: [ChatMessage(speaker: .bot(bot.id), text: "Oi", date: .now)]), Conversation(kind: .team)]
+        #expect(app.answers(of: bot.id) == 2 && app.lastTalk(in: project) != nil)
+        app.deleteBot(bot.id)
+        #expect(app.project(project.id)?.bots.count == 4 && app.conversation(.bot(other.id)).messages.count == 1)
+        app.deleteProject(project.id)
+        #expect(app.archive.projects.isEmpty && app.archive.conversations.map(\.kind) == [.team])
+        try app.eraseEverything()
+    }
+
+    @Test("A resposta da pessoa vale mesmo se o iOS ainda disser que nunca perguntou")
+    func agendaAccess() {
+        #expect(AgendaService.access(.notDetermined, answer: nil) == .notDetermined)
+        #expect(AgendaService.access(.notDetermined, answer: true) == .fullAccess)
+        #expect(AgendaService.access(.notDetermined, answer: false) == .denied)
+        #expect(AgendaService.access(.denied, answer: true) == .denied && AgendaService.access(.fullAccess, answer: false) == .fullAccess)
+    }
+
     @Test("Arquivo ilegível é guardado antes de ser trocado, e some ao apagar")
     func unreadable() throws {
         let file = JSONFile<TeamArchive>("teste-\(UUID().uuidString)")

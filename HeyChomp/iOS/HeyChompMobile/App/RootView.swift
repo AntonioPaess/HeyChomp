@@ -20,8 +20,10 @@ struct RootView: View {
         .sheet(item: $router.sheet) { sheet in
             Group {
                 switch sheet {
-                case .newProject: NewProjectView()
-                case .newBot(let project): NewBotView(projectID: project)
+                case .newProject: ProjectForm()
+                case .editProject(let id): ProjectForm(editing: app.project(id))
+                case .newBot(let project): BotForm(projectID: project)
+                case .editBot(let id, let project): BotForm(projectID: project, editing: app.bot(id))
                 case .request(let id): RequestSheet(id: id)
                 }
             }

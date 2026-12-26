@@ -11,7 +11,9 @@ enum Route: Hashable {
 
 enum Sheet: Identifiable, Hashable {
     case newProject
+    case editProject(UUID)
     case newBot(project: UUID)
+    case editBot(UUID, project: UUID)
     case request(UUID)
 
     var id: Self { self }

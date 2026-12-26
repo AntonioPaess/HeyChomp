@@ -90,6 +90,28 @@ struct Bot: Codable, Identifiable, Hashable, Sendable {
     var job: String
     var color: UInt32
     var trait: Trait
+    /// Ausente nos bots criados antes desta versão.
+    var role: Role?
+
+    /// As mesmas funções do Mac.
+    enum Role: String, Codable, CaseIterable, Identifiable, Sendable {
+        case developer, architecture, product, design, quality, content, research
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .developer: tr("Desenvolvedor", "Developer")
+            case .architecture: tr("Arquitetura", "Architecture")
+            case .product: tr("Produto", "Product")
+            case .design: "Design"
+            case .quality: tr("Qualidade", "Quality")
+            case .content: tr("Conteúdo", "Content")
+            case .research: tr("Pesquisa", "Research")
+            }
+        }
+        var trait: Trait {
+            switch self { case .developer: .glasses; case .architecture: .cap; case .product: .tie; case .design: .pencil; case .quality: .sprout; case .content, .research: .headphones }
+        }
+    }
 
     static let colors: [UInt32] = [0x2F9BE0, 0x6E5BF5, 0xE0663A, 0xD6A23A, 0xD94F8C]
 }
@@ -98,6 +120,8 @@ struct Project: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()
     var name: String
     var bots: [Bot] = []
+    /// Ausente nos projetos criados antes desta versão.
+    var about: String?
 }
 
 /// Um pedido que o Chomp passou para alguém.
