@@ -12,7 +12,6 @@ struct OnboardingView: View {
     @State private var projectName = ""
     @State private var document: LegalDocument?
     @State private var showsStory = false
-    @State private var sawStory = false
     @FocusState private var isTyping: Bool
 
     private static var first: Step {
@@ -28,14 +27,14 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case .welcome: welcome
-                case .talk: TalkStep(sawStory: sawStory, next: next) { showsStory = true }
+                case .talk: TalkStep(next: next) { showsStory = true }
                 default: page
                 }
             }
             .id(step).transition(.opacity)
         }
         .screen()
-        .overlay { if showsStory { BlackHoleStoryView { showsStory = false; sawStory = true } } }
+        .overlay { if showsStory { BlackHoleStoryView { showsStory = false; next() } } }
         .sheet(item: $opened) { AgentCardSheet(agent: $0) }
         .sheet(item: $document) { document in if let url = document.url { SafariPage(url: url).ignoresSafeArea() } }
     }
@@ -221,7 +220,6 @@ struct OnboardingView: View {
 
 
 private struct TalkStep: View {
-    let sawStory: Bool
     let next: () -> Void
     let onStory: () -> Void
     @Environment(AppModel.self) private var app
@@ -241,8 +239,7 @@ private struct TalkStep: View {
         VStack(spacing: 18) {
             if messages.isEmpty {
                 Text(writes ? tr("Escreva para mim.", "Write to me.") : tr("Segure o botão\ne fale comigo.", "Hold the button\nand talk to me.")).font(.title.weight(.light)).multilineTextAlignment(.center).padding(.top, 34)
-                Text(sawStory ? tr("Agora um de verdade:\n“Me lembra de beber água a cada 2 horas”", "Now a real one:\n“Remind me to drink water every 2 hours”")
-                     : writes ? tr("Pergunte: “Como funcionam os buracos negros?”", "Ask: “How do black holes work?”") : tr("Diga: “Como funcionam os buracos negros?”", "Say: “How do black holes work?”")).multilineTextAlignment(.center)
+                Text(writes ? tr("Pergunte: “Como funcionam os buracos negros?”", "Ask: “How do black holes work?”") : tr("Diga: “Como funcionam os buracos negros?”", "Say: “How do black holes work?”")).multilineTextAlignment(.center)
                 Text(tr("funciona até sem internet", "works even offline")).font(.footnote).foregroundStyle(Palette.muted)
                 if !speech.transcript.isEmpty { Text("“\(speech.transcript)”").font(.title3).multilineTextAlignment(.center) }
                 if case .failed(let reason) = speech.phase { Text(reason).font(.subheadline).foregroundStyle(Palette.destructive).multilineTextAlignment(.center) }
@@ -250,7 +247,7 @@ private struct TalkStep: View {
                 Spacer()
                 if writes {
                     HStack {
-                        TextField(sawStory ? tr("Me lembra de beber água a cada 2 horas", "Remind me to drink water every 2 hours") : tr("Como funcionam os buracos negros?", "How do black holes work?"), text: $typed, axis: .vertical).focused($isTyping).submitLabel(.send)
+                        TextField(tr("Como funcionam os buracos negros?", "How do black holes work?"), text: $typed, axis: .vertical).focused($isTyping).submitLabel(.send)
                         Button { send(typed, spoken: false) } label: { Image(systemName: "arrow.up").font(.body.weight(.semibold)).foregroundStyle(.black).frame(width: 38, height: 38).background(Circle().fill(Palette.ink)) }
                             .buttonStyle(.hapticPlain).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel(tr("Enviar", "Send"))
                     }
@@ -258,7 +255,7 @@ private struct TalkStep: View {
                 } else { holdButton }
                 HStack(spacing: 24) {
                     Button(writes ? tr("Prefiro falar", "I'd rather talk") : tr("Prefiro escrever", "I'd rather type")) { writes.toggle(); isTyping = writes }
-                    Button(sawStory ? tr("Continuar", "Continue") : tr("Pular", "Skip"), action: next)
+                    Button(tr("Pular", "Skip"), action: next)
                 }
                 .foregroundStyle(Palette.muted)
             } else {
