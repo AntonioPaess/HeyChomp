@@ -32,7 +32,7 @@ final class AppIconPickerViewModel {
             try await service.setIcon(named: agent.alternateIconName)
             withAnimation(Motion.feedback) { selected = agent }
         } catch {
-            errorMessage = "Não deu para trocar o ícone agora."
+            errorMessage = tr("Não deu para trocar o ícone agora.", "Couldn't change the icon right now.")
         }
     }
 }

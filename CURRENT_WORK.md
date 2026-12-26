@@ -2,6 +2,16 @@
 
 Atualizado em 01/12/2026: o redesign do Mac (PR #12) entrou na `main` e o trabalho do iPhone (PR #13) foi mesclado com ela. O estado do redesign está no topo de `HANDOFF.md`; os lotes do iPhone e dos identificadores estão logo abaixo. Leia também `KNOWN_ISSUES.md`.
 
+## Lote: fim da fase 2, personagens e inglês, build 159, 25/12/2026
+
+- **Personagens reagem ao trabalho real:** o motor avisa quando uma ferramenta começa e termina (`EngineEvent.tool`), e `WorkGesture` transforma isso em gesto e legenda na conversa e na ilha. Cada gesto dura no mínimo 0,9 s para dar tempo de ver. Quando o Chomp passa o pedido a um colega, é o colega que aparece trabalhando. Só comemora resposta entregue: antes comemorava até quando falhava.
+- **Removido por falta de uso:** `AgentChatCompanion.swift` (a animação só da Ada) e os testes dela. A Ada usa agora o mesmo caminho dos outros.
+- **iPhone, Watch e widgets em inglês:** `Shared/AppLanguage.swift` decide (português só se o aparelho estiver em português) e `tr("pt", "en")` guarda os dois textos lado a lado. Inclui permissões do sistema (`Shared/InfoPlist.xcstrings`), voz, instruções dos modelos, datas, valores digitados e os pedidos sem modelo ("Remind me to drink water every 2 hours"). A moeda continua sendo o real.
+- **Verificado:** 941 testes no Mac (os novos cobrem ordem dos gestos e quem aparece trabalhando); 33 no iPhone; iPhone, Watch e widgets compilam; 14 telas do iPhone em inglês, 3 em português e a inicial do Watch vistas no simulador; Release 159 assinada e instalada.
+- **Não verificado:** gestos numa conversa real no app instalado (parados, os quadros são parecidos; a diferença está no movimento e na legenda); respostas dos modelos da Apple em inglês; voz em inglês; aparelhos físicos. As descrições dos campos das ferramentas do modelo do iPhone continuam em português.
+- **Git:** PRs 15, 16, 17 e 18 na `main`; o 14 fechou sozinho por já estar contido no 18. `develop` criada.
+- **Próximo:** fase 3 numa branch própria. Primeiro os componentes de desenho e a simulação da animação, para o Antônio aprovar; só o aprovado entra no app.
+
 ## Lote: Keep Awake, menu recolhido e páginas do widget, build 157, 25/12/2026
 
 Defeitos apontados pelo Antônio no uso da 156. Com este lote a fase 2 fecha; a próxima é a fase 3.

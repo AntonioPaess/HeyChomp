@@ -45,6 +45,8 @@ struct IslandWork: Identifiable, Equatable {
     var steps: Int?
     let source: Source
     var researching = false
+    /// O que a pessoa faz agora, quando o motor conta.
+    var gesture: WorkGesture? = nil
     /// Outros trabalhos da mesma pessoa, que não repetem a linha dela.
     var more = 0
     func line(_ en: Bool) -> String { more == 0 ? detail : detail + (en ? " and \(more) more" : " e mais \(more)") }
@@ -130,8 +132,11 @@ struct IslandSnapshot: Equatable {
         var result: [IslandWork] = []
         if let id = chat.generatingID, let conversation = chat.conversations.first(where: { $0.id == id }) {
             let request = conversation.messages.last(where: { $0.role == .user })?.text ?? conversation.title
-            result.append(IslandWork(id: "chat:" + id, persona: conversation.persona, detail: line(request),
-                                     startedAt: chat.generationStartedAt, source: .chat(id)))
+            // Pedido passado a um colega: quem aparece trabalhando é o colega.
+            var persona = conversation.persona, gesture: WorkGesture? = chat.usesEngine ? chat.gesture : nil
+            if case .teammate(let person)? = gesture { persona = person; gesture = .acting }
+            result.append(IslandWork(id: "chat:" + id, persona: persona, detail: line(request),
+                                     startedAt: chat.generationStartedAt, source: .chat(id), researching: gesture == .researching, gesture: gesture))
         }
         for task in tasks where task.state == .running {
             let steps = task.workflow ?? []

@@ -11,14 +11,14 @@ enum Alerts {
 
     @discardableResult
     static func request() async -> Bool {
-        center.setNotificationCategories([UNNotificationCategory(identifier: standCategory, actions: [UNNotificationAction(identifier: stoodAction, title: "Levantei")], intentIdentifiers: [])])
+        center.setNotificationCategories([UNNotificationCategory(identifier: standCategory, actions: [UNNotificationAction(identifier: stoodAction, title: tr("Levantei", "I stood up"))], intentIdentifiers: [])])
         return (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
     static func focusEnds(at date: Date?) {
         center.removePendingNotificationRequests(withIdentifiers: ["foco"])
         guard let date, date > .now else { return }
-        add("foco", title: "Foco concluído", body: "Hora de uma pausa.", trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false))
+        add("foco", title: tr("Foco concluído", "Focus finished"), body: tr("Hora de uma pausa.", "Time for a break."), trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false))
     }
 
     /// Repete todo dia, das 8h às 22h. Devolve o prefixo usado para cancelar.
@@ -43,14 +43,14 @@ enum Alerts {
         guard on else { return }
         for hour in 9...18 {
             var time = DateComponents(); time.hour = hour; time.minute = 50
-            add("levantar-\(hour)", title: "Que tal levantar 2 minutos?", body: "A Rita conta quantas vezes você levantou.", trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: true), category: standCategory)
+            add("levantar-\(hour)", title: tr("Que tal levantar 2 minutos?", "How about standing up for 2 minutes?"), body: tr("A Rita conta quantas vezes você levantou.", "Rita counts how many times you stood up."), trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: true), category: standCategory)
         }
     }
 
     static func morning(_ on: Bool) {
         center.removePendingNotificationRequests(withIdentifiers: ["manha"])
         guard on else { return }
-        add("manha", title: "Bom dia", body: "Abra para ver sua agenda, seu sono e suas contas de hoje.", trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 8), repeats: true))
+        add("manha", title: tr("Bom dia", "Good morning"), body: tr("Abra para ver sua agenda, seu sono e suas contas de hoje.", "Open to see today's calendar, sleep and bills."), trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 8), repeats: true))
     }
 
     /// 15 minutos antes dos próximos eventos lidos do Calendário.
@@ -59,7 +59,7 @@ enum Alerts {
         guard on else { return }
         // O iOS guarda 64 avisos por app; estes não podem tomar o lugar dos outros.
         for event in events.filter({ !$0.isAllDay && $0.start.timeIntervalSinceNow > 15 * 60 }).prefix(15) {
-            add("evento-\(event.id)", title: event.title, body: ["Em 15 min", event.location].compactMap { $0 }.joined(separator: " · "),
+            add("evento-\(event.id)", title: event.title, body: [tr("Em 15 min", "In 15 min"), event.location].compactMap { $0 }.joined(separator: " · "),
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: event.start.timeIntervalSinceNow - 15 * 60, repeats: false))
         }
     }
@@ -71,7 +71,7 @@ enum Alerts {
 
     enum Failure: LocalizedError {
         case denied
-        var errorDescription: String? { "Sem permissão para avisar. Libere Notificações em Ajustes do iPhone, HeyChomp." }
+        var errorDescription: String? { tr("Sem permissão para avisar. Libere Notificações em Ajustes do iPhone, HeyChomp.", "No permission to notify you. Allow Notifications in iPhone Settings, HeyChomp.") }
     }
 
     private static func make(_ id: String, title: String, body: String, trigger: UNNotificationTrigger, category: String = "") -> UNNotificationRequest {

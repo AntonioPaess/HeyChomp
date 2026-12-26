@@ -21,32 +21,32 @@ enum Agent: String, CaseIterable, Identifiable, Hashable, Codable, Sendable {
     /// Papel em poucas palavras (listas e cartões).
     var role: String {
         switch self {
-        case .chomp: "coordena a equipe"
-        case .rita: "foco e saúde"
-        case .ada: "código e IA"
-        case .gantt: "agenda e diário"
-        case .elinor: "finanças"
-        case .toni: "assistente pessoal"
+        case .chomp: tr("coordena a equipe", "runs the team")
+        case .rita: tr("foco e saúde", "focus and health")
+        case .ada: tr("código e IA", "code and AI")
+        case .gantt: tr("agenda e diário", "calendar and journal")
+        case .elinor: tr("finanças", "finances")
+        case .toni: tr("assistente pessoal", "personal assistant")
         }
     }
 
     /// Linha embaixo do nome, na tela do agente.
     var tagline: String {
         switch self {
-        case .chomp: "Recebe o pedido e passa para quem entende"
-        case .rita: "Seu foco e seu corpo"
-        case .ada: "Código, PRs e modelos de IA"
-        case .gantt: "Seu dia e seu diário"
-        case .elinor: "Quanto dá para gastar, sem susto"
-        case .toni: "Ligações, mensagens e lugares"
+        case .chomp: tr("Recebe o pedido e passa para quem entende", "Takes your request to whoever knows best")
+        case .rita: tr("Seu foco e seu corpo", "Your focus and your body")
+        case .ada: tr("Código, PRs e modelos de IA", "Code, PRs and AI models")
+        case .gantt: tr("Seu dia e seu diário", "Your day and your journal")
+        case .elinor: tr("Quanto dá para gastar, sem susto", "What you can spend, no surprises")
+        case .toni: tr("Ligações, mensagens e lugares", "Calls, messages and places")
         }
     }
 
     /// "Pergunte ao Chomp", "Pergunte à Rita".
     var askPrompt: String {
         switch self {
-        case .chomp, .gantt, .toni: "Pergunte ao \(name)"
-        case .rita, .ada, .elinor: "Pergunte à \(name)"
+        case .chomp, .gantt, .toni: tr("Pergunte ao \(name)", "Ask \(name)")
+        case .rita, .ada, .elinor: tr("Pergunte à \(name)", "Ask \(name)")
         }
     }
 

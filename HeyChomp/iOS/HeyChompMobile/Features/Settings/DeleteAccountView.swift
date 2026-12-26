@@ -9,41 +9,41 @@ struct DeleteAccountView: View {
     @State private var erased = false
     @State private var problem: String?
 
-    private let word = AccountViewModel.confirmationWord(english: false)
+    private let word = AccountViewModel.confirmationWord(english: AppLanguage.english)
     private var hasAccount: Bool { account.account != nil }
 
     var body: some View {
         ScreenScroll(spacing: 18) {
-            Text(hasAccount ? "Apagar sua conta?" : "Apagar tudo?").font(Typography.title).accessibilityAddTraits(.isHeader)
+            Text(hasAccount ? tr("Apagar sua conta?", "Delete your account?") : tr("Apagar tudo?", "Delete everything?")).font(Typography.title).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 12) {
-                Text("Isto apaga, neste iPhone e no Watch:").foregroundStyle(Palette.muted)
-                item("Conversas, projetos e bots")
-                item("Diário, foco e finanças")
-                item("Seu nome, seus gostos e os avisos")
-                if hasAccount { item("O login do HeyChomp na sua conta Apple") }
-                item("O que está nos apps Saúde, Calendário e Lembretes continua lá.", tint: Palette.muted)
+                Text(tr("Isto apaga, neste iPhone e no Watch:", "This deletes, on this iPhone and the Watch:")).foregroundStyle(Palette.muted)
+                item(tr("Conversas, projetos e bots", "Chats, projects and bots"))
+                item(tr("Diário, foco e finanças", "Journal, focus and finances"))
+                item(tr("Seu nome, seus gostos e os avisos", "Your name, your likes and the alerts"))
+                if hasAccount { item(tr("O login do HeyChomp na sua conta Apple", "HeyChomp's sign-in on your Apple Account")) }
+                item(tr("O que está nos apps Saúde, Calendário e Lembretes continua lá.", "What is in the Health, Calendar and Reminders apps stays there."), tint: Palette.muted)
             }
             .font(.callout)
             VStack(alignment: .leading, spacing: 8) {
-                Text("Digite \(word) para confirmar").font(.subheadline).foregroundStyle(Palette.muted)
+                Text(tr("Digite \(word) para confirmar", "Type \(word) to confirm")).font(.subheadline).foregroundStyle(Palette.muted)
                 TextField(word, text: $typed).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     .padding(15).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.card))
-                    .accessibilityLabel("Digite \(word) para confirmar")
+                    .accessibilityLabel(tr("Digite \(word) para confirmar", "Type \(word) to confirm"))
             }
-            if let text = problem ?? account.issue?.message(english: false) { Text(text).font(.footnote).foregroundStyle(Palette.destructive) }
-            Button(account.isDeleting ? "Apagando…" : hasAccount ? "Apagar conta" : "Apagar tudo", role: .destructive, action: delete)
+            if let text = problem ?? account.issue?.message(english: AppLanguage.english) { Text(text).font(.footnote).foregroundStyle(Palette.destructive) }
+            Button(account.isDeleting ? tr("Apagando…", "Deleting…") : hasAccount ? tr("Apagar conta", "Delete account") : tr("Apagar tudo", "Delete everything"), role: .destructive, action: delete)
                 .buttonStyle(ChompButtonStyle(kind: .danger, isLarge: true))
-                .disabled(account.isDeleting || !AccountViewModel.confirms(typed, english: false))
-            Text(hasAccount ? "A Apple vai pedir que você confirme. Não dá para desfazer." : "Não dá para desfazer.").font(.footnote).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
+                .disabled(account.isDeleting || !AccountViewModel.confirms(typed, english: AppLanguage.english))
+            Text(hasAccount ? tr("A Apple vai pedir que você confirme. Não dá para desfazer.", "Apple will ask you to confirm. This can't be undone.") : tr("Não dá para desfazer.", "This can't be undone.")).font(.footnote).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
         }
         .disabled(account.isDeleting)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(account.isDeleting)
         .onAppear { account.issue = nil }
-        .alert("Conta apagada", isPresented: .constant(account.deletion != nil), presenting: account.deletion) { _ in
-            Button("Concluir") { account.acknowledgeDeletion(); finish() }
-        } message: { Text($0.message(english: false) ?? "O login com a Apple foi revogado.") }
-        .alert("Tudo apagado", isPresented: $erased) { Button("Concluir", action: finish) }
+        .alert(tr("Conta apagada", "Account deleted"), isPresented: .constant(account.deletion != nil), presenting: account.deletion) { _ in
+            Button(tr("Concluir", "Finish")) { account.acknowledgeDeletion(); finish() }
+        } message: { Text($0.message(english: AppLanguage.english) ?? tr("O login com a Apple foi revogado.", "Sign in with Apple was revoked.")) }
+        .alert(tr("Tudo apagado", "Everything deleted"), isPresented: $erased) { Button(tr("Concluir", "Finish"), action: finish) }
     }
 
     private func item(_ text: String, tint: Color = Palette.destructive) -> some View {
@@ -58,7 +58,7 @@ struct DeleteAccountView: View {
     private func delete() {
         Haptics.warning()
         guard hasAccount else {
-            do { try app.eraseEverything(); erased = true } catch { problem = "Não consegui apagar tudo. Tente de novo." }
+            do { try app.eraseEverything(); erased = true } catch { problem = tr("Não consegui apagar tudo. Tente de novo.", "I couldn't delete everything. Try again.") }
             return
         }
         Task {

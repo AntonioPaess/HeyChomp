@@ -576,7 +576,7 @@ struct TurnMeter {
     case .switched(let from, _, _): results.append((from, false, nil))
     case .finished:
       if let current { results.append((current, true, waited ? nil : now.timeIntervalSince(since))) }
-    case .text, .denied, .failed, .spent: break
+    case .text, .denied, .failed, .spent, .tool: break
     }
   }
 }

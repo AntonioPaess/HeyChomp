@@ -99,19 +99,20 @@ enum Clock {
     }
 
     static func time(_ date: Date) -> String {
-        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "pt_BR")))
+        if AppLanguage.english { return date.formatted(.dateTime.hour().minute().locale(AppLanguage.locale)) }
+        return date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(AppLanguage.locale))
     }
 
     /// "em 1h20", "agora", "amanhã", "qui 10 dez"
     static func relative(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
-        if date <= now { return "agora" }
-        if calendar.isDate(date, inSameDayAs: now) { return "em \(span(minutes: max(1, Int(date.timeIntervalSince(now) / 60))))" }
-        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) { return "amanhã" }
+        if date <= now { return tr("agora", "now") }
+        if calendar.isDate(date, inSameDayAs: now) { return tr("em \(span(minutes: max(1, Int(date.timeIntervalSince(now) / 60))))", "in \(span(minutes: max(1, Int(date.timeIntervalSince(now) / 60))))") }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) { return tr("amanhã", "tomorrow") }
         return day(date)
     }
 
     static func day(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(Locale(identifier: "pt_BR")))
+        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.locale))
             .replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: "").replacingOccurrences(of: " de ", with: " ")
     }
 }

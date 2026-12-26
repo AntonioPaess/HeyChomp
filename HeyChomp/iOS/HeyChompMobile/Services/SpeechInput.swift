@@ -44,11 +44,11 @@ final class SpeechInput {
         guard preparing == run, !Task.isCancelled else { return }
         preparing = nil
         guard allowed else {
-            phase = .failed("Sem permissão para ouvir. Libere Microfone e Reconhecimento de Fala em Ajustes do iPhone, HeyChomp.")
+            phase = .failed(tr("Sem permissão para ouvir. Libere Microfone e Reconhecimento de Fala em Ajustes do iPhone, HeyChomp.", "No permission to listen. Allow Microphone and Speech Recognition in iPhone Settings, HeyChomp."))
             return
         }
-        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "pt-BR")), recognizer.isAvailable else {
-            phase = .failed("O reconhecimento de fala em português não está disponível agora.")
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: AppLanguage.speech)), recognizer.isAvailable else {
+            phase = .failed(tr("O reconhecimento de fala em português não está disponível agora.", "Speech recognition in English isn't available right now."))
             return
         }
         do {
@@ -73,12 +73,12 @@ final class SpeechInput {
                 Task { @MainActor in
                     guard let self, self.phase == .listening else { return }
                     if let text { self.transcript = text }
-                    if failed, self.transcript.isEmpty { self.finish(); self.phase = .failed("Não ouvi nada. Tente de novo.") }
+                    if failed, self.transcript.isEmpty { self.finish(); self.phase = .failed(tr("Não ouvi nada. Tente de novo.", "I didn't hear anything. Try again.")) }
                 }
             }
         } catch {
             finish()
-            phase = .failed("Não consegui abrir o microfone.")
+            phase = .failed(tr("Não consegui abrir o microfone.", "I couldn't open the microphone."))
         }
     }
 
@@ -122,7 +122,7 @@ final class SpeechOutput {
     func say(_ text: String) {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
         let speech = AVSpeechUtterance(string: text)
-        speech.voice = AVSpeechSynthesisVoice(language: "pt-BR")
+        speech.voice = AVSpeechSynthesisVoice(language: AppLanguage.speech)
         synthesizer.speak(speech)
     }
 

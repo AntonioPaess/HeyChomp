@@ -804,6 +804,9 @@
 		C985D62B213211AB22A649E6 /* GuardedFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C35FB60382B3D9FF4EEEB6 /* GuardedFile.swift */; };
 		CEFF09CD23A6F9EF26DBCEBD /* GuardedFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C35FB60382B3D9FF4EEEB6 /* GuardedFile.swift */; };
 		C3ABBABF7BED645BA349CF80 /* ExternalReviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1E8B2FBD82E342309E7E4AD /* ExternalReviewTests.swift */; };
+		C406340C90F33D1383A5EE4D /* WorkGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C94A7F16A0AE518E26E62AA7 /* WorkGesture.swift */; };
+		C14046314C0609274F2B23A6 /* WorkGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C94A7F16A0AE518E26E62AA7 /* WorkGesture.swift */; };
+		CD77FDDB2C8E9936ADCB744F /* WorkGestureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A2D23475A9A67B25D966FB /* WorkGestureTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -1291,6 +1294,8 @@
 		C5B55C472FF0E7D8164A2E0D /* LiveLimitsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveLimitsTests.swift; sourceTree = "<group>"; };
 		C1C35FB60382B3D9FF4EEEB6 /* GuardedFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardedFile.swift; sourceTree = "<group>"; };
 		C1E8B2FBD82E342309E7E4AD /* ExternalReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalReviewTests.swift; sourceTree = "<group>"; };
+		C94A7F16A0AE518E26E62AA7 /* WorkGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkGesture.swift; sourceTree = "<group>"; };
+		C4A2D23475A9A67B25D966FB /* WorkGestureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkGestureTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -1645,7 +1650,6 @@
 				B13E4AA9436A88B4E01E566E /* AdaChatSettingsView.swift */,
 				CA9C4C669ED931446D94B408 /* AdaGitHubCard.swift */,
 				B0250D6DCC0B5A3D2DBE5CE9 /* AdaGitHubConnectionView.swift */,
-				B7272FA20858073064C775E2 /* AgentChatCompanion.swift */,
 				BAB20190A4D9C9932B8DD87D /* AgentRoomView.swift */,
 				B3A0DBACCCDAC465700EF84A /* AgentWorkroomView.swift */,
 				CCFADACFE96F87D9EA9F39A1 /* ConversationMenu.swift */,
@@ -2135,6 +2139,7 @@
 				B7A270970C8012D967981259 /* CompanionTaskCharacter.swift */,
 				8D6101D04631771AFC0B782B /* CompanionTeamGallery.swift */,
 				C33CB9DAC773D8DCF1CF8054 /* CompanionWeatherCharacter.swift */,
+				C94A7F16A0AE518E26E62AA7 /* WorkGesture.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -2376,7 +2381,6 @@
 			sourceTree = "<group>";
 			children = (
 				C51275B690CA160E25558FEE /* AdaGitHubTests.swift */,
-				C6659561D3A19A15DF9374FC /* AgentChatMotionTests.swift */,
 				C9F468BA929C174B73C39CE2 /* AgentFleetTests.swift */,
 				C04F3DF20C11FB21484EA27A /* AgentProtocolTests.swift */,
 				CE7009C626525895CCC01C50 /* AgentRoomTests.swift */,
@@ -2412,6 +2416,7 @@
 				CA71D26F5B633DB852130927 /* VoiceFlowTests.swift */,
 				C5B0D88E9B0BCC9866796A37 /* VoiceIntentTests.swift */,
 				CDFE91F69EAD5E30CFA46283 /* VoiceLessonTests.swift */,
+				C4A2D23475A9A67B25D966FB /* WorkGestureTests.swift */,
 			);
 		};
 		CAA7E1B994D72331C9537B23 /* Support */ = {
@@ -2975,7 +2980,6 @@
 				B91AA307F8CAA30C72076E28 /* AdaChatSettingsView.swift in Sources */,
 				C1909399B14E18D36279D8B6 /* AdaGitHubCard.swift in Sources */,
 				B04EACB14DE62F971B5AF90B /* AdaGitHubConnectionView.swift in Sources */,
-				BC504FFBC68F757B9CD16835 /* AgentChatCompanion.swift in Sources */,
 				B34B761AB70BB9603F55654A /* AgentRoomView.swift in Sources */,
 				B7F51FDA3DF59CCF7FAFA055 /* AgentWorkroomView.swift in Sources */,
 				CAD7BFBFD131ADA60C7C29DB /* ConversationMenu.swift in Sources */,
@@ -3090,6 +3094,7 @@
 				B1792E84B9F02402D363512D /* CompanionTaskCharacter.swift in Sources */,
 				26842D00D581BE4D2FDCC44F /* CompanionTeamGallery.swift in Sources */,
 				C2E5CC6B3992AA27EC5904ED /* CompanionWeatherCharacter.swift in Sources */,
+				C406340C90F33D1383A5EE4D /* WorkGesture.swift in Sources */,
 				BCF248E62E6294EE353AC492 /* CompanionFileReceiver.swift in Sources */,
 				BBC013952773F648F7C44E81 /* DesignSystem.swift in Sources */,
 				B072A27079BEA0F929F82635 /* FileQuickLookView.swift in Sources */,
@@ -3295,7 +3300,6 @@
 				CC6C985C4FC3D5564D52F7D0 /* AdaChatSettingsView.swift in Sources */,
 				CF9067141D9BD2D711DBFF3F /* AdaGitHubCard.swift in Sources */,
 				CF1CBF51A12A1454DAF840C4 /* AdaGitHubConnectionView.swift in Sources */,
-				CC716FEAE76BD06C3D6A20D8 /* AgentChatCompanion.swift in Sources */,
 				C5071A6E539BC03328772D4C /* AgentRoomView.swift in Sources */,
 				C6F3B4A988DACF9460DA57B5 /* AgentWorkroomView.swift in Sources */,
 				CE3DBD1A47430ADD30603BA1 /* ConversationMenu.swift in Sources */,
@@ -3410,6 +3414,7 @@
 				C6BA717323359B2526F74406 /* CompanionTaskCharacter.swift in Sources */,
 				CF01284603099BD62230CCD2 /* CompanionTeamGallery.swift in Sources */,
 				C682C3A591673CF64E4A70F6 /* CompanionWeatherCharacter.swift in Sources */,
+				C14046314C0609274F2B23A6 /* WorkGesture.swift in Sources */,
 				C2C6C8EF9BBD1655ED179D1C /* CompanionFileReceiver.swift in Sources */,
 				C1A3220EF41276E07F993FA8 /* DesignSystem.swift in Sources */,
 				C3D56DD01677E227A433F1C2 /* FileQuickLookView.swift in Sources */,
@@ -3575,7 +3580,6 @@
 				C8598230AA64016CA929D6C5 /* VoiceAnswerTests.swift in Sources */,
 				C69F15B54FF1CE1FFEF68CA8 /* VoiceSessionTests.swift in Sources */,
 				CFD16314948BBB472C651E58 /* AdaGitHubTests.swift in Sources */,
-				C8D36CBC88DC2C3B1647662F /* AgentChatMotionTests.swift in Sources */,
 				C2321160759CAFC8BE38E3E4 /* AgentFleetTests.swift in Sources */,
 				C71DCC8251451BF55C83272A /* AgentProtocolTests.swift in Sources */,
 				C427C87454231107193C88DA /* AgentRoomTests.swift in Sources */,
@@ -3604,6 +3608,7 @@
 				C8CBA6499659447BE82221F6 /* VoiceFlowTests.swift in Sources */,
 				C72EBE6A671A2DAE21E3842C /* VoiceIntentTests.swift in Sources */,
 				C98117B842D5C5D947C63163 /* VoiceLessonTests.swift in Sources */,
+				CD77FDDB2C8E9936ADCB744F /* WorkGestureTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

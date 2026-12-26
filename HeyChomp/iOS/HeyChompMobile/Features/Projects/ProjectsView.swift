@@ -6,7 +6,7 @@ struct ProjectsView: View {
 
     var body: some View {
         ScreenScroll {
-            Text("Projetos").font(Typography.title).accessibilityAddTraits(.isHeader)
+            Text(tr("Projetos", "Projects")).font(Typography.title).accessibilityAddTraits(.isHeader)
             ForEach(app.archive.projects) { project in
                 Button { router.push(.project(project.id)) } label: {
                     VStack(alignment: .leading, spacing: 12) {
@@ -18,10 +18,10 @@ struct ProjectsView: View {
                 .buttonStyle(.hapticPlain)
             }
             if app.archive.projects.isEmpty {
-                Text("Crie um projeto e monte bots com um trabalho só deles. Eles conversam com você neste iPhone, em particular ou em grupo.")
+                Text(tr("Crie um projeto e monte bots com um trabalho só deles. Eles conversam com você neste iPhone, em particular ou em grupo.", "Create a project and set up bots, each with its own job. They talk to you on this iPhone, privately or in a group."))
                     .font(.subheadline).foregroundStyle(Palette.muted)
             }
-            Button("Novo projeto") { router.sheet = .newProject }.buttonStyle(.chompLargeNeutral)
+            Button(tr("Novo projeto", "New project")) { router.sheet = .newProject }.buttonStyle(.chompLargeNeutral)
         }
     }
 }
@@ -37,10 +37,10 @@ struct NewProjectView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Novo projeto").font(.title2)
-            TextField("Nome do projeto", text: $name).focused($isTyping).submitLabel(.done).onSubmit(create)
+            Text(tr("Novo projeto", "New project")).font(.title2)
+            TextField(tr("Nome do projeto", "Project name"), text: $name).focused($isTyping).submitLabel(.done).onSubmit(create)
                 .padding(15).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.raised))
-            Button("Criar", action: create).buttonStyle(.chompLarge).disabled(trimmed.isEmpty)
+            Button(tr("Criar", "Create"), action: create).buttonStyle(.chompLarge).disabled(trimmed.isEmpty)
         }
         .padding(22).presentationDetents([.height(250)]).presentationBackground(Color(hex: 0x1C1C1E))
         .onAppear { isTyping = true }
@@ -66,9 +66,9 @@ struct ProjectView: View {
         ScreenScroll {
             if let project = app.archive.projects.first(where: { $0.id == id }) {
                 if project.bots.isEmpty {
-                    EmptyCard(title: "Nenhum bot ainda", text: "Dê um nome, um rosto e um trabalho. Quanto mais claro o trabalho, melhor ele responde.", action: "Criar bot") { router.sheet = .newBot(project: id) }
+                    EmptyCard(title: tr("Nenhum bot ainda", "No bots yet"), text: tr("Dê um nome, um rosto e um trabalho. Quanto mais claro o trabalho, melhor ele responde.", "Give it a name, a face and a job. The clearer the job, the better it answers."), action: tr("Criar bot", "Create bot")) { router.sheet = .newBot(project: id) }
                 } else {
-                    Button { router.push(.chat(.project(id))) } label: { ValueRow(title: "Conversa do grupo", detail: "Chame alguém com @nome", opens: true).card() }.buttonStyle(.hapticPlain)
+                    Button { router.push(.chat(.project(id))) } label: { ValueRow(title: tr("Conversa do grupo", "Group chat"), detail: tr("Chame alguém com @nome", "Call someone with @name"), opens: true).card() }.buttonStyle(.hapticPlain)
                     VStack(spacing: 4) {
                         ForEach(project.bots) { bot in
                             Button { router.push(.bot(bot.id)) } label: {
@@ -78,15 +78,15 @@ struct ProjectView: View {
                         }
                     }
                     .card()
-                    Button("Novo bot") { router.sheet = .newBot(project: id) }.buttonStyle(.chompLargeNeutral)
+                    Button(tr("Novo bot", "New bot")) { router.sheet = .newBot(project: id) }.buttonStyle(.chompLargeNeutral)
                 }
-                Text("Neste iPhone os bots só conversam. Usar arquivos, código e contas vai depender do Mac, em breve.").font(.footnote).foregroundStyle(Palette.muted)
-                Button("Apagar projeto", role: .destructive) { confirmsDelete = true }.foregroundStyle(Palette.destructive).frame(maxWidth: .infinity).padding(.top, 10)
+                Text(tr("Neste iPhone os bots só conversam. Usar arquivos, código e contas vai depender do Mac, em breve.", "On this iPhone bots only talk. Using files, code and accounts will depend on the Mac, coming soon.")).font(.footnote).foregroundStyle(Palette.muted)
+                Button(tr("Apagar projeto", "Delete project"), role: .destructive) { confirmsDelete = true }.foregroundStyle(Palette.destructive).frame(maxWidth: .infinity).padding(.top, 10)
             }
         }
         .navigationTitle(app.title(of: .project(id))).navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Apagar o projeto, os bots e as conversas deles?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-            Button("Apagar", role: .destructive) {
+        .confirmationDialog(tr("Apagar o projeto, os bots e as conversas deles?", "Delete the project, its bots and their chats?"), isPresented: $confirmsDelete, titleVisibility: .visible) {
+            Button(tr("Apagar", "Delete"), role: .destructive) {
                 router.path.removeAll()
                 app.clear(.project(id))
                 app.archive.projects.first { $0.id == id }?.bots.forEach { app.clear(.bot($0.id)) }
@@ -124,23 +124,23 @@ struct NewBotView: View {
                         Button { color = item } label: {
                             Circle().fill(Color(hex: item)).frame(width: 30, height: 30).padding(4).overlay { if item == color { Circle().strokeBorder(Palette.ink, lineWidth: 2) } }
                         }
-                        .accessibilityLabel("Cor \((Bot.colors.firstIndex(of: item) ?? 0) + 1)").accessibilityAddTraits(item == color ? .isSelected : [])
+                        .accessibilityLabel(tr("Cor \((Bot.colors.firstIndex(of: item) ?? 0) + 1)", "Color \((Bot.colors.firstIndex(of: item) ?? 0) + 1)")).accessibilityAddTraits(item == color ? .isSelected : [])
                     }
                 }
                 .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 14) {
-                    TextField("Nome", text: $name)
+                    TextField(tr("Nome", "Name"), text: $name)
                     Divider()
-                    TextField("O que ele faz? Ex.: escreve roteiros curtos para vídeos de receita", text: $job, axis: .vertical).lineLimit(3...8)
+                    TextField(tr("O que ele faz? Ex.: escreve roteiros curtos para vídeos de receita", "What does it do? E.g. writes short scripts for recipe videos"), text: $job, axis: .vertical).lineLimit(3...8)
                 }
                 .card()
-                Text("Ele responde com o modelo da Apple, neste iPhone, e só conversa.").font(.footnote).foregroundStyle(Palette.muted)
+                Text(tr("Ele responde com o modelo da Apple, neste iPhone, e só conversa.", "It answers with Apple's model, on this iPhone, and only talks.")).font(.footnote).foregroundStyle(Palette.muted)
             }
             .buttonStyle(.hapticPlain)
-            .navigationTitle("Novo bot").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(tr("Novo bot", "New bot")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Criar", action: create).disabled(!canCreate) }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancelar", "Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Criar", "Create"), action: create).disabled(!canCreate) }
             }
         }
     }
@@ -153,7 +153,7 @@ struct NewBotView: View {
     }
 
     private static func label(_ trait: Bot.Trait) -> String {
-        switch trait { case .glasses: "Óculos"; case .headphones: "Fones"; case .cap: "Boné"; case .sprout: "Broto"; case .tie: "Gravata"; case .pencil: "Lápis" }
+        switch trait { case .glasses: tr("Óculos", "Glasses"); case .headphones: tr("Fones", "Headphones"); case .cap: tr("Boné", "Cap"); case .sprout: tr("Broto", "Sprout"); case .tie: tr("Gravata", "Tie"); case .pencil: tr("Lápis", "Pencil") }
     }
 }
 
@@ -173,17 +173,17 @@ struct BotView: View {
                 }
                 .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("O que faz").font(.footnote).foregroundStyle(Palette.muted)
+                    Text(tr("O que faz", "What it does")).font(.footnote).foregroundStyle(Palette.muted)
                     Text(bot.job).font(.body)
                 }
                 .card()
-                Button("Conversar") { router.push(.chat(.bot(id))) }.buttonStyle(.chompLarge)
-                Button("Apagar bot", role: .destructive) { confirmsDelete = true }.foregroundStyle(Palette.destructive).frame(maxWidth: .infinity).padding(.top, 10)
+                Button(tr("Conversar", "Chat")) { router.push(.chat(.bot(id))) }.buttonStyle(.chompLarge)
+                Button(tr("Apagar bot", "Delete bot"), role: .destructive) { confirmsDelete = true }.foregroundStyle(Palette.destructive).frame(maxWidth: .infinity).padding(.top, 10)
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Apagar o bot e a conversa dele?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-            Button("Apagar", role: .destructive) {
+        .confirmationDialog(tr("Apagar o bot e a conversa dele?", "Delete the bot and its chat?"), isPresented: $confirmsDelete, titleVisibility: .visible) {
+            Button(tr("Apagar", "Delete"), role: .destructive) {
                 router.path.removeAll { $0 == .bot(id) || $0 == .chat(.bot(id)) }
                 app.clear(.bot(id))
                 for index in app.archive.projects.indices { app.archive.projects[index].bots.removeAll { $0.id == id } }

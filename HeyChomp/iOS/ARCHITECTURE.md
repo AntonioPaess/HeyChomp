@@ -66,4 +66,4 @@ Só escuro. Fundo preto, cartões #141416 com raio 24, botões com raio 12 ou 16
   | App do Watch | `com.heychomp.ios.watchkitapp` |
   | Testes do Mac | `com.heychomp.mac.tests` |
   | App Group | `group.com.heychomp` |
-- Os textos são literais em pt-BR (`developmentRegion = pt-BR`, `SWIFT_EMIT_LOC_STRINGS = YES`). Quando houver outro idioma, gere o String Catalog a partir deles.
+- Todo texto na tela usa `tr("português", "English")` (`Shared/AppLanguage.swift`): português só com o aparelho em português, inglês em qualquer outro. Os textos das permissões ficam em `Shared/InfoPlist.xcstrings`.

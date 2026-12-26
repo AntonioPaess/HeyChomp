@@ -84,6 +84,39 @@ struct TeamTests {
         }
     }
 
+    @Test("Em inglês, os mesmos pedidos simples funcionam sem modelo")
+    func quickInEnglish() {
+        let water = QuickRequest.parse("Remind me to drink water every 2 hours")
+        #expect(water?.kind == .repeating && water?.title == "Drink water" && water?.minutes == 120)
+        #expect(QuickRequest.parse("remind me to stretch every half hour")?.minutes == 30)
+        #expect(QuickRequest.parse("Remind me to stand every hour")?.minutes == 60)
+        #expect(QuickRequest.parse("Remind me to call the school tomorrow") == nil)
+        for text in ["Start a 40 minute focus", "Rita, start a 40-minute focus session now", "focus for 40 minutes", "I want to start a 40 min focus."] {
+            #expect(QuickRequest.parse(text)?.minutes == 40, "\(text)")
+        }
+        for text in ["Don't start a 25 minute focus", "Is a 25 minute focus worth it?", "I did a 25 minute focus yesterday", "Start a 25 minute focus tomorrow", "Cancel the 25 minute focus"] {
+            #expect(QuickRequest.parse(text) == nil, "\(text)")
+        }
+    }
+
+    @Test("Só português abre em português; qualquer outro idioma abre em inglês")
+    func language() {
+        #expect(!AppLanguage.isEnglish(["pt-BR", "en-US"]))
+        #expect(!AppLanguage.isEnglish(["pt-PT"]))
+        #expect(AppLanguage.isEnglish(["en-US", "pt-BR"]))
+        #expect(AppLanguage.isEnglish(["fr-FR"]))
+        #expect(AppLanguage.isEnglish([]))
+    }
+
+    @Test("Valor digitado segue a vírgula de cada idioma")
+    func typedAmount() {
+        #expect(Money.entered("1,234.50", english: true) == Decimal(string: "1234.5"))
+        #expect(Money.entered("1,234", english: true) == 1234)
+        #expect(Money.entered("12.50", english: true) == Decimal(string: "12.5"))
+        #expect(Money.entered("12,50", english: true) == Decimal(string: "12.5"))
+        #expect(Money.entered("1.234,50", english: false) == Decimal(string: "1234.5"))
+    }
+
     @Test("Ligar, mensagem e mapa perguntam em qualquer nível")
     func autonomy() {
         for level in Profile.Autonomy.allCases { for kind in [ProposedAction.Kind.call, .message, .place] { #expect(level.asks(for: kind)) } }

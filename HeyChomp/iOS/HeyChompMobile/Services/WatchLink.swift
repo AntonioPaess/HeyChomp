@@ -24,7 +24,7 @@ final class WatchLink: NSObject, WCSessionDelegate, Sendable {
     func session(_ session: WCSession, didReceiveMessageData messageData: Data, replyHandler: @escaping (Data) -> Void) {
         nonisolated(unsafe) let reply = replyHandler
         guard let command = try? JSONDecoder().decode(WatchCommand.self, from: messageData) else {
-            reply(Self.encode(WatchReply(failure: "Atualize o HeyChomp no iPhone e no Watch.")))
+            reply(Self.encode(WatchReply(failure: tr("Atualize o HeyChomp no iPhone e no Watch.", "Update HeyChomp on your iPhone and Watch."))))
             return
         }
         Task { reply(Self.encode(await handle(command))) }

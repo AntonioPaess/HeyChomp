@@ -17,6 +17,9 @@ struct LocalChatMessageFocus: Equatable {
     @Published private(set) var loading = false
     @Published private(set) var generatingID: String?
     @Published private(set) var generationStartedAt: Date?
+    /// O que o agente da resposta em andamento está fazendo.
+    @Published private(set) var gesture = WorkGesture.thinking
+    private lazy var gestureHold = GestureHold { [weak self] next in if self?.gesture != next { self?.gesture = next } }
     @Published private(set) var states: [String: CodingAgentState] = [:]
     @Published private(set) var submitted: [String: UUID] = [:]
     @Published private(set) var failures: [String: UUID] = [:]
@@ -105,6 +108,7 @@ struct LocalChatMessageFocus: Equatable {
     var usesEngine: Bool { generator is EngineChatGenerator }
     private func connectEngine() {
         (generator as? EngineChatGenerator)?.userChoice = { [weak self] chatID in self?.engineChoice[chatID] }
+        (generator as? EngineChatGenerator)?.onGesture = { [weak self] next in if self?.generatingID != nil { self?.gestureHold.set(next) } }
     }
     func chooseEngineModel(_ model: ModelRef?, for id: String) { engineChoice[id] = model; saveEngineChoice() }
     private func saveEngineChoice() {
@@ -337,7 +341,7 @@ struct LocalChatMessageFocus: Equatable {
             if forwarded == nil { drafts[id] = "" }
             submitted[id] = UUID()
         }
-        notice = nil; states[id] = .working; generatingID = id
+        notice = nil; states[id] = .working; generatingID = id; gestureHold.begin()
         let run = UUID(); runID = run
         generationStartedAt = .now; pendingTurn = (id, user, reply, previousReply)
         deadlineTask?.cancel(); deadlineTask = nil

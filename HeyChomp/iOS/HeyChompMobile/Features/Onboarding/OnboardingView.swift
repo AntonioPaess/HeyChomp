@@ -32,11 +32,11 @@ struct OnboardingView: View {
 
     private var progress: some View {
         HStack(spacing: 6) {
-            Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 36, height: 40).contentShape(Rectangle()) }.buttonStyle(.hapticPlain).foregroundStyle(Palette.muted).accessibilityLabel("Voltar")
+            Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 36, height: 40).contentShape(Rectangle()) }.buttonStyle(.hapticPlain).foregroundStyle(Palette.muted).accessibilityLabel(tr("Voltar", "Back"))
             ForEach(Step.allCases.dropFirst(), id: \.self) { item in Capsule().fill(item.rawValue <= step.rawValue ? Palette.accent : Palette.track).frame(height: 4) }
         }
         .padding(.horizontal, 18).padding(.top, 8)
-        .accessibilityElement(children: .contain).accessibilityLabel("Passo \(step.rawValue) de \(Step.allCases.count - 1)")
+        .accessibilityElement(children: .contain).accessibilityLabel(tr("Passo \(step.rawValue) de \(Step.allCases.count - 1)", "Step \(step.rawValue) of \(Step.allCases.count - 1)"))
     }
 
     private func next() { move(1) }
@@ -57,17 +57,17 @@ struct OnboardingView: View {
                 VStack(spacing: 14) {
                     Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 124)
                     Text("HeyChomp").font(.system(size: 44, weight: .light)).accessibilityAddTraits(.isHeader)
-                    Text("Uma equipe inteira no seu bolso.").font(.title3).foregroundStyle(Palette.muted)
+                    Text(tr("Uma equipe inteira no seu bolso.", "A whole team in your pocket.")).font(.title3).foregroundStyle(Palette.muted)
                 }
             }
             Spacer()
             if account.isAvailable, account.account == nil {
                 AppleButton(onSignIn: next)
-                Text(account.signInNote(english: false)).font(.footnote).foregroundStyle(account.issue == nil ? Palette.muted : Palette.destructive).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                Button("Usar sem conta", action: next).foregroundStyle(Palette.ink).padding(.vertical, 4)
-            } else { Button("Começar", action: next).buttonStyle(.chompLarge) }
+                Text(account.signInNote(english: AppLanguage.english)).font(.footnote).foregroundStyle(account.issue == nil ? Palette.muted : Palette.destructive).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Button(tr("Usar sem conta", "Use without an account"), action: next).foregroundStyle(Palette.ink).padding(.vertical, 4)
+            } else { Button(tr("Começar", "Start"), action: next).buttonStyle(.chompLarge) }
             HStack(spacing: 18) {
-                ForEach(LegalDocument.allCases.filter { $0.url != nil }) { item in Button(item.title(english: false)) { document = item } }
+                ForEach(LegalDocument.allCases.filter { $0.url != nil }) { item in Button(item.title(english: AppLanguage.english)) { document = item } }
             }
             .font(.footnote).foregroundStyle(Palette.muted)
         }
@@ -90,11 +90,11 @@ struct OnboardingView: View {
                 switch step {
                 case .project:
                     let name = projectName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    Button(name.isEmpty ? "Criar projeto" : "Criar \(name)") { app.archive.projects.append(Project(name: String(name.prefix(60)))); next() }.buttonStyle(.chompLarge).disabled(name.isEmpty)
-                    Button("Pular por agora", action: next).foregroundStyle(Palette.muted)
+                    Button(name.isEmpty ? tr("Criar projeto", "Create project") : tr("Criar \(name)", "Create \(name)")) { app.archive.projects.append(Project(name: String(name.prefix(60)))); next() }.buttonStyle(.chompLarge).disabled(name.isEmpty)
+                    Button(tr("Pular por agora", "Skip for now"), action: next).foregroundStyle(Palette.muted)
                 case .ready:
-                    Button("Abrir o HeyChomp") { Haptics.success(); app.profile.finishedOnboarding = true; Task { await app.refresh() } }.buttonStyle(.chompLarge)
-                default: Button("Continuar", action: next).buttonStyle(.chompLarge)
+                    Button(tr("Abrir o HeyChomp", "Open HeyChomp")) { Haptics.success(); app.profile.finishedOnboarding = true; Task { await app.refresh() } }.buttonStyle(.chompLarge)
+                default: Button(tr("Continuar", "Continue"), action: next).buttonStyle(.chompLarge)
                 }
             }
             .padding(.horizontal, 20).padding(.bottom, 14)
@@ -102,7 +102,7 @@ struct OnboardingView: View {
     }
 
     private var nameNote: String {
-        !app.userName.isEmpty && app.userName == account.account?.givenName ? "É o nome que a Apple informou. Mude se quiser." : "É assim que a equipe vai falar com você. Dá para mudar em Ajustes."
+        !app.userName.isEmpty && app.userName == account.account?.givenName ? tr("É o nome que a Apple informou. Mude se quiser.", "This is the name Apple gave us. Change it if you like.") : tr("É assim que a equipe vai falar com você. Dá para mudar em Ajustes.", "This is what the team will call you. You can change it in Settings.")
     }
 
     private func heading(_ title: String, _ text: String? = nil) -> some View {
@@ -118,16 +118,16 @@ struct OnboardingView: View {
         switch step {
         case .name:
             Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 130)
-            heading("Como você quer ser chamado?")
+            heading(tr("Como você quer ser chamado?", "What should we call you?"))
             VStack(spacing: 6) {
-                TextField("Seu nome", text: $app.userName).textContentType(.givenName).font(.largeTitle.weight(.light)).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+                TextField(tr("Seu nome", "Your name"), text: $app.userName).textContentType(.givenName).font(.largeTitle.weight(.light)).minimumScaleFactor(0.6).multilineTextAlignment(.center)
                     .focused($isTyping).submitLabel(.continue).onSubmit(next)
                 Capsule().fill(isTyping ? Palette.accent : Palette.track).frame(width: 240, height: 2)
             }
             .padding(.top, 14)
             Text(nameNote).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         case .team:
-            heading(app.userName.isEmpty ? "Prazer!" : "Prazer, \(app.userName).", "Esta é a sua equipe. Toque em alguém para conhecer.")
+            heading(app.userName.isEmpty ? tr("Prazer!", "Nice to meet you!") : tr("Prazer, \(app.userName).", "Nice to meet you, \(app.userName)."), tr("Esta é a sua equipe. Toque em alguém para conhecer.", "This is your team. Tap someone to meet them."))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                 ForEach(Agent.allCases) { agent in
                     Button { opened = agent } label: {
@@ -142,47 +142,47 @@ struct OnboardingView: View {
                 }
             }
         case .access:
-            heading("Você decide o acesso.", "Libere o que quiser agora. Dá para mudar depois.")
+            heading(tr("Você decide o acesso.", "You decide the access."), tr("Libere o que quiser agora. Dá para mudar depois.", "Allow what you want now. You can change it later."))
             VStack(spacing: 2) { AccessRows(includesAlerts: true) }.card()
-            Text("Calendário, Saúde e finanças ficam guardados neste iPhone. Para responder, a equipe usa o modelo da Apple: no aparelho ou no Private Cloud Compute, a nuvem privada dela, com os dados que o pedido precisa. Os do app Saúde não vão para a nuvem.").font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            Text(tr("Calendário, Saúde e finanças ficam guardados neste iPhone. Para responder, a equipe usa o modelo da Apple: no aparelho ou no Private Cloud Compute, a nuvem privada dela, com os dados que o pedido precisa. Os do app Saúde não vão para a nuvem.", "Calendar, Health and finances stay on this iPhone. To answer, the team uses Apple's model: on the device or in Private Cloud Compute, Apple's private cloud, with the data the request needs. Health data never goes to the cloud.")).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         case .likes:
             HStack(alignment: .top, spacing: 12) {
                 Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 56)
-                Text("Me conta um pouco de você. A equipe usa isso para responder do seu jeito.").font(.callout).card(padding: 14)
+                Text(tr("Me conta um pouco de você. A equipe usa isso para responder do seu jeito.", "Tell me a bit about you. The team uses it to answer your way.")).font(.callout).card(padding: 14)
             }
-            chips("Eu curto", ["Programar", "Academia", "Ler", "Investir", "Viajar", "Cozinhar", "YouTube", "Música", "Corrida"], $app.archive.profile.likes, fill: Palette.ink, ink: .black)
-            chips("Me poupa de", ["Reuniões longas", "Responder e-mail", "Planilhas", "Arquivos bagunçados"], $app.archive.profile.dislikes, fill: Color(hex: 0x4A2020), ink: Color(hex: 0xFFC9C9))
+            chips(tr("Eu curto", "I like"), [tr("Programar", "Coding"), tr("Academia", "Gym"), tr("Ler", "Reading"), tr("Investir", "Investing"), tr("Viajar", "Travel"), tr("Cozinhar", "Cooking"), "YouTube", tr("Música", "Music"), tr("Corrida", "Running")], $app.archive.profile.likes, fill: Palette.ink, ink: .black)
+            chips(tr("Me poupa de", "Spare me from"), [tr("Reuniões longas", "Long meetings"), tr("Responder e-mail", "Answering email"), tr("Planilhas", "Spreadsheets"), tr("Arquivos bagunçados", "Messy files")], $app.archive.profile.dislikes, fill: Color(hex: 0x4A2020), ink: Color(hex: 0xFFC9C9))
         case .autonomy:
-            heading("Você escolhe o quanto a equipe age sozinha.")
+            heading(tr("Você escolhe o quanto a equipe age sozinha.", "You choose how much the team does on its own."))
             VStack(spacing: 10) { AutonomyPicker() }
-            Text("Ligar, mandar mensagem e gastar sempre pedem Permitir, em qualquer nível.").font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            Text(tr("Ligar, mandar mensagem e gastar sempre pedem Permitir, em qualquer nível.", "Calling, messaging and spending always ask you to Allow, at any level.")).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         case .project:
-            heading("Quer um grupo para um projeto?", "Dentro dele você cria bots com nome, rosto e trabalho.")
-            TextField("Nome do projeto", text: $projectName).font(.title3).focused($isTyping)
+            heading(tr("Quer um grupo para um projeto?", "Want a group for a project?"), tr("Dentro dele você cria bots com nome, rosto e trabalho.", "Inside it you create bots with a name, a face and a job."))
+            TextField(tr("Nome do projeto", "Project name"), text: $projectName).font(.title3).focused($isTyping)
                 .padding(18).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.card))
         case .widgets:
-            heading("Veja a equipe sem abrir o app.")
+            heading(tr("Veja a equipe sem abrir o app.", "See the team without opening the app."))
             HStack(spacing: 12) { AgentAvatar(agent: .gantt, size: 60); AgentAvatar(agent: .rita, size: 60); AgentAvatar(agent: .elinor, size: 60); AgentAvatar(agent: .chomp, size: 60) }
             VStack(alignment: .leading, spacing: 10) {
-                Text("1. Segure um espaço vazio da tela de início.")
-                Text("2. Toque em Editar e depois em Adicionar Widget.")
-                Text("3. Procure por HeyChomp.")
+                Text(tr("1. Segure um espaço vazio da tela de início.", "1. Touch and hold an empty spot on the Home Screen."))
+                Text(tr("2. Toque em Editar e depois em Adicionar Widget.", "2. Tap Edit, then Add Widget."))
+                Text(tr("3. Procure por HeyChomp.", "3. Search for HeyChomp."))
             }
             .font(.callout).card()
-            Text("Há widgets de agenda, foco, finanças e equipe. O foco também aparece na tela bloqueada.").font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            Text(tr("Há widgets de agenda, foco, finanças e equipe. O foco também aparece na tela bloqueada.", "There are widgets for calendar, focus, finances and team. Focus also shows on the Lock Screen.")).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         case .watch:
-            heading("Seu Watch também faz parte da equipe.", "Fale com um agente, responda pedidos e controle o foco pelo pulso.")
+            heading(tr("Seu Watch também faz parte da equipe.", "Your Watch is on the team too."), tr("Fale com um agente, responda pedidos e controle o foco pelo pulso.", "Talk to an agent, answer requests and control focus from your wrist."))
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(64)), count: 3), spacing: 12) { ForEach(Agent.allCases) { AgentAvatar(agent: $0, size: 56) } }
                 .padding(26).background(RoundedRectangle(cornerRadius: 54, style: .continuous).strokeBorder(Palette.raised, lineWidth: 8))
-            Text(WatchLink.isInstalled ? "Já está instalado no seu Watch." : WatchLink.isPaired ? "Abra o app Watch no iPhone, procure HeyChomp e toque em Instalar." : "Não achei um Apple Watch pareado. Se tiver um depois, instale pelo app Watch.")
+            Text(WatchLink.isInstalled ? tr("Já está instalado no seu Watch.", "Already installed on your Watch.") : WatchLink.isPaired ? tr("Abra o app Watch no iPhone, procure HeyChomp e toque em Instalar.", "Open the Watch app on your iPhone, find HeyChomp and tap Install.") : tr("Não achei um Apple Watch pareado. Se tiver um depois, instale pelo app Watch.", "I didn't find a paired Apple Watch. If you get one later, install it from the Watch app."))
                 .font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         case .ready:
             HStack(spacing: -14) { ForEach([Agent.rita, .ada, .chomp, .gantt, .elinor, .toni]) { AgentAvatar(agent: $0, size: 62) } }
-            heading(app.userName.isEmpty ? "Tudo pronto." : "Tudo pronto, \(app.userName).")
+            heading(app.userName.isEmpty ? tr("Tudo pronto.", "All set.") : tr("Tudo pronto, \(app.userName).", "All set, \(app.userName)."))
             VStack(alignment: .leading, spacing: 10) {
-                if !app.profile.likes.isEmpty { Text("Gostos: \(app.profile.likes.joined(separator: ", ").lowercased())") }
+                if !app.profile.likes.isEmpty { Text(tr("Gostos: \(app.profile.likes.joined(separator: ", ").lowercased())", "Likes: \(app.profile.likes.joined(separator: ", ").lowercased())")) }
                 Text(app.profile.autonomy.title)
-                if !app.archive.projects.isEmpty { Text("Projetos: \(app.archive.projects.map(\.name).joined(separator: ", "))") }
+                if !app.archive.projects.isEmpty { Text(tr("Projetos: \(app.archive.projects.map(\.name).joined(separator: ", "))", "Projects: \(app.archive.projects.map(\.name).joined(separator: ", "))")) }
             }
             .font(.callout).card()
         case .welcome, .talk: EmptyView()
@@ -224,23 +224,23 @@ private struct TalkStep: View {
     var body: some View {
         VStack(spacing: 18) {
             if messages.isEmpty {
-                Text(writes ? "Escreva para mim." : "Segure o botão\ne fale comigo.").font(.title.weight(.light)).multilineTextAlignment(.center).padding(.top, 34)
-                Text("Diga: “Me lembra de beber água a cada 2 horas”").multilineTextAlignment(.center)
-                Text("funciona até sem internet").font(.footnote).foregroundStyle(Palette.muted)
+                Text(writes ? tr("Escreva para mim.", "Write to me.") : tr("Segure o botão\ne fale comigo.", "Hold the button\nand talk to me.")).font(.title.weight(.light)).multilineTextAlignment(.center).padding(.top, 34)
+                Text(tr("Diga: “Me lembra de beber água a cada 2 horas”", "Say: “Remind me to drink water every 2 hours”")).multilineTextAlignment(.center)
+                Text(tr("funciona até sem internet", "works even offline")).font(.footnote).foregroundStyle(Palette.muted)
                 if !speech.transcript.isEmpty { Text("“\(speech.transcript)”").font(.title3).multilineTextAlignment(.center) }
                 if case .failed(let reason) = speech.phase { Text(reason).font(.subheadline).foregroundStyle(Palette.destructive).multilineTextAlignment(.center) }
                 Spacer()
                 if writes {
                     HStack {
-                        TextField("Me lembra de beber água a cada 2 horas", text: $typed, axis: .vertical).focused($isTyping).submitLabel(.send)
+                        TextField(tr("Me lembra de beber água a cada 2 horas", "Remind me to drink water every 2 hours"), text: $typed, axis: .vertical).focused($isTyping).submitLabel(.send)
                         Button { send(typed) } label: { Image(systemName: "arrow.up").font(.body.weight(.semibold)).foregroundStyle(.black).frame(width: 38, height: 38).background(Circle().fill(Palette.ink)) }
-                            .buttonStyle(.hapticPlain).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel("Enviar")
+                            .buttonStyle(.hapticPlain).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel(tr("Enviar", "Send"))
                     }
                     .padding(12).background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.card))
                 } else { holdButton }
                 HStack(spacing: 24) {
-                    Button(writes ? "Prefiro falar" : "Prefiro escrever") { writes.toggle(); isTyping = writes }
-                    Button("Pular", action: next)
+                    Button(writes ? tr("Prefiro falar", "I'd rather talk") : tr("Prefiro escrever", "I'd rather type")) { writes.toggle(); isTyping = writes }
+                    Button(tr("Pular", "Skip"), action: next)
                 }
                 .foregroundStyle(Palette.muted)
             } else {
@@ -252,8 +252,8 @@ private struct TalkStep: View {
                     .padding(.top, 30)
                 }
                 if app.thinking == nil {
-                    Button("Continuar", action: next).buttonStyle(.chompLarge)
-                    Button("Tentar outro pedido") { app.clear(.agent(.chomp)); typed = "" }.foregroundStyle(Palette.muted)
+                    Button(tr("Continuar", "Continue"), action: next).buttonStyle(.chompLarge)
+                    Button(tr("Tentar outro pedido", "Try another request")) { app.clear(.agent(.chomp)); typed = "" }.foregroundStyle(Palette.muted)
                 }
             }
         }
@@ -277,7 +277,7 @@ private struct TalkStep: View {
             let text = speech.stop()
             if !text.isEmpty { send(text) }
         })
-        .accessibilityElement().accessibilityLabel(speech.phase == .listening ? "Enviar" : "Falar com o Chomp").accessibilityAddTraits(.isButton)
+        .accessibilityElement().accessibilityLabel(speech.phase == .listening ? tr("Enviar", "Send") : tr("Falar com o Chomp", "Talk to Chomp")).accessibilityAddTraits(.isButton)
         .accessibilityAction {
             if speech.phase == .listening { let text = speech.stop(); if !text.isEmpty { send(text) } } else { Task { await speech.start() } }
         }
@@ -296,7 +296,7 @@ private struct AgentCardSheet: View {
         VStack(spacing: 14) {
             AgentAvatar(agent: agent, size: 120)
             Text(agent.name).font(.title2)
-            Text("Cuida de \(TeamBrain.job(agent)).").foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            Text(tr("Cuida de \(TeamBrain.job(agent)).", "Takes care of \(TeamBrain.job(agent)).")).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         }
         .padding(28).presentationDetents([.height(320)]).presentationDragIndicator(.visible).presentationBackground(Color(hex: 0x1C1C1E))
     }

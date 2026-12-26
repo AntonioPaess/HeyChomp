@@ -30,12 +30,12 @@ struct TeamView: View {
                             }
                         }
                         if model.hasSnapshot { DayCard(now: context.date) }
-                        else { Text("Abra o HeyChomp no iPhone para trazer seu dia.").font(.footnote).foregroundStyle(Palette.muted) }
+                        else { Text(tr("Abra o HeyChomp no iPhone para trazer seu dia.", "Open HeyChomp on your iPhone to bring your day here.")).font(.footnote).foregroundStyle(Palette.muted) }
                     }
                     .padding(.horizontal, 2)
                 }
             }
-            .navigationTitle("Equipe")
+            .navigationTitle(tr("Equipe", "Team"))
             .navigationDestination(for: Agent.self) { AgentView(agent: $0) }
         }
         .alert("HeyChomp", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) { Button("OK") {} } message: { Text(model.problem ?? "") }
@@ -56,8 +56,8 @@ private struct RequestCard: View {
             }
             Text(request.detail).font(.footnote).foregroundStyle(Palette.muted).frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) {
-                Button("Permitir") { answer(true) }.buttonStyle(WatchButton(isPrimary: true))
-                Button("Negar") { answer(false) }.buttonStyle(WatchButton())
+                Button(tr("Permitir", "Allow")) { answer(true) }.buttonStyle(WatchButton(isPrimary: true))
+                Button(tr("Negar", "Deny")) { answer(false) }.buttonStyle(WatchButton())
             }
             .disabled(model.isBusy)
         }
@@ -87,9 +87,9 @@ private struct DayCard: View {
     var body: some View {
         let snapshot = model.snapshot, next = snapshot.nextEvent(at: now)
         VStack(alignment: .leading, spacing: 6) {
-            row(.gantt, next.map { "\(Clock.time($0.start)) \($0.title)" } ?? "Agenda livre", next.map { Clock.relative($0.start, now: now) })
-            row(.rita, "Foco \(Clock.span(minutes: snapshot.focus.minutes(on: now, now: now)))", snapshot.sleepMinutes.map { "sono \(Clock.span(minutes: $0))" })
-            if let money = snapshot.freeUntilPayday { row(.elinor, "\(money) livres", snapshot.nextPayment) }
+            row(.gantt, next.map { "\(Clock.time($0.start)) \($0.title)" } ?? tr("Agenda livre", "Nothing scheduled"), next.map { Clock.relative($0.start, now: now) })
+            row(.rita, tr("Foco \(Clock.span(minutes: snapshot.focus.minutes(on: now, now: now)))", "Focus \(Clock.span(minutes: snapshot.focus.minutes(on: now, now: now)))"), snapshot.sleepMinutes.map { tr("sono \(Clock.span(minutes: $0))", "sleep \(Clock.span(minutes: $0))") })
+            if let money = snapshot.freeUntilPayday { row(.elinor, tr("\(money) livres", "\(money) free"), snapshot.nextPayment) }
         }
         .buttonStyle(.plain)
     }
@@ -129,7 +129,7 @@ struct AgentView: View {
                     ForEach(lines) { bubble($0) }
                     if model.isBusy { ProgressView().frame(maxWidth: .infinity) }
                     if model.hasSnapshot, !model.snapshot.canChat, !WatchBrain.isReady {
-                        Text("Conversar depende do Apple Intelligence no iPhone.").font(.caption2).foregroundStyle(Palette.muted)
+                        Text(tr("Conversar depende do Apple Intelligence no iPhone.", "Chatting depends on Apple Intelligence on your iPhone.")).font(.caption2).foregroundStyle(Palette.muted)
                     } else { composer }
                     Color.clear.frame(height: 1).id("fim")
                 }
@@ -154,7 +154,7 @@ struct AgentView: View {
     private var composer: some View {
         VStack(spacing: 6) {
             if lines.isEmpty, let quick { Button(quick) { Task { await model.ask(agent, quick) } }.buttonStyle(WatchButton()) }
-            TextFieldLink(prompt: Text(agent.askPrompt)) { Label("Falar ou escrever", systemImage: "mic") } onSubmit: { text in Task { await model.ask(agent, text) } }
+            TextFieldLink(prompt: Text(agent.askPrompt)) { Label(tr("Falar ou escrever", "Talk or type"), systemImage: "mic") } onSubmit: { text in Task { await model.ask(agent, text) } }
                 .buttonStyle(WatchButton(isPrimary: true))
         }
         .disabled(model.isBusy)
@@ -162,16 +162,16 @@ struct AgentView: View {
 
     private var quick: String? {
         switch agent {
-        case .chomp, .gantt: "Como está meu dia?"
-        case .rita: "Como foi meu sono?"
-        case .elinor: "Quanto posso gastar?"
+        case .chomp, .gantt: tr("Como está meu dia?", "How is my day looking?")
+        case .rita: tr("Como foi meu sono?", "How did I sleep?")
+        case .elinor: tr("Quanto posso gastar?", "How much can I spend?")
         case .ada, .toni: nil
         }
     }
 
     @ViewBuilder private var events: some View {
         let items = model.snapshot.events.filter { $0.end > .now }.prefix(4)
-        if items.isEmpty { Text(model.hasSnapshot ? "Nenhum compromisso à vista." : "Sem dados do iPhone.").font(.footnote).foregroundStyle(Palette.muted) }
+        if items.isEmpty { Text(model.hasSnapshot ? tr("Nenhum compromisso à vista.", "Nothing coming up.") : tr("Sem dados do iPhone.", "No data from your iPhone.")).font(.footnote).foregroundStyle(Palette.muted) }
         ForEach(items) { event in
             HStack(alignment: .top, spacing: 8) {
                 RoundedRectangle(cornerRadius: 2).fill(event == items.first ? Palette.accent : Palette.track).frame(width: 3, height: 30)
@@ -186,12 +186,12 @@ struct AgentView: View {
     @ViewBuilder private var money: some View {
         let snapshot = model.snapshot
         if let free = snapshot.freeUntilPayday {
-            Text("Livre até o salário").font(.caption2).foregroundStyle(Palette.muted)
+            Text(tr("Livre até o salário", "Free until payday")).font(.caption2).foregroundStyle(Palette.muted)
             Text(free).font(.title2.weight(.light)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
         }
-        if let spent = snapshot.spentToday { Text("Hoje: \(spent)").font(.footnote) }
-        if let next = snapshot.nextPayment { Text("A pagar: \(next)").font(.footnote).foregroundStyle(Palette.muted) }
-        if snapshot.freeUntilPayday == nil, snapshot.spentToday == nil, snapshot.nextPayment == nil { Text("Importe um extrato no iPhone para ver aqui.").font(.footnote).foregroundStyle(Palette.muted) }
+        if let spent = snapshot.spentToday { Text(tr("Hoje: \(spent)", "Today: \(spent)")).font(.footnote) }
+        if let next = snapshot.nextPayment { Text(tr("A pagar: \(next)", "Due: \(next)")).font(.footnote).foregroundStyle(Palette.muted) }
+        if snapshot.freeUntilPayday == nil, snapshot.spentToday == nil, snapshot.nextPayment == nil { Text(tr("Importe um extrato no iPhone para ver aqui.", "Import a statement on your iPhone to see it here.")).font(.footnote).foregroundStyle(Palette.muted) }
     }
 }
 
@@ -207,17 +207,17 @@ private struct FocusPanel: View {
                     Circle().trim(from: 0, to: focus.progress(at: now)).stroke(Palette.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
                         Text(Clock.countdown(focus.remaining(at: now))).font(.system(size: 27, weight: .light)).monospacedDigit()
-                        Text(focus.isPaused ? "pausado" : focus.endsAt.map { "até \(Clock.time($0))" } ?? "hoje \(Clock.span(minutes: focus.minutes(on: now, now: now)))").font(.caption2).foregroundStyle(Palette.muted)
+                        Text(focus.isPaused ? tr("pausado", "paused") : focus.endsAt.map { tr("até \(Clock.time($0))", "until \(Clock.time($0))") } ?? tr("hoje \(Clock.span(minutes: focus.minutes(on: now, now: now)))", "today \(Clock.span(minutes: focus.minutes(on: now, now: now)))")).font(.caption2).foregroundStyle(Palette.muted)
                     }
                 }
                 .frame(width: 112, height: 112).padding(4).frame(maxWidth: .infinity)
                 HStack(spacing: 6) {
                     if focus.isActive {
-                        Button(focus.isPaused ? "Continuar" : "Pausar") { send(focus.isPaused ? .resumeFocus : .pauseFocus) }.buttonStyle(WatchButton(isPrimary: true))
-                        Button("Encerrar") { send(.stopFocus) }.buttonStyle(WatchButton())
+                        Button(focus.isPaused ? tr("Continuar", "Continue") : tr("Pausar", "Pause")) { send(focus.isPaused ? .resumeFocus : .pauseFocus) }.buttonStyle(WatchButton(isPrimary: true))
+                        Button(tr("Encerrar", "End")) { send(.stopFocus) }.buttonStyle(WatchButton())
                     } else {
-                        Button("Começar") { send(.focus(minutes: focus.minutes)) }.buttonStyle(WatchButton(isPrimary: true))
-                        Button("Levantei") { send(.stood) }.buttonStyle(WatchButton())
+                        Button(tr("Começar", "Start")) { send(.focus(minutes: focus.minutes)) }.buttonStyle(WatchButton(isPrimary: true))
+                        Button(tr("Levantei", "I stood up")) { send(.stood) }.buttonStyle(WatchButton())
                     }
                 }
                 .disabled(model.isBusy)

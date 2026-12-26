@@ -44,14 +44,14 @@ struct ChatView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Falar", systemImage: "mic") { router.voice = kind }
-                    Button("Apagar conversa", systemImage: "trash", role: .destructive) { confirmsClear = true }.disabled(messages.isEmpty)
+                    Button(tr("Falar", "Talk"), systemImage: "mic") { router.voice = kind }
+                    Button(tr("Apagar conversa", "Delete conversation"), systemImage: "trash", role: .destructive) { confirmsClear = true }.disabled(messages.isEmpty)
                 } label: { Image(systemName: "ellipsis") }
-                    .accessibilityLabel("Mais")
+                    .accessibilityLabel(tr("Mais", "More"))
             }
         }
-        .confirmationDialog("Apagar esta conversa? Não dá para desfazer.", isPresented: $confirmsClear, titleVisibility: .visible) {
-            Button("Apagar", role: .destructive) { app.clear(kind) }
+        .confirmationDialog(tr("Apagar esta conversa? Não dá para desfazer.", "Delete this conversation? This can't be undone."), isPresented: $confirmsClear, titleVisibility: .visible) {
+            Button(tr("Apagar", "Delete"), role: .destructive) { app.clear(kind) }
         }
     }
 
@@ -68,9 +68,9 @@ struct ChatView: View {
     private var opening: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let problem = TeamBrain.problem {
-                EmptyCard(title: "Ainda não dá para conversar", text: problem)
+                EmptyCard(title: tr("Ainda não dá para conversar", "You can't chat yet"), text: problem)
             } else {
-                Text(prompts.isEmpty ? "Escreva para começar." : "Experimente").font(.footnote).foregroundStyle(Palette.muted)
+                Text(prompts.isEmpty ? tr("Escreva para começar.", "Write to begin.") : tr("Experimente", "Try")).font(.footnote).foregroundStyle(Palette.muted)
                 ForEach(prompts, id: \.self) { prompt in
                     Button { draft = prompt; isTyping = true } label: {
                         Text(prompt).font(.callout).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -85,12 +85,12 @@ struct ChatView: View {
 
     private var prompts: [String] {
         switch kind {
-        case .agent(.gantt): ["Como está meu dia?", "Me lembra de ligar para a escola amanhã às 9h"]
-        case .agent(.rita): ["Começa um foco de 25 minutos", "Me lembra de beber água a cada 2 horas"]
-        case .agent(.elinor): ["Quanto posso gastar até o salário?", "Guarda a conta de luz de 180 reais, dia 15, todo mês"]
-        case .agent(.toni): ["Acha um restaurante japonês perto", "Escreve uma mensagem avisando que vou atrasar 15 minutos"]
-        case .agent(.ada): ["Me explica o que é um rebase", "Escreve uma regex para CEP"]
-        case .agent(.chomp), .team: ["Como está meu dia e quanto posso gastar?", "@Rita como foi meu sono?"]
+        case .agent(.gantt): [tr("Como está meu dia?", "How is my day looking?"), tr("Me lembra de ligar para a escola amanhã às 9h", "Remind me to call the school tomorrow at 9 AM")]
+        case .agent(.rita): [tr("Começa um foco de 25 minutos", "Start a 25 minute focus"), tr("Me lembra de beber água a cada 2 horas", "Remind me to drink water every 2 hours")]
+        case .agent(.elinor): [tr("Quanto posso gastar até o salário?", "How much can I spend until payday?"), tr("Guarda a conta de luz de 180 reais, dia 15, todo mês", "Save the 180 power bill, on the 15th, every month")]
+        case .agent(.toni): [tr("Acha um restaurante japonês perto", "Find a Japanese restaurant nearby"), tr("Escreve uma mensagem avisando que vou atrasar 15 minutos", "Write a message saying I'll be 15 minutes late")]
+        case .agent(.ada): [tr("Me explica o que é um rebase", "Explain what a rebase is"), tr("Escreve uma regex para CEP", "Write a regex for ZIP codes")]
+        case .agent(.chomp), .team: [tr("Como está meu dia e quanto posso gastar?", "How is my day looking and how much can I spend?"), tr("@Rita como foi meu sono?", "@Rita how did I sleep?")]
         case .bot, .project: []
         }
     }
@@ -99,7 +99,7 @@ struct ChatView: View {
         HStack(spacing: 10) {
             SpeakerFace(kind: app.thinkingAgent.map { .agent($0) } ?? kind, size: 30)
             ProgressView().controlSize(.small)
-            Text(app.thinkingAgent == nil && isGroup ? "Escolhendo quem responde" : "Pensando no iPhone").font(.footnote).foregroundStyle(Palette.muted)
+            Text(app.thinkingAgent == nil && isGroup ? tr("Escolhendo quem responde", "Choosing who answers") : tr("Pensando no iPhone", "Thinking on the iPhone")).font(.footnote).foregroundStyle(Palette.muted)
         }
         .accessibilityElement(children: .combine)
     }
@@ -107,9 +107,9 @@ struct ChatView: View {
     private var placeholder: String {
         switch kind {
         case .agent(let agent): agent.askPrompt
-        case .team: "Mensagem · @ chama um só"
-        case .project: "Mensagem · @ para um bot"
-        case .bot: "Pergunte ao \(app.title(of: kind))"
+        case .team: tr("Mensagem · @ chama um só", "Message · @ calls just one")
+        case .project: tr("Mensagem · @ para um bot", "Message · @ for a bot")
+        case .bot: tr("Pergunte ao \(app.title(of: kind))", "Ask \(app.title(of: kind))")
         }
     }
 
@@ -119,11 +119,11 @@ struct ChatView: View {
             TextField(placeholder, text: $draft, axis: .vertical).lineLimit(1...5).focused($isTyping)
                 .padding(.leading, 16).padding(.vertical, 14)
             if app.thinking == kind {
-                round("stop.fill", Palette.raised, Palette.ink, "Parar") { app.cancelReply() }
+                round("stop.fill", Palette.raised, Palette.ink, tr("Parar", "Stop")) { app.cancelReply() }
             } else if text.isEmpty {
-                round("mic", Palette.accent, Palette.onAccent, "Falar") { isTyping = false; router.voice = kind }.disabled(isBusy)
+                round("mic", Palette.accent, Palette.onAccent, tr("Falar", "Talk")) { isTyping = false; router.voice = kind }.disabled(isBusy)
             } else {
-                round("arrow.up", Palette.ink, .black, "Enviar") { app.send(text, to: kind); draft = "" }.disabled(isBusy)
+                round("arrow.up", Palette.ink, .black, tr("Enviar", "Send")) { app.send(text, to: kind); draft = "" }.disabled(isBusy)
             }
         }
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0x1A1A1D)))
@@ -140,7 +140,7 @@ struct ChatView: View {
     }
 
     private static func day(_ date: Date) -> String {
-        "\(Calendar.current.isDateInToday(date) ? "Hoje" : Calendar.current.isDateInYesterday(date) ? "Ontem" : Clock.day(date).capitalizedFirst) \(Clock.time(date))"
+        tr("\(Calendar.current.isDateInToday(date) ? "Hoje" : Calendar.current.isDateInYesterday(date) ? "Ontem" : Clock.day(date).capitalizedFirst) \(Clock.time(date))", "\(Calendar.current.isDateInToday(date) ? "Today" : Calendar.current.isDateInYesterday(date) ? "Yesterday" : Clock.day(date).capitalizedFirst) \(Clock.time(date))")
     }
 }
 
@@ -161,7 +161,7 @@ struct MessageRow: View {
         case .agent(let agent): answer(face: AnyView(AgentAvatar(agent: agent, size: 30, showsRing: false)), name: agent.name, tint: agent.tint)
         case .bot(let id):
             let bot = app.bot(id)
-            answer(face: bot.map { AnyView(BotFace($0, size: 30)) } ?? AnyView(EmptyView()), name: bot?.name ?? "Bot apagado", tint: Palette.muted)
+            answer(face: bot.map { AnyView(BotFace($0, size: 30)) } ?? AnyView(EmptyView()), name: bot?.name ?? tr("Bot apagado", "Deleted bot"), tint: Palette.muted)
         }
     }
 
@@ -194,19 +194,19 @@ struct ActionCard: View {
             switch action.state {
             case .waiting:
                 HStack(spacing: 8) {
-                    Button("Permitir") { run { await app.decide(action.id, allow: true) } }.buttonStyle(.chompPrimary)
-                    Button("Negar") { run { await app.decide(action.id, allow: false) } }.buttonStyle(.chompSecondary)
+                    Button(tr("Permitir", "Allow")) { run { await app.decide(action.id, allow: true) } }.buttonStyle(.chompPrimary)
+                    Button(tr("Negar", "Deny")) { run { await app.decide(action.id, allow: false) } }.buttonStyle(.chompSecondary)
                 }
                 .disabled(isRunning)
             case .done:
                 HStack {
                     Label(action.doneText, systemImage: "checkmark").foregroundStyle(Palette.accent)
                     Spacer()
-                    if action.canUndo, action.resultID != nil { Button("Desfazer") { run { await app.undo(action) } }.foregroundStyle(Palette.muted).disabled(isRunning) }
+                    if action.canUndo, action.resultID != nil { Button(tr("Desfazer", "Undo")) { run { await app.undo(action) } }.foregroundStyle(Palette.muted).disabled(isRunning) }
                 }
                 .font(.subheadline)
-            case .undone: Text("Desfeito").font(.subheadline).foregroundStyle(Palette.muted)
-            case .denied: Text("Você negou").font(.subheadline).foregroundStyle(Palette.muted)
+            case .undone: Text(tr("Desfeito", "Undone")).font(.subheadline).foregroundStyle(Palette.muted)
+            case .denied: Text(tr("Você negou", "You denied it")).font(.subheadline).foregroundStyle(Palette.muted)
             case .failed(let reason): Text(reason).font(.subheadline).foregroundStyle(Palette.destructive)
             }
         }
@@ -234,7 +234,7 @@ struct RequestSheet: View {
                     AgentAvatar(agent: action.agent, size: 48)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(action.verb).font(.title3)
-                        Text("\(action.agent.name) · roda neste iPhone").font(.footnote).foregroundStyle(Palette.muted)
+                        Text(tr("\(action.agent.name) · roda neste iPhone", "\(action.agent.name) · runs on this iPhone")).font(.footnote).foregroundStyle(Palette.muted)
                     }
                 }
                 ScrollView {
@@ -246,10 +246,10 @@ struct RequestSheet: View {
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.raised))
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                Button("Permitir uma vez") { decide(true) }.buttonStyle(.chompLarge)
-                Button("Negar") { decide(false) }.buttonStyle(.chompLargeNeutral)
+                Button(tr("Permitir uma vez", "Allow once")) { decide(true) }.buttonStyle(.chompLarge)
+                Button(tr("Negar", "Deny")) { decide(false) }.buttonStyle(.chompLargeNeutral)
             } else {
-                Text("Este pedido já foi respondido.").foregroundStyle(Palette.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(tr("Este pedido já foi respondido.", "This request was already answered.")).foregroundStyle(Palette.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .disabled(isRunning)

@@ -30,16 +30,16 @@ struct TeamBrain {
 
     private static var deviceProblem: String? {
         #if canImport(FoundationModels)
-        guard #available(iOS 26.0, *) else { return "As conversas usam o modelo da Apple, que precisa do iOS 26 ou mais novo." }
+        guard #available(iOS 26.0, *) else { return tr("As conversas usam o modelo da Apple, que precisa do iOS 26 ou mais novo.", "Conversations use Apple's model, which needs iOS 26 or later.") }
         switch SystemLanguageModel.default.availability {
         case .available: return nil
-        case .unavailable(.appleIntelligenceNotEnabled): return "Ligue o Apple Intelligence nos Ajustes do iPhone para conversar com a equipe."
-        case .unavailable(.modelNotReady): return "O iPhone ainda está baixando o modelo da Apple. Tente daqui a pouco."
-        case .unavailable(.deviceNotEligible): return "Este iPhone não tem o Apple Intelligence, que é quem responde por aqui."
-        case .unavailable: return "O modelo da Apple não está disponível agora."
+        case .unavailable(.appleIntelligenceNotEnabled): return tr("Ligue o Apple Intelligence nos Ajustes do iPhone para conversar com a equipe.", "Turn on Apple Intelligence in iPhone Settings to talk to the team.")
+        case .unavailable(.modelNotReady): return tr("O iPhone ainda está baixando o modelo da Apple. Tente daqui a pouco.", "Your iPhone is still downloading Apple's model. Try again in a while.")
+        case .unavailable(.deviceNotEligible): return tr("Este iPhone não tem o Apple Intelligence, que é quem responde por aqui.", "This iPhone doesn't have Apple Intelligence, which is what answers here.")
+        case .unavailable: return tr("O modelo da Apple não está disponível agora.", "Apple's model isn't available right now.")
         }
         #else
-        return "As conversas precisam do iOS 26 ou mais novo."
+        return tr("As conversas precisam do iOS 26 ou mais novo.", "Conversations need iOS 26 or later.")
         #endif
     }
 
@@ -48,7 +48,7 @@ struct TeamBrain {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             let guide = Agent.allCases.map { "\($0.rawValue): \(Self.job($0))" }.joined(separator: "\n")
-            let instructions = "Você distribui pedidos entre especialistas. Escolha quem entende do assunto principal do pedido, no máximo \(limit). Use chomp só para conversa geral.\n\(guide)"
+            let instructions = tr("Você distribui pedidos entre especialistas. Escolha quem entende do assunto principal do pedido, no máximo \(limit). Use chomp só para conversa geral.\n\(guide)", "You route requests to specialists. Pick who knows the main subject of the request, at most \(limit). Use chomp only for general conversation.\n\(guide)")
             var session = LanguageModelSession(instructions: instructions)
             if #available(iOS 27.0, *), deviceProblem != nil, CloudModel.isReady { session = CloudModel.session(instructions: instructions) }
             do {
@@ -68,7 +68,7 @@ struct TeamBrain {
             func compose(last: Int, length: Int, cloud: Bool = false) -> String {
                 // As respostas da Rita podem citar sono e passos: não vão para a nuvem.
                 let recent = history.filter { !cloud || $0.speaker != .agent(.rita) }.suffix(last).map { "\(names($0)): \($0.text.prefix(length))" }.joined(separator: "\n")
-                return recent.isEmpty ? request : "Conversa até aqui:\n\(recent)\n\nPedido agora: \(request)"
+                return recent.isEmpty ? request : tr("Conversa até aqui:\n\(recent)\n\nPedido agora: \(request)", "Conversation so far:\n\(recent)\n\nRequest now: \(request)")
             }
             // Os dados de saúde da Rita ficam no aparelho sempre que ele consegue responder.
             if #available(iOS 27.0, *), CloudModel.isReady, agent != .rita || deviceProblem != nil {
@@ -97,12 +97,12 @@ struct TeamBrain {
 
     static func job(_ agent: Agent) -> String {
         switch agent {
-        case .chomp: "conversa geral, dúvidas e o que não é de ninguém"
-        case .rita: "foco, pausas, sono, treino, passos, água e hábitos de saúde"
-        case .ada: "programação, código, erros, GitHub e modelos de IA"
-        case .gantt: "agenda, compromissos, lembretes, tarefas e diário"
-        case .elinor: "dinheiro, gastos, contas a pagar e quanto dá para gastar"
-        case .toni: "ligar, mandar mensagem, achar restaurante, loja ou endereço"
+        case .chomp: tr("conversa geral, dúvidas e o que não é de ninguém", "general conversation, questions and anything nobody else covers")
+        case .rita: tr("foco, pausas, sono, treino, passos, água e hábitos de saúde", "focus, breaks, sleep, workouts, steps, water and healthy habits")
+        case .ada: tr("programação, código, erros, GitHub e modelos de IA", "programming, code, errors, GitHub and AI models")
+        case .gantt: tr("agenda, compromissos, lembretes, tarefas e diário", "calendar, appointments, reminders, tasks and journal")
+        case .elinor: tr("dinheiro, gastos, contas a pagar e quanto dá para gastar", "money, spending, bills and how much you can spend")
+        case .toni: tr("ligar, mandar mensagem, achar restaurante, loja ou endereço", "calls, messages, finding restaurants, shops or addresses")
         }
     }
 
@@ -118,14 +118,14 @@ struct TeamBrain {
         if #available(iOS 27.0, *), let text = CloudModel.explain(error) { return Failure(errorDescription: text) }
         if let error = error as? LanguageModelSession.GenerationError {
             switch error {
-            case .guardrailViolation, .refusal: return Failure(errorDescription: "O modelo da Apple não respondeu a este pedido. Tente escrever de outro jeito.")
-            case .exceededContextWindowSize: return Failure(errorDescription: "O pedido ficou grande demais para o modelo do iPhone. Tente mais curto.")
-            case .unsupportedLanguageOrLocale: return Failure(errorDescription: "O modelo da Apple ainda não responde neste idioma aqui.")
-            case .rateLimited, .concurrentRequests: return Failure(errorDescription: "O modelo está ocupado. Tente de novo em instantes.")
+            case .guardrailViolation, .refusal: return Failure(errorDescription: tr("O modelo da Apple não respondeu a este pedido. Tente escrever de outro jeito.", "Apple's model didn't answer this request. Try wording it differently."))
+            case .exceededContextWindowSize: return Failure(errorDescription: tr("O pedido ficou grande demais para o modelo do iPhone. Tente mais curto.", "The request is too long for the iPhone's model. Try a shorter one."))
+            case .unsupportedLanguageOrLocale: return Failure(errorDescription: tr("O modelo da Apple ainda não responde neste idioma aqui.", "Apple's model doesn't answer in this language here yet."))
+            case .rateLimited, .concurrentRequests: return Failure(errorDescription: tr("O modelo está ocupado. Tente de novo em instantes.", "The model is busy. Try again in a moment."))
             default: break
             }
         }
-        return Failure(errorDescription: "O modelo do iPhone não conseguiu responder agora. Tente de novo.")
+        return Failure(errorDescription: tr("O modelo do iPhone não conseguiu responder agora. Tente de novo.", "The iPhone's model couldn't answer right now. Try again."))
     }
     #endif
 }
@@ -139,10 +139,10 @@ final class ActionTray: @unchecked Sendable {
     /// No máximo três por resposta, sem repetir.
     func add(_ action: ProposedAction) -> String {
         lock.withLock {
-            if stored.contains(where: { $0.kind == action.kind && $0.title == action.title && $0.date == action.date }) { return "Isso já está preparado." }
-            guard stored.count < 3 else { return "Limite de três ações por resposta." }
+            if stored.contains(where: { $0.kind == action.kind && $0.title == action.title && $0.date == action.date }) { return tr("Isso já está preparado.", "That is already prepared.") }
+            guard stored.count < 3 else { return tr("Limite de três ações por resposta.", "Limit of three actions per reply.") }
             stored.append(action)
-            return "Preparado: \(action.verb), \(action.title). O app mostra o cartão e cuida da permissão. Não diga que já foi feito."
+            return tr("Preparado: \(action.verb), \(action.title). O app mostra o cartão e cuida da permissão. Não diga que já foi feito.", "Prepared: \(action.verb), \(action.title). The app shows the card and handles permission. Don't say it is done.")
         }
     }
 }
@@ -178,12 +178,12 @@ enum AgentTools {
         return nil
     }
 
-    static let badDate = "Data inválida ou no passado. Use aaaa-MM-dd HH:mm, ou pergunte quando."
+    static let badDate = tr("Data inválida ou no passado. Use aaaa-MM-dd HH:mm, ou pergunte quando.", "Invalid or past date. Use yyyy-MM-dd HH:mm, or ask when.")
 
     struct ReminderTool: Tool {
         let tray: ActionTray
         let name = "criar_lembrete"
-        let description = "Prepara um lembrete com data e hora no app Lembretes."
+        let description = tr("Prepara um lembrete com data e hora no app Lembretes.", "Prepares a reminder with date and time in the Reminders app.")
         @Generable struct Arguments {
             @Guide(description: "O que lembrar, curto") var title: String
             @Guide(description: "Quando, em aaaa-MM-dd HH:mm") var when: String
@@ -197,7 +197,7 @@ enum AgentTools {
     struct EventTool: Tool {
         let tray: ActionTray
         let name = "criar_evento"
-        let description = "Prepara um evento no Calendário."
+        let description = tr("Prepara um evento no Calendário.", "Prepares an event in Calendar.")
         @Generable struct Arguments {
             @Guide(description: "Título do evento") var title: String
             @Guide(description: "Início, em aaaa-MM-dd HH:mm") var start: String
@@ -212,7 +212,7 @@ enum AgentTools {
     struct JournalTool: Tool {
         let tray: ActionTray
         let name = "anotar_no_diario"
-        let description = "Prepara uma tarefa ou nota no diário de hoje."
+        let description = tr("Prepara uma tarefa ou nota no diário de hoje.", "Prepares a task or note in today's journal.")
         @Generable struct Arguments { @Guide(description: "Texto da nota") var text: String }
         func call(arguments: Arguments) async throws -> String {
             tray.add(ProposedAction(agent: .gantt, kind: .journal, title: arguments.text))
@@ -222,17 +222,17 @@ enum AgentTools {
     struct FocusTool: Tool {
         let tray: ActionTray
         let name = "comecar_foco"
-        let description = "Prepara uma sessão de foco agora."
+        let description = tr("Prepara uma sessão de foco agora.", "Prepares a focus session now.")
         @Generable struct Arguments { @Guide(description: "Duração em minutos", .range(5...180)) var minutes: Int }
         func call(arguments: Arguments) async throws -> String {
-            tray.add(ProposedAction(agent: .rita, kind: .focus, title: "Foco de \(arguments.minutes) min", minutes: arguments.minutes))
+            tray.add(ProposedAction(agent: .rita, kind: .focus, title: tr("Foco de \(arguments.minutes) min", "\(arguments.minutes) min focus"), minutes: arguments.minutes))
         }
     }
 
     struct RepeatingTool: Tool {
         let tray: ActionTray
         let name = "lembrar_de_tempos_em_tempos"
-        let description = "Prepara um aviso que se repete todo dia, como beber água a cada 2 horas."
+        let description = tr("Prepara um aviso que se repete todo dia, como beber água a cada 2 horas.", "Prepares an alert that repeats every day, like drinking water every 2 hours.")
         @Generable struct Arguments {
             @Guide(description: "O aviso, curto, por exemplo: Beber água") var title: String
             @Guide(description: "Intervalo em minutos", .range(30...480)) var everyMinutes: Int
@@ -245,7 +245,7 @@ enum AgentTools {
     struct BillTool: Tool {
         let tray: ActionTray
         let name = "guardar_conta"
-        let description = "Guarda uma conta a pagar informada pela pessoa. Não paga nada."
+        let description = tr("Guarda uma conta a pagar informada pela pessoa. Não paga nada.", "Saves a bill the person mentioned. Doesn't pay anything.")
         @Generable struct Arguments {
             @Guide(description: "Nome da conta") var title: String
             @Guide(description: "Valor em reais, como 120,50") var amount: String
@@ -253,7 +253,7 @@ enum AgentTools {
             @Guide(description: "Se repete todo mês") var monthly: Bool
         }
         func call(arguments: Arguments) async throws -> String {
-            guard let amount = Money.parse(arguments.amount), amount > 0 else { return "Valor inválido. Pergunte o valor." }
+            guard let amount = Money.entered(arguments.amount), amount > 0 else { return tr("Valor inválido. Pergunte o valor.", "Invalid amount. Ask for the amount.") }
             guard let date = AgentTools.date(arguments.due) else { return AgentTools.badDate }
             return tray.add(ProposedAction(agent: .elinor, kind: .bill, title: arguments.title, date: date, amount: amount, repeatsMonthly: arguments.monthly))
         }
@@ -262,14 +262,14 @@ enum AgentTools {
     struct CallTool: Tool {
         let tray: ActionTray
         let name = "ligar"
-        let description = "Prepara uma ligação para um número que a pessoa disse."
+        let description = tr("Prepara uma ligação para um número que a pessoa disse.", "Prepares a call to a number the person said.")
         @Generable struct Arguments {
             @Guide(description: "Para quem") var name: String
             @Guide(description: "Número dito pela pessoa, só dígitos") var phone: String
         }
         func call(arguments: Arguments) async throws -> String {
             let digits = arguments.phone.filter { $0.isNumber || $0 == "+" }
-            guard digits.count >= 3 else { return "Falta o número. Pergunte." }
+            guard digits.count >= 3 else { return tr("Falta o número. Pergunte.", "The number is missing. Ask for it.") }
             return tray.add(ProposedAction(agent: .toni, kind: .call, title: arguments.name, phone: digits))
         }
     }
@@ -277,7 +277,7 @@ enum AgentTools {
     struct MessageTool: Tool {
         let tray: ActionTray
         let name = "preparar_mensagem"
-        let description = "Escreve uma mensagem para a pessoa enviar pelo WhatsApp."
+        let description = tr("Escreve uma mensagem para a pessoa enviar pelo WhatsApp.", "Writes a message for the person to send on WhatsApp.")
         @Generable struct Arguments { @Guide(description: "Texto pronto da mensagem") var text: String }
         func call(arguments: Arguments) async throws -> String {
             tray.add(ProposedAction(agent: .toni, kind: .message, title: arguments.text))
@@ -287,7 +287,7 @@ enum AgentTools {
     struct PlaceTool: Tool {
         let tray: ActionTray
         let name = "procurar_lugar"
-        let description = "Prepara uma busca no app Mapas, como restaurante japonês perto."
+        let description = tr("Prepara uma busca no app Mapas, como restaurante japonês perto.", "Prepares a search in the Maps app, like a Japanese restaurant nearby.")
         @Generable struct Arguments { @Guide(description: "O que procurar") var query: String }
         func call(arguments: Arguments) async throws -> String {
             tray.add(ProposedAction(agent: .toni, kind: .place, title: arguments.query))

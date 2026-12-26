@@ -425,6 +425,7 @@ struct CompanionWorkspaceHome: View {
     }
     private func isWorking(_ person: LocalChatPersona) -> Bool {
         if chat.generatingID.flatMap({ id in chat.conversations.first { $0.id == id }?.persona }) == person { return true }
+        if chat.generatingID != nil, chat.gesture == .teammate(person) { return true }
         return coordinator.taskJournal.tasks.contains { task in
             task.state == .running && task.workflow?.first(where: { $0.result == nil }).map { $0.kind == .research ? person == .sig : $0.persona == person } == true
         }

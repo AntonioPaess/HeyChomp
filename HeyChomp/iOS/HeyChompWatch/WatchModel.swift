@@ -55,7 +55,7 @@ final class WatchModel {
         if !quietly { isBusy = true }
         defer { if !quietly { isBusy = false } }
         guard let reply = await link?.send(command) else {
-            if !quietly { problem = "Não alcancei o iPhone. Deixe-o por perto e tente de novo."; WKInterfaceDevice.current().play(.failure) }
+            if !quietly { problem = tr("Não alcancei o iPhone. Deixe-o por perto e tente de novo.", "I couldn't reach your iPhone. Keep it nearby and try again."); WKInterfaceDevice.current().play(.failure) }
             return nil
         }
         if let snapshot = reply.snapshot { store(snapshot) }
@@ -82,7 +82,7 @@ final class WatchModel {
         guard asked == era else { return }
         problem = nil
         if let answer = reply?.text { chats[agent, default: []].append(Line(speaker: reply?.speaker ?? agent, text: answer)) }
-        else { chats[agent, default: []].append(Line(speaker: agent, text: reply?.failure ?? "Não alcancei o iPhone. Deixe-o por perto e tente de novo.", isFailure: true)) }
+        else { chats[agent, default: []].append(Line(speaker: agent, text: reply?.failure ?? tr("Não alcancei o iPhone. Deixe-o por perto e tente de novo.", "I couldn't reach your iPhone. Keep it nearby and try again."), isFailure: true)) }
     }
 }
 

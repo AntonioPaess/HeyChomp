@@ -57,6 +57,8 @@ struct UnavailableModel: Equatable, Sendable {
   var userChoice: (@MainActor (String) -> ModelRef?)?
   private let instructions: @MainActor (LocalChatPersona) async -> String
   private let attachments: AttachmentStore
+  /// O que o agente faz agora; ligado por quem mostra o personagem.
+  var onGesture: (@MainActor (WorkGesture) -> Void)?
   /// Quem escreveu a última resposta entregue.
   private(set) var answeredBy: String?
   private(set) var answeredModel: ModelRef?
@@ -161,14 +163,18 @@ struct UnavailableModel: Equatable, Sendable {
       case .started(let model):
         text = ""
         current = model
+        onGesture?(.thinking)
       case .text(let delta):
         text += delta
         onSnapshot(text)
+        onGesture?(.answering)
       case .switched(let from, let to, let cause):
         notes.append("\(TurnRunner.name(from)) não respondeu (\(Self.causeText(cause))). Quem respondeu foi \(TurnRunner.name(to)).")
       case .waiting(let reason, _):
         onSnapshot(reason)
+      case .tool(let use): onGesture?(use.map { WorkGesture(tool: $0.name, agent: $0.agent) } ?? .thinking)
       case .permission(let request):
+        onGesture?(.asking)
         // Fora do laço: o turno continua entregando eventos enquanto o cartão espera.
         let key = request.idempotencyKey
         asked[key] = Task { [center, host] in
