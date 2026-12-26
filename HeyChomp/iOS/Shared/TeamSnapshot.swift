@@ -46,8 +46,8 @@ struct TeamSnapshot: Codable, Hashable, Sendable {
     var lastHandoffs: [SnapshotRow]?
     var done: [SnapshotRow]?
     var projects: [SnapshotRow]?
-    /// Uso de IA do Mac, no mês, e quando o iPhone leu.
-    var aiMonth: String?
+    /// Uso de IA do Mac em 7 dias, e quando o Mac leu os registros.
+    var aiWeek: String?
     var aiAt: Date?
     var aiLimits: [SnapshotGauge]?
     /// Quando a pessoa apagou tudo no iPhone. O Watch esquece as conversas ao ver uma data nova.

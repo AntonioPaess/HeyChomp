@@ -60,6 +60,31 @@ struct MacUsage: Codable, Equatable, Sendable {
         }
     }
 
+    /// Um nome e quantos tokens usou.
+    struct Rank: Codable, Equatable, Identifiable, Sendable { var name: String; var tokens: Int64; var id: String { name } }
+    struct Work: Codable, Equatable, Sendable { var provider: String; var project: String }
+
+    /// A página "Uso de IA" do Mac em um período, com todas as IAs ou uma só.
+    struct Pane: Codable, Equatable, Sendable {
+        var days: Int
+        var provider: String?
+        var tokens: Int64
+        var cost: String?
+        /// Um por dia, ou um por hora quando o período é hoje. O último dia é o de `start` mais `bars.count`.
+        var start: Date
+        var bars: [Int64]
+        var costs: [Double]
+        var shares: [Rank]
+        var models: [Rank]
+        var projects: [Rank]
+
+        func points(calendar: Calendar = .current) -> [(date: Date, tokens: Int64)] {
+            bars.enumerated().compactMap { index, value in calendar.date(byAdding: days > 1 ? .day : .hour, value: index, to: start).map { ($0, value) } }
+        }
+    }
+
+    func pane(days: Int, provider: String?) -> Pane? { panes?.first { $0.days == days && $0.provider == provider } }
+
     var updatedAt: Date
     /// Mês a que os valores se referem.
     var month: Date
@@ -67,4 +92,9 @@ struct MacUsage: Codable, Equatable, Sendable {
     var answers: Int
     var groups: [Group]
     var limits: [Limit]
+    /// Tudo o que o Mac usou de IA, dentro e fora do HeyChomp. Vazio em Mac de antes da 181.
+    var panes: [Pane]?
+    var working: [Work]?
+    /// Quando o Mac leu os registros pela última vez.
+    var readAt: Date?
 }

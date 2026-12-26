@@ -501,7 +501,7 @@ final class AppModel {
         value.lastHandoffs = archive.handoffs.suffix(3).reversed().map { SnapshotRow(title: String($0.text.prefix(90)), detail: "\($0.agent.name) · \(Clock.ago($0.date, now: now))", agent: $0.agent) }
         value.done = archive.conversations.flatMap(\.messages).sorted { $0.date > $1.date }.flatMap(\.actions).filter { $0.agent == .toni && $0.state == .done }.prefix(3).map { SnapshotRow(title: $0.title, detail: $0.doneText) }
         if let usage = mac.usage {
-            value.aiMonth = usage.total; value.aiAt = usage.updatedAt
+            if let week = usage.pane(days: 7, provider: nil) { value.aiWeek = week.cost ?? UsageWords.compact(week.tokens) + " tokens"; value.aiAt = usage.readAt }
             value.aiLimits = usage.limits.sorted { $0.used > $1.used }.prefix(4).map { SnapshotGauge(title: $0.title, part: $0.used) }
         }
         value.projects = archive.projects.prefix(4).map { SnapshotRow(title: $0.name, detail: $0.bots.count == 1 ? "1 bot" : "\($0.bots.count) bots") }

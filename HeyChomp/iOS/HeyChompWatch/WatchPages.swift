@@ -141,10 +141,10 @@ struct AgentPage: View {
     }
 
     @ViewBuilder private var ada: some View {
-        if let month = snapshot.aiMonth {
+        if let week = snapshot.aiWeek {
             VStack(alignment: .leading, spacing: 0) {
-                Text(tr("Uso de IA no mês", "AI usage this month")).font(.caption2).foregroundStyle(Palette.muted)
-                Text(month).font(.system(size: 30, weight: .light)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
+                Text(tr("Uso de IA em 7 dias", "AI usage in 7 days")).font(.caption2).foregroundStyle(Palette.muted)
+                Text(week).font(.system(size: 30, weight: .light)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
                 if let at = snapshot.aiAt { Text(Clock.ago(at, now: now)).font(.caption2).foregroundStyle(Palette.muted) }
             }
             .accessibilityElement(children: .combine)

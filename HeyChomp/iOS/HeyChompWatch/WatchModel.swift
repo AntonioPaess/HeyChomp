@@ -150,7 +150,7 @@ private extension TeamSnapshot {
         value.lastHandoffs = [SnapshotRow(title: "Marca dentista amanhã", detail: "Gantt · há 12 min", agent: .gantt)]
         value.done = [SnapshotRow(title: "Mensagem para a Ana", detail: "Abri o WhatsApp")]
         value.projects = [SnapshotRow(title: "Site da clínica", detail: "4 bots")]
-        value.aiMonth = "R$ 68,40"; value.aiAt = .now.addingTimeInterval(-600); value.aiLimits = [SnapshotGauge(title: "Claude Code · semana", part: 0.81), SnapshotGauge(title: "Codex · 5 h", part: 0.12)]
+        value.aiWeek = "R$ 68,40"; value.aiAt = .now.addingTimeInterval(-600); value.aiLimits = [SnapshotGauge(title: "Claude Code · semana", part: 0.81), SnapshotGauge(title: "Codex · 5 h", part: 0.12)]
         return value
     }
 }

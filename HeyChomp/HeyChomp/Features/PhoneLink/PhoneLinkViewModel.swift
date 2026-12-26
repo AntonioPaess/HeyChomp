@@ -136,7 +136,31 @@ extension MacUsage {
         }
         let unknown = total == 0 && months.contains(where: \.unknown)
         return MacUsage(updatedAt: now, month: now, total: unknown ? (en ? "Not measured" : "Não medido") : UsageText.money(total), answers: months.reduce(0) { $0 + $1.answers },
-                        groups: groups.filter { $0.answers > 0 || !$0.jobs.isEmpty || !$0.name.isEmpty }.sorted { $0.part > $1.part }, limits: limits)
+                        groups: groups.filter { $0.answers > 0 || !$0.jobs.isEmpty || !$0.name.isEmpty }.sorted { $0.part > $1.part }, limits: limits,
+                        panes: ai.analytics.points.isEmpty && ai.hasPendingRead ? nil : panes(ai, at: now),
+                        working: ai.analytics.work.filter { $0.isCurrent(at: now) }.prefix(4).map { Work(provider: $0.provider.title, project: $0.project) }, readAt: ai.activityUpdatedAt)
+    }
+
+    /// As mesmas contas da página do Mac, para os dois lados darem o mesmo número. Guardadas até os registros,
+    /// o dia ou a moeda mudarem: o iPhone pergunta a cada meio minuto.
+    @MainActor
+    static func panes(_ ai: AIUsageViewModel, at now: Date, calendar: Calendar = .current) -> [Pane] {
+        let today = calendar.startOfDay(for: now), units = DisplayUnits()
+        return ai.phonePanes.value("panes", "\(ai.dataRevision)|\(today.timeIntervalSince1970)|\(units.currency.rawValue)|\(AppLanguage.english)") {
+            let oldest = calendar.date(byAdding: .day, value: -29, to: today) ?? today, recent = ai.analytics.points.filter { $0.date >= oldest }
+            return ([nil] + AIProvider.allCases.map(Optional.some)).flatMap { provider -> [Pane] in
+                let points = provider.map { chosen in recent.filter { $0.provider == chosen } } ?? recent
+                return [1, 7, 30].map { days in
+                    let since = calendar.date(byAdding: .day, value: 1 - days, to: today) ?? today
+                    let sum = UsagePeriodSummary(points: points, days: days, today: today, calendar: calendar) { ai.estimate($0, provider: $1) }
+                    func rank(_ name: (AIUsagePoint) -> String) -> [Rank] { UsagePeriodSummary.ranking(points, since: since, limit: 6, name: name).map { Rank(name: $0.0, tokens: $0.1) } }
+                    return Pane(days: days, provider: provider?.title, tokens: sum.total, cost: sum.costUSD.map { units.money(Decimal($0), from: .usd) }, start: since,
+                                bars: (days > 1 ? sum.byDay : UsagePeriodSummary.byHour(points, today: today, calendar: calendar)).map(\.1), costs: sum.costByDay,
+                                shares: sum.byProvider.map { Rank(name: $0.0.title, tokens: $0.1) },
+                                models: rank { let name = AIUsageView.modelTitle($0.model); return name == "Model not recorded" && !AppLanguage.english ? "Modelo não informado" : name }, projects: rank { $0.project })
+                }
+            }
+        }
     }
 
     private static func ratio(_ part: Decimal, _ whole: Decimal) -> Double { whole > 0 ? NSDecimalNumber(decimal: part / whole).doubleValue : 0 }

@@ -28,6 +28,27 @@ extension LogicTests {
             #expect(summary.costByDay == [1, 0, 0, 0, 0, 1, 1])
         }
 
+        @Test("O iPhone recebe os mesmos totais da página do Mac, por período e por IA, sem refazer a conta")
+        func panes() throws {
+            let now = Date.now, today = Calendar.current.startOfDay(for: now)
+            // Um histórico pesado: 60 mil registros em 60 dias.
+            let ai = AIUsageViewModel(defaults: UserDefaults(suiteName: FileManager.default.temporaryDirectory.path + "/HeyChompTests-\(UUID().uuidString)")!,
+                                      initialAnalytics: AIAnalytics(points: (0..<60_000).map { point($0, $0 % 3 == 0 ? .codex : .claude, today.addingTimeInterval(Double(-$0) * 86.4 + 1)) }))
+            let clock = ContinuousClock.now
+            let panes = MacUsage.panes(ai, at: now)
+            let first = ContinuousClock.now - clock
+            print("REAL painéis: \(first)")
+            #expect(panes.count == 12 && first < .seconds(4))
+            let week = try #require(panes.first { $0.days == 7 && $0.provider == nil })
+            let page = UsagePeriodSummary(points: ai.analytics.points, days: 7, today: today) { ai.estimate($0, provider: $1) }
+            #expect(week.tokens == page.total && week.bars == page.byDay.map(\.1) && week.bars.count == 7)
+            #expect(week.shares.map(\.tokens).reduce(0, +) == week.tokens)
+            #expect(panes.filter { $0.days == 7 && $0.provider != nil }.map(\.tokens).reduce(0, +) == week.tokens)
+            #expect(panes.first { $0.days == 1 && $0.provider == nil }?.bars.count == 24)
+            let again = ContinuousClock.now
+            #expect(MacUsage.panes(ai, at: now) == panes && ContinuousClock.now - again < .milliseconds(50))
+        }
+
         @Test("G38.02 a tela reaproveita as contas até os dados mudarem")
         func memo() {
             let memo = UsageMemo()

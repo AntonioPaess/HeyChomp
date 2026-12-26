@@ -50,83 +50,6 @@ struct MacView: View {
     }
 }
 
-/// O total do mês, que abre os detalhes. Sem ligação, leva a ligar.
-struct UsageLink: View {
-    @Environment(AppModel.self) private var app
-    @Environment(AppRouter.self) private var router
-
-    var body: some View {
-        if app.mac.isLinked {
-            Button { router.push(.usage) } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack { Text(tr("Uso de IA neste mês", "AI usage this month")).font(.subheadline).foregroundStyle(Palette.muted); Spacer(); Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Palette.muted) }
-                    Text(app.mac.usage?.total ?? tr("Ainda sem leitura", "No reading yet")).font(app.mac.usage == nil ? .headline : .largeTitle.weight(.light)).monospacedDigit()
-                    if let used = app.mac.usage?.limits.max(by: { $0.used < $1.used }) {
-                        ProgressTrack(progress: used.used, tint: used.used >= 0.8 ? Palette.warning : Palette.accent)
-                        Text("\(used.title): \(Int((used.used * 100).rounded()))%").font(.footnote).foregroundStyle(Palette.muted)
-                    }
-                }
-                .card()
-            }
-            .buttonStyle(.hapticPlain)
-        } else {
-            Button { router.push(.mac) } label: { ValueRow(title: tr("Uso de IA", "AI usage"), detail: tr("Ligue ao Mac para ver gastos e limites", "Link to your Mac to see spending and limits"), opens: true).card() }.buttonStyle(.hapticPlain)
-        }
-    }
-}
-
-struct UsageView: View {
-    @Environment(AppModel.self) private var app
-    @Environment(AppRouter.self) private var router
-
-    var body: some View {
-        ScreenScroll {
-            if let usage = app.mac.usage {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(usage.month.formatted(.dateTime.month(.wide).year().locale(AppLanguage.locale))).font(.subheadline).foregroundStyle(Palette.muted)
-                    Text(usage.total).font(.system(size: 48, weight: .thin)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
-                    Text(UsageWords.answers(usage.answers) + " · " + tr("atualizado ", "updated ") + Clock.ago(usage.updatedAt, now: .now)).font(.footnote).foregroundStyle(Palette.muted)
-                }
-                if case .failed(let text) = app.mac.phase { Text(text).font(.footnote).foregroundStyle(Palette.muted) }
-                if !usage.limits.isEmpty {
-                    VStack(alignment: .leading, spacing: 14) {
-                        CardTitle(title: tr("Limites dos planos", "Plan limits"))
-                        ForEach(usage.limits) { item in
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack { Text(item.title).font(.subheadline); Spacer(); Text("\(Int((item.used * 100).rounded()))%").font(.subheadline).monospacedDigit() }
-                                ProgressTrack(progress: item.used, tint: item.used >= 0.8 ? Palette.warning : Palette.accent)
-                                if let reset = item.resetsAt { Text(tr("Volta ", "Resets ") + (Calendar.current.isDateInToday(reset) ? tr("às ", "at ") + Clock.time(reset) : "\(Clock.day(reset)), \(Clock.time(reset))")).font(.footnote).foregroundStyle(Palette.muted) }
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                    .card()
-                }
-                VStack(alignment: .leading, spacing: 14) {
-                    CardTitle(title: tr("Por projeto", "By project"))
-                    ForEach(usage.groups) { group in
-                        Button { router.push(.usageGroup(group.id)) } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack { Text(UsageWords.name(group)).font(.subheadline); Spacer(); Text(group.value).font(.subheadline).monospacedDigit(); Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.muted) }
-                                ProgressTrack(progress: group.part)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.hapticPlain)
-                    }
-                }
-                .card()
-                Text(tr("Valor de referência, pelo preço de tabela de cada modelo. Com assinatura (Claude Code, Codex) não é cobrança; com chave de API, quem cobra é o serviço.", "Reference value, at each model's list price. With a subscription (Claude Code, Codex) it isn't a charge; with an API key, the service bills you.")).font(.footnote).foregroundStyle(Palette.muted)
-            } else {
-                EmptyCard(title: tr("Ainda sem leitura", "No reading yet"), text: tr("Abra o HeyChomp no Mac, perto do iPhone, e puxe esta tela para baixo.", "Open HeyChomp on your Mac, near your iPhone, and pull this screen down."))
-            }
-        }
-        .navigationTitle(tr("Uso de IA", "AI usage")).navigationBarTitleDisplayMode(.inline)
-        .refreshable { await app.mac.sync() }
-        .task { await app.mac.sync(force: false) }
-    }
-}
-
 struct UsageGroupView: View {
     let id: String
     @Environment(AppModel.self) private var app
@@ -182,11 +105,6 @@ struct UsageGroupView: View {
         .navigationTitle(app.mac.usage?.groups.first { $0.id == id }.map(UsageWords.name) ?? "").navigationBarTitleDisplayMode(.inline)
         .refreshable { await app.mac.sync() }
     }
-}
-
-enum UsageWords {
-    static func name(_ group: MacUsage.Group) -> String { group.name.isEmpty ? tr("Equipe HeyChomp", "HeyChomp team") : group.name }
-    static func answers(_ count: Int) -> String { count == 1 ? tr("1 resposta", "1 answer") : tr("\(count) respostas", "\(count) answers") }
 }
 
 private struct ScanSheet: View {
