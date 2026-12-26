@@ -1,4 +1,6 @@
+import CoreImage
 import Foundation
+import SwiftUI
 import Testing
 
 extension LogicTests {
@@ -18,7 +20,23 @@ extension LogicTests {
             #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
         }
 
-        /// O texto do código pode sair com os campos em outra ordem: vale o par, não o texto.
+        /// Desenhada, encolhida, torta e desfocada, como a câmera vê.
+        @Test("Ligação com o iPhone · a bola de pontos é lida em qualquer momento da animação", arguments: [0.0, 0.7, 1.9])
+        func ball(_ time: Double) throws {
+            let reader = try #require(CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]))
+            for name in ["Mac", "MacBook Pro de Fulano de Tal da Silva"] {
+                let code = try #require(LinkPairing.make(mac: name)).code, dots = try #require(LinkDots(code))
+                let view = Canvas { g, size in LinkBall.draw(g, size, dots, time) }.overlay { AgentPortrait(persona: .sig, size: 48) }.frame(width: 330, height: 330).padding(30).background(.black)
+                let renderer = ImageRenderer(content: view); renderer.scale = 2
+                let picture = CIImage(cgImage: try #require(renderer.cgImage))
+                let looks = [picture, picture.transformed(by: .init(scaleX: 0.55, y: 0.55)), picture.transformed(by: .init(rotationAngle: 0.3)), picture.applyingGaussianBlur(sigma: 2).cropped(to: picture.extent)]
+                for (index, look) in looks.enumerated() {
+                    #expect((reader.features(in: look).first as? CIQRCodeFeature)?.messageString == code, "\(name), visão \(index)")
+                }
+                if time == 0, name == "Mac" { try? CIContext().writePNGRepresentation(of: picture, to: FileManager.default.temporaryDirectory.appendingPathComponent("bola.png"), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) }
+            }
+        }
+
         @Test("Ligação com o iPhone · todo código mostrado liga", .timeLimit(.minutes(1)))
         func pairs() async throws {
             for round in 0..<8 {

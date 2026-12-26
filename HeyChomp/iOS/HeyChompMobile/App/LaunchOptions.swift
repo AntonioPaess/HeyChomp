@@ -1,5 +1,6 @@
-#if DEBUG
 import Foundation
+
+#if DEBUG
 
 /// Abre uma tela direto, para revisar e capturar. Só em Debug; não cria nenhum dado.
 ///
@@ -13,6 +14,9 @@ enum LaunchOptions {
     static var reviewAccount: String? { UserDefaults.standard.string(forKey: "reviewAccount") }
 
     static var opensTalk: Bool { UserDefaults.standard.string(forKey: "startScreen") == "talk" }
+
+    /// `-startScreen mac -scan YES`: abre o leitor do código direto.
+    static var scans: Bool { UserDefaults.standard.bool(forKey: "scan") }
 
     static func apply(to app: AppModel, router: AppRouter) {
         guard let screen = UserDefaults.standard.string(forKey: "startScreen") else { return }
@@ -42,4 +46,6 @@ enum LaunchOptions {
         }
     }
 }
+#else
+enum LaunchOptions { static let scans = false }
 #endif

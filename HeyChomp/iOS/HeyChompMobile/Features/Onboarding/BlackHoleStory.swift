@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UIKit
 
@@ -294,12 +295,11 @@ import UIKit
 }
 
 struct BlackHoleStoryView: View {
-    let speaks: Bool
     let onEnd: () -> Void
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var story: BlackHoleStory?
     @State private var began = Date.now
-    @State private var output = SpeechOutput()
+    @State private var sound: AVAudioPlayer?
 
     var body: some View {
         GeometryReader { area in
@@ -316,18 +316,32 @@ struct BlackHoleStoryView: View {
             }
         }
         .task { await play() }
-        .onDisappear { output.stop() }
+        .onDisappear { hush() }
     }
 
-    private func finish() { output.stop(); onEnd() }
+    private func finish() { hush(); onEnd() }
+
+    private func hush() {
+        guard let sound else { return }
+        sound.stop(); self.sound = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
 
     /// Voz, toque e avisos seguem o mesmo relógio do desenho.
     private func play() async {
         let made = BlackHoleStory(calm: calm)
+        // Gravada enquanto a pessoa lia a tela; só espera aqui quem pediu depressa.
+        let track = await StorySound.track(calm: calm)
+        guard !Task.isCancelled else { return }
+        // Vale mesmo com o iPhone no silencioso, como um vídeo que a pessoa mandou tocar.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        sound = track.flatMap { try? AVAudioPlayer(data: $0) }
+        sound?.prepareToPlay()
         made.capture()
-        story = made; began = .now
+        story = made; began = .now; sound?.play()
         var cues: [(at: Double, run: () -> Void)] = BlackHoleStory.lines.enumerated().filter { !calm || $0.offset < 3 }.map { index, line in
-            (BlackHoleStory.starts[index] + (index == 6 ? 1.7 : 0.3), { if speaks { output.say(line.text) } else { AccessibilityNotification.Announcement(line.text).post() } })
+            (BlackHoleStory.speaks(index), { if sound == nil { AccessibilityNotification.Announcement(line.text).post() } })
         }
         if !calm {
             let soft = UIImpactFeedbackGenerator(style: .soft), heavy = UIImpactFeedbackGenerator(style: .heavy)

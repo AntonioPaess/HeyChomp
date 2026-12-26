@@ -65,6 +65,30 @@ struct HealthInsights: Sendable {
         return parts
     }
 
+    /// O que a Rita sabe na conversa, em texto curto: cada linha só existe se houver leitura.
+    func brief(aerobic: HealthReading? = nil, pulse: HealthReading? = nil, weight: HealthReading? = nil, _ en: Bool = false) -> [String] {
+        let style = Date.FormatStyle(locale: Locale(identifier: en ? "en_US" : "pt_BR"), calendar: calendar, timeZone: calendar.timeZone)
+        func when(_ date: Date) -> String { date.formatted(style.weekday(.wide).day().month(.wide).hour().minute()) }
+        func number(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: en ? "en_US" : "pt_BR"))) }
+        var lines: [String] = []
+        if let value = today?.sleepMinutes { lines.append("\(en ? "Last night's sleep" : "Sono da última noite"): \(HealthText.span(value)).") }
+        if let value = week({ $0.sleepMinutes.map(Double.init) }) { lines.append("\(en ? "Average sleep in the last 7 days" : "Média de sono em 7 dias"): \(HealthText.span(Int(value.current))).") }
+        if let value = today?.steps { lines.append("\(en ? "Steps today" : "Passos hoje"): \(value).") }
+        if let value = readiness { lines.append("\(en ? "Readiness" : "Prontidão"): \(value) \(en ? "out of" : "de") 100.") }
+        if let value = pulse { lines.append("\(en ? "Last heart rate" : "Último batimento"): \(Int(value.value.rounded())) bpm, \(when(value.date)).") }
+        if let value = today?.restingHeart { lines.append("\(en ? "Resting heart rate" : "Coração em repouso"): \(Int(value.rounded())) bpm.") }
+        if let value = aerobic { lines.append("VO2 max: \(number(value.value)).") }
+        if let value = weight { lines.append("\(en ? "Weight" : "Peso"): \(number(value.value)) kg.") }
+        let last = workouts.sorted { $0.start > $1.start }
+        guard !last.isEmpty else { return lines }
+        lines.append("\(en ? "Workout time in the last 7 days" : "Tempo de treino em 7 dias"): \(HealthText.span(Int(trainingWeek.current))).")
+        for (index, item) in last.prefix(6).enumerated() {
+            let parts = [item.activity.title(en), when(item.start), HealthText.span(item.minutes), item.kilometers.map { "\(number($0)) km" }, item.calories.map { "\($0) kcal" }, item.source.isEmpty ? nil : "\(en ? "from" : "registrado por") \(item.source)"]
+            lines.append("\(index == 0 ? (en ? "Last workout" : "Último treino") : (en ? "Earlier workout" : "Treino anterior")): \(parts.compactMap { $0 }.joined(separator: ", ")).")
+        }
+        return lines
+    }
+
     /// Média simples das partes. Exige pelo menos duas: uma só não diz nada sobre prontidão.
     var readiness: Int? {
         let parts = readinessParts

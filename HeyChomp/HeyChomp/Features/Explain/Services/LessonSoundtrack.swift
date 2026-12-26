@@ -1,5 +1,7 @@
 import Foundation
 
+/// Este arquivo também é compilado pelo iPhone, para a aula soar igual nos dois.
+
 /// Os momentos que fazem barulho, em segundos da aula. `side` vai de -1 (esquerda) a 1 (direita).
 struct LessonCues: Sendable {
     struct Cue: Sendable { let at: Double, who: LocalChatPersona, side: Double }
@@ -137,5 +139,40 @@ enum LessonSoundtrack {
         data.append(contentsOf: Array("data".utf8)); put(bytes)
         for i in mix.left.indices { put(Int16(max(-1, min(1, mix.left[i])) * 32767)); put(Int16(max(-1, min(1, mix.right[i])) * 32767)) }
         return data
+    }
+}
+
+/// As falas de uma aula, já gravadas na memória: 24 kHz, um canal, sem silêncio nas pontas.
+struct LessonTake: Sendable {
+    static let rate = 24_000.0
+    var lines: [[Float]]
+    /// O grito de cada um ao ser sugado. Falta de grito não atrapalha a aula.
+    var shouts: [LocalChatPersona: [Float]] = [:]
+    var online = false
+    var durations: [Double] { lines.map { Double($0.count) / Self.rate } }
+
+    static func trimmed(_ samples: [Float]) -> [Float] {
+        guard let first = samples.firstIndex(where: { abs($0) > 0.008 }), let last = samples.lastIndex(where: { abs($0) > 0.008 }) else { return [] }
+        return Array(samples[max(0, first - 480)...min(samples.count - 1, last + 1200)])
+    }
+    static func resampled(_ samples: [Float], from rate: Double) -> [Float] {
+        guard rate != Self.rate, rate > 0, samples.count > 1 else { return samples }
+        let step = rate / Self.rate
+        return (0..<Int(Double(samples.count - 1) / step)).map { i in
+            let at = Double(i) * step, k = Int(at), f = Float(at - Double(k))
+            return samples[k] * (1 - f) + samples[k + 1] * f
+        }
+    }
+}
+
+enum LessonMath {
+    static func clamp(_ v: Double, _ a: Double = 0, _ b: Double = 1) -> Double { min(b, max(a, v)) }
+    static func lerp(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
+    static func ease(_ k: Double) -> Double { k < 0.5 ? 4 * k * k * k : 1 - pow(-2 * k + 2, 3) / 2 }
+    static func noise(_ n: Double) -> Double { let v = sin(n * 127.1 + 311.7) * 43758.5453; return v - v.rounded(.down) }
+    /// A fatia `i` de `n` dentro do progresso `p`, com as fatias se sobrepondo.
+    static func part(_ p: Double, _ i: Int, _ n: Int, _ over: Double = 0.5) -> Double {
+        let length = 1 / (Double(n) - Double(n - 1) * over), k = (p - Double(i) * length * (1 - over)) / length
+        return k > 0.998 ? 1 : clamp(k)
     }
 }

@@ -16,16 +16,21 @@ struct LinkPairing: Codable, Equatable, Sendable {
         return LinkPairing(id: bytes[32...].map { String(format: "%02x", $0) }.joined(), key: Data(bytes[..<32]), mac: mac)
     }
 
-    private static let mark = "heychomp-link-1:"
-    /// O que vai no QR.
-    var code: String { Self.mark + ((try? JSONEncoder().encode(self)) ?? Data()).base64EncodedString() }
+    private static let mark = "heychomp-link-2:"
+    /// O que vai no código: a chave, o nome sorteado e o nome do Mac. Curto, para os pontos saírem grandes.
+    var code: String { Self.mark + (key + Self.bytes(id) + Data(mac.prefix(24).utf8)).base64EncodedString() }
 
     init(id: String, key: Data, mac: String) { self.id = id; self.key = key; self.mac = mac }
 
     init?(code: String) {
-        guard code.count < 2_000, code.hasPrefix(Self.mark), let data = Data(base64Encoded: String(code.dropFirst(Self.mark.count))),
-              let value = try? JSONDecoder().decode(LinkPairing.self, from: data), value.key.count == 32, value.id.count == 32, value.id.allSatisfy(\.isHexDigit) else { return nil }
-        self = value
+        guard code.count < 400, code.hasPrefix(Self.mark), let data = Data(base64Encoded: String(code.dropFirst(Self.mark.count))), data.count >= 48,
+              let mac = String(data: data.dropFirst(48), encoding: .utf8) else { return nil }
+        self.init(id: data.dropFirst(32).prefix(16).map { String(format: "%02x", $0) }.joined(), key: Data(data.prefix(32)), mac: mac)
+    }
+
+    private static func bytes(_ hex: String) -> Data {
+        let digits = hex.compactMap(\.hexDigitValue)
+        return Data(stride(from: 0, to: digits.count - 1, by: 2).map { UInt8(digits[$0] * 16 + digits[$0 + 1]) })
     }
 }
 
@@ -62,6 +67,8 @@ enum DeviceLink {
         let value = NWParameters(tls: tls, tcp: tcp)
         // Só a rede em que os dois estão: nunca pela internet do celular.
         value.prohibitedInterfaceTypes = [.cellular]
+        // Perto um do outro, falam direto pelo rádio, como no AirDrop, mesmo sem Wi-Fi em comum.
+        value.includePeerToPeer = true
         return value
     }
 

@@ -108,7 +108,7 @@ struct ChatView: View {
     private var placeholder: String {
         switch kind {
         case .agent(let agent): agent.askPrompt
-        case .team: tr("Mensagem · @ chama um só", "Message · @ calls just one")
+        case .team: tr("Mensagem, @ para chamar alguém", "Message · @ calls just one")
         case .project: tr("Mensagem · @ para um bot", "Message · @ for a bot")
         case .bot: tr("Pergunte ao \(app.title(of: kind))", "Ask \(app.title(of: kind))")
         }

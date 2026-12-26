@@ -23,6 +23,9 @@ final class HealthService {
 
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored var onChange: @MainActor () -> Void = {}
+    @ObservationIgnored var onNews: @MainActor () async -> Void = {}
+    @ObservationIgnored private var watching = false
+    @ObservationIgnored private var news: Task<Void, Never>?
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
     var hasData: Bool { !workouts.isEmpty || days.contains { $0.sleepMinutes != nil || $0.steps != nil || $0.restingHeart != nil } }
@@ -36,6 +39,37 @@ final class HealthService {
         guard isAvailable else { return }
         try? await store.requestAuthorization(toShare: [], read: types.union([HKQuantityType(.heartRate)]))
         await reload()
+        watchForNews()
+    }
+
+    /// O iOS acorda o app quando chega treino, sono ou medida nova, mesmo fechado. Ele decide a hora:
+    /// treino e sono costumam vir logo; passos, no máximo de hora em hora. Bloqueado, a Saúde não abre.
+    func watchForNews() {
+        guard isAvailable, !watching, !UserDefaults.standard.bool(forKey: "reviewHealth") else { return }
+        watching = true
+        Task {
+            guard (try? await store.statusForAuthorizationRequest(toShare: [], read: types)) == .unnecessary else { watching = false; return }
+            for type in types.compactMap({ $0 as? HKSampleType }) {
+                let query = HKObserverQuery(sampleType: type, predicate: nil) { @Sendable [weak self] _, done, error in
+                    nonisolated(unsafe) let done = done
+                    Task { @MainActor in
+                        if error == nil { await self?.tellNews() }
+                        done()
+                    }
+                }
+                store.execute(query)
+                try? await store.enableBackgroundDelivery(for: type, frequency: type == HKQuantityType(.stepCount) || type == HKQuantityType(.activeEnergyBurned) ? .hourly : .immediate)
+            }
+        }
+    }
+
+    /// Vários avisos juntos viram uma leitura só.
+    private func tellNews() async {
+        if let news { await news.value; return }
+        let task = Task { try? await Task.sleep(for: .seconds(2)); await onNews() }
+        news = task
+        await task.value
+        news = nil
     }
 
     func reload() async {

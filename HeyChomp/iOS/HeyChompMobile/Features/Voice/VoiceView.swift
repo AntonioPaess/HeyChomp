@@ -36,7 +36,7 @@ struct VoiceView: View {
                 if speech.phase == .listening {
                     control("arrow.up", tr("Enviar", "Send"), Palette.accent, Palette.onAccent, action: send).disabled(speech.transcript.isEmpty)
                 } else {
-                    control("mic", tr("Falar", "Talk"), Palette.raised, Palette.ink) { answer = nil; output.stop(); Task { await speech.start() } }.disabled(isBusy)
+                    control("mic", tr("Falar", "Talk"), Palette.raised, Palette.ink) { answer = nil; output.stop(); Task { await speech.start() } }.disabled(isBusy || speech.phase == .opening || speech.phase == .closing)
                 }
                 control("xmark", tr("Encerrar", "End"), Palette.destructive, .black) { dismiss() }
             }
@@ -45,20 +45,24 @@ struct VoiceView: View {
         .frame(maxWidth: .infinity)
         .screen()
         .task { await speech.start() }
+        .onChange(of: speech.phase) { _, phase in if phase == .listening { Haptics.press() } }
         .onChange(of: speech.level) { _, level in levels.removeFirst(); levels.append(level) }
         .onDisappear { speech.stop(); output.stop() }
     }
 
     private func status(now: Date) -> String {
+        if speech.phase == .opening { return tr("Abrindo o microfone", "Opening the microphone") }
+        if speech.phase == .closing { return tr("Entendendo", "Understanding") }
         if isBusy { return tr("Pensando", "Thinking") }
         if let start = speech.startedAt { return tr("Ouvindo", "Listening") + " · \(Int(now.timeIntervalSince(start)) / 60):\(String(format: "%02d", max(0, Int(now.timeIntervalSince(start))) % 60))" }
         return answer == nil ? tr("Microfone fechado", "Microphone off") : tr("Resposta", "Reply")
     }
 
     private func send() {
-        let text = speech.stop()
-        guard !text.isEmpty else { return }
+        Haptics.tap()
         Task {
+            let text = await speech.finishListening()
+            guard !text.isEmpty else { return }
             let replies = await app.respond(to: text, in: kind)
             let spoken = replies.map(\.text).joined(separator: " ")
             guard !spoken.isEmpty else { return }

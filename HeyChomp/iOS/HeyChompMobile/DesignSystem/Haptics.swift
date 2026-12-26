@@ -15,6 +15,9 @@ enum Haptics {
         light.impactOccurred()
     }
 
+    /// Mais firme que o toque comum: começou a ouvir.
+    static func press() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
+
     static func success() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }

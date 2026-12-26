@@ -11,7 +11,7 @@ struct OnboardingView: View {
     @State private var opened: Agent?
     @State private var projectName = ""
     @State private var document: LegalDocument?
-    @State private var story: StoryRequest?
+    @State private var showsStory = false
     @State private var sawStory = false
     @FocusState private var isTyping: Bool
 
@@ -28,14 +28,14 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case .welcome: welcome
-                case .talk: TalkStep(sawStory: sawStory, next: next) { story = StoryRequest(speaks: $0) }
+                case .talk: TalkStep(sawStory: sawStory, next: next) { showsStory = true }
                 default: page
                 }
             }
             .id(step).transition(.opacity)
         }
         .screen()
-        .overlay { if let story { BlackHoleStoryView(speaks: story.speaks) { self.story = nil; sawStory = true } } }
+        .overlay { if showsStory { BlackHoleStoryView { showsStory = false; sawStory = true } } }
         .sheet(item: $opened) { AgentCardSheet(agent: $0) }
         .sheet(item: $document) { document in if let url = document.url { SafariPage(url: url).ignoresSafeArea() } }
     }
@@ -219,19 +219,19 @@ struct OnboardingView: View {
     }
 }
 
-/// Segure para falar, ou escreva. O pedido roda de verdade e fica na conversa com o Chomp.
-/// Quem perguntou pela voz ouve a resposta; quem escreveu só vê.
-private struct StoryRequest { let speaks: Bool }
 
 private struct TalkStep: View {
     let sawStory: Bool
     let next: () -> Void
-    let onStory: (Bool) -> Void
+    let onStory: () -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var calm
     @State private var speech = SpeechInput()
     @State private var typed = ""
     @State private var writes = false
-    @State private var isHolding = false
+    /// Volta sozinho a `false` quando o sistema toma o toque, como no pedido de permissão.
+    @GestureState private var isHolding = false
+    @State private var hint: String?
     @FocusState private var isTyping: Bool
 
     private var messages: [ChatMessage] { app.conversation(.agent(.chomp)).messages }
@@ -274,28 +274,66 @@ private struct TalkStep: View {
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 14)
+        .onChange(of: isHolding) { _, holds in if holds { begin() } else { release() } }
+        .onChange(of: speech.phase) { _, phase in if phase == .listening { Haptics.press() } }
+        .task { StorySound.prepare(calm: calm) }
         .onDisappear { speech.stop() }
     }
 
+    private var isListening: Bool { speech.phase == .listening }
+
     private var holdButton: some View {
-        ZStack {
-            Circle().fill(Palette.accent.opacity(0.14)).frame(width: 190 + 40 * speech.level, height: 190 + 40 * speech.level)
-            Circle().fill(Palette.accent).frame(width: 142, height: 142)
-            Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 84)
+        VStack(spacing: 10) {
+            ZStack {
+                Circle().fill(Palette.accent.opacity(isListening ? 0.24 : 0.12)).frame(width: 176, height: 176).scaleEffect(isListening ? 1.12 + 0.3 * speech.level : 1)
+                Circle().stroke(Palette.accent, lineWidth: isListening ? 4 : 0).frame(width: 176, height: 176).scaleEffect(isListening ? 1.12 + 0.3 * speech.level : 1)
+                Circle().fill(Palette.accent).frame(width: 142, height: 142)
+                Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 84)
+            }
+            .scaleEffect(isHolding ? 1.08 : 1)
+            .animation(.spring(duration: 0.25), value: isHolding).animation(.easeOut(duration: 0.12), value: speech.level).animation(.easeOut(duration: 0.2), value: speech.phase)
+            .frame(height: 240).contentShape(Circle())
+            .gesture(DragGesture(minimumDistance: 0).updating($isHolding) { _, holds, _ in holds = true })
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(status(now: context.date)).font(.headline).monospacedDigit().foregroundStyle(isListening ? Palette.accent : Palette.muted)
+            }
         }
-        .frame(height: 230)
-        .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
-            guard !isHolding else { return }
-            isHolding = true; Haptics.tap()
-            Task { await speech.start(); if !isHolding { speech.stop() } }
-        }.onEnded { _ in
-            isHolding = false
-            let text = speech.stop()
+        .accessibilityElement(children: .ignore).accessibilityLabel(isListening ? tr("Enviar", "Send") : tr("Falar com o Chomp", "Talk to Chomp")).accessibilityAddTraits(.isButton)
+        .accessibilityAction { if isListening { release() } else { begin() } }
+    }
+
+    private func status(now: Date) -> String {
+        switch speech.phase {
+        case .opening: return tr("Abrindo o microfone", "Opening the microphone")
+        case .listening:
+            let seconds = speech.startedAt.map { max(0, Int(now.timeIntervalSince($0))) } ?? 0
+            return tr("Ouvindo", "Listening") + " · 0:\(String(format: "%02d", min(59, seconds)))"
+        case .closing: return tr("Entendendo", "Understanding")
+        case .idle, .failed: return hint ?? tr("Segure para falar", "Hold to talk")
+        }
+    }
+
+    private func begin() {
+        hint = nil
+        Haptics.tap()
+        let asks = !SpeechInput.isAllowed
+        Task {
+            await speech.start()
+            // O pedido de permissão tirou o dedo do botão: fica pronto para a próxima.
+            if asks, isListening, !isHolding { speech.stop(); hint = tr("Pronto. Agora segure e fale.", "Ready. Now hold and talk.") }
+        }
+    }
+
+    private func release() {
+        guard isListening else {
+            // Soltou antes de abrir.
+            if speech.phase == .opening, SpeechInput.isAllowed { speech.stop(); hint = tr("Segure até sentir vibrar e fale", "Hold until it vibrates, then talk") }
+            return
+        }
+        Haptics.tap()
+        Task {
+            let text = await speech.finishListening()
             if !text.isEmpty { send(text, spoken: true) }
-        })
-        .accessibilityElement().accessibilityLabel(speech.phase == .listening ? tr("Enviar", "Send") : tr("Falar com o Chomp", "Talk to Chomp")).accessibilityAddTraits(.isButton)
-        .accessibilityAction {
-            if speech.phase == .listening { let text = speech.stop(); if !text.isEmpty { send(text, spoken: true) } } else { Task { await speech.start() } }
         }
     }
 
@@ -304,7 +342,7 @@ private struct TalkStep: View {
         if BlackHoleStory.answers(text) {
             typed = ""
             // Espera o teclado descer: a foto que o buraco suga é da tela inteira.
-            Task { if !spoken { try? await Task.sleep(for: .milliseconds(450)) }; onStory(spoken) }
+            Task { if !spoken { try? await Task.sleep(for: .milliseconds(450)) }; onStory() }
             return
         }
         app.send(text, to: .agent(.chomp))

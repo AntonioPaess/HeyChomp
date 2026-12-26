@@ -80,7 +80,7 @@ final class MacLink {
         switch error as? LinkError {
         case .refused: tr("O Mac não reconheceu este iPhone. Ligue de novo pelo código.", "The Mac didn't recognize this iPhone. Link again with the code.")
         case .unreadable, .tooLarge: tr("Atualize o HeyChomp no Mac e no iPhone.", "Update HeyChomp on your Mac and iPhone.")
-        default: tr("Não achei o Mac. Os dois precisam estar no mesmo Wi-Fi, com o HeyChomp aberto no Mac.", "I couldn't find the Mac. Both need the same Wi-Fi, with HeyChomp open on the Mac.")
+        default: tr("Não achei o Mac. Deixe os dois perto, com o Wi-Fi ligado e o HeyChomp aberto no Mac.", "I couldn't find the Mac. Keep both nearby, with Wi-Fi on and HeyChomp open on the Mac.")
         }
     }
 }

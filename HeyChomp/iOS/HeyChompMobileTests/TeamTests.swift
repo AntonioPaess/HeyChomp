@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Network
 import Speech
@@ -466,5 +467,32 @@ struct DeviceLinkTests {
         let (server, _) = try await server(pairing) { LinkReply(mac: $0.device) }
         defer { server.stop() }
         #expect(try await DeviceLink.ask(LinkRequest(device: "iPhone"), pairing: pairing).mac == "iPhone")
+    }
+}
+
+/// A trilha é só escrita em arquivo: nada toca durante os testes.
+@MainActor struct StorySoundTests {
+    @Test("A aula do buraco negro tem voz, buraco e quedas, do começo ao fim", .timeLimit(.minutes(1))) func track() async throws {
+        let take = await StorySound.record(calm: false)
+        #expect(take.lines.count == BlackHoleStory.lines.count && take.lines.allSatisfy { !$0.isEmpty } && take.shouts.count == 6)
+        for (index, line) in take.durations.enumerated() { #expect(line <= BlackHoleStory.room(index) + 0.4, "fala \(index): \(line)s") }
+        let cues = StorySound.cues(calm: false), mix = LessonSoundtrack.render(cues, take)
+        func loud(_ from: Double, _ to: Double) -> Float { mix.left[Int(from * LessonTake.rate)..<Int(to * LessonTake.rate)].reduce(0) { max($0, abs($1)) } }
+        for cue in cues.lines { #expect(loud(cue.at, cue.at + 1) > 0.1) }
+        #expect(loud(BlackHoleStory.back - 1.5, BlackHoleStory.back - 0.2) > 0.1 && loud(BlackHoleStory.back + 1.3, BlackHoleStory.back + 2) > 0.1)
+        let wav = try #require(await StorySound.track(calm: false))
+        #expect(try AVAudioPlayer(data: wav).duration > BlackHoleStory.starts[7] - 0.1)
+        try wav.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("aula.wav"))
+    }
+}
+
+struct RitaBriefTests {
+    @Test("A Rita recebe o último treino, com dia, duração e de onde veio", arguments: [false, true]) func workout(_ en: Bool) throws {
+        let now = Date.now, items = [3, 1, 8].map { HealthWorkout(id: UUID(), activity: $0 == 1 ? .strength : .running, start: now.addingTimeInterval(Double(-$0) * 86_400), minutes: 40 + $0, kilometers: $0 == 1 ? nil : 5.2, calories: 300, source: "Hevy") }
+        let lines = HealthInsights(days: [], workouts: items, sleepGoal: 480, now: now).brief(en)
+        let last = try #require(lines.first { $0.hasPrefix(en ? "Last workout" : "Último treino") })
+        #expect(last.contains(en ? "Strength" : "Força") && last.contains("41 min") && last.contains("Hevy") && !last.contains("km"))
+        #expect(lines.count { $0.hasPrefix(en ? "Earlier" : "Treino anterior") } == 2)
+        #expect(HealthInsights(days: [], workouts: [], sleepGoal: 480, now: now).brief(en).isEmpty)
     }
 }

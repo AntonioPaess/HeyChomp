@@ -165,9 +165,9 @@ struct PhoneLinkSetting: View {
 
     private var sheet: some View {
         VStack(spacing: 14) {
-            if let code = link.code, let image = Self.image(code) {
-                Image(decorative: image, scale: 1).interpolation(.none).resizable().frame(width: 220, height: 220).padding(12).background(RoundedRectangle(cornerRadius: 14).fill(.white))
-                    .accessibilityLabel(en ? "Code to link your iPhone" : "Código para ligar o iPhone")
+            if let code = link.code, let dots = LinkDots(code) {
+                LinkBall(dots: dots).frame(width: 330, height: 330)
+                    .accessibilityElement().accessibilityLabel(en ? "Code to link your iPhone" : "Código para ligar o iPhone")
                 Text(en ? "On your iPhone, open HeyChomp, Settings, Mac, and point the camera here. Don't share a picture of this code." : "No iPhone, abra o HeyChomp, Ajustes, Mac, e aponte a câmera para cá. Não mande foto deste código para ninguém.")
                     .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             } else if link.phase == .on {
@@ -179,13 +179,76 @@ struct PhoneLinkSetting: View {
                 Text(en ? "The code expired. Close and try again." : "O código venceu. Feche e tente de novo.").font(.system(size: 13))
             }
         }
-        .padding(20).frame(width: 290)
+        .padding(20).frame(width: 370)
+    }
+}
+
+/// Os pontos do código, já sem a borda: verdadeiro é ponto escuro.
+struct LinkDots {
+    let count: Int
+    private let dark: [Bool]
+
+    init?(_ code: String) {
+        let filter = CIFilter.qrCodeGenerator()
+        // Correção máxima: sobra para o Chomp cobrir o meio.
+        filter.message = Data(code.utf8); filter.correctionLevel = "H"
+        guard let output = filter.outputImage else { return nil }
+        let side = Int(output.extent.width)
+        var pixels = [UInt8](repeating: 255, count: side * side * 4)
+        CIContext().render(output, toBitmap: &pixels, rowBytes: side * 4, bounds: output.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        let all = (0..<side * side).map { pixels[$0 * 4] < 128 }
+        guard let first = all.firstIndex(of: true) else { return nil }
+        let edge = first / side, inside = side - 2 * edge
+        count = inside
+        dark = (0..<inside * inside).map { all[($0 / inside + edge) * side + $0 % inside + edge] }
     }
 
-    static func image(_ code: String) -> CGImage? {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(code.utf8); filter.correctionLevel = "M"
-        guard let output = filter.outputImage else { return nil }
-        return CIContext().createCGImage(output, from: output.extent)
+    func isDark(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 && x < count && y < count && dark[y * count + x] }
+    /// Os três cantos por onde a câmera se orienta.
+    func isCorner(_ x: Int, _ y: Int) -> Bool { (x < 7 && y < 7) || (x >= count - 7 && y < 7) || (x < 7 && y >= count - 7) }
+}
+
+/// Uma bola de pontos com o Chomp no meio. No centro há um código de verdade, que qualquer câmera lê;
+/// os pontos de fora só completam a bola e nunca encostam nele.
+struct LinkBall: View {
+    let dots: LinkDots
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: calm)) { frame in
+            Canvas { context, size in Self.draw(context, size, dots, calm ? 0 : frame.date.timeIntervalSinceReferenceDate) }
+        }
+        .overlay { GeometryReader { area in AgentPortrait(persona: .sig, size: area.size.width * 0.145).position(x: area.size.width / 2, y: area.size.height / 2) } }
+    }
+
+    static func draw(_ g: GraphicsContext, _ size: CGSize, _ dots: LinkDots, _ time: Double) {
+        let whole = min(size.width, size.height), middle = CGPoint(x: size.width / 2, y: size.height / 2), radius = whole / 2
+        let step = whole * 0.655 / Double(dots.count), start = CGPoint(x: middle.x - step * Double(dots.count) / 2, y: middle.y - step * Double(dots.count) / 2)
+        let ink = GraphicsContext.Shading.color(Color(.sRGB, red: 0.01, green: 0.05, blue: 0.03))
+        g.fill(Path(ellipseIn: CGRect(x: middle.x - radius, y: middle.y - radius, width: whole, height: whole)), with: .color(CompanionStyle.accent))
+        func dot(_ x: Int, _ y: Int, _ fills: Double, _ context: GraphicsContext) {
+            let r = step * fills / 2
+            context.fill(Path(ellipseIn: CGRect(x: start.x + (Double(x) + 0.5) * step - r, y: start.y + (Double(y) + 0.5) * step - r, width: r * 2, height: r * 2)), with: ink)
+        }
+        let hole = whole * 0.082
+        for y in 0..<dots.count { for x in 0..<dots.count where dots.isDark(x, y) && !dots.isCorner(x, y) {
+            let far = hypot((Double(x) + 0.5 - Double(dots.count) / 2) * step, (Double(y) + 0.5 - Double(dots.count) / 2) * step)
+            if far > hole + step * 0.4 { dot(x, y, 0.94, g) }
+        } }
+        for (x, y) in [(0, 0), (dots.count - 7, 0), (0, dots.count - 7)] {
+            let box = CGRect(x: start.x + Double(x) * step, y: start.y + Double(y) * step, width: step * 7, height: step * 7)
+            g.stroke(Path(roundedRect: box.insetBy(dx: step / 2, dy: step / 2), cornerRadius: step * 1.9), with: ink, lineWidth: step)
+            g.fill(Path(roundedRect: box.insetBy(dx: step * 2, dy: step * 2), cornerRadius: step * 1.1), with: ink)
+        }
+        // Quatro pontos de folga em volta do código; daí para fora, a bola respira.
+        let room = 4, reach = Int(radius / step) + 1, half = dots.count / 2
+        for y in (half - reach)...(half + reach) { for x in (half - reach)...(half + reach) {
+            guard x < -room || y < -room || x >= dots.count + room || y >= dots.count + room else { continue }
+            let far = hypot((Double(x) + 0.5) * step + start.x - middle.x, (Double(y) + 0.5) * step + start.y - middle.y) / radius
+            guard far < 0.965 else { continue }
+            let seed = LessonMath.noise(Double(x) * 17.3 + Double(y) * 5.1), wave = 0.5 + 0.5 * sin(time * 1.6 + seed * 6.28 + far * 9)
+            if seed > 0.35 { dot(x, y, (0.3 + 0.6 * wave) * (1 - 0.5 * pow(far, 6)), g) }
+        } }
+        g.fill(Path(ellipseIn: CGRect(x: middle.x - hole, y: middle.y - hole, width: hole * 2, height: hole * 2)), with: .color(.black))
     }
 }

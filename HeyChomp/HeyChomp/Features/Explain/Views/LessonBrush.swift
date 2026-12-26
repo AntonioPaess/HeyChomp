@@ -1,18 +1,6 @@
 import AppKit
 import SwiftUI
 
-enum LessonMath {
-    static func clamp(_ v: Double, _ a: Double = 0, _ b: Double = 1) -> Double { min(b, max(a, v)) }
-    static func lerp(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
-    static func ease(_ k: Double) -> Double { k < 0.5 ? 4 * k * k * k : 1 - pow(-2 * k + 2, 3) / 2 }
-    static func noise(_ n: Double) -> Double { let v = sin(n * 127.1 + 311.7) * 43758.5453; return v - v.rounded(.down) }
-    /// A fatia `i` de `n` dentro do progresso `p`, com as fatias se sobrepondo.
-    static func part(_ p: Double, _ i: Int, _ n: Int, _ over: Double = 0.5) -> Double {
-        let length = 1 / (Double(n) - Double(n - 1) * over), k = (p - Double(i) * length * (1 - over)) / length
-        return k > 0.998 ? 1 : clamp(k)
-    }
-}
-
 /// As cores da aula. O buraco negro é a única coisa com luz própria.
 enum LessonInk {
     static let card = Color(.sRGB, red: 22 / 255, green: 22 / 255, blue: 24 / 255)
