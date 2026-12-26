@@ -20,6 +20,23 @@ extension LogicTests {
             #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
         }
 
+        @Test("A Rita só recebe a saúde com permissão, e apagar os dados tira as duas coisas")
+        func permission() throws {
+            let url = file(); defer { clean(url) }
+            let model = HealthViewModel(url: url)
+            #expect(model.brief(now: now).contains("no data"))
+            model.receive(HealthFixture.snapshot(now: now))
+            #expect(!model.teamUses && model.brief(now: now).contains("not allowed") && !model.brief(now: now).contains("Last workout"))
+            model.letTeamUse(true)
+            #expect(HealthViewModel(url: url).teamUses && model.brief(now: now).contains("Last workout"))
+            // Uma leitura nova do iPhone não desfaz a permissão.
+            var later = HealthFixture.snapshot(now: now); later.readAt = later.readAt.addingTimeInterval(60)
+            #expect(model.receive(later) == .saved && model.teamUses)
+            model.erase()
+            model.receive(HealthFixture.snapshot(now: now))
+            #expect(!model.teamUses && !HealthViewModel(url: url).teamUses)
+        }
+
         /// Desenhada, encolhida, torta e desfocada, como a câmera vê.
         @Test("Ligação com o iPhone · a bola de pontos é lida em qualquer momento da animação", arguments: [0.0, 0.7, 1.9])
         func ball(_ time: Double) throws {

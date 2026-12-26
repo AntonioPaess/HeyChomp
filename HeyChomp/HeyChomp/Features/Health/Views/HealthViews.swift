@@ -48,6 +48,7 @@ struct HealthBoard: View {
     let snapshot: HealthSnapshot
     let en: Bool
     @State private var confirming = false
+    @State private var asking = false
     private var insights: HealthInsights { snapshot.insights(now: .now) }
     private var locale: Locale { Locale(identifier: en ? "en_US" : "pt_BR") }
 
@@ -56,11 +57,16 @@ struct HealthBoard: View {
             PageRow(height: 224) { readiness; sleep; week }
             HStack(spacing: 12) {
                 Text(verbatim: model.eraseFailed ? (en ? "Could not delete the file. Try again." : "Não consegui apagar o arquivo. Tente de novo.")
-                    : [snapshot.device, HealthBrief.age(snapshot.readAt, now: .now, en: en), en ? "kept only on this Mac" : "guardado só neste Mac"].joined(separator: " · "))
+                    : [snapshot.device, HealthBrief.age(snapshot.readAt, now: .now, en: en), en ? "saved only on this Mac" : "guardado só neste Mac"].joined(separator: " · "))
                 Spacer(minLength: 0)
+                Button(model.teamUses ? (en ? "Rita uses it in chat · Stop" : "Rita usa na conversa · Parar") : (en ? "Let Rita use it" : "Deixar a Rita usar")) { if model.teamUses { model.letTeamUse(false) } else { asking = true } }
+                    .buttonStyle(.plain).foregroundStyle(model.teamUses ? CompanionStyle.ink : CompanionStyle.accent)
                 Button(en ? "Delete from this Mac" : "Apagar deste Mac") { confirming = true }.buttonStyle(.plain).foregroundStyle(CompanionStyle.ink)
             }.font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).padding(.horizontal, 4)
         }
+        .confirmationDialog(en ? "Let Rita use your health data in chat?" : "Deixar a Rita usar sua saúde na conversa?", isPresented: $asking) {
+            Button(en ? "Allow" : "Permitir") { model.letTeamUse(true) }
+        } message: { Text(en ? "When you ask about it, she sends your sleep, steps, heart, workouts and weight to the AI connected to this Mac, which runs on that company's servers. If she answers out loud, the spoken text also goes through Microsoft's voice service. You can stop at any time." : "Quando você perguntar, ela manda sono, passos, batimentos, treinos e peso para a IA conectada neste Mac, que roda nos servidores da empresa dela. Se ela responder em voz alta, o texto falado também passa pelo serviço de voz da Microsoft. Dá para parar quando quiser.") }
         .confirmationDialog(en ? "Delete health data from this Mac?" : "Apagar os dados de saúde deste Mac?", isPresented: $confirming) {
             Button(en ? "Delete" : "Apagar", role: .destructive) { model.erase() }
         } message: { Text(en ? "Nothing changes in Apple Health on your iPhone. If the iPhone is still set to send health, it comes back." : "Nada muda no app Saúde do iPhone. Se o iPhone ainda estiver enviando a saúde, ela volta.") }

@@ -8,7 +8,7 @@ import Foundation
         case .sig:
             return header + "Timer: \(assistant.activityTitle), remaining \(assistant.compactTimeLabel). Saved tasks: \(app.spatialAssistant.taskJournal.tasks.count). Connected specialists: Rita/focus and breaks, Gantt/calendar, reminders, journal and files, Elinor/personal finances and recorded AI charges, Toni/messages, calls and places, Ada/code."
         case .rita:
-            return header + "Timer active: \(assistant.hasTimerActivity). Current interval: \(assistant.activityTitle). Remaining: \(assistant.compactTimeLabel). Completed focus sessions: \(assistant.completedSessions). Focus minutes in the last 7 days, oldest first: \(assistant.focusLog.lastDays(7).map { String($0.minutes) }.joined(separator: ", ")). Short break: \(assistant.shortBreakMinutes) minutes; long break: \(assistant.longBreakMinutes) minutes. start_break accepts an explicit duration. No health measurements are connected."
+            return header + "Timer active: \(assistant.hasTimerActivity). Current interval: \(assistant.activityTitle). Remaining: \(assistant.compactTimeLabel). Completed focus sessions: \(assistant.completedSessions). Focus minutes in the last 7 days, oldest first: \(assistant.focusLog.lastDays(7).map { String($0.minutes) }.joined(separator: ", ")). Short break: \(assistant.shortBreakMinutes) minutes; long break: \(assistant.longBreakMinutes) minutes. start_break accepts an explicit duration. No health measurements are connected." + "\n" + HealthViewModel.shared.brief()
         case .gantt:
             let calendar = app.calendar
             calendar.refresh()

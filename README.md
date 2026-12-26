@@ -63,7 +63,7 @@ Os dois apps estão neste repositório, com telas da equipe, foco, agenda, finan
 - **Suas mensagens** vão para a IA que você escolheu. O HeyChomp não tem servidor próprio no meio do caminho.
 - **A voz da equipe** é gerada por um serviço on-line da Microsoft, que recebe o texto a ser falado. O clima usa o Open-Meteo.
 - **Extratos** ficam no aparelho. Quando você pergunta à Elinor, os números necessários para responder vão para a IA escolhida. Ela só lê: não paga, não faz Pix e não pede senha de banco.
-- **Dados do Apple Saúde** não passam pelo iCloud.
+- **Dados do Apple Saúde** não passam pelo iCloud. No iPhone, só o modelo do aparelho os lê. No Mac, a Rita só os usa na conversa se você permitir na página dela; aí os números necessários vão para a IA escolhida.
 - **Senhas e chaves** ficam no Keychain do macOS e são retiradas do resultado das ferramentas antes de ele chegar à IA.
 - **Gastar, enviar, apagar e publicar** pedem permissão até no nível de acesso mais alto. Você pode escolher "Sempre para este bot" em uma ferramenta específica e desfazer nos Ajustes. Gasto não tem essa opção.
 - **Conta** é opcional. O app funciona sem entrar com a Apple.

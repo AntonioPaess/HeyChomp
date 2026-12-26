@@ -496,3 +496,12 @@ struct RitaBriefTests {
         #expect(HealthInsights(days: [], workouts: [], sleepGoal: 480, now: now).brief(en).isEmpty)
     }
 }
+
+@MainActor struct SpeechProblemTests {
+    @Test("Cada falha do microfone diz o que fazer") func reasons() {
+        #expect(SpeechInput.explain(peak: 0, problem: "x 1110").contains(tr("som nenhum", "no sound")))
+        #expect(SpeechInput.explain(peak: 0.004, problem: nil).contains(tr("baixo", "quiet")))
+        #expect(SpeechInput.explain(peak: 0.3, problem: "kAF 1101").contains("1101"))
+        #expect(SpeechInput.explain(peak: 0.3, problem: "kAF 1110").contains(tr("não entendi", "didn't understand")))
+    }
+}

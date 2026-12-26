@@ -22,7 +22,9 @@ final class SpeechInput {
     private(set) var level: Double = 0
     private(set) var startedAt: Date?
 
-    @ObservationIgnored private let engine = AVAudioEngine()
+    /// Um por fala, criado só depois de abrir o som: o antigo guarda o formato de antes e pode ficar mudo.
+    @ObservationIgnored private var engine: AVAudioEngine?
+    @ObservationIgnored private var problem: String?
     @ObservationIgnored private var preparing: UUID?
     @ObservationIgnored private var sound: HeardSound?
     @ObservationIgnored private var recognizer: SFSpeechRecognizer?
@@ -64,12 +66,12 @@ final class SpeechInput {
         }
         do {
             let audio = AVAudioSession.sharedInstance()
-            try audio.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
+            try audio.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker])
             // Sem isto o iPhone cala a vibração enquanto o microfone está aberto.
             try? audio.setAllowHapticsAndSystemSoundsDuringRecording(true)
             try audio.setActive(true, options: .notifyOthersOnDeactivation)
-            let sound = HeardSound()
-            self.sound = sound
+            let sound = HeardSound(), engine = AVAudioEngine()
+            self.sound = sound; self.engine = engine; problem = nil
             transcript = ""; level = 0
             let input = engine.inputNode, format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0 else { throw CocoaError(.featureUnsupported) }
@@ -97,12 +99,14 @@ final class SpeechInput {
         attempt = run; isOver = false
         sound?.feed(request)
         task = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
+            let code = (error as NSError?).map { "\($0.domain) \($0.code)" }
             let text = result?.bestTranscription.formattedString, failed = error != nil, ended = failed || result?.isFinal == true
             Task { @MainActor in
                 guard let self, self.attempt == run, self.phase == .listening || self.phase == .closing else { return }
                 if let text, !text.isEmpty { self.transcript = text }
                 if failed, self.transcript.isEmpty, onDevice { self.recognize(onDevice: false); return }
                 if ended { self.isOver = true }
+                if failed { self.problem = code }
             }
         }
     }
@@ -111,14 +115,25 @@ final class SpeechInput {
     func finishListening() async -> String {
         guard phase == .listening, let sound else { return stop() }
         phase = .closing; level = 0; startedAt = nil
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        engine?.inputNode.removeTap(onBus: 0)
+        engine?.stop()
         sound.end()
-        for _ in 0..<50 where !isOver && phase == .closing { try? await Task.sleep(for: .milliseconds(60)) }
+        let peak = sound.peak
+        for _ in 0..<100 where !isOver && phase == .closing { try? await Task.sleep(for: .milliseconds(60)) }
         guard phase == .closing else { return "" }
         let said = stop()
-        if said.isEmpty { phase = .failed(tr("Não ouvi nada. Segure, fale e só então solte.", "I didn't hear anything. Hold, talk, and only then let go.")) }
+        if said.isEmpty { phase = .failed(Self.explain(peak: peak, problem: problem)) }
         return said
+    }
+
+    /// Cada motivo tem um conserto diferente, então cada um tem a sua frase.
+    static func explain(peak: Float, problem: String?) -> String {
+        // Um microfone aberto numa sala calada ainda passa disto; abaixo, outro app está com ele.
+        if peak < 0.0008 { return tr("O iPhone não me passou som nenhum. Encerre chamada ou compartilhamento de tela e tente de novo.", "The iPhone gave me no sound at all. End any call or screen sharing and try again.") }
+        if peak < 0.01 { return tr("Ouvi muito baixo. Chegue mais perto, segure e fale.", "That was too quiet. Get closer, hold and talk.") }
+        // 1110: o reconhecedor não achou fala no som.
+        if let problem, !problem.hasSuffix(" 1110") { return tr("O reconhecimento de fala do iPhone falhou (\(problem)). Tente de novo.", "The iPhone's speech recognition failed (\(problem)). Try again.") }
+        return tr("Ouvi, mas não entendi. Segure até vibrar e fale de novo.", "I heard you but didn't understand. Hold until it vibrates and say it again.")
     }
 
     /// Para de ouvir na hora e devolve o que foi dito até aqui.
@@ -132,12 +147,14 @@ final class SpeechInput {
     }
 
     private func finish() {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        // Sem isto, fechar uma tela que nunca ouviu cortaria o som de outra.
+        let wasOpen = engine != nil
+        engine?.inputNode.removeTap(onBus: 0)
+        engine?.stop(); engine = nil
         sound?.end(); sound = nil
         task?.cancel(); task = nil; attempt = UUID()
         level = 0; startedAt = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if wasOpen { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     }
 
     /// Roda na fila de áudio, fora do ator principal.
@@ -158,10 +175,16 @@ private final class HeardSound: @unchecked Sendable {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var buffers: [AVAudioPCMBuffer] = []
     private var isClosed = false
+    private var loudest: Float = 0
+
+    var peak: Float { lock.withLock { loudest } }
 
     func append(_ buffer: AVAudioPCMBuffer) {
         guard let copy = buffer.copy() as? AVAudioPCMBuffer else { return }
+        var top: Float = 0
+        if let samples = copy.floatChannelData?[0] { for index in 0..<Int(copy.frameLength) { top = max(top, abs(samples[index])) } }
         lock.withLock {
+            loudest = max(loudest, top)
             // Dois minutos bastam para recomeçar.
             if buffers.count < 3000 { buffers.append(copy) }
             request?.append(copy)
