@@ -185,7 +185,7 @@ struct LocalChatPrompt: View {
                 }
                 if let files = message.attachments, !files.isEmpty { MessageAttachments(items: files).frame(maxWidth: .infinity, alignment: .trailing) }
                 AgentChatBubble(message: CodingMessage(id: message.id, role: message.role == .user ? .user : .assistant, text: message.text + (message.attachedFiles.map { "\n\n📎 " + $0.joined(separator: " · ") } ?? "")),
-                    isStreaming: working && message.id == conversation.messages.last?.id)
+                    isStreaming: working && message.id == conversation.messages.last?.id, shops: [.toni, .sig].contains(conversation.persona))
                 if let author = message.answeredBy {
                     Text(en ? "Answered by \(author)" : "Respondido por \(author)")
                         .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).padding(.leading, 10)

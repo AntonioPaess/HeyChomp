@@ -305,6 +305,11 @@ struct WorkspaceConversations: View {
         .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).frame(height: 24)
     }
 
+    /// A prévia mostra palavras, sem as marcas de negrito e de título.
+    static func preview(_ text: String) -> String {
+        let line = text.split(separator: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map(String.init) ?? ""
+        return ReplyTable.plain(line.replacing(/^\s*(?:#{1,6}|[-*+>])\s+/, with: ""))
+    }
     private func groupRow(_ group: String) -> some View {
         let on = projects.openGroup == group, members = projects.members(of: group), last = projects.messages(group).last
         return Button { projects.openGroup = group } label: {
@@ -319,7 +324,7 @@ struct WorkspaceConversations: View {
                 }.frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: GroupConversation.title(group, model: projects, en: en)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(verbatim: last?.text ?? (group == ProjectBook.board ? (en ? "Group · the whole team" : "Grupo · a equipe toda") : (en ? "Group · " : "Grupo · ") + ProjectsPage.count(members.count, en).lowercased())).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                    Text(verbatim: last.map { Self.preview($0.text) } ?? (group == ProjectBook.board ? (en ? "Group · the whole team" : "Grupo · a equipe toda") : (en ? "Group · " : "Grupo · ") + ProjectsPage.count(members.count, en).lowercased())).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }.padding(.horizontal, 10).frame(height: 54).background(Color.white.opacity(on ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
@@ -424,6 +429,13 @@ struct WorkspaceConversations: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScale()).focusEffectDisabled()
+        .padding(.trailing, archived && picked == nil ? 34 : 0)
+        .overlay(alignment: .trailing) {
+            if archived, picked == nil {
+                Button { doomed = [item.id] } label: { Image(systemName: "trash").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(width: 32, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(PressScale()).focusEffectDisabled().help(en ? "Delete" : "Apagar").accessibilityLabel(en ? "Delete" : "Apagar")
+            }
+        }
         .onHover { hovered = $0 ? item.id : nil }
         .accessibilityAddTraits(marked ? .isSelected : [])
         .contextMenu {

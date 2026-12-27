@@ -145,7 +145,7 @@ struct GroupConversation: View {
         case .summary:
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) { face(message.author, size: 22); Text(verbatim: "\(who(message.author)) · " + (en ? "summary" : "resumo")).font(.system(size: 13, weight: .medium)) }
-                AgentMarkdownView(markdown: message.text)
+                AgentMarkdownView(markdown: message.text, shops: [.team(.toni), .team(.sig)].contains(message.author))
             }.padding(16).frame(maxWidth: .infinity, alignment: .leading).dashCard()
         case .failed:
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -164,7 +164,7 @@ struct GroupConversation: View {
                     face(message.author, size: 34)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) { Text(verbatim: who(message.author)).font(.system(size: 13, weight: .medium)); Text(verbatim: ProjectsPage.when(message.date, en)).font(.system(size: 11)).monospacedDigit().foregroundStyle(CompanionStyle.muted) }
-                        AgentMarkdownView(markdown: message.text)
+                        AgentMarkdownView(markdown: message.text, shops: [.team(.toni), .team(.sig)].contains(message.author))
                     }
                     Spacer(minLength: 0)
                 }.accessibilityElement(children: .combine)

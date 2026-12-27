@@ -222,6 +222,9 @@ struct MessageRow: View {
         }
     }
 
+    /// Compras são do Toni; o Chomp às vezes entrega o que ele achou.
+    private var shops: Bool { message.speaker == .agent(.toni) || message.speaker == .agent(.chomp) }
+
     /// Os nomes marcados ficam em menta.
     private var marked: AttributedString {
         var text = AttributedString(message.text)
@@ -246,6 +249,8 @@ struct MessageRow: View {
                         }
                     }
                 }
+                let products = !shops || app.fresh.contains(message.id) ? [] : ReplyProduct.find(message.text)
+                if !products.isEmpty { ReplyProductsView(products: products, en: AppLanguage.english, size: 15, ink: Palette.ink, muted: Palette.muted, line: Palette.track, fill: Palette.card) }
                 if let by = message.by, !app.fresh.contains(message.id) { Text(by).font(.caption).foregroundStyle(Palette.muted) }
                 ForEach(message.actions) { ActionCard(action: $0) }
             }

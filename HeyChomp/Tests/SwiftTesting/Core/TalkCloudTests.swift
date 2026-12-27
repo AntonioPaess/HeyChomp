@@ -100,3 +100,44 @@ extension LogicTests {
     }
   }
 }
+
+extension LogicTests {
+  @Suite("Produtos na resposta") struct ReplyProductTests {
+    @Test("Item com preço e link vira cartão; fonte, texto solto, código e endereço da rede de casa não")
+    func finds() {
+      let text = """
+      Achei estes na faixa de até R$ 500, segundo o [site](https://exemplo.com/lista):
+      - **Adidas Terrex Tracefinder (R$ 450 a R$ 500):** bom em descida. [Adidas](https://www.adidas.com.br/tenis/IF123.html?x=1)
+      2. [Olympikus Corre Trilha](https://loja.com.br/corre) por R$ 430,90.
+      | Quechua MH500 | R$ 499 | [Decathlon](https://www.decathlon.com.br/mh500) |
+      - Estudo sobre bolhas: [fonte](https://estudo.org/bolhas)
+      - Roteador R$ 10 [aqui](https://192.168.0.1/a) e R$ 5 [ali](https://casa.local/b)
+      - Sem link, R$ 300
+      ```
+      - **X** R$ 1 [y](https://z.com/1)
+      ```
+      """
+      let found = ReplyProduct.find(text)
+      #expect(found.map(\.price) == ["R$ 450 a R$ 500", "R$ 430,90", "R$ 499"])
+      #expect(found.prefix(2).map(\.name) == ["Adidas Terrex Tracefinder", "Olympikus Corre Trilha"] && found.map(\.store) == ["adidas.com.br", "loja.com.br", "decathlon.com.br"])
+    }
+
+    @Test("A prévia da lista mostra palavras, sem as marcas")
+    func preview() {
+      #expect(WorkspaceConversations.preview("\n## Minha parte como **Dev**\nresto") == "Minha parte como Dev" && WorkspaceConversations.preview("O app segue **MVVM organizado**") == "O app segue MVVM organizado")
+    }
+
+    @Test("Compras são do Toni: só ele recebe a regra do link")
+    func toni() {
+      let rule = "Markdown link to that exact store page"
+      #expect(LocalChatPersona.allCases.filter { CompanionSpecialistInstructions.make($0).contains(rule) } == [.toni])
+    }
+
+    @Test("A foto é a que a loja publica, com endereço completo")
+    func photo() throws {
+      let page = try #require(URL(string: "https://loja.com.br/tenis"))
+      #expect(ProductPages.photo(in: #"<meta content="/f/1.jpg?a=1&amp;b=2" property="og:image">"#, page: page)?.absoluteString == "https://loja.com.br/f/1.jpg?a=1&b=2")
+      #expect(ProductPages.photo(in: "<title>nada</title>", page: page) == nil)
+    }
+  }
+}

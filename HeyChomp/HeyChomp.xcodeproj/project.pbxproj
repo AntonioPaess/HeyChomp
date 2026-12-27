@@ -800,6 +800,7 @@
 		C9380AE99911FD6E3BB02982 /* CloudStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9782851DC717EE85515CFA5 /* CloudStore.swift */; };
 		C97765D9F2A58B1D7954A4CB /* CloudProjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */; };
 		C9469DDE53C0BBCFC3E97236 /* ReplyTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */; };
+		C9469DDE53C0BBCFC3E9A000 /* ReplyProducts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */; };
 		C94981AC95B8C75465D7C471 /* DeviceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E753F10C2C878E0D94768C /* DeviceLink.swift */; };
 		C4A78F9421366D87E97360C5 /* HealthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D8BC56999578198920AE60 /* HealthViewModel.swift */; };
 		C9E0DC74A78045472CC134F9 /* PhoneLinkViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E1851D738D6BE08C6CA41E /* PhoneLinkViewModel.swift */; };
@@ -814,6 +815,7 @@
 		C98C43EE992284E5FD526E3A /* CloudStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9782851DC717EE85515CFA5 /* CloudStore.swift */; };
 		C97A35E446B41524E110CE5A /* CloudProjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */; };
 		C9225E27BD79F866001B3B1F /* ReplyTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */; };
+		C9225E27BD79F866001BA002 /* ReplyProducts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */; };
 		C94CB9B91F25AE8393AC7152 /* DeviceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E753F10C2C878E0D94768C /* DeviceLink.swift */; };
 		C617F53FC514B1C76E5859A5 /* HealthFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97E6E3D2C878D76935CA84D /* HealthFixture.swift */; };
 		CF56CEA7A74001D6E65B99DE /* HealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */; };
@@ -1355,6 +1357,7 @@
 		C9782851DC717EE85515CFA5 /* CloudStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudStore.swift; sourceTree = "<group>"; };
 		C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudProjects.swift; sourceTree = "<group>"; };
 		C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyTable.swift; sourceTree = "<group>"; };
+		C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyProducts.swift; sourceTree = "<group>"; };
 		C9E753F10C2C878E0D94768C /* DeviceLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLink.swift; sourceTree = "<group>"; };
 		CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTests.swift; sourceTree = "<group>"; };
 		C94A3709F265334074E49281 /* CloudSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncTests.swift; sourceTree = "<group>"; };
@@ -2847,6 +2850,7 @@
 				C9782851DC717EE85515CFA5 /* CloudStore.swift */,
 				C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */,
 				C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */,
+				C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */,
 			);
 		};
 		C95B3FC5C2E7AD71263D4427 /* PhoneLink */ = {
@@ -3313,6 +3317,7 @@
 				C9380AE99911FD6E3BB02982 /* CloudStore.swift in Sources */,
 				C97765D9F2A58B1D7954A4CB /* CloudProjects.swift in Sources */,
 				C9469DDE53C0BBCFC3E97236 /* ReplyTable.swift in Sources */,
+				C9469DDE53C0BBCFC3E9A000 /* ReplyProducts.swift in Sources */,
 				C94981AC95B8C75465D7C471 /* DeviceLink.swift in Sources */,
 				C4F0B29D855B2F4503B14FD9 /* AboutPerson.swift in Sources */,
 				CA99AB3BD6AD679CCD47B87C /* AppLanguage.swift in Sources */,
@@ -3659,6 +3664,7 @@
 				C98C43EE992284E5FD526E3A /* CloudStore.swift in Sources */,
 				C97A35E446B41524E110CE5A /* CloudProjects.swift in Sources */,
 				C9225E27BD79F866001B3B1F /* ReplyTable.swift in Sources */,
+				C9225E27BD79F866001BA002 /* ReplyProducts.swift in Sources */,
 				C94CB9B91F25AE8393AC7152 /* DeviceLink.swift in Sources */,
 				C55635DC1B26AD8220F502CF /* AboutPerson.swift in Sources */,
 				CB9323EACCC84EE09DBC9AF4 /* AppLanguage.swift in Sources */,

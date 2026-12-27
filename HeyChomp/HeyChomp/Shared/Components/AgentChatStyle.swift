@@ -23,6 +23,7 @@ struct AgentChatBackground: View {
 struct AgentChatBubble: View {
     let message: CodingMessage
     var isStreaming = false
+    var shops = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.islandPreview) private var preview
     @Environment(\.islandReduceMotion) private var reduceMotion
@@ -63,7 +64,7 @@ struct AgentChatBubble: View {
                                     .foregroundStyle(AdaRoomTheme.assistantTextColor(for: scheme).opacity(0.88))
                                     .textSelection(.enabled)
                             } else {
-                                AgentMarkdownView(markdown: disclosure.visibleReply)
+                                AgentMarkdownView(markdown: disclosure.visibleReply, shops: shops)
                             }
                         }
                         // The reply is plain, readable text, like a document (no bubble).

@@ -7,13 +7,20 @@ import SwiftUI
 
 struct AgentMarkdownView: View {
     let markdown: String
+    /// Só quem faz compras (o Toni, ou o Chomp entregando o que ele achou) mostra cartões de produto.
+    var shops = false
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.locale) private var locale
     private var textColor: Color { AdaRoomTheme.assistantTextColor(for: scheme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(AgentMarkdown.parse(markdown).enumerated()), id: \.offset) { _, block in
                 blockView(block)
+            }
+            let products = shops ? ReplyProduct.find(markdown) : []
+            if !products.isEmpty {
+                ReplyProductsView(products: products, en: locale.language.languageCode?.identifier == "en", size: 13, ink: textColor.opacity(0.92), muted: CompanionStyle.muted, line: CompanionStyle.separator, fill: CompanionStyle.surface).padding(.top, 6)
             }
         }
         .environment(\.openURL, OpenURLAction { url in
