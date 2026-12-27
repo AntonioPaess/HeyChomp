@@ -496,7 +496,7 @@ struct HeyCardSurface: View {
 
 extension View {
     func heyCard(padding: CGFloat = 16, radius: CGFloat = 18) -> some View {
-        self.padding(padding).frame(maxWidth: .infinity, alignment: .leading).background(HeyCardSurface(radius: radius))
+        self.padding(padding).frame(maxWidth: .infinity, alignment: .leading).glassPanel(radius: radius)
     }
 }
 

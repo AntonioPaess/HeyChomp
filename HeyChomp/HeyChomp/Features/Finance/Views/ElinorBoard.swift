@@ -81,7 +81,7 @@ struct ElinorBoard<Extra: View>: View {
             }.fixedSize().padding(.top, 4)
         }
         .padding(24).frame(maxWidth: .infinity, minHeight: max(340, PageGrid.body(pageHeight) - 170))
-        .background(Color(red: 0.079, green: 0.079, blue: 0.086), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [6, 6])) }
     }
 

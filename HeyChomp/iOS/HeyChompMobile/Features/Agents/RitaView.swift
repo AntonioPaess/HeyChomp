@@ -350,7 +350,7 @@ private struct Tabs<Item: Hashable>: View {
                 .buttonStyle(.hapticPlain).accessibilityAddTraits(item == selection ? .isSelected : [])
             }
         }
-        .padding(4).background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Palette.card))
+        .padding(4).background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Palette.glass))
     }
 }
 

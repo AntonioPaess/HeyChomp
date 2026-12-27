@@ -18,7 +18,7 @@ struct DeleteAccountView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(tr("Isto apaga, neste iPhone e no Watch:", "This deletes, on this iPhone and the Watch:")).foregroundStyle(Palette.muted)
                 item(tr("Conversas, projetos e bots", "Chats, projects and bots"))
-                if app.cloud.isOn { item(tr("A cópia dos projetos e bots no iCloud", "The copy of your projects and bots in iCloud")) }
+                if app.cloud.isOn { item(tr("A cópia de tudo isso no iCloud", "The copy of all this in iCloud")) }
                 item(tr("Diário, foco e finanças", "Journal, focus and finances"))
                 item(tr("Seu nome, seus gostos e os avisos", "Your name, your likes and the alerts"))
                 if hasAccount { item(tr("O login do HeyChomp na sua conta Apple", "HeyChomp's sign-in on your Apple Account")) }
@@ -29,7 +29,7 @@ struct DeleteAccountView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(tr("Digite \(word) para confirmar", "Type \(word) to confirm")).font(.subheadline).foregroundStyle(Palette.muted)
                 TextField(word, text: $typed).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    .padding(15).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.card))
+                    .padding(15).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.glass))
                     .accessibilityLabel(tr("Digite \(word) para confirmar", "Type \(word) to confirm"))
             }
             if let text = problem ?? account.issue?.message(english: AppLanguage.english) { Text(text).font(.footnote).foregroundStyle(Palette.destructive) }

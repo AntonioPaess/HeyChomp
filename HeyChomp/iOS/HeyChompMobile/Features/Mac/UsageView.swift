@@ -12,7 +12,7 @@ struct UsageView: View {
     @State private var opened: Set<String> = []
     private static let short = 5
 
-    private var usage: MacUsage? { app.mac.usage }
+    private var usage: MacUsage? { app.macUsage }
 
     var body: some View {
         ScreenScroll {
@@ -49,7 +49,7 @@ struct UsageView: View {
                 Text(tr("Custo estimado pelo preço de tabela de cada modelo. Com assinatura (Claude Code, Codex) não é cobrança; com chave de API, quem cobra é o serviço.", "Cost estimated at each model's list price. With a subscription (Claude Code, Codex) it isn't a charge; with an API key, the service bills you."))
                     .font(.footnote).foregroundStyle(Palette.muted)
             } else {
-                EmptyCard(title: tr("Ainda sem leitura", "No reading yet"), text: usage == nil ? tr("Abra o HeyChomp no Mac, perto do iPhone, e puxe esta tela para baixo.", "Open HeyChomp on your Mac, near your iPhone, and pull this screen down.")
+                EmptyCard(title: tr("Ainda sem leitura", "No reading yet"), text: usage == nil ? tr("Abra o HeyChomp no Mac com o iCloud ligado nos dois, ou deixe os dois perto, e puxe esta tela para baixo.", "Open HeyChomp on your Mac with iCloud on for both, or keep them near each other, and pull this screen down.")
                           : tr("Atualize o HeyChomp no Mac para ver os totais por período e puxe esta tela para baixo.", "Update HeyChomp on your Mac to see totals by period, then pull this screen down."))
             }
         }
@@ -65,7 +65,7 @@ struct UsageView: View {
         Menu(content: items) {
             HStack(spacing: 6) { Text(title); Image(systemName: "chevron.down").font(.caption2.weight(.semibold)) }
                 .font(.subheadline).foregroundStyle(Palette.ink).padding(.horizontal, 14).frame(height: 40)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.card))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.glass))
                 .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline) }
         }
         .accessibilityLabel("\(hint): \(title)")
@@ -234,8 +234,8 @@ struct UsageLink: View {
     @Environment(AppRouter.self) private var router
 
     var body: some View {
-        if app.mac.isLinked {
-            let pane = app.mac.usage?.pane(days: 7, provider: nil)
+        if app.mac.isLinked || app.macUsage != nil {
+            let pane = app.macUsage?.pane(days: 7, provider: nil)
             Button { router.push(.usage) } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack { Text(tr("Uso de IA em 7 dias", "AI usage in 7 days")).font(.subheadline).foregroundStyle(Palette.muted); Spacer(); Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Palette.muted) }
@@ -243,7 +243,7 @@ struct UsageLink: View {
                         Text(pane.cost ?? UsageWords.compact(pane.tokens) + " tokens").font(.largeTitle.weight(.light)).monospacedDigit()
                         if pane.cost != nil { Text(UsageWords.compact(pane.tokens) + " tokens · " + tr("custo estimado", "estimated cost")).font(.footnote).foregroundStyle(Palette.muted) }
                     } else { Text(tr("Ainda sem leitura", "No reading yet")).font(.headline) }
-                    if let used = app.mac.usage?.limits.max(by: { $0.used < $1.used }) {
+                    if let used = app.macUsage?.limits.max(by: { $0.used < $1.used }) {
                         ProgressTrack(progress: used.used, tint: used.used >= 0.8 ? Palette.warning : Palette.accent).padding(.top, 4)
                         Text("\(used.title): \(Int((used.used * 100).rounded()))%").font(.footnote).foregroundStyle(Palette.muted)
                     }

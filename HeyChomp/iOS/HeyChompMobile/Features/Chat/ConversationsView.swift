@@ -39,7 +39,7 @@ struct ConversationsView: View {
             }
             if isSearching {
                 TextField(tr("Buscar nas conversas", "Search chats"), text: $query).focused($searchFocused).submitLabel(.search)
-                    .padding(13).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.card)).padding(.vertical, 6)
+                    .padding(13).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.glass)).padding(.vertical, 6)
             }
             ForEach(kinds) { kind in
                 Button { router.push(.chat(kind)) } label: { row(kind) }.buttonStyle(.hapticPlain)

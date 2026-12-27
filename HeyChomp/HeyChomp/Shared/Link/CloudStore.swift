@@ -71,7 +71,7 @@ struct CloudRing: Hashable, Sendable {
 struct PrivateCloud: CloudStore {
     static let container = "iCloud.com.heychomp"
     private static let kind = "Item", field = "body"
-    static let projects = "HeyChomp", asks = "Pedidos", talks = "Conversas"
+    static let projects = "HeyChomp", asks = "Pedidos", talks = "Conversas", life = "Vida"
     private let zone: CKRecordZone.ID
     init(zone: String = Self.projects) { self.zone = CKRecordZone.ID(zoneName: zone) }
     private var database: CKDatabase { CKContainer(identifier: Self.container).privateCloudDatabase }
@@ -138,9 +138,9 @@ struct PrivateCloud: CloudStore {
         }
     }
 
-    /// Tudo o que o app tem no iCloud da pessoa: projetos, pedidos e conversas.
+    /// Tudo o que o app tem no iCloud da pessoa: projetos, pedidos, conversas, finanças, diário e foco.
     func erase() async throws {
-        for zone in ([Self.projects, Self.asks, Self.talks] + CloudRing.all.map(\.place) + CloudRing.old).map({ CKRecordZone.ID(zoneName: $0) }) {
+        for zone in ([Self.projects, Self.asks, Self.talks, Self.life] + CloudRing.all.map(\.place) + CloudRing.old).map({ CKRecordZone.ID(zoneName: $0) }) {
             do { _ = try await database.modifyRecordZones(saving: [], deleting: [zone]).deleteResults[zone]?.get() }
             catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {}
             catch { throw Self.translate(error) }

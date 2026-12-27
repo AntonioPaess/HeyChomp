@@ -74,6 +74,7 @@ struct HeyChompApp: App {
             PhoneLinkViewModel.shared.start()
             if let cloud = CloudSync.mac {
                 TalkCloud.serve(cloud, projects: .shared, chat: notch.agentRoom.localChat)
+                LifeCloud.serve(cloud, focus: assistant, github: notch.agentRoom.localChat.github) { .now(notch, projects: .shared, usage: MacUsage.now(projects: .shared, ai: aiUsage, codex: codexUsage)) }
                 cloud.serve(.shared) { notch.agentRoom.localChat.engineModels }
             }
         }

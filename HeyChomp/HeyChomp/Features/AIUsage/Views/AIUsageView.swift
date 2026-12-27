@@ -766,8 +766,8 @@ struct AIUsageOverview: View {
     }
 }
 
-/// O cartão da página de IA: vidro na janela, o cartão das outras páginas no widget.
+/// O cartão da página de IA, menor no widget.
 private struct UsageSurface: ViewModifier {
     let widget: Bool
-    func body(content: Content) -> some View { if widget { content.dashCard(radius: 18) } else { content.glassPanel(radius: 24) } }
+    func body(content: Content) -> some View { content.glassPanel(radius: widget ? 18 : 24) }
 }

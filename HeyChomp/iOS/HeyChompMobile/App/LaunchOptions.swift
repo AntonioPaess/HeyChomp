@@ -30,6 +30,8 @@ enum LaunchOptions {
         switch screen {
         case "chats": router.tab = .chats
         case "projects": router.tab = .projects
+        case "project": router.tab = .projects; router.path = [.project(UUID(uuidString: ReviewMac.project)!)]
+        case "bot": router.tab = .projects; router.path = [.bot(UUID(uuidString: ReviewMac.dev)!)]
         case "settings": router.tab = .settings
         case "account": router.tab = .settings; router.path = [.account]
         case "deleteAccount": router.tab = .settings; router.path = [.account, .deleteAccount]

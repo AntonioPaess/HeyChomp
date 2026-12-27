@@ -17,6 +17,8 @@ struct FocusTimer: Codable, Hashable, Sendable {
     /// Preenchido só enquanto está pausado.
     var pausedRemaining: TimeInterval?
     var sessions: [Session] = []
+    /// Minutos feitos no Mac, por dia ("2026-12-27"). Não entram em `sessions`.
+    var elsewhere: [String: Int]?
 
     static let choices = [15, 25, 50, 90]
 
@@ -82,7 +84,8 @@ struct FocusTimer: Codable, Hashable, Sendable {
     func minutes(on day: Date, now: Date, calendar: Calendar = .current) -> Int {
         var seconds = sessions(on: day, calendar: calendar).reduce(0) { $0 + $1.seconds }
         if let startedAt, calendar.isDate(startedAt, inSameDayAs: day) { seconds += total - remaining(at: now) }
-        return Int(seconds / 60)
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        return Int(seconds / 60) + (elsewhere?[String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)] ?? 0)
     }
 }
 

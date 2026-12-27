@@ -77,7 +77,7 @@ struct SettingsView: View {
     }
 }
 
-/// Projetos e bots no iCloud da pessoa.
+/// O que é igual no iPhone e no Mac, no iCloud da pessoa.
 private struct CloudCard: View {
     @ObservedObject var cloud: CloudSync
     @State private var stopping = false
@@ -86,10 +86,10 @@ private struct CloudCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle("iCloud", isOn: Binding(get: { cloud.isOn }, set: { if $0 { cloud.turnOn() } else { stopping = true } })).font(.callout)
             Text(cloud.status(AppLanguage.english)).font(.footnote).foregroundStyle(cloud.problem == .full || cloud.problem == .noAccount ? Palette.warning : Palette.muted)
-            Text(tr("Projetos e bots ficam iguais no iPhone e no Mac, e os pedidos aos bots passam por aqui: saem do iCloud assim que a resposta chega. Ocupa o seu espaço no iCloud, 5 GB no plano grátis, divididos com fotos e backup. É só texto, então pesa pouco. Se encher, tudo continua salvo aqui. Sua saúde nunca vai para o iCloud.", "Projects and bots stay the same on iPhone and Mac, and requests to bots pass through here: they leave iCloud as soon as the answer arrives. It uses your iCloud space, 5 GB on the free plan, shared with photos and backup. It is only text, so it weighs little. If it fills up, everything stays saved here. Your health never goes to iCloud.")).font(.footnote).foregroundStyle(Palette.muted)
+            Text(tr("Projetos, bots, conversas, finanças, diário e foco ficam iguais no iPhone e no Mac. Os pedidos ao Mac também passam por aqui e saem do iCloud assim que a resposta chega. Ocupa o seu espaço no iCloud, 5 GB no plano grátis, divididos com fotos e backup. É só texto, então pesa pouco. Se encher, tudo continua salvo aqui. Sua saúde nunca vai para o iCloud.", "Projects, bots, chats, finances, journal and focus stay the same on iPhone and Mac. Requests to the Mac also pass through here and leave iCloud as soon as the answer arrives. It uses your iCloud space, 5 GB on the free plan, shared with photos and backup. It is only text, so it weighs little. If it fills up, everything stays saved here. Your health never goes to iCloud.")).font(.footnote).foregroundStyle(Palette.muted)
         }
         .card()
-        .confirmationDialog(tr("Parar de sincronizar projetos e bots?", "Stop syncing projects and bots?"), isPresented: $stopping, titleVisibility: .visible) {
+        .confirmationDialog(tr("Parar de sincronizar com o Mac?", "Stop syncing with your Mac?"), isPresented: $stopping, titleVisibility: .visible) {
             Button(tr("Só neste iPhone", "Only on this iPhone")) { Task { await cloud.turnOff() } }
             Button(tr("Apagar também do iCloud", "Also erase from iCloud"), role: .destructive) { Task { await cloud.turnOff(erasing: true) } }
         } message: { Text(tr("Tudo continua salvo neste iPhone e no Mac.", "Everything stays saved on this iPhone and on your Mac.")) }

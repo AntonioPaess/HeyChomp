@@ -618,6 +618,32 @@ struct EnergyTests {
     }
 }
 
+@MainActor @Suite("Finanças, diário e foco iguais") struct LifeTests {
+    @Test("O que o Mac tem aparece aqui, o que nasce aqui vai para ele, e apagar o app não apaga o Mac") func both() async throws {
+        let store = ReviewMac(pace: 0.02), app = AppModel(folder: "teste-\(UUID().uuidString)-", store: store)
+        UserDefaults.standard.removeObject(forKey: "cloud.off")
+        app.serveCloud(); app.serveDesk(); app.serveTalks(); app.serveLife()
+        let mac = CloudLife(store: store, url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), defaults: UserDefaults(suiteName: "vida-\(UUID())")!)
+        let day = FinanceSummary.dayKey(.now, .current), account = MoneyAccount(name: "Nubank", balance: 100, updatedAt: .now)
+        var book = FinanceBook(); book.accounts = [account]
+        var here = LifeBook.entries(book).merging(LifeBook.entries([CloudNote(id: UUID(), kind: "note", text: "do Mac", day: .now, state: .open)])) { $1 }
+        here.merge(LifeBook.entries(focus: [day: 30], now: CloudFocus(on: "Mac", start: .now, ends: .now + 600, minutes: 10), device: mac.device)) { $1 }
+        mac.isOn = { true }; mac.entries = { here }; mac.apply = { here = $0; return true }
+        await mac.sync()
+        app.cloud.turnOn(); await app.syncCloud()
+        #expect(app.finance.accounts == [account] && app.archive.journal.map(\.text) == ["do Mac"])
+        #expect(app.focus.minutes(on: .now, now: .now) == 30 && app.macFocus?.minutes == 10 && app.snapshot.focus.minutes(on: .now, now: .now) == 30)
+        app.archive.journal.append(JournalEntry(kind: .task, text: "do iPhone", day: .now)); app.finance.salary = Salary(amount: 10, day: 5)
+        await app.syncCloud(); await mac.sync()
+        #expect(LifeBook.notes(here, after: []).count == 2 && LifeBook.book(here, after: book).salary?.day == 5 && LifeBook.book(here, after: book).accounts == [account])
+        try app.eraseEverything()
+        #expect(app.finance.accounts.isEmpty && app.life.base.isEmpty)
+        await mac.sync()
+        #expect(LifeBook.book(here, after: book).accounts == [account])
+        UserDefaults.standard.removeObject(forKey: "cloud.off")
+    }
+}
+
 @MainActor @Suite("Conversas iguais") struct TalkTests {
     private func room(_ mac: ReviewMac = ReviewMac(pace: 0.02)) async -> (AppModel, ReviewMac) {
         let app = AppModel(folder: "teste-\(UUID().uuidString)-", store: mac)

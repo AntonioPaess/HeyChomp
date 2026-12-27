@@ -57,7 +57,7 @@ struct UsageGroupView: View {
 
     var body: some View {
         ScreenScroll {
-            if let group = app.mac.usage?.groups.first(where: { $0.id == id }) {
+            if let group = app.macUsage?.groups.first(where: { $0.id == id }) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(group.value).font(.system(size: 44, weight: .thin)).monospacedDigit()
                     Text(UsageWords.answers(group.answers)).font(.footnote).foregroundStyle(Palette.muted)
@@ -102,7 +102,7 @@ struct UsageGroupView: View {
                 }
             }
         }
-        .navigationTitle(app.mac.usage?.groups.first { $0.id == id }.map(UsageWords.name) ?? "").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(app.macUsage?.groups.first { $0.id == id }.map(UsageWords.name) ?? "").navigationBarTitleDisplayMode(.inline)
         .refreshable { await app.mac.sync() }
     }
 }

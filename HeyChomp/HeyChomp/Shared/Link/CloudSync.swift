@@ -171,7 +171,7 @@ final class CloudSync: ObservableObject {
         case .other, .conflict: return en ? "Couldn't sync now. I'll try again" : "Não consegui sincronizar agora. Tento de novo"
         case nil: break
         }
-        guard isOn else { return en ? "Projects and conversations stay only on this device" : "Projetos e conversas só neste aparelho" }
-        return syncedAt.map { (en ? "Projects and conversations up to date at " : "Projetos e conversas em dia às ") + $0.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) } ?? (en ? "Projects and conversations on all your devices" : "Projetos e conversas nos seus aparelhos")
+        guard isOn else { return en ? "Everything stays only on this device" : "Tudo só neste aparelho" }
+        return syncedAt.map { (en ? "Projects, conversations, finances, journal and focus up to date at " : "Projetos, conversas, finanças, diário e foco em dia às ") + $0.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) } ?? (en ? "Projects, conversations, finances, journal and focus on all your devices" : "Projetos, conversas, finanças, diário e foco nos seus aparelhos")
     }
 }

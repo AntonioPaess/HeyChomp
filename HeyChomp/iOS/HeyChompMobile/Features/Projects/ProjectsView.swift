@@ -42,6 +42,23 @@ struct ProjectsView: View {
     var body: some View {
         CardList {
             Text(tr("Projetos", "Projects")).font(Typography.title).accessibilityAddTraits(.isHeader)
+            let bots = app.archive.projects.flatMap(\.bots)
+            if bots.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 18) {
+                        ForEach(bots) { bot in
+                            Button { router.push(.bot(bot.id)) } label: {
+                                VStack(spacing: 6) {
+                                    BotFace(bot, size: 64).overlay(alignment: .bottomTrailing) { if app.isWorking(bot.id) { Circle().fill(Palette.accent).frame(width: 12, height: 12).overlay(Circle().strokeBorder(Palette.page, lineWidth: 2)) } }
+                                    Text(bot.name).font(.footnote).lineLimit(1).frame(maxWidth: 76)
+                                }
+                                .contentShape(Rectangle()).accessibilityElement(children: .combine)
+                            }
+                            .buttonStyle(.hapticPlain)
+                        }
+                    }
+                }
+            }
             ForEach(app.archive.projects) { project in
                 Button { router.push(.project(project.id)) } label: { card(project) }
                     .buttonStyle(.hapticPlain)
@@ -58,18 +75,32 @@ struct ProjectsView: View {
     }
 
     private func card(_ project: Project) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                CardTitle(title: project.name, trailing: project.bots.count == 1 ? "1 bot" : "\(project.bots.count) bots")
-                if let about = project.about, !about.isEmpty { Text(about).font(.subheadline).foregroundStyle(Palette.muted).lineLimit(2) }
+        let working = project.bots.count { app.isWorking($0.id) }, spent = app.macUsage?.groups.first { $0.id == project.id.uuidString }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(project.name).font(.headline.weight(.medium)).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(working > 0 ? tr("\(working) trabalhando", "\(working) working") : project.bots.count == 1 ? "1 bot" : "\(project.bots.count) bots").font(.subheadline).foregroundStyle(working > 0 ? Palette.accent : Palette.muted)
             }
+            if let about = project.about, !about.isEmpty { Text(about).font(.subheadline).foregroundStyle(Palette.muted).lineLimit(2) }
             if !project.bots.isEmpty { HStack(spacing: 8) { ForEach(project.bots.prefix(6)) { BotFace($0, size: 42) } } }
-            if let date = app.lastTalk(in: project) {
+            if let spent {
+                if let part = spent.limitPart { ProgressTrack(progress: part, tint: part >= 0.8 ? Palette.warning : Palette.accent) }
+                Text(spent.limit.map { tr("\(spent.value) de \($0) este mês", "\(spent.value) of \($0) this month") } ?? tr("\(spent.value) este mês", "\(spent.value) this month")).font(.footnote).foregroundStyle(Palette.muted)
+            } else if let date = app.lastTalk(in: project) {
                 Text(tr("Última conversa: ", "Last chat: ") + "\(Clock.day(date)), \(Clock.time(date))").font(.footnote).foregroundStyle(Palette.muted)
             }
         }
         .card()
     }
+}
+
+extension AppModel {
+    func isWorking(_ bot: UUID) -> Bool {
+        macWork[.bot(bot)] != nil || macWork.values.contains { $0.reply?.bot == bot.uuidString } || (board?.working ?? []).contains { $0.who == bot.uuidString }
+    }
+    /// Respostas na semana: as do Mac, ou as daqui quando não há Mac.
+    func weekAnswers(_ bot: UUID) -> Int { board?.bot(bot)?.week.answers ?? answers(of: bot) }
 }
 
 private struct ProjectDeletion: ViewModifier {
@@ -190,7 +221,8 @@ struct ProjectView: View {
                     EmptyCard(title: tr("Nenhum bot ainda", "No bots yet"), text: tr("Dê um nome, um rosto e um trabalho. Quanto mais claro o trabalho, melhor ele responde.", "Give it a name, a face and a job. The clearer the job, the better it answers."), action: tr("Criar bot", "Create bot")) { router.sheet = .newBot(project: id) }
                 } else {
                     HStack(spacing: 12) {
-                        StatCard(label: tr("Respostas", "Answers"), value: "\(project.bots.reduce(0) { $0 + app.answers(of: $1.id) })", detail: tr("no grupo e em particular", "in the group and private"))
+                        let spent = app.macUsage?.groups.first { $0.id == id.uuidString }
+                        StatCard(label: app.board == nil ? tr("Respostas", "Answers") : tr("Respostas · 7 dias", "Answers · 7 days"), value: "\(project.bots.reduce(0) { $0 + app.weekAnswers($1.id) })", detail: spent == nil ? tr("no grupo e em particular", "in the group and private") : spent?.limit.map { tr("\(spent?.value ?? "") de \($0) no mês", "\(spent?.value ?? "") of \($0) this month") } ?? tr("\(spent?.value ?? "") no mês", "\(spent?.value ?? "") this month"), progress: spent?.limitPart)
                         StatCard(label: tr("Última conversa", "Last chat"), value: app.lastTalk(in: project).map { Clock.time($0) } ?? tr("Nenhuma", "None"), detail: app.lastTalk(in: project).map { Clock.day($0) })
                     }
                     Button { router.push(.chat(.project(id))) } label: { ValueRow(title: tr("Conversa do grupo", "Group chat"), detail: tr("Chame alguém com @nome", "Call someone with @name"), opens: true).card() }.buttonStyle(.hapticPlain)
@@ -218,11 +250,14 @@ struct ProjectView: View {
 
     private func row(_ bot: Bot) -> some View {
         HStack(spacing: 14) {
-            BotFace(bot, size: 48)
+            BotFace(bot, size: 54)
             VStack(alignment: .leading, spacing: 3) {
-                Text(bot.name).font(.headline.weight(.medium))
-                Text([bot.title, answersText(app.answers(of: bot.id))].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(Palette.muted)
-                Text(bot.job).font(.subheadline).foregroundStyle(Palette.muted).lineLimit(2)
+                HStack(spacing: 8) {
+                    Text(bot.name).font(.headline.weight(.medium))
+                    if app.isWorking(bot.id) { Text(tr("trabalhando", "working")).font(.footnote).foregroundStyle(Palette.accent) }
+                }
+                Text([bot.title, answersText(app.weekAnswers(bot.id)), app.board?.bot(bot.id)?.week.cost].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(Palette.muted)
+                Text(app.board?.working.first { $0.who == bot.id.uuidString }?.text ?? bot.job).font(.subheadline).foregroundStyle(Palette.muted).lineLimit(2)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
@@ -344,20 +379,49 @@ struct BotView: View {
     var body: some View {
         ScreenScroll {
             if let bot = app.bot(id) {
+                let info = app.board?.bot(id), jobs = info?.jobs ?? [], running = app.board?.working.filter { $0.who == id.uuidString } ?? []
                 VStack(spacing: 8) {
-                    BotFace(bot, size: 110)
-                    Text(bot.name).font(.title2)
-                    Text([bot.title, app.project(of: id)?.name, answersText(app.answers(of: id))].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Palette.muted)
+                    BotFace(bot, size: 128)
+                    Text(bot.name).font(.title.weight(.light))
+                    Text([bot.title, app.project(of: id)?.name].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Palette.muted)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity).padding(.bottom, 6)
+                Button(tr("Conversar", "Chat")) { router.push(.chat(.bot(id))) }.buttonStyle(.chompLarge)
+                if let work = app.macWork[.bot(id)] { MacWorkCard(kind: .bot(id), work: work) }
+                else if let row = running.first {
+                    VStack(alignment: .leading, spacing: 6) { CardTitle(title: tr("Fazendo agora", "Doing now"), trailing: tr("no Mac", "on the Mac")); Text(row.text ?? "").font(.subheadline).foregroundStyle(Palette.muted) }.card()
+                }
+                HStack(spacing: Metrics.spacing) {
+                    StatCard(label: info == nil ? tr("Respostas", "Answers") : tr("Tarefas · 7 dias", "Tasks · 7 days"), value: "\(app.weekAnswers(id))", detail: (info?.week.failed ?? 0) > 0 ? tr("\(info?.week.failed ?? 0) falharam", "\(info?.week.failed ?? 0) failed") : nil)
+                    if let info { StatCard(label: tr("Custo · 7 dias", "Cost · 7 days"), value: info.week.cost ?? "–", detail: info.week.cost == nil ? tr("sem valor medido", "no measured cost") : tr("estimado", "estimated")) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(tr("O que faz", "What it does")).font(.footnote).foregroundStyle(Palette.muted)
-                    Text(bot.job).font(.body)
+                    CardTitle(title: tr("O que faz", "What it does"))
+                    Text(bot.job).font(.callout).foregroundStyle(Palette.muted)
                 }
                 .card()
-                Button(tr("Conversar", "Chat")) { router.push(.chat(.bot(id))) }.buttonStyle(.chompLarge)
+                VStack(alignment: .leading, spacing: 4) {
+                    ValueRow(title: tr("Modelo", "Model"), value: model(bot), tint: Palette.muted)
+                    if let info {
+                        ValueRow(title: tr("Permissão", "Permission"), value: Self.access(info.access), tint: Palette.muted)
+                        ValueRow(title: tr("Pasta no Mac", "Folder on the Mac"), value: info.folder ?? tr("nenhuma", "none"), tint: Palette.muted)
+                        ValueRow(title: tr("Memória", "Memory"), value: info.notes == 1 ? tr("1 anotação", "1 note") : tr("\(info.notes) anotações", "\(info.notes) notes"), tint: Palette.muted)
+                        Text(tr("Permissão, pasta e memória mudam no Mac.", "Permission, folder and memory change on the Mac.")).font(.footnote).foregroundStyle(Palette.muted)
+                    }
+                }
+                .card()
+                if !jobs.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        CardTitle(title: tr("Últimas tarefas", "Latest tasks"))
+                        ForEach(jobs) { job in ValueRow(title: job.text ?? "", detail: job.date.map { Clock.ago($0, now: .now) }, value: job.failed == true ? tr("falhou", "failed") : "", tint: Palette.destructive).lineLimit(2) }
+                    }
+                    .card()
+                }
+                if info == nil { NoMacCard() }
             }
         }
+        .refreshable { await app.syncCloud() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let bot = app.bot(id), let project = app.project(of: id) {
@@ -368,5 +432,17 @@ struct BotView: View {
             }
         }
         .deletesBot($deleting)
+    }
+
+    private func model(_ bot: Bot) -> String {
+        guard let ref = bot.model else { return tr("Automático", "Automatic") }
+        return app.cloud.offer?.models.first { $0.ref == ref }?.title ?? ref.model
+    }
+    private static func access(_ level: String) -> String {
+        switch level {
+        case "allowed": tr("Liberado", "Allowed")
+        case "readAllowed": tr("Lê sem perguntar", "Reads without asking")
+        default: tr("Sempre perguntar", "Always ask")
+        }
     }
 }

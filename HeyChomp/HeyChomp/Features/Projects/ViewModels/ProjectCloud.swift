@@ -84,7 +84,7 @@ struct CloudSetting: View {
             if let desk = PhoneDesk.shared, cloud.isOn { PhoneAsksSwitch(en: en, desk: desk) }
             Button(cloud.isOn ? (en ? "Turn off…" : "Desligar…") : (en ? "Turn on" : "Ligar")) { if cloud.isOn { stopping = true } else { cloud.turnOn() } }.buttonStyle(IslandActionStyle(height: 28))
         }
-        .confirmationDialog(en ? "Stop syncing projects and conversations?" : "Parar de sincronizar projetos e conversas?", isPresented: $stopping) {
+        .confirmationDialog(en ? "Stop syncing with your other devices?" : "Parar de sincronizar com os outros aparelhos?", isPresented: $stopping) {
             Button(en ? "Only on this Mac" : "Só neste Mac") { Task { await cloud.turnOff() } }
             Button(en ? "Also erase from iCloud" : "Apagar também do iCloud", role: .destructive) { Task { await cloud.turnOff(erasing: true) } }
         } message: { Text(en ? "Everything stays saved on this Mac, and on your other devices too." : "Tudo continua salvo neste Mac, e nos seus outros aparelhos também.") }

@@ -77,6 +77,8 @@ class CloudBox: ObservableObject {
         var removing: Set<String> = []
         /// As falas que este aparelho já recebeu ou mandou (`CloudTalks`).
         var known: Set<String>?
+        /// O que os dois lados tinham em comum da última vez (`CloudLife`).
+        var base: [String: Data]?
     }
 
     @Published fileprivate(set) var problem: CloudProblem?
@@ -330,4 +332,74 @@ final class CloudTalks: CloudBox {
     }
 
     private static func talk(_ body: Data) -> String { (try? JSONDecoder().decode(CloudLine.self, from: body))?.talk ?? String(decoding: body, as: UTF8.self) }
+}
+
+/// Finanças, diário e foco iguais nos aparelhos, e o resumo do Mac para o iPhone.
+@MainActor
+final class CloudLife: CloudBox {
+    private static let shelf = "vida-"
+    /// Este aparelho, em um código sorteado.
+    let device: String
+    var isOn: @MainActor () -> Bool = { false }
+    /// O que há aqui, ou `nil` quando ainda não deu para ler.
+    var entries: @MainActor () -> LifeBook.Entries? = { nil }
+    /// Grava aqui o resultado. Falso quando não gravou.
+    var apply: @MainActor (LifeBook.Entries) -> Bool = { _ in false }
+    var onErased: @MainActor () -> Void = {}
+    /// O que veio dos outros aparelhos pode ter mudado.
+    var onNews: @MainActor () -> Void = {}
+    private var waiting: Task<Void, Never>?
+    private var isApplying = false, hasOpened = false
+
+    init(store: any CloudStore, url: URL, defaults: UserDefaults = .standard) {
+        let key = "cloud.device", known = defaults.string(forKey: key) ?? UUID().uuidString
+        defaults.set(known, forKey: key)
+        device = known
+        super.init(store: store, url: url)
+    }
+
+    /// O que estava em dia da última vez.
+    var base: LifeBook.Entries { memory.base ?? [:] }
+    override func read() { onNews() }
+
+    override func erased() -> Bool { reset(); problem = .erased; onErased(); return true }
+    override func looksErased(_ items: [String: CloudItem]) -> Bool { !base.isEmpty && !items.keys.contains { $0.hasPrefix(Self.shelf) } }
+
+    func sync() async { if isOn() { await round() } }
+    func touch() {
+        guard isOn(), !isApplying else { return }
+        waiting?.cancel()
+        waiting = Task { try? await Task.sleep(for: .seconds(1)); if !Task.isCancelled { await sync() } }
+    }
+
+    override func news() {
+        guard isOn(), var here = entries() else { return }
+        // O que é de uma versão mais nova fica guardado como veio.
+        var there: LifeBook.Entries = [:], shelves: [String: LifeBook.Entries] = [:], known: [String: LifeBook.Entries] = [:]
+        for (name, item) in memory.items where name.hasPrefix(Self.shelf) {
+            guard let all = LifeBook.open(LifeBook.Entries.self, item.body) else { continue }
+            for (key, data) in all {
+                if let same = LifeBook.normal(key, data) { there[key] = same; known[name, default: [:]][key] = same }
+                else { shelves[name, default: [:]][key] = data; known[name, default: [:]][key] = data }
+            }
+        }
+        if !hasOpened {
+            hasOpened = true
+            // Um arquivo que sumiu ou estragou aqui não apaga nada no iCloud: volta de lá.
+            for group in LifeBook.groups where !here.keys.contains(where: { key in group.contains { key.hasPrefix($0) } }) { memory.base = base.filter { item in !group.contains { item.key.hasPrefix($0) } } }
+        }
+        for (key, data) in base where LifeBook.isElsewhere(key, device) { here[key] = data }
+        let all = LifeBook.merge(base: base, here: here, there: there)
+        if all != here {
+            isApplying = true
+            defer { isApplying = false }
+            guard apply(all) else { return }
+        }
+        for (key, data) in all { shelves[Self.shelf + LifeBook.shelf(key, data), default: [:]][key] = data }
+        let outbox = memory.outbox.filter { !$0.key.hasPrefix(Self.shelf) }.merging(shelves.filter { known[$0.key] != $0.value }.mapValues { LifeBook.pack($0) }) { $1 }
+        let gone = Set(known.keys).subtracting(shelves.keys), removing = memory.removing.filter { !$0.hasPrefix(Self.shelf) }.union(gone)
+        guard outbox != memory.outbox || removing != memory.removing || memory.base != there else { return }
+        memory.outbox = outbox; memory.removing = removing; memory.base = there
+        keep(); read()
+    }
 }

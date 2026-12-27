@@ -1,12 +1,12 @@
 import SwiftUI
 
 extension View {
-    /// Cartão padrão: cinza quase preto, contorno finíssimo.
-    func card(padding: CGFloat = 16, stroke: Color = Palette.hairline) -> some View {
+    /// Cartão padrão, de vidro. `stroke` só quando o cartão pede a pessoa.
+    func card(padding: CGFloat = 16, stroke: Color? = nil) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).fill(Palette.card))
-            .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).strokeBorder(stroke, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).fill(Palette.glass))
+            .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).strokeBorder(stroke.map(AnyShapeStyle.init) ?? AnyShapeStyle(Palette.rim), lineWidth: 1))
     }
 
     /// Tela preta com rolagem e respiro lateral.
@@ -167,8 +167,8 @@ struct AskBar: View {
             .accessibilityLabel(tr("Falar com \(agent.name)", "Talk to \(agent.name)"))
         }
         .buttonStyle(.hapticPlain)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.card))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.hairline))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.glass))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.rim))
     }
 }
 

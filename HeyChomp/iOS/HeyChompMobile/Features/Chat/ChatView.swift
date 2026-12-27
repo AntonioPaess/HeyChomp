@@ -48,6 +48,7 @@ struct ChatView: View {
         .screen()
         .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { mentions; composer }.background(Palette.page.ignoresSafeArea()) }
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { if let text = router.draft { router.draft = nil; draft = text; isTyping = true } }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Button(action: openProfile) {
@@ -87,7 +88,7 @@ struct ChatView: View {
                 ForEach(prompts, id: \.self) { prompt in
                     Button { draft = prompt; isTyping = true } label: {
                         Text(prompt).font(.callout).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.card))
+                            .padding(14).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.glass))
                     }
                     .buttonStyle(.hapticPlain)
                 }

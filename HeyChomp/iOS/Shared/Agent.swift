@@ -91,6 +91,9 @@ enum Palette {
     static let muted = Color(hex: 0x98989F)
     static let accent = Color(hex: 0x3EDC9A)
     static let onAccent = Color(hex: 0x04170F)
+    /// O vidro dos cartões, o mesmo da Agenda e do Uso de IA no Mac: mais claro em cima, e o contorno também.
+    static let glass = LinearGradient(colors: [.white.opacity(0.105), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom)
+    static let rim = LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom)
     static let hairline = Color.white.opacity(0.09)
     static let track = Color.white.opacity(0.14)
     static let warning = Color(hex: 0xFFB020)

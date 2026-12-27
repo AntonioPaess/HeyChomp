@@ -29,6 +29,9 @@ final class FinanceViewModel: ObservableObject {
         saveFailed = !file.save(copy)
     }
 
+    /// O arquivo existe e não abriu.
+    var isUnreadable: Bool { file.isLocked }
+
     func readStatement(_ file: URL) throws -> ParsedStatement {
         let scoped = file.startAccessingSecurityScopedResource()
         defer { if scoped { file.stopAccessingSecurityScopedResource() } }

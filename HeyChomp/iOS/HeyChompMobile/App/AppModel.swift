@@ -5,9 +5,9 @@ import WidgetKit
 @MainActor
 @Observable
 final class AppModel {
-    var archive: TeamArchive { didSet { save(archive, to: archiveFile); if archive.projects != oldValue.projects { cloud.touch() }; if archive.conversations != oldValue.conversations { talks.touch() } } }
-    var finance: FinanceBook { didSet { save(finance, to: financeFile); publish() } }
-    private(set) var focus: FocusTimer { didSet { save(focus, to: focusFile) } }
+    var archive: TeamArchive { didSet { save(archive, to: archiveFile); if archive.projects != oldValue.projects { cloud.touch() }; if archive.conversations != oldValue.conversations { talks.touch() }; if archive.journal != oldValue.journal { life.touch() } } }
+    var finance: FinanceBook { didSet { save(finance, to: financeFile); publish(); if finance != oldValue { life.touch() } } }
+    private(set) var focus: FocusTimer { didSet { save(focus, to: focusFile); if focus != oldValue { life.touch() } } }
 
     let agenda = AgendaService()
     let health = HealthService()
@@ -15,6 +15,10 @@ final class AppModel {
     let cloud: CloudSync
     let desk: CloudDesk
     let talks: CloudTalks
+    let life: CloudLife
+    /// O que o Mac contou de si, e o foco que está rodando nele.
+    var board: CloudBoard?
+    var macFocus: CloudFocus?
     /// Falso no simulador e nos testes, onde não há iCloud.
     let usesCloud: Bool
     /// O que está com o Mac agora, por conversa.
@@ -25,6 +29,8 @@ final class AppModel {
     @ObservationIgnored var listening: Bool?
     @ObservationIgnored var lastFromMac: Conversation.Kind?
     var canReadArchive: Bool { !unread.contains(archiveFile.url) }
+    var canReadMoney: Bool { !unread.contains(financeFile.url) }
+    var canReadFocus: Bool { !unread.contains(focusFile.url) }
 
     /// Quem está pensando agora. Só uma resposta por vez.
     private(set) var thinking: Conversation.Kind?
@@ -45,6 +51,7 @@ final class AppModel {
         cloud = Self.cloud(folder, store ?? PrivateCloud())
         desk = Self.desk(folder, store ?? PrivateCloud(zone: PrivateCloud.asks))
         talks = Self.talks(folder, store ?? PrivateCloud(zone: PrivateCloud.talks))
+        life = Self.life(folder, store ?? PrivateCloud(zone: PrivateCloud.life))
         usesCloud = store != nil || PrivateCloud.isAvailable
         archiveFile = JSONFile(folder + "equipe")
         financeFile = JSONFile(folder + "financas")
@@ -104,6 +111,7 @@ final class AppModel {
         serveCloud()
         serveDesk()
         serveTalks()
+        serveLife()
         mac.health = { [weak self] in self?.healthForMac }
         mac.movedAt = { [weak self] in self?.health.movedAt }
         Task { await agenda.watchForChanges() }
@@ -150,6 +158,7 @@ final class AppModel {
         // Desligado, aqui ou em outro aparelho: o que esperava o Mac não espera mais.
         if !cloud.isOn, !macWork.isEmpty || !desk.asks.isEmpty { for kind in macWork.keys { stopMac(kind) }; desk.reset() }
         if cloud.isOn { await talks.sync() } else if talks.memory.known != nil { talks.reset() }
+        if cloud.isOn { await life.sync() } else if !life.memory.items.isEmpty || !life.memory.outbox.isEmpty { life.reset() }
     }
 
     /// Quem andou há pouco não recebe o próximo "que tal levantar".
@@ -179,6 +188,13 @@ final class AppModel {
         Alerts.focusEnds(at: next.endsAt)
         publish()
         Task { await FocusLive.sync(next) }
+    }
+
+    /// Os minutos feitos no Mac entram na conta do dia.
+    func takeFocus(elsewhere days: [String: Int]) {
+        guard canReadFocus, (focus.elsewhere ?? [:]) != days else { return }
+        focus.elsewhere = days
+        publish()
     }
 
     // MARK: Pedidos esperando
@@ -549,6 +565,7 @@ final class AppModel {
         value.erasedAt = Self.erasedAt
         // Só o que a semana usa vai para o Watch e os widgets.
         value.focus.sessions = focus.sessions.filter { now.timeIntervalSince($0.start) < 7 * 86_400 }
+        value.focus.elsewhere = focus.elsewhere?.filter { $0.key >= FinanceSummary.dayKey(now.addingTimeInterval(-7 * 86_400), .current) }
         if !finance.transactions.isEmpty { value.spentToday = Money.shown(summary.spentToday) }
         value.freeUntilPayday = summary.free.map { Money.shown($0) }
         if let budget = summary.monthlyBudget, budget > 0 { value.budgetProgress = min(1, Money.double(summary.spentThisMonth) / Money.double(budget)) }
@@ -565,7 +582,7 @@ final class AppModel {
             .sorted { ($1.count, $0.agent.name) < ($0.count, $1.agent.name) }
         value.lastHandoffs = archive.handoffs.suffix(3).reversed().map { SnapshotRow(title: String($0.text.prefix(90)), detail: "\($0.agent.name) · \(Clock.ago($0.date, now: now))", agent: $0.agent) }
         value.done = archive.conversations.flatMap(\.messages).sorted { $0.date > $1.date }.flatMap(\.actions).filter { $0.agent == .toni && $0.state == .done }.prefix(3).map { SnapshotRow(title: $0.title, detail: $0.doneText) }
-        if let usage = mac.usage {
+        if let usage = macUsage {
             if let week = usage.pane(days: 7, provider: nil) { value.aiWeek = week.cost ?? UsageWords.compact(week.tokens) + " tokens"; value.aiAt = usage.readAt }
             value.aiLimits = usage.limits.sorted { $0.used > $1.used }.prefix(4).map { SnapshotGauge(title: $0.title, part: $0.used) }
         }
@@ -643,7 +660,7 @@ final class AppModel {
         erased = true
         // Desliga antes de esvaziar: apagar daqui não pode virar "apagar no Mac".
         cloud.stop()
-        macWork = [:]; fresh = []; desk.reset(); talks.reset()
+        macWork = [:]; fresh = []; desk.reset(); talks.reset(); life.reset()
         if usesCloud { Task { await cloud.turnOff(erasing: true) } }
         unread = []
         // A tela de confirmação ainda está aberta: a apresentação só volta em `restartOnboarding`.

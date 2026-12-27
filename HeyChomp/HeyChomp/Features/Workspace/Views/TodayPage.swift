@@ -284,10 +284,9 @@ enum TodayNumbers {
     }
 }
 
-/// Cartão grafite liso das páginas: sem degradê e sem cor de agente no fundo.
+/// O cartão de todas as páginas: o mesmo vidro da Agenda e do Uso de IA.
 extension View {
     func dashCard(radius: CGFloat = 24) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return background(Color(red: 0.079, green: 0.079, blue: 0.086), in: shape).overlay { shape.strokeBorder(Color.white.opacity(0.09), lineWidth: 1) }
+        glassPanel(radius: radius)
     }
 }

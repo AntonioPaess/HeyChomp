@@ -26,7 +26,7 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
             CloudBot(id: Self.dev, name: "Dev", job: "developer", trait: "glasses", paint: "blue", brief: "Escreve e corrige o código", model: BotModelRef(provider: "claudeCode", model: "opus")),
             CloudBot(id: Self.ana, name: "Ana", job: "quality", trait: "sprout", paint: "coral", brief: "Testa tudo"),
         ]))
-        if Self.isOn { startChat() }
+        if Self.isOn { startChat(); showBoard() }
     }
 
     /// Uma conversa com a Elinor que a pessoa começou no Mac.
@@ -35,6 +35,29 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
         let talk = "agent/elinor/" + Self.chat, now = Date.now
         put("line-55555555-5555-5555-5555-555555555555", CloudLine(id: "55555555-5555-5555-5555-555555555555", talk: talk, who: CloudLine.you, text: "Compara conta digital com conta de banco", date: now.addingTimeInterval(-90)))
         put("line-66666666-6666-6666-6666-666666666666", CloudLine(id: "66666666-6666-6666-6666-666666666666", talk: talk, who: "agent/elinor", text: "A digital costuma não ter tarifa mensal. O banco tem agência, se você usa dinheiro vivo.", date: now.addingTimeInterval(-60), by: "Claude Code · opus"))
+    }
+    /// O retrato de um Mac com a equipe trabalhando.
+    func showBoard() {
+        let now = Date.now
+        func share(_ id: String, _ name: String, _ count: Int, _ cost: String? = nil) -> CloudBoard.Share { .init(id: id, name: name, answers: count, failed: 0, cost: cost) }
+        func pane(_ provider: String?) -> MacUsage.Pane { .init(days: 7, provider: provider, tokens: 808_000, cost: "R$ 48,20", start: Calendar.current.startOfDay(for: now.addingTimeInterval(-6 * 86_400)), bars: [40_000, 90_000, 120_000, 80_000, 200_000, 160_000, 118_000], costs: [2, 5, 7, 5, 12, 10, 7], shares: [.init(name: "Codex", tokens: 388_000), .init(name: "Claude Code", tokens: 259_000), .init(name: "Antigravity", tokens: 161_000)], models: [], projects: []) }
+        let usage = MacUsage(updatedAt: now, month: now, total: "R$ 48,20", answers: 31, groups: [.init(id: Self.project, name: "Site", value: "R$ 31,40", part: 0.6, answers: 12, limit: "R$ 80,00", limitPart: 0.39, bots: [], models: [], days: [], jobs: [])], limits: [.init(provider: "Claude Code", minutes: 10_080, used: 0.38, resetsAt: now.addingTimeInterval(3 * 86_400))], panes: [pane(nil)], readAt: now)
+        let jobs = [CloudBoard.Row(id: "j1", who: Self.dev, name: "Dev", text: "Corrigir o botão Salvar", date: now.addingTimeInterval(-3000)), .init(id: "j2", who: Self.dev, name: "Dev", text: "Rodar os testes do formulário", date: now.addingTimeInterval(-90_000))]
+        let board = CloudBoard(mac: "MacBook", date: now, awake: true, asked: 9, handed: 4, delivered: [2, 1, 4, 0, 3, 5, 4],
+            running: [.init(id: "r1", who: "ada", name: "Ada", text: "Revisar o PR do formulário"), .init(id: "r2", who: Self.ana, name: "Ana", text: "Testar o carrinho")],
+            latest: [.init(id: "l1", who: "toni", name: "Toni", text: "Achar tênis de corrida até 400 reais", date: now.addingTimeInterval(-900)), .init(id: "l2", who: "ada", name: "Ada", text: "Explicar o erro do build", date: now.addingTimeInterval(-4000)), .init(id: "l3", who: "rita", name: "Rita", date: now.addingTimeInterval(-7000))],
+            routines: [.init(id: "h1", title: "Resumo da agenda", hour: 9, minute: 0, on: true)],
+            people: [share("ada", "Ada", 9), share("gantt", "Gantt", 5), share("toni", "Toni", 3), share("rita", "Rita", 2)],
+            bots: [.init(id: Self.dev, access: "readAllowed", folder: "site", notes: 6, week: share(Self.dev, "Dev", 8, "R$ 21,10"), jobs: jobs), .init(id: Self.ana, access: "askAlways", folder: "site", notes: 0, week: share(Self.ana, "Ana", 4), jobs: [])],
+            pulls: [.init(repository: "loja/site", number: 14, title: "Corrige o formulário de contato", url: "https://github.com", draft: false, ci: "SUCCESS", review: "REVIEW_REQUIRED", asksMe: true), .init(repository: "loja/site", number: 12, title: "Carrinho novo", url: "https://github.com", draft: false, ci: "FAILURE", review: "", asksMe: false)], usage: usage)
+        put("vida-mac", [LifeBook.board + "ensaio": LifeBook.pack(board)])
+        var book = FinanceBook()
+        book.accounts = [MoneyAccount(name: "Nubank", balance: 4620, updatedAt: now), MoneyAccount(name: "Itaú", balance: 2638, updatedAt: now)]
+        book.salary = Salary(amount: 6000, day: 5)
+        book.commitments = [Commitment(title: "Internet", amount: 120, firstDue: now.addingTimeInterval(3 * 86_400))]
+        put("vida-financas", LifeBook.entries(book))
+        let notes = LifeBook.entries([CloudNote(id: UUID(), kind: "task", text: "Mandar o orçamento", day: now, state: .open)])
+        put("vida-diario-" + (notes.first.map { LifeBook.shelf($0.key, $0.value).replacingOccurrences(of: "diario-", with: "") } ?? ""), notes)
     }
     func remove(_ name: String) { lock.withLock { version += 1; items[name] = nil; log.append((version, name)) } }
 

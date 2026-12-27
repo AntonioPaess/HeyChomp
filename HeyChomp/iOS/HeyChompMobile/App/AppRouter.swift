@@ -41,6 +41,8 @@ final class AppRouter {
     var sheet: Sheet?
     /// Conversa por voz em tela cheia.
     var voice: Conversation.Kind?
+    /// Um texto para a próxima conversa abrir já escrito. A pessoa ainda revisa e envia.
+    @ObservationIgnored var draft: String?
 
     func push(_ route: Route) { path.append(route) }
     func popToRoot() { path.removeAll() }

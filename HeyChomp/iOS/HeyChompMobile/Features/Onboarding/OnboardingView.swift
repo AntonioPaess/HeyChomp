@@ -168,7 +168,7 @@ struct OnboardingView: View {
         case .project:
             heading(tr("Quer um grupo para um projeto?", "Want a group for a project?"), tr("Dentro dele você cria bots com nome, rosto e trabalho.", "Inside it you create bots with a name, a face and a job."))
             TextField(tr("Nome do projeto", "Project name"), text: $projectName).font(.title3).focused($isTyping)
-                .padding(18).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.card))
+                .padding(18).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.glass))
         case .widgets:
             heading(tr("Veja a equipe sem abrir o app.", "See the team without opening the app."))
             HStack(spacing: 12) { AgentAvatar(agent: .gantt, size: 60); AgentAvatar(agent: .rita, size: 60); AgentAvatar(agent: .elinor, size: 60); AgentAvatar(agent: .chomp, size: 60) }
@@ -251,7 +251,7 @@ private struct TalkStep: View {
                         Button { send(typed, spoken: false) } label: { Image(systemName: "arrow.up").font(.body.weight(.semibold)).foregroundStyle(.black).frame(width: 38, height: 38).background(Circle().fill(Palette.ink)) }
                             .buttonStyle(.hapticPlain).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel(tr("Enviar", "Send"))
                     }
-                    .padding(12).background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.card))
+                    .padding(12).background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.glass))
                 } else { holdButton }
                 HStack(spacing: 24) {
                     Button(writes ? tr("Prefiro falar", "I'd rather talk") : tr("Prefiro escrever", "I'd rather type")) { writes.toggle(); isTyping = writes }
