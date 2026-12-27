@@ -27,6 +27,8 @@ extension LogicTests {
       let worker: GroupWorker, project: Project
       private(set) var mac: PhoneDesk
       private(set) var defaults: UserDefaults
+      @MainActor final class Bell { var rings: [CloudRing] = [] }
+      let bell = Bell()
       init() {
         projects = ProjectsViewModel(url: folder.appendingPathComponent("projects.json"))
         runner = PhoneGroup(center)
@@ -36,7 +38,7 @@ extension LogicTests {
         projects.save(project)
         phone = CloudDesk(store: cloud, url: folder.appendingPathComponent("iphone.json"))
         defaults = Self.fresh()
-        mac = PhoneDesk(desk: CloudDesk(store: cloud, url: folder.appendingPathComponent("mac.json")), projects: projects, center: center, defaults: defaults)
+        mac = PhoneDesk(desk: CloudDesk(store: cloud, url: folder.appendingPathComponent("mac.json")), projects: projects, center: center, defaults: defaults, ring: { [bell] in bell.rings.append($0) })
       }
       static func fresh() -> UserDefaults { let name = "pedidos-\(UUID())"; return UserDefaults(suiteName: name)! }
       func anotherMac() -> PhoneDesk { PhoneDesk(desk: CloudDesk(store: cloud, url: folder.appendingPathComponent("mac-\(UUID()).json")), projects: projects, center: center, defaults: Self.fresh()) }
@@ -91,6 +93,33 @@ extension LogicTests {
       room.phone.put(ask)
       await room.settle { room.phone.replies[ask.id]?.isOver == true }
       #expect(room.runner.allowed == allow && room.center.pending.isEmpty && room.phone.replies[ask.id]?.permits.isEmpty == true)
+    }
+
+    @Test("O iPhone fechado é avisado uma vez da permissão e uma vez da resposta, já no iCloud")
+    func rings() async throws {
+      let room = Room()
+      var ask = room.ask()
+      room.runner.request = ActionRequest(agent: AgentRef(role: .bot, id: "dev", project: room.project.id), tool: "run_command", kind: .shell, target: "/tmp/site", summary: "ls", idempotencyKey: "k1", userInitiated: false, background: false, requestedAt: .now)
+      room.phone.put(ask)
+      await room.settle { !room.bell.rings.isEmpty }
+      for _ in 0..<5 { await room.mac.desk.round() }
+      await room.phone.round()
+      #expect(room.bell.rings == [.permit] && room.phone.replies[ask.id]?.permits.isEmpty == false)
+      ask.answers["k1"] = true
+      room.phone.put(ask)
+      await room.settle { room.bell.rings.count > 1 }
+      for _ in 0..<5 { await room.mac.desk.round() }
+      await room.phone.round()
+      #expect(room.bell.rings == [.permit, .answer])
+      #expect(room.phone.replies[ask.id]?.isOver == true)
+      // Quem parou o pedido não é chamado de volta.
+      let stopped = Room(), second = stopped.ask()
+      stopped.runner.hangs = true
+      stopped.phone.put(second)
+      await stopped.settle { stopped.runner.turns.count == 1 }
+      stopped.phone.drop(second.id)
+      await stopped.settle { stopped.runner.stopped == 1 && stopped.cloud.names.isEmpty }
+      #expect(stopped.bell.rings.isEmpty)
     }
 
     @Test("Parar ou apagar a conversa no iPhone para o trabalho no Mac e limpa o iCloud")

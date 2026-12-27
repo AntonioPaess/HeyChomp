@@ -7,7 +7,9 @@ import Foundation
 final class PhoneDesk: ObservableObject {
     /// `nil` quando este app não foi assinado com o iCloud.
     static let shared: PhoneDesk? = PrivateCloud.isAvailable
-        ? PhoneDesk(desk: CloudDesk(store: PrivateCloud(zone: PrivateCloud.asks), url: PersonalData.directory.appendingPathComponent("Projects/pedidos.json")), projects: .shared) : nil
+        ? PhoneDesk(desk: CloudDesk(store: PrivateCloud(zone: PrivateCloud.asks), url: PersonalData.directory.appendingPathComponent("Projects/pedidos.json")), projects: .shared, ring: PhoneDesk.callPhone) : nil
+
+    private static func callPhone(_ ring: CloudRing) async { try? await PrivateCloud.ring(ring) }
 
     @Published var accepts: Bool { didSet { defaults.set(!accepts, forKey: Self.offKey); if accepts { desk.kick() } } }
     let desk: CloudDesk
@@ -18,11 +20,16 @@ final class PhoneDesk: ObservableObject {
     private var watching: [AnyCancellable] = [], loop: Task<Void, Never>?, busyUntil = Date.distantPast
     /// Busca os projetos no iCloud: o bot do pedido pode ter acabado de ser criado no iPhone.
     private var refresh: @MainActor () async -> Void = {}
+    /// Avisa o iPhone com o app fechado.
+    private let ring: (@MainActor (CloudRing) async -> Void)?
+    /// Os pedidos que mudaram agora, e as permissões de cada um que o iPhone já soube.
+    private var rung: [String: Set<String>] = [:]
     private static let offKey = "phone.asks.off", idKey = "phone.asks.mac"
     /// Um pedido esquecido não roda dias depois, quando a pessoa já nem lembra dele.
     static let oldest: TimeInterval = 86_400
 
-    init(desk: CloudDesk, projects: ProjectsViewModel, center: EnginePermissionCenter = .shared, defaults: UserDefaults = .standard) {
+    init(desk: CloudDesk, projects: ProjectsViewModel, center: EnginePermissionCenter = .shared, defaults: UserDefaults = .standard, ring: (@MainActor (CloudRing) async -> Void)? = nil) {
+        self.ring = ring
         self.desk = desk; self.projects = projects; self.center = center; self.defaults = defaults
         accepts = !defaults.bool(forKey: Self.offKey)
         me = defaults.string(forKey: Self.idKey) ?? UUID().uuidString
@@ -48,7 +55,7 @@ final class PhoneDesk: ObservableObject {
     }
 
     /// Com a sincronização desligada, nada do que estava em andamento continua.
-    func stop() { for job in jobs.values { job.cancel() }; desk.reset() }
+    func stop() { for job in jobs.values { job.cancel() }; rung = [:]; desk.reset() }
 
     // MARK: Pedidos
 
@@ -68,6 +75,18 @@ final class PhoneDesk: ObservableObject {
             // Só começa com o pedido marcado no iCloud como deste Mac.
             else if desk.sentReply(ask.id) != nil { start(ask) }
         }
+        ringPhone()
+    }
+
+    /// Só depois que a resposta ou a permissão já está no iCloud: quem abrir pelo aviso a encontra.
+    private func ringPhone() {
+        for (id, told) in rung {
+            guard desk.asks[id] != nil else { rung[id] = nil; continue }
+            guard let sent = desk.sentReply(id), sent.mac == me else { continue }
+            if sent.isOver { rung[id] = nil; Task { await ring?(.answer) }; continue }
+            let new = Set(sent.permits.map(\.id)).subtracting(told)
+            if !new.isEmpty { rung[id] = told.union(new); Task { await ring?(.permit) } }
+        }
     }
 
     private func claim(_ ask: CloudAsk) {
@@ -84,6 +103,7 @@ final class PhoneDesk: ObservableObject {
         change(&reply)
         guard reply != old || desk.replies[id] == nil else { return }
         reply.date = .now
+        if rung[id] == nil { rung[id] = [] }
         desk.put(reply, for: id)
     }
 

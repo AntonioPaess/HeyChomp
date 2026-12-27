@@ -61,6 +61,8 @@ extension AppModel {
             ask.history = talk.shareable.suffix(20).map { .init(who: $0.speaker == .person ? "Usuário" : nil, text: String($0.text.prefix(4000))) }
         }
         macWork[kind] = MacWork(ask: ask)
+        // A hora em que o aviso faz sentido: a pessoa acabou de pedir algo que pode demorar.
+        if PrivateCloud.isAvailable { Task { if await Alerts.status() == .notDetermined { await Alerts.request() } } }
         desk.put(ask); desk.kick()
     }
 
@@ -122,11 +124,12 @@ extension AppModel {
             if let reply, reply.isOver {
                 if let problem = reply.problem, let id = UUID(uuidString: ask.id), !known.contains(id) { append(ChatMessage(id: id, speaker: .notice, text: problem, date: .now), to: kind) }
                 // Entregue e guardado aqui: sai do iCloud.
-                desk.drop(ask.id)
+                desk.drop(ask.id); lastFromMac = kind
                 tell(tr("\(title(of: kind)) respondeu", "\(title(of: kind)) answered"), reply.problem ?? reply.lines.last?.text ?? "", kind)
             } else {
                 let work = MacWork(ask: ask, reply: reply)
                 if let permit = work.permits.first, !(macWork[kind]?.permits.contains(permit) ?? false) {
+                    lastFromMac = kind
                     tell(tr("Precisa de você", "Needs you"), permit.title, kind)
                     Haptics.warning()
                 }
@@ -136,10 +139,44 @@ extension AppModel {
         if works != macWork { macWork = works }
     }
 
-    /// Só avisa com o app fora da tela.
+    // MARK: Avisos com o app fechado
+
+    /// Pede à Apple os avisos do Mac enquanto a sincronização está ligada.
+    func keepListening() async {
+        guard PrivateCloud.isAvailable else { return }
+        guard cloud.isOn else {
+            if listening != nil { listening = nil; await PrivateCloud.stopListening() }
+            return
+        }
+        let english = AppLanguage.english
+        guard listening != english else { return }
+        UIApplication.shared.registerForRemoteNotifications()
+        do { try await PrivateCloud.listen(english: english); listening = english } catch {}
+    }
+
+    /// O aviso acordou o app: busca a resposta e troca o texto fixo pelo nome de quem respondeu.
+    func takePush() async -> Bool {
+        guard usesCloud, cloud.isOn else { return false }
+        // O app pode ter sido aberto só para isto, e então já havia assinatura.
+        if listening == nil { listening = AppLanguage.english }
+        lastFromMac = nil
+        await desk.round()
+        guard lastFromMac != nil else { return false }
+        await Alerts.dropPushes()
+        return true
+    }
+
+    /// A pessoa tocou no aviso.
+    func openPush() async -> Conversation.Kind? {
+        if let waiting = macWork.first(where: { !$0.value.permits.isEmpty })?.key { return waiting }
+        await desk.round()
+        return macWork.first { !$0.value.permits.isEmpty }?.key ?? lastFromMac
+    }
+
+    /// Só avisa com o app fora da tela. Em silêncio quando o aviso da Apple já faz o som.
     private func tell(_ title: String, _ text: String, _ kind: Conversation.Kind) {
         guard UIApplication.shared.applicationState == .background else { return }
-        Alerts.mac(title: title, body: String(text.prefix(180)), talk: Self.address(kind))
+        Alerts.mac(title: title, body: String(text.prefix(180)), talk: Self.address(kind), quiet: listening != nil)
     }
 
     static func address(_ kind: Conversation.Kind) -> String {

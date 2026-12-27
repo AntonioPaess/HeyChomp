@@ -33,6 +33,20 @@ protocol CloudStore: Sendable {
     func erase() async throws
 }
 
+/// O que o Mac tem a dizer a um iPhone com o app fechado.
+enum CloudRing: String, CaseIterable, Sendable {
+    case answer = "Aviso-resposta", permit = "Aviso-permissao"
+    fileprivate var zone: CKRecordZone.ID { CKRecordZone.ID(zoneName: rawValue) }
+    /// Texto fixo: nada da conversa passa pelo aviso.
+    func words(_ en: Bool) -> (title: String, body: String) {
+        switch self {
+        case .answer: en ? ("Your Mac answered", "Open to read it.") : ("Seu Mac respondeu", "Abra para ler.")
+        case .permit: en ? ("Your Mac needs you", "Someone on the team asked for permission.") : ("Seu Mac precisa de você", "Alguém da equipe pediu permissão.")
+        }
+    }
+    fileprivate func name(_ en: Bool) -> String { rawValue + (en ? "-en" : "-pt") }
+}
+
 /// A área privada da pessoa no iCloud. O conteúdo vai cifrado pelo próprio CloudKit; nós não temos acesso.
 struct PrivateCloud: CloudStore {
     static let container = "iCloud.com.heychomp"
@@ -106,11 +120,51 @@ struct PrivateCloud: CloudStore {
 
     /// Tudo o que o app tem no iCloud da pessoa: projetos, pedidos e conversas.
     func erase() async throws {
-        for zone in [Self.projects, Self.asks, Self.talks].map({ CKRecordZone.ID(zoneName: $0) }) {
+        for zone in ([Self.projects, Self.asks, Self.talks] + CloudRing.allCases.map(\.rawValue)).map({ CKRecordZone.ID(zoneName: $0) }) {
             do { _ = try await database.modifyRecordZones(saving: [], deleting: [zone]).deleteResults[zone]?.get() }
             catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {}
             catch { throw Self.translate(error) }
         }
+    }
+
+    // MARK: Avisos
+
+    /// No Mac: regrava o único item da campainha, e a Apple avisa os outros aparelhos da pessoa.
+    static func ring(_ ring: CloudRing) async throws {
+        let database = CKContainer(identifier: container).privateCloudDatabase
+        func press() async throws {
+            let id = CKRecord.ID(recordName: "aviso", zoneID: ring.zone), record = CKRecord(recordType: kind, recordID: id)
+            record.encryptedValues[field] = Data(UUID().uuidString.utf8)
+            _ = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys).saveResults[id]?.get()
+        }
+        do {
+            do { try await press() } catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {
+                _ = try await database.modifyRecordZones(saving: [CKRecordZone(zoneID: ring.zone)], deleting: []).saveResults[ring.zone]?.get()
+                try await press()
+            }
+        } catch { throw translate(error) }
+    }
+
+    /// No iPhone: pede à Apple para avisar quando a campainha tocar, no idioma do app.
+    static func listen(english: Bool) async throws {
+        let database = CKContainer(identifier: container).privateCloudDatabase
+        do {
+            for result in try await database.modifyRecordZones(saving: CloudRing.allCases.map { CKRecordZone(zoneID: $0.zone) }, deleting: []).saveResults.values { _ = try result.get() }
+            let wanted = CloudRing.allCases.map { ring in
+                let subscription = CKRecordZoneSubscription(zoneID: ring.zone, subscriptionID: ring.name(english)), info = CKSubscription.NotificationInfo(), words = ring.words(english)
+                info.title = words.title; info.alertBody = words.body; info.soundName = "default"
+                // Acorda o app para já deixar a resposta na conversa.
+                info.shouldSendContentAvailable = true
+                subscription.notificationInfo = info
+                return subscription
+            }
+            // Apagar uma assinatura que não existe falha só nela.
+            for result in try await database.modifySubscriptions(saving: wanted, deleting: CloudRing.allCases.map { $0.name(!english) }).saveResults.values { _ = try result.get() }
+        } catch { throw translate(error) }
+    }
+
+    static func stopListening() async {
+        _ = try? await CKContainer(identifier: container).privateCloudDatabase.modifySubscriptions(saving: [], deleting: CloudRing.allCases.flatMap { [$0.name(true), $0.name(false)] })
     }
 
     private static func tag(_ record: CKRecord) -> Data {

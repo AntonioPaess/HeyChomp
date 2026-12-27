@@ -306,7 +306,7 @@ struct WorkspaceConversations: View {
     }
 
     /// A prévia mostra palavras, sem as marcas de negrito e de título.
-    static func preview(_ text: String) -> String {
+    nonisolated static func preview(_ text: String) -> String {
         let line = text.split(separator: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map(String.init) ?? ""
         return ReplyTable.plain(line.replacing(/^\s*(?:#{1,6}|[-*+>])\s+/, with: ""))
     }

@@ -21,6 +21,9 @@ final class AppModel {
     var macWork: [Conversation.Kind: MacWork] = [:]
     /// Respostas que acabaram de chegar e ainda vão se escrever na tela.
     var fresh: Set<UUID> = []
+    /// O idioma em que a Apple já avisa este iPhone, e a última conversa em que o Mac respondeu ou precisou da pessoa.
+    @ObservationIgnored var listening: Bool?
+    @ObservationIgnored var lastFromMac: Conversation.Kind?
     var canReadArchive: Bool { !unread.contains(archiveFile.url) }
 
     /// Quem está pensando agora. Só uma resposta por vez.
@@ -143,6 +146,7 @@ final class AppModel {
     func syncCloud() async {
         guard usesCloud else { return }
         await cloud.sync()
+        await keepListening()
         // Desligado, aqui ou em outro aparelho: o que esperava o Mac não espera mais.
         if !cloud.isOn, !macWork.isEmpty || !desk.asks.isEmpty { for kind in macWork.keys { stopMac(kind) }; desk.reset() }
         if cloud.isOn { await talks.sync() } else if talks.memory.known != nil { talks.reset() }

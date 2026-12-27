@@ -1,6 +1,6 @@
 import UserNotifications
 
-/// Avisos locais do iPhone. Nada passa por servidor.
+/// Avisos do iPhone. Os do Mac chegam pela Apple com texto fixo; o que a equipe escreveu só aparece depois, posto aqui.
 @MainActor
 enum Alerts {
     static let standCategory = "levantar"
@@ -76,8 +76,17 @@ enum Alerts {
     }
 
     /// O Mac respondeu ou precisa da pessoa, com o iPhone em outro app. `talk` é a conversa a abrir.
-    static func mac(title: String, body: String, talk: String) {
-        add("mac-\(talk)", title: title, body: body, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 0.5, repeats: false))
+    static func mac(title: String, body: String, talk: String, quiet: Bool) {
+        let request = make("mac-\(talk)", title: title, body: body, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 0.5, repeats: false))
+        guard quiet, let content = request.content.mutableCopy() as? UNMutableNotificationContent else { center.add(request); return }
+        content.sound = nil; content.interruptionLevel = .passive
+        center.add(UNNotificationRequest(identifier: request.identifier, content: content, trigger: request.trigger))
+    }
+
+    /// Tira os avisos de texto fixo, quando o de verdade já chegou.
+    static func dropPushes() async {
+        let ids = await center.deliveredNotifications().filter { $0.request.trigger is UNPushNotificationTrigger }.map(\.request.identifier)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
     static func removeAll() {
