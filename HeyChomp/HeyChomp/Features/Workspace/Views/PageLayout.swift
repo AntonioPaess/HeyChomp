@@ -147,13 +147,15 @@ extension View {
 /// Barras miúdas sem rótulo: o último dia aceso, os outros em cinza.
 struct MiniBars: View {
     let values: [Int]
+    /// Barras largas, do tamanho do cartão.
+    var wide = false
     var body: some View {
         let top = CGFloat(max(1, values.max() ?? 1))
         GeometryReader { area in
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(values.indices, id: \.self) { index in
                     RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(values[index] == 0 ? 0.12 : index == values.count - 1 ? 0.95 : 0.3))
-                        .frame(maxWidth: 14).frame(height: values[index] == 0 ? 3 : max(5, area.size.height * CGFloat(values[index]) / top))
+                        .frame(maxWidth: wide ? 60 : 14).frame(height: values[index] == 0 ? 3 : max(5, area.size.height * CGFloat(values[index]) / top))
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }.accessibilityHidden(true)

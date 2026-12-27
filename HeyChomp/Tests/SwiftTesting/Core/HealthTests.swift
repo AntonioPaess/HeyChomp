@@ -217,18 +217,19 @@ extension LogicTests {
             return CalendarEventSummary(id: id, title: id, startDate: start, endDate: start.addingTimeInterval(whole ? 86_399 : 3600), calendarID: "c", calendarTitle: "c", isAllDay: whole, url: nil)
         }
 
-        @Test("Hoje · zerado vira linha, e saúde sem dado não aparece em lugar nenhum") func blocks() {
-            let some: [TodayBlock: Bool] = [.next: true, .health: false, .focus: false, .delivered: true]
-            #expect(TodayNumbers.shown(some) == [.next, .delivered])
-            #expect(TodayNumbers.quiet(some) == [.focus])
-            #expect(TodayNumbers.shown([:]).isEmpty && !TodayNumbers.quiet([:]).contains(.health))
-            #expect(TodayNumbers.shown([.health: true]) == [.health])
+        @Test("Hoje · seu dia tem o dia todo e o que ainda não acabou") func leftOfToday() {
+            let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 14, minute: 30))!
+            let list = [event("cedo", 26, 9), event("jantar", 26, 20), event("reunião", 26, 14), event("feriado", 26, 0, whole: true), event("outro dia", 27, 10)]
+            #expect(TodayNumbers.today(list, now: now, calendar: calendar).map(\.id) == ["feriado", "reunião", "jantar"])
         }
 
-        @Test("Hoje · ao lado do próximo vêm o dia todo e o que falta do mesmo dia") func sameDay() {
-            let next = event("reunião", 26, 14)
-            let list = [event("cedo", 26, 9), event("feriado", 26, 0, whole: true), next, event("jantar", 26, 20), event("dentista", 26, 16), event("outro dia", 27, 10)]
-            #expect(TodayNumbers.alsoOn(next, in: list, calendar: calendar).map(\.id) == ["feriado", "dentista", "jantar"])
+        @Test("Rita · o sinal de hoje cai na faixa de sempre da pessoa, e sem histórico fica só o número") func signals() throws {
+            let now = Date(), snapshot = HealthFixture.snapshot(now: now), all = HealthSignal.all(snapshot, now: now, en: false)
+            #expect(all.map(\.id) == ["rest", "vfc"] && all.allSatisfy { $0.isUsual != nil })
+            var odd = snapshot; odd.days[odd.days.count - 1].restingHeart = 90
+            #expect(HealthSignal.all(odd, now: now, en: false).first?.isUsual == false)
+            let short = HealthSignal.all(HealthFixture.snapshot(now: now, days: 3), now: now, en: false)
+            #expect(short.count == 2 && short.allSatisfy { $0.place == nil })
         }
     }
 }

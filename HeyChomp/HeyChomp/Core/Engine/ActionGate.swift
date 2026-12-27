@@ -89,9 +89,11 @@ actor ActionGate {
   private let policy: any ActionPolicy
   private var state: GateState
   private let now: @Sendable () -> Date
+  private let onAnswer: (@Sendable (ActionRequest, AccessEntry.Answer) -> Void)?
   private var queue: [ActionRequest] = []
 
-  init(policy: any ActionPolicy, state: GateState, now: @Sendable @escaping () -> Date) {
+  init(policy: any ActionPolicy, state: GateState, now: @Sendable @escaping () -> Date, onAnswer: (@Sendable (ActionRequest, AccessEntry.Answer) -> Void)? = nil) {
+    self.onAnswer = onAnswer
     self.policy = policy
     self.state = state
     self.now = now
@@ -106,6 +108,7 @@ actor ActionGate {
     {
       queue.append(request)
     }
+    if decision == .allow { onAnswer?(request, .standing) }
     return decision
   }
 
@@ -113,6 +116,7 @@ actor ActionGate {
     guard let index = queue.firstIndex(where: { $0.idempotencyKey == request.idempotencyKey })
     else { return }
     let stored = queue.remove(at: index)
+    onAnswer?(stored, allow ? .person : .denied)
     if allow && always && stored.kind != .spend {
       state.standingGrants.insert(SimpleActionPolicy.grantKey(stored.agent.id, stored.tool))
     }

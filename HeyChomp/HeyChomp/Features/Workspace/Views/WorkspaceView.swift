@@ -238,7 +238,7 @@ struct ContentView: View {
 
     private var page: some View {
         VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) {
-            if [.aiLimits, .agentRoom, .projects].contains(viewModel.section) {
+            if [.aiLimits, .agentRoom, .projects, .vault].contains(viewModel.section) {
             } else if let owner = viewModel.section.owner {
                 ToolPageHeading(title: viewModel.section.title(english: en), subtitle: viewModel.section.subtitle(english: en), owner: owner,
                                 en: en, animates: preferences.characterMotion && !preferences.usesReducedMotion,
@@ -303,6 +303,7 @@ struct ContentView: View {
             case .projects:
                 ProjectsPage(models: notch.agentRoom.localChat.engineModels, en: en, animates: animates) { ProjectsViewModel.shared.openGroup = $0; viewModel.section = .agentRoom }
                     .task { await notch.agentRoom.localChat.loadEngineModels() }
+            case .vault: VaultPage(chat: notch.agentRoom.localChat, calendar: notch.calendar, en: en) { viewModel.section = $0 }
             case .aiLimits:
 
                 AIUsageOverview(en: en, onOpenRoom: { viewModel.section = .agentRoom })
@@ -841,6 +842,7 @@ struct DashSidebar: View {
         case .overview: "today"
         case .agentRoom: "chats"
         case .projects: "projects"
+        case .vault: "vault"
         case .settings, .activation, .appearance, .dynamicIsland: "settings"
         case _ where section.boardPersona != nil: "team"
         default: "tools"
@@ -856,6 +858,7 @@ struct DashSidebar: View {
             row("today", title: en ? "Today" : "Hoje", symbol: "square.grid.2x2", shortcut: "⌘1") { section = .overview }
             row("chats", title: en ? "Conversations" : "Conversas", symbol: "bubble.left", shortcut: "⌘2") { section = .agentRoom }
             row("projects", title: en ? "Projects" : "Projetos", symbol: "briefcase") { section = .projects }
+            row("vault", title: en ? "Vault" : "Cofre", symbol: "lock") { section = .vault }
             row("tools", title: en ? "Tools" : "Ferramentas", symbol: "wrench.and.screwdriver", chevron: true) {
                 withAnimation(motion) { if !expanded { expanded = true; toolsOpen = true } else { toolsOpen.toggle() } }
             }

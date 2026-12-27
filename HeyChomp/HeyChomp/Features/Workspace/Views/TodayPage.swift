@@ -1,17 +1,21 @@
 import SwiftUI
 
-/// Hoje: a cena só cresce quando alguém precisa de você; trabalho em andamento é uma faixa. Depois
-/// vem o próximo compromisso e os números que têm o que dizer. O que está zerado vira uma linha.
+/// Hoje: a cena cresce quando alguém precisa de você. Depois os números do dia, sempre os mesmos,
+/// a equipe com o que cada um faz ou fez por último, e o que falta do seu dia.
 struct TodayPage: View {
     @ObservedObject var notch: NotchWidgetViewModel
     @ObservedObject var chat: LocalChatViewModel
     @ObservedObject var journal: CompanionTaskJournal
     @ObservedObject var calendar: CalendarViewModel
     @ObservedObject var health = HealthViewModel.shared
+    @ObservedObject var projects = ProjectsViewModel.shared
+    @ObservedObject var notes = JournalViewModel.shared
     let en: Bool
     let go: (AppSection) -> Void
     @EnvironmentObject private var assistant: AssistantViewModel
     @EnvironmentObject private var codex: CodexUsageViewModel
+    @EnvironmentObject private var aiUsage: AIUsageViewModel
+    @State private var usage: MacUsage?
     @Environment(\.pageHeight) private var pageHeight
     private var animates: Bool { preferences.characterMotion && !preferences.usesReducedMotion }
     @EnvironmentObject private var preferences: CompanionPreferences
@@ -22,24 +26,25 @@ struct TodayPage: View {
     /// Só um pedido esperando resposta ocupa a página.
     private var asking: Bool { !state.approvals.isEmpty }
     private var heroHeight: CGFloat { asking ? max(230, min(300, room * 0.42)) : 124 }
-    private var figuresHeight: CGFloat {
-        let below = (quiet.isEmpty ? 0 : 44 + PageGrid.gap) + (listed == 0 ? 0 : listHeight + PageGrid.gap)
-        let many = TodayNumbers.shown(blocks).count > 2
-        return max(many ? 150 : 136, min(many ? 230 : 136, room - heroHeight - PageGrid.gap - below))
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header.cascade(0)
             VStack(spacing: PageGrid.gap) {
                 hero.cascade(1)
-                if !TodayNumbers.shown(blocks).isEmpty { PageRow(height: figuresHeight) { ForEach(TodayNumbers.shown(blocks), id: \.self) { figure($0) } }.frame(height: figuresHeight).cascade(2) }
-                if !quiet.isEmpty { quietLine.cascade(3) }
+                PageRow(height: 150) {
+                    next
+                    if let snapshot = health.snapshot { HealthFigure(snapshot: snapshot, en: en) { go(.board(.rita)) } }
+                    focus
+                    delivered
+                    spending
+                }.cascade(2)
+                PageRow { team; day }.cascade(3)
                 if listed > 0 { PageRow { done }.cascade(4) }
             }
         }
         .padding(.bottom, 84)
         .task { await chat.prepare(); notch.updateSnapshot() }
+        .task(id: aiUsage.analytics.points.count) { usage = .now(projects: projects, ai: aiUsage, codex: codex) }
         .onChange(of: state.approvals.isEmpty) { _, none in if none { reading = false } }
     }
 
@@ -50,21 +55,22 @@ struct TodayPage: View {
                 Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale))).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
             }
             Spacer()
-            if let weekly = codex.bucket?.secondary?.usedPercent ?? codex.bucket?.primary?.usedPercent {
-                Button { go(.aiLimits) } label: { Text(verbatim: "Codex · \(Int(weekly.rounded()))% " + (en ? "of the quota" : "da cota")).font(.system(size: 13)).monospacedDigit().foregroundStyle(CompanionStyle.muted).contentShape(Rectangle()) }.buttonStyle(.plain)
-            }
+            HStack(spacing: 16) {
+                if !busy.isEmpty { HStack(spacing: 7) { Circle().fill(CompanionStyle.accent).frame(width: 7, height: 7); Text(verbatim: en ? "\(busy.count) working" : "\(busy.count) trabalhando") } }
+                if !state.approvals.isEmpty { Text(verbatim: en ? "\(state.approvals.count) waiting for you" : "\(state.approvals.count) esperando você").foregroundStyle(CompanionStyle.ink) }
+            }.font(.system(size: 13)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
         }
     }
 
     private var finished: [CompanionTaskRecord] { journal.tasks.filter { $0.state == .completed && Calendar.current.isDateInToday($0.updatedAt) }.sorted { $0.updatedAt > $1.updatedAt } }
     private var talks: [LocalChatConversation] { Array(chat.matchingConversations("", archived: false).sorted { $0.updatedAt > $1.updatedAt }.prefix(max(3, 5 - finished.count))) }
     private var listed: Int { finished.count + talks.count }
-    private var listHeight: CGFloat { 72 + CGFloat(listed) * 40 + (talks.isEmpty ? 0 : 30) }
-    private var blocks: [TodayBlock: Bool] {
-        [.next: calendar.nextEvent != nil, .health: health.snapshot != nil,
-         .focus: assistant.focusLog.lastDays(7).contains { $0.minutes > 0 }, .delivered: TodayNumbers.delivered(journal.tasks).contains { $0 > 0 }]
+    /// Quem trabalha agora: o pedido de cada diretor e de cada bot de projeto.
+    private var busy: [String: String] {
+        var all = projects.doing
+        if let id = chat.generatingID, let talk = chat.conversations.first(where: { $0.id == id }) { all[talk.persona.rawValue] = talk.messages.last { $0.role == .user }?.text ?? talk.title }
+        return all
     }
-    private var quiet: [TodayBlock] { TodayNumbers.quiet(blocks) }
 
     // MARK: A cena
 
@@ -160,14 +166,6 @@ struct TodayPage: View {
 
     // MARK: Números do dia
 
-    @ViewBuilder private func figure(_ block: TodayBlock) -> some View {
-        switch block {
-        case .next: next
-        case .health: if let snapshot = health.snapshot { HealthFigure(snapshot: snapshot, en: en) { go(.board(.rita)) } }
-        case .focus: focus
-        case .delivered: delivered
-        }
-    }
     private var focus: some View {
         let days = assistant.focusLog.lastDays(7).map(\.minutes), today = days.last ?? 0, before = days.dropLast().last ?? 0
         return DayFigure(title: en ? "Focus" : "Foco", value: TodayNumbers.duration(today), detail: before == 0 ? (en ? "none yesterday" : "ontem, nada") : (en ? "yesterday " : "ontem ") + TodayNumbers.duration(before), action: { go(.focus) }) { MiniBars(values: days) }
@@ -184,50 +182,72 @@ struct TodayPage: View {
             let day = Calendar.current, today = day.isDateInToday(event.startDate), running = event.startDate <= .now
             let value = running ? (en ? "Now" : "Agora") : today ? clock(event.startDate) : event.startDate.formatted(.dateTime.weekday(.abbreviated).day().locale(locale)).replacingOccurrences(of: ".", with: "")
             let detail = running ? event.title + (en ? ", until " : ", até ") + clock(event.endDate) : today ? event.title : clock(event.startDate) + " · " + event.title
-            let more = TodayNumbers.alsoOn(event, in: calendar.nearby)
-            let shown = TodayNumbers.shown(blocks).count
-            DayFigure(title: en ? "Next up" : "Próximo", value: value, detail: detail, wide: shown < 3 && !more.isEmpty, action: { go(.calendar) }) {
-                if shown < 3, !more.isEmpty { following(more, room: 3) }
-            }
+            DayFigure(title: en ? "Next up" : "Próximo", value: value, detail: detail, action: { go(.calendar) }) { EmptyView() }
+        } else {
+            DayFigure(title: en ? "Next up" : "Próximo", value: en ? "Free" : "Livre", detail: calendar.accessState == .fullAccess ? (en ? "nothing on your calendar" : "nada na agenda") : (en ? "open to allow access" : "abrir para liberar o acesso"), action: { go(.calendar) }) { EmptyView() }
         }
     }
-    private func following(_ events: [CalendarEventSummary], room: Int) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            ForEach(events.prefix(room)) { event in
-                HStack(spacing: 10) {
-                    Text(verbatim: event.isAllDay ? (en ? "All day" : "Dia todo") : clock(event.startDate)).monospacedDigit().foregroundStyle(CompanionStyle.muted).frame(width: 58, alignment: .leading)
-                    Text(verbatim: event.title).foregroundStyle(CompanionStyle.ink).lineLimit(1)
-                }
-            }
-            if events.count > room { Text(verbatim: en ? "\(events.count - room) more" : "mais \(events.count - room)").foregroundStyle(CompanionStyle.muted) }
-        }.font(.system(size: 13)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    /// O gasto da semana com todas as IAs; embaixo, a cota mais usada.
+    private var spending: some View {
+        let pane = usage?.pane(days: 7, provider: nil), top = usage?.limits.max { $0.used < $1.used }
+        return DayFigure(title: en ? "AI · 7 days" : "IA · 7 dias", value: pane?.cost ?? "–", detail: top.map { $0.provider + ": \(Int(($0.used * 100).rounded()))% " + (en ? "of quota" : "da cota") } ?? (en ? "estimated cost" : "custo estimado"), action: { go(.aiLimits) }) { MiniBars(values: (pane?.bars ?? []).map { Int(clamping: $0 / 1000) }) }
     }
 
-    /// O que está zerado, numa linha só: continua a um clique, sem gastar um cartão.
-    private var quietLine: some View {
-        HStack(spacing: 24) {
-            ForEach(quiet, id: \.self) { block in
-                Button { go(block == .next ? .calendar : block == .focus ? .focus : .chompBoard) } label: {
-                    (Text(verbatim: name(block)).foregroundStyle(CompanionStyle.ink) + Text(verbatim: "  " + nothing(block)).foregroundStyle(CompanionStyle.muted)).lineLimit(1).contentShape(Rectangle())
+    // MARK: Equipe e o seu dia
+
+    private struct Mate: Identifiable { var id: String, name: String, persona: LocalChatPersona?, text: String, value: String, live: Bool }
+    /// Bots de projeto trabalhando vêm primeiro; depois a diretoria, com o que faz ou fez por último.
+    private var mates: [Mate] {
+        let busy = busy, now = en ? "now" : "agora"
+        func clean(_ text: String) -> String { text.replacingOccurrences(of: "\n", with: " ") }
+        let bots = projects.book.projects.flatMap { project in project.bots.compactMap { bot in busy[bot.id].map { Mate(id: bot.id, name: bot.name, persona: nil, text: clean($0), value: now, live: true) } } }
+        return bots.prefix(3) + [LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni].map { person in
+            if let request = busy[person.rawValue] { return Mate(id: person.rawValue, name: person.title, persona: person, text: clean(request), value: now, live: true) }
+            let last = projects.team.first { $0.bot == person.rawValue }
+            return Mate(id: person.rawValue, name: person.title, persona: person, text: last.map { clean($0.request) } ?? (en ? "free" : "livre"), value: last.map { ProjectsPage.when($0.date, en) } ?? "", live: false)
+        }
+    }
+    private var team: some View {
+        PageCard(title: en ? "Team" : "Equipe", spacing: 4) { Button(en ? "See all" : "Ver tudo") { go(.chompBoard) }.buttonStyle(.plain) } content: {
+            ForEach(Array(mates.enumerated()), id: \.element.id) { at, mate in
+                Button { go(mate.persona.map(AppSection.board) ?? .projects) } label: {
+                    HStack(spacing: 10) {
+                        if let person = mate.persona { AgentRingAvatar(persona: person, size: 28) } else { Circle().fill(CompanionStyle.accent).frame(width: 7, height: 7).frame(width: 28) }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(verbatim: mate.name).font(.system(size: 13, weight: .medium))
+                            Text(verbatim: mate.text).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 6)
+                        Text(verbatim: mate.value).font(.system(size: 12)).monospacedDigit().foregroundStyle(mate.live ? CompanionStyle.accent : CompanionStyle.muted)
+                    }.pageLine(first: at == 0).contentShape(Rectangle()).accessibilityElement(children: .combine)
                 }.buttonStyle(.plain)
             }
-            Spacer(minLength: 0)
-        }.font(.system(size: 13)).padding(.horizontal, 20).frame(height: 44).frame(maxWidth: .infinity).dashCard(radius: 16)
-    }
-    private func name(_ block: TodayBlock) -> String {
-        switch block {
-        case .next: en ? "Calendar" : "Agenda"
-        case .health: en ? "Health" : "Saúde"
-        case .focus: en ? "Focus" : "Foco"
-        case .delivered: en ? "Delivered" : "Entregas"
         }
     }
-    private func nothing(_ block: TodayBlock) -> String {
-        switch block {
-        case .next: calendar.accessState == .fullAccess ? (en ? "free" : "livre") : (en ? "open to allow access" : "abrir para liberar o acesso")
-        case .health: ""
-        case .focus, .delivered: en ? "none in 7 days" : block == .focus ? "nenhum em 7 dias" : "nenhuma em 7 dias"
+
+    private var day: some View {
+        let events = TodayNumbers.today(calendar.nearby, now: .now)
+        let reminders = calendar.reminders.filter { !$0.completed && ($0.effectiveDate < .now || Calendar.current.isDateInToday($0.effectiveDate)) }.sorted { $0.effectiveDate < $1.effectiveDate }
+        let tasks = notes.lines(on: .now).filter { $0.kind == .task && !$0.done } + notes.leftovers().suffix(3)
+        return PageCard(title: en ? "Your day" : "Seu dia", spacing: 4) { Button(en ? "Calendar" : "Agenda") { go(.calendar) }.buttonStyle(.plain) } content: {
+            if events.isEmpty, reminders.isEmpty, tasks.isEmpty { QuietNote(calendar.accessState == .fullAccess ? (en ? "Nothing left for today. Events, reminders and journal tasks show up here." : "Nada mais para hoje. Compromissos, lembretes e tarefas do diário aparecem aqui.") : en ? "Allow access to your calendar and your day shows up here." : "Libere o acesso à agenda e o seu dia aparece aqui.") }
+            ForEach(events.prefix(4)) { event in dayLine(event.isAllDay ? (en ? "All day" : "Dia todo") : clock(event.startDate), event.title, "calendar") }
+            ForEach(reminders.prefix(3)) { item in dayLine(clock(item.effectiveDate), item.title, "bell") }
+            ForEach(tasks.prefix(4)) { line in
+                HStack(spacing: 10) {
+                    Button { notes.toggle(line.id) } label: { Image(systemName: "circle").foregroundStyle(CompanionStyle.muted).frame(width: 58, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel((en ? "Done: " : "Concluir: ") + line.text)
+                    Text(verbatim: line.text).lineLimit(1)
+                }.pageLine()
+            }
         }
+    }
+    private func dayLine(_ time: String, _ title: String, _ symbol: String) -> some View {
+        HStack(spacing: 10) {
+            Text(verbatim: time).monospacedDigit().foregroundStyle(CompanionStyle.muted).frame(width: 58, alignment: .leading)
+            Text(verbatim: title).lineLimit(1)
+            Spacer(minLength: 4)
+            Image(systemName: symbol).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+        }.pageLine().accessibilityElement(children: .combine)
     }
 
     // MARK: Feito hoje
@@ -256,20 +276,13 @@ struct TodayPage: View {
 
 }
 
-/// Os blocos do dia, na ordem em que aparecem.
-enum TodayBlock: CaseIterable { case next, health, focus, delivered }
-
 /// Contas pequenas da página, testáveis sem tela.
 enum TodayNumbers {
-    /// Vira cartão quem tem o que dizer. Com tudo zerado não sobra cartão: a linha dá conta.
-    static func shown(_ has: [TodayBlock: Bool]) -> [TodayBlock] { TodayBlock.allCases.filter { has[$0] == true } }
-    /// Saúde sem dado some de vez: o Mac ainda não tem de onde ler, então não há o que a pessoa faça.
-    static func quiet(_ has: [TodayBlock: Bool]) -> [TodayBlock] { TodayBlock.allCases.filter { $0 != .health && has[$0] != true } }
-    /// O resto do dia do próximo compromisso: primeiro o que dura o dia todo, depois o que vem em seguida.
-    static func alsoOn(_ next: CalendarEventSummary, in events: [CalendarEventSummary], calendar: Calendar = .current) -> [CalendarEventSummary] {
-        let day = calendar.startOfDay(for: next.startDate), end = calendar.date(byAdding: .day, value: 1, to: day) ?? day
-        let same = events.filter { $0.startDate < end && $0.endDate > day && !($0.id == next.id && $0.startDate == next.startDate) }
-        return same.filter(\.isAllDay) + same.filter { !$0.isAllDay && $0.startDate >= next.startDate }.sorted { $0.startDate < $1.startDate }
+    /// O que falta do dia: primeiro o que dura o dia todo, depois o que não acabou, pela hora.
+    static func today(_ events: [CalendarEventSummary], now: Date, calendar: Calendar = .current) -> [CalendarEventSummary] {
+        let start = calendar.startOfDay(for: now), end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        let left = events.filter { $0.startDate < end && $0.endDate > now }
+        return left.filter(\.isAllDay) + left.filter { !$0.isAllDay }.sorted { $0.startDate < $1.startDate }
     }
     /// Tarefas concluídas por dia, dos últimos sete dias até hoje.
     static func delivered(_ tasks: [CompanionTaskRecord], now: Date = .now, calendar: Calendar = .current) -> [Int] {

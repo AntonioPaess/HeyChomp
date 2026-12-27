@@ -100,7 +100,8 @@ import Foundation
     stateDirectory: URL, clock: @Sendable @escaping () -> Date = Date.init,
     sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)? = nil,
     delegatedTools: (any ToolProvider)? = nil, mcp: MCPToolEndpoint? = nil, keyPresence: EngineKeyPresence? = nil,
-    applePCC: any AppleTextGenerating = SystemAppleTextGenerator(cloud: true)
+    applePCC: any AppleTextGenerating = SystemAppleTextGenerator(cloud: true),
+    onAccess: (@Sendable (ActionRequest, AccessEntry.Answer) -> Void)? = nil
   ) {
     self.applePCC = applePCC
     self.keyPresence = keyPresence
@@ -129,7 +130,7 @@ import Foundation
       ?? GateState(levels: [:], standingGrants: [], completedKeys: [])
     // Os níveis de acesso vêm dos ajustes (tela Provedores).
     state.levels = settings.accessLevels
-    gate = ActionGate(policy: SimpleActionPolicy(), state: state, now: clock)
+    gate = ActionGate(policy: SimpleActionPolicy(), state: state, now: clock, onAnswer: onAccess)
     let relay = screenRelay
     runner = Self.makeRunner(
       drivers: [:], gate: gate, usage: self.usage, ledger: ledger, providers: [], clock: clock,
@@ -974,7 +975,8 @@ extension EngineHost {
         await EngineHost.shared.consult(who, question: question, work: work, from: request)
       }), agenda: agenda), source: github),
       delegatedTools: GitHubTools(base: CalendarTools(base: MacToolCatalog.production(delegated: true), agenda: agenda), source: github),
-      mcp: MCPToolEndpoint(), keyPresence: keyPresence)
+      mcp: MCPToolEndpoint(), keyPresence: keyPresence,
+      onAccess: { request, answer in Task { @MainActor in AccessLog.shared.add(request, answer) } })
     host.checksFinish = true
     return host
   }
