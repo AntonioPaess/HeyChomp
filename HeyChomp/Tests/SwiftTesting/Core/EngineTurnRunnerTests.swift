@@ -410,6 +410,8 @@ extension LogicTests {
       #expect(driver.inputs.map(\.userText) == ["envie o relatório", "Continue: anexar o PDF"])
       #expect(events.last == .finished("parte 2", .done))
       #expect(await judge.calls == 2)
+      // Quem continua sabe o que foi pedido e o que já respondeu.
+      #expect(driver.inputs.last?.history.map(\.text) == ["envie o relatório", "parte 1"])
 
       // Juiz que sempre pede para continuar: no máximo 2 continuações.
       let stubborn = SequenceJudge([#"{"verdict":"continue","missing":"mais"}"#])
@@ -418,7 +420,7 @@ extension LogicTests {
       let loopEvents = await collect(
         loopRunner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
       #expect(looping.inputs.count == 3)
-      #expect(loopEvents.last == .finished("de novo", .continue))
+      #expect(loopEvents.last == .finished("de novo\n\n" + tr("Conferi, e ainda falta: mais", "I checked, and this is still missing: mais"), .continue))
     }
 
     @Test("G31.36c ferramenta liberada sem confirmação não se repete na continuação")

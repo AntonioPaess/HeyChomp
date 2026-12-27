@@ -15,10 +15,13 @@ struct GroupConversation: View {
     @State private var closed: Int?
     @State private var pilot = ComposerPilot()
     @State private var rules = false
+    @State private var clearing = false
     private var members: [ProjectsViewModel.Member] { model.members(of: group) }
     private var isBoard: Bool { group == ProjectBook.board }
-    private var name: String { isBoard ? (en ? "The team" : "Diretoria") : model.project(group)?.name ?? "" }
-    static func title(_ group: String, model: ProjectsViewModel, en: Bool) -> String { group == ProjectBook.board ? (en ? "The team" : "Diretoria") : model.project(group)?.name ?? "" }
+    /// Conversa particular com um bot, que começou no iPhone.
+    private var isPrivate: Bool { ProjectsViewModel.bot(in: group) != nil }
+    private var name: String { isPrivate ? members.first?.name ?? "" : isBoard ? (en ? "The team" : "Diretoria") : model.project(group)?.name ?? "" }
+    static func title(_ group: String, model: ProjectsViewModel, en: Bool) -> String { ProjectsViewModel.bot(in: group) != nil ? model.members(of: group).first?.name ?? "" : group == ProjectBook.board ? (en ? "The team" : "Diretoria") : model.project(group)?.name ?? "" }
 
     var body: some View {
         let messages = model.messages(group)
@@ -53,11 +56,18 @@ struct GroupConversation: View {
             HStack(spacing: -9) { ForEach(members.prefix(4)) { face($0.author, size: 32) } }
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name).font(.system(size: 16, weight: .medium)).lineLimit(1)
-                Text(verbatim: isBoard ? (en ? "Group · Chomp hands out the work" : "Grupo · o Chomp distribui") : (en ? "Group · " : "Grupo · ") + ProjectsPage.count(members.count, en) + (en ? " and you" : " e você")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                Text(verbatim: isPrivate ? (en ? "Private · " : "Em particular · ") + (model.project(group)?.name ?? "") : isBoard ? (en ? "Group · Chomp hands out the work" : "Grupo · o Chomp distribui") : (en ? "Group · " : "Grupo · ") + ProjectsPage.count(members.count, en) + (en ? " and you" : " e você")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Button(en ? "Members and rules" : "Membros e regras") { rules = true }.buttonStyle(IslandActionStyle()).fixedSize()
-                .popover(isPresented: $rules, arrowEdge: .bottom) { rulesCard }
+            if isPrivate {
+                Button(en ? "Delete…" : "Apagar…") { clearing = true }.buttonStyle(IslandActionStyle()).fixedSize()
+                    .confirmationDialog(en ? "Delete the conversation with \(name)?" : "Apagar a conversa com \(name)?", isPresented: $clearing) {
+                        Button(en ? "Delete" : "Apagar", role: .destructive) { model.clear(group) }
+                    } message: { Text(en ? "It also leaves your iPhone, if iCloud is on. The bot stays." : "Ela sai também do iPhone, se o iCloud estiver ligado. O bot continua.") }
+            } else {
+                Button(en ? "Members and rules" : "Membros e regras") { rules = true }.buttonStyle(IslandActionStyle()).fixedSize()
+                    .popover(isPresented: $rules, arrowEdge: .bottom) { rulesCard }
+            }
         }.padding(.horizontal, 16).frame(height: 60).dashCard()
     }
 
@@ -112,8 +122,8 @@ struct GroupConversation: View {
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }.frame(height: 196).frame(maxWidth: 860)
                 VStack(spacing: 8) {
-                    Text(isBoard ? (en ? "The whole team in one conversation" : "A equipe toda em uma conversa só") : (en ? "\(name), all together" : "\(name), todo mundo junto")).font(.system(size: 30, weight: .thin)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(isBoard ? (en ? "You ask once, Chomp splits the work and brings it back together." : "Você pede uma vez, o Chomp divide o trabalho e junta tudo no fim.")
+                    Text(isPrivate ? (en ? "Just you and \(name)" : "Só você e \(name)") : isBoard ? (en ? "The whole team in one conversation" : "A equipe toda em uma conversa só") : (en ? "\(name), all together" : "\(name), todo mundo junto")).font(.system(size: 30, weight: .thin)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(isPrivate ? (en ? "It works in the project's folder, with the access you gave it." : "Ele trabalha na pasta do projeto, com o acesso que você deu.") : isBoard ? (en ? "You ask once, Chomp splits the work and brings it back together." : "Você pede uma vez, o Chomp divide o trabalho e junta tudo no fim.")
                                  : (en ? "Call one with @ and they hand the work to each other, by the rules you set." : "Chame um com @ e eles passam o trabalho entre si, pelas regras que você definiu."))
                         .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center)
                 }

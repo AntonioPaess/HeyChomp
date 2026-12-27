@@ -76,13 +76,20 @@ struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
     var helper: Agent?
     /// O modelo do Mac que respondeu.
     var by: String?
+    /// Escrita em outro aparelho: já está no iCloud.
+    var remote: Bool?
 
     /// Pode citar sono e passos, que não vão para a nuvem.
     var mayHoldHealth: Bool { speaker == .agent(.rita) || helper == .rita }
 }
 
 struct Conversation: Codable, Identifiable, Hashable, Sendable {
-    enum Kind: Codable, Hashable, Sendable { case agent(Agent), team, bot(UUID), project(UUID) }
+    enum Kind: Codable, Hashable, Sendable {
+        /// `chat` é outra conversa com a mesma pessoa da equipe, começada no Mac.
+        case agent(Agent), team, bot(UUID), project(UUID), chat(Agent, UUID)
+        /// Com quem é a conversa particular.
+        var agent: Agent? { switch self { case .agent(let agent), .chat(let agent, _): agent; case .team, .bot, .project: nil } }
+    }
 
     var kind: Kind
     var messages: [ChatMessage] = []
@@ -90,7 +97,28 @@ struct Conversation: Codable, Identifiable, Hashable, Sendable {
     var model: BotModelRef?
     /// A pessoa preferiu o modelo deste iPhone.
     var staysHere: Bool?
+    /// O endereço da conversa principal de cada um da equipe, igual no Mac.
+    var thread: UUID?
     var id: Kind { kind }
+
+    /// O que pode sair do iPhone. Resposta feita aqui com dados de saúde fica, com a pergunta dela e as respostas
+    /// daqui que vieram depois, porque podem repetir os números.
+    var shareable: [ChatMessage] {
+        var result: [ChatMessage] = [], question: ChatMessage?, tainted = false
+        for message in messages where message.speaker != .notice {
+            if message.speaker == .person {
+                if let question { result.append(question) }
+                question = message.remote == true || !Errand.tellsHealth(message.text) ? message : nil
+                continue
+            }
+            let isMine = message.remote != true && message.by == nil
+            if isMine, message.mayHoldHealth { tainted = true }
+            if !(isMine && tainted) { if let question { result.append(question) }; result.append(message) }
+            question = nil
+        }
+        if let question { result.append(question) }
+        return result
+    }
 
     /// Conversas de versões anteriores: numa conversa particular só o dono fala, e JSON não é resposta.
     func repaired() -> Conversation {
@@ -98,7 +126,7 @@ struct Conversation: Codable, Identifiable, Hashable, Sendable {
         for index in messages.indices {
             let message = messages[index]
             if message.speaker == .person { asksForCode = PlainReply.asksForCode(message.text); continue }
-            if case .agent(let owner) = kind, case .agent(let other) = message.speaker, other != owner {
+            if let owner = kind.agent, case .agent(let other) = message.speaker, other != owner {
                 copy.messages[index].speaker = .agent(owner); copy.messages[index].helper = other
             }
             if !asksForCode, message.speaker != .notice, PlainReply.readable(message.text).isEmpty {

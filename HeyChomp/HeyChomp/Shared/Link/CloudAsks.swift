@@ -21,6 +21,9 @@ struct CloudAsk: Codable, Equatable, Sendable, Identifiable {
     var english = false
     /// O que a pessoa respondeu a cada permissão.
     var answers: [String: Bool] = [:]
+    /// A conversa e a fala da pessoa, com o mesmo endereço que elas têm em `CloudLine`.
+    var talk: String?
+    var line: String?
 }
 
 /// O andamento e a resposta. Só o Mac que pegou o pedido escreve.
@@ -45,6 +48,8 @@ struct CloudReply: Codable, Equatable, Sendable {
         var summary: String
         /// O pedido inteiro, quando o resumo foi cortado.
         var detail: String?
+        /// Por que ele precisa disto. Ausente nas versões que não explicavam.
+        var reason: String?
     }
     var mac: String
     var name: String
@@ -61,7 +66,7 @@ struct CloudReply: Codable, Equatable, Sendable {
 
 /// O correio entre os aparelhos: guarda o que falta mandar e confere o que chegou.
 @MainActor
-final class CloudDesk: ObservableObject {
+class CloudBox: ObservableObject {
     struct Memory: Codable {
         var account: String?
         var token: Data?
@@ -70,20 +75,19 @@ final class CloudDesk: ObservableObject {
         /// O que falta mandar. Vale o último de cada nome.
         var outbox: [String: Data] = [:]
         var removing: Set<String> = []
+        /// As falas que este aparelho já recebeu ou mandou (`CloudTalks`).
+        var known: Set<String>?
     }
 
-    @Published private(set) var asks: [String: CloudAsk] = [:]
-    @Published private(set) var replies: [String: CloudReply] = [:]
-    @Published private(set) var problem: CloudProblem?
-    /// Depois de ler e depois de mandar. O que for guardado aqui ainda vai na mesma volta.
-    var onNews: @MainActor () -> Void = {}
+    @Published fileprivate(set) var problem: CloudProblem?
 
     private let store: any CloudStore, url: URL
-    private var memory: Memory
+    fileprivate(set) var memory: Memory
     private var checkedAccount: Date?, session = 0
     private var isWorking = false, again = false
     private var nap: Task<Void, Never>?
-    static let ask = "ask-", reply = "reply-"
+    /// Quanto vai de cada vez: o CloudKit recusa envios maiores.
+    private static let mostItems = 150, mostBytes = 900_000
 
     init(store: any CloudStore, url: URL) {
         self.store = store; self.url = url
@@ -91,28 +95,27 @@ final class CloudDesk: ObservableObject {
         read()
     }
 
-    func put(_ ask: CloudAsk) { set(Self.ask + ask.id, try? JSONEncoder().encode(ask)) }
-    func put(_ reply: CloudReply, for id: String) { set(Self.reply + id, try? JSONEncoder().encode(reply)) }
-    private func set(_ name: String, _ body: Data?) {
+    /// O que está guardado mudou.
+    func read() {}
+    /// Depois de ler e depois de mandar. O que for guardado aqui ainda vai na mesma volta.
+    func news() {}
+    /// O que havia no iCloud foi apagado de propósito. Verdadeiro para parar em vez de mandar tudo de novo.
+    func erased() -> Bool { false }
+    /// A lista inteira veio: verdadeiro quando o vazio dela só pode ser um apagamento.
+    func looksErased(_ items: [String: CloudItem]) -> Bool { false }
+
+    fileprivate func set(_ name: String, _ body: Data?) {
         guard let body, memory.outbox[name] ?? memory.items[name]?.body != body else { return }
         memory.outbox[name] = body; memory.removing.remove(name)
         keep(); read()
     }
 
-    /// Tira do iCloud o pedido e a resposta.
-    func drop(_ id: String) { drop([Self.ask + id, Self.reply + id]) }
-    func dropReply(_ id: String) { drop([Self.reply + id]) }
-    private func drop(_ names: [String]) {
+    fileprivate func drop(_ names: [String]) {
         let known = names.filter { memory.items[$0] != nil || memory.outbox[$0] != nil }
         guard !known.isEmpty else { return }
         for name in known { memory.outbox[name] = nil; memory.removing.insert(name) }
         keep(); read()
     }
-
-    /// A resposta que está no iCloud, sem contar a que falta mandar.
-    func sentReply(_ id: String) -> CloudReply? { memory.items[Self.reply + id].flatMap { try? JSONDecoder().decode(CloudReply.self, from: $0.body) } }
-    /// Outro Mac pegou antes.
-    func giveUpReply(_ id: String) { if memory.outbox.removeValue(forKey: Self.reply + id) != nil { keep(); read() } }
 
     /// Confere no ritmo pedido até ser cancelado. `kick` adianta a próxima volta.
     func run(pace: @escaping @MainActor () -> Duration) async {
@@ -149,6 +152,7 @@ final class CloudDesk: ObservableObject {
                 guard session == self.session else { return }
                 let cause = error as? CloudProblem ?? .other
                 guard cause == .conflict || cause == .erased, conflicts < 3 else { problem = cause; return }
+                if cause == .erased, erased() { return }
                 if cause == .erased { memory.items = [:]; memory.token = nil; memory.removing = []; keep(); read() }
                 conflicts += 1; again = true
             }
@@ -165,6 +169,7 @@ final class CloudDesk: ObservableObject {
         }
         let news = try await store.changes(since: memory.token)
         guard session == self.session else { return }
+        if news.isWhole, looksErased(news.items) { throw CloudProblem.erased }
         if news.isWhole { memory.items = news.items } else {
             memory.items.merge(news.items) { $1 }
             for name in news.removed { memory.items[name] = nil }
@@ -172,9 +177,11 @@ final class CloudDesk: ObservableObject {
         memory.token = news.token ?? memory.token
         memory.removing.formIntersection(memory.items.keys)
         if news.isWhole || !news.items.isEmpty || !news.removed.isEmpty { keep(); read() }
-        onNews()
+        self.news()
 
-        let sending = memory.outbox, removing = memory.removing
+        var sending: [String: Data] = [:], size = 0
+        for (name, body) in memory.outbox.sorted(by: { $0.key < $1.key }) where sending.isEmpty || (sending.count < Self.mostItems && size + body.count < Self.mostBytes) { sending[name] = body; size += body.count }
+        let removing = Set(memory.removing.sorted().prefix(Self.mostItems))
         guard !sending.isEmpty || !removing.isEmpty else { return }
         let tags = try await store.save(sending.reduce(into: [:]) { $0[$1.key] = CloudItem(body: $1.value, tag: memory.items[$1.key]?.tag ?? Data()) }, removing: removing.sorted())
         guard session == self.session else { return }
@@ -185,22 +192,11 @@ final class CloudDesk: ObservableObject {
         for name in removing { memory.items[name] = nil }
         memory.removing.subtract(removing)
         keep(); read()
-        onNews()
+        self.news()
         if !memory.outbox.isEmpty || !memory.removing.isEmpty { again = true }
     }
 
-    private func read() {
-        var asks: [String: CloudAsk] = [:], replies: [String: CloudReply] = [:]
-        let bodies = memory.items.mapValues(\.body).merging(memory.outbox) { $1 }.filter { !memory.removing.contains($0.key) }
-        for (name, body) in bodies {
-            if name.hasPrefix(Self.ask) { asks[String(name.dropFirst(Self.ask.count))] = try? JSONDecoder().decode(CloudAsk.self, from: body) }
-            if name.hasPrefix(Self.reply) { replies[String(name.dropFirst(Self.reply.count))] = try? JSONDecoder().decode(CloudReply.self, from: body) }
-        }
-        if asks != self.asks { self.asks = asks }
-        if replies != self.replies { self.replies = replies }
-    }
-
-    private func keep() {
+    fileprivate func keep() {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         #if os(iOS)
         let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
@@ -212,4 +208,126 @@ final class CloudDesk: ObservableObject {
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         #endif
     }
+}
+
+/// Os pedidos do iPhone e o que o Mac responde.
+@MainActor
+final class CloudDesk: CloudBox {
+    @Published private(set) var asks: [String: CloudAsk] = [:]
+    @Published private(set) var replies: [String: CloudReply] = [:]
+    var onNews: @MainActor () -> Void = {}
+    static let ask = "ask-", reply = "reply-"
+
+    override func news() { onNews() }
+
+    func put(_ ask: CloudAsk) { set(Self.ask + ask.id, try? JSONEncoder().encode(ask)) }
+    func put(_ reply: CloudReply, for id: String) { set(Self.reply + id, try? JSONEncoder().encode(reply)) }
+
+    /// Tira do iCloud o pedido e a resposta.
+    func drop(_ id: String) { drop([Self.ask + id, Self.reply + id]) }
+    func dropReply(_ id: String) { drop([Self.reply + id]) }
+
+    /// A resposta que está no iCloud, sem contar a que falta mandar.
+    func sentReply(_ id: String) -> CloudReply? { memory.items[Self.reply + id].flatMap { try? JSONDecoder().decode(CloudReply.self, from: $0.body) } }
+    /// Outro Mac pegou antes.
+    func giveUpReply(_ id: String) { if memory.outbox.removeValue(forKey: Self.reply + id) != nil { keep(); read() } }
+
+    override func read() {
+        var asks: [String: CloudAsk] = [:], replies: [String: CloudReply] = [:]
+        let bodies = memory.items.mapValues(\.body).merging(memory.outbox) { $1 }.filter { !memory.removing.contains($0.key) }
+        for (name, body) in bodies {
+            if name.hasPrefix(Self.ask) { asks[String(name.dropFirst(Self.ask.count))] = try? JSONDecoder().decode(CloudAsk.self, from: body) }
+            if name.hasPrefix(Self.reply) { replies[String(name.dropFirst(Self.reply.count))] = try? JSONDecoder().decode(CloudReply.self, from: body) }
+        }
+        if asks != self.asks { self.asks = asks }
+        if replies != self.replies { self.replies = replies }
+    }
+}
+
+/// Uma fala de uma conversa, igual em todos os aparelhos da pessoa. Nunca muda depois de escrita.
+/// Fala que usou dados de saúde não vira `CloudLine`: quem monta a lista já a deixa de fora.
+struct CloudLine: Codable, Equatable, Sendable, Identifiable {
+    /// O mesmo nos dois aparelhos.
+    var id: String
+    /// "team", "project/<id>", "bot/<id>" ou "agent/<nome>/<id da conversa>".
+    var talk: String
+    /// "you", "bot/<id>" ou "agent/<nome>".
+    var who: String
+    var text: String
+    var date: Date
+    /// O modelo que respondeu.
+    var by: String?
+    /// Aviso, e não resposta.
+    var isNotice: Bool?
+    static let you = "you", team = "team"
+}
+
+/// Mantém as conversas iguais nos aparelhos. Cada fala é um item, então dois aparelhos escrevendo ao
+/// mesmo tempo só se somam. Uma fala só some daqui quando alguém apagou a conversa.
+@MainActor
+final class CloudTalks: CloudBox {
+    static let line = "line-"
+    var isOn: @MainActor () -> Bool = { false }
+    /// As falas daqui que podem ir, ou `nil` quando ainda não deu para ler.
+    var lines: @MainActor () -> [CloudLine]? = { nil }
+    /// Grava as novas e tira as apagadas. Devolve as que conseguiu gravar; as outras voltam na próxima vez.
+    var apply: @MainActor (_ new: [CloudLine], _ gone: Set<String>) -> Set<String>? = { _, _ in nil }
+    var onErased: @MainActor () -> Void = {}
+    /// Tira senhas e chaves do texto antes de mandar.
+    var clean: @MainActor (String) -> String = { $0 }
+    private var waiting: Task<Void, Never>?
+    private var isApplying = false
+
+    override func erased() -> Bool { reset(); problem = .erased; onErased(); return true }
+    /// O que ainda não foi não conta: uma primeira vez sem internet não é um apagamento.
+    override func looksErased(_ items: [String: CloudItem]) -> Bool { !(memory.known ?? []).subtracting(memory.outbox.keys).isEmpty && !items.keys.contains { $0.hasPrefix(Self.line) } }
+
+    func sync() async { if isOn() { await round() } }
+    /// Uma conversa mudou neste aparelho.
+    func touch() {
+        guard isOn(), !isApplying else { return }
+        waiting?.cancel()
+        waiting = Task { try? await Task.sleep(for: .seconds(1)); if !Task.isCancelled { await sync() } }
+    }
+
+    /// A pessoa apagou esta conversa aqui: sai do iCloud, e dali dos outros aparelhos.
+    func forget(_ talks: Set<String>) {
+        guard isOn(), !isApplying, !talks.isEmpty else { return }
+        let names = Set(memory.items.filter { name, item in name.hasPrefix(Self.line) && talks.contains(Self.talk(item.body)) }.map(\.key) + memory.outbox.filter { talks.contains(Self.talk($0.value)) }.map(\.key))
+        guard !names.isEmpty else { return }
+        memory.known?.subtract(names)
+        drop(names.sorted())
+        Task { await sync() }
+    }
+
+    override func news() {
+        guard isOn(), let here = lines() else { return }
+        var known = memory.known ?? [], changed = false
+        // Já está lá: escrita por outro aparelho com o mesmo nome, e fala não muda.
+        for name in memory.outbox.keys where memory.items[name] != nil { memory.outbox[name] = nil; changed = true }
+        var new: [String: CloudLine] = [:]
+        for (name, item) in memory.items where name.hasPrefix(Self.line) && !known.contains(name) && !memory.removing.contains(name) { new[name] = try? JSONDecoder().decode(CloudLine.self, from: item.body) }
+        let gone = known.filter { memory.items[$0] == nil && memory.outbox[$0] == nil }
+        if !new.isEmpty || !gone.isEmpty {
+            isApplying = true
+            defer { isApplying = false }
+            guard let taken = apply(new.values.sorted { $0.date < $1.date }, Set(gone.map { String($0.dropFirst(Self.line.count)) })) else { return }
+            known.subtract(gone)
+            for (name, line) in new where taken.contains(line.id) { known.insert(name) }
+            changed = true
+        }
+        for line in here {
+            let name = Self.line + line.id
+            guard !known.contains(name), !gone.contains(name), memory.items[name] == nil, !memory.removing.contains(name) else { continue }
+            var line = line
+            line.text = clean(line.text)
+            guard let body = try? JSONEncoder().encode(line) else { continue }
+            memory.outbox[name] = body; known.insert(name); changed = true
+        }
+        // O texto já mora na conversa: aqui basta saber de qual ela é.
+        for (name, item) in memory.items where !item.tag.isEmpty && known.contains(name) { memory.items[name] = CloudItem(body: Data(Self.talk(item.body).utf8), tag: Data()); changed = true }
+        if changed { memory.known = known; keep() }
+    }
+
+    private static func talk(_ body: Data) -> String { (try? JSONDecoder().decode(CloudLine.self, from: body))?.talk ?? String(decoding: body, as: UTF8.self) }
 }

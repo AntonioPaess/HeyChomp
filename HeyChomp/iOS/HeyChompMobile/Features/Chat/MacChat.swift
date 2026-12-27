@@ -52,14 +52,14 @@ struct ModelSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
 
-    private var isGroup: Bool { if case .project = kind { true } else { false } }
+    private var isGroup: Bool { switch kind { case .project, .team: true; default: false } }
 
     var body: some View {
         let runsOnMac = app.runsOnMac(kind), chosen = app.conversation(kind).model, offer = app.cloud.offer
         NavigationStack {
             List {
                 Section(tr("No seu Mac", "On your Mac")) {
-                    row(isGroup ? tr("O modelo de cada bot", "Each bot's own model") : own, isGroup ? nil : tr("o que está na ficha dele", "the one set for it"), runsOnMac && chosen == nil) { app.choose(kind, here: false, model: nil) }
+                    row(kind == .team ? tr("Automático", "Automatic") : isGroup ? tr("O modelo de cada bot", "Each bot's own model") : own, isGroup || kind.agent != nil ? nil : tr("o que está na ficha dele", "the one set for it"), runsOnMac && chosen == nil) { app.choose(kind, here: false, model: nil) }
                 }
                 ForEach(MacModels.groups(offer?.models ?? []), id: \.provider) { group in
                     Section(group.name) {
@@ -69,8 +69,10 @@ struct ModelSheet: View {
                     }
                 }
                 Section {
-                    row(tr("Modelo da Apple", "Apple's model"), tr("funciona sem o Mac; só conversa", "works without the Mac; only talks"), !runsOnMac) { app.choose(kind, here: true, model: nil) }
-                } header: { Text(tr("Neste iPhone", "On this iPhone")) }
+                    row(tr("Modelo da Apple", "Apple's model"), app.canAnswerHere(kind) ? tr("funciona sem o Mac; não pesquisa na internet", "works without the Mac; can't search the web") : tr("funciona sem o Mac; só conversa", "works without the Mac; only talks"), !runsOnMac) { app.choose(kind, here: true, model: nil) }
+                } header: { Text(tr("Neste iPhone", "On this iPhone")) } footer: {
+                    if app.canAnswerHere(kind) { Text(tr("Saúde, finanças, agenda e lembretes são sempre respondidos no iPhone, qualquer que seja o modelo.", "Health, finances, calendar and reminders are always answered on this iPhone, whatever the model.")) }
+                }
             }
             .scrollContentBackground(.hidden).background(Color(hex: 0x1C1C1E))
             .navigationTitle(tr("Quem responde", "Who answers")).navigationBarTitleDisplayMode(.inline)
@@ -118,6 +120,14 @@ struct MacWorkRow: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
+                if work.reply == nil, app.canAnswerHere(kind) {
+                    TimelineView(.periodic(from: work.ask.date, by: 5)) { context in
+                        if context.date.timeIntervalSince(work.ask.date) >= 15 {
+                            Button(tr("Responder neste iPhone", "Answer on this iPhone")) { app.answerHere(kind) }
+                                .font(.footnote.weight(.medium)).foregroundStyle(Palette.accent).frame(minHeight: 44).buttonStyle(.hapticPlain).disabled(app.thinking != nil)
+                        }
+                    }
+                }
             }
         }
     }
@@ -150,6 +160,7 @@ struct MacPermitCard: View {
                 Text(permit.title).font(.body)
                 Text(tr("\(permit.place) · no Mac", "\(permit.place) · on the Mac")).font(.footnote).foregroundStyle(Palette.muted)
             }
+            if let reason = permit.reason { Text(reason).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             if let detail = permit.detail {
                 ScrollView {
                     Text(detail).font(.footnote.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12)

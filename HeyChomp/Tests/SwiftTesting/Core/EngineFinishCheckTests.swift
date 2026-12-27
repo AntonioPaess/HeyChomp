@@ -32,6 +32,14 @@ extension LogicTests {
       func judge(prompt: String) async throws -> String { answer }
     }
 
+    @Test("Só trabalho é conferido: passo com efeito, ou resposta que diz que fez ou promete fazer")
+    func work() {
+      let read = CompletedStep(tool: "read_file", summary: "a", idempotencyKey: "a", hadEffect: false)
+      let write = CompletedStep(tool: "write_file", summary: "b", idempotencyKey: "b", hadEffect: true)
+      #expect(FinishCheck.isWork(answer: "Oi", steps: [write]) && FinishCheck.isWork(answer: "Terminei a página.", steps: []) && FinishCheck.isWork(answer: "Certo, agora vou criar os testes.", steps: [read]))
+      #expect(!FinishCheck.isWork(answer: "Um rebase reescreve o histórico.", steps: [read]) && !FinishCheck.isWork(answer: #"{"title":"criei"}"#, steps: [write]))
+    }
+
     @Test("G31.28 lê o veredito em JSON, mesmo com texto em volta")
     func parsing() {
       #expect(

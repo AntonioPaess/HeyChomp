@@ -35,6 +35,8 @@ struct FolderTools: ToolProvider {
       ]), effect: effect)
   }
   private static let path = ("path", "string", "Caminho dentro da pasta do projeto.")
+  /// Aparece em cima do cartão de permissão.
+  private static let reason = ("reason", "string", "Por que você precisa disto agora, em uma frase simples para quem não programa. Preencha sempre.")
 
   static let all: [EngineToolSpec] = [
     tool("list_files", "Lista uma pasta do projeto.", nil,
@@ -45,22 +47,28 @@ struct FolderTools: ToolProvider {
       "Cria um arquivo de texto no projeto, com as pastas que faltarem. Se já existir, só troca com replace true, e o antigo vai para o Lixo.",
       .write,
       [path, ("content", "string", "O texto inteiro do arquivo."),
-       ("replace", "boolean", "Trocar o arquivo que já existe.")], required: ["path", "content"]),
+       ("replace", "boolean", "Trocar o arquivo que já existe."), reason], required: ["path", "content"]),
     tool("edit_file", "Troca um trecho de um arquivo de texto do projeto. O trecho antigo precisa aparecer uma vez só.",
       .write,
       [path, ("old_text", "string", "O trecho exato que está no arquivo."),
-       ("new_text", "string", "O trecho novo.")], required: ["path", "old_text", "new_text"]),
-    tool("open_file", "Abre um arquivo do projeto na tela do usuário, no app padrão.", .write, [path], required: ["path"]),
+       ("new_text", "string", "O trecho novo."), reason], required: ["path", "old_text", "new_text"]),
+    tool("open_file", "Abre um arquivo do projeto na tela do usuário, no app padrão.", .write, [path, reason], required: ["path"]),
     tool("move_file", "Move ou muda o nome de um arquivo ou pasta do projeto. Não passa por cima do que já existe.", .write,
-      [path, ("new_path", "string", "O caminho novo, com o nome, dentro da pasta do projeto.")], required: ["path", "new_path"]),
-    tool("make_folder", "Cria uma pasta no projeto.", .write, [path], required: ["path"]),
+      [path, ("new_path", "string", "O caminho novo, com o nome, dentro da pasta do projeto."), reason], required: ["path", "new_path"]),
+    tool("make_folder", "Cria uma pasta no projeto.", .write, [path, reason], required: ["path"]),
     tool("delete_file", "Manda um arquivo do projeto para o Lixo do Mac, de onde a pessoa pode recuperar.", .delete,
-      [path, ("folder", "boolean", "true quando é uma pasta: vai inteira, com tudo dentro.")], required: ["path"]),
+      [path, ("folder", "boolean", "true quando é uma pasta: vai inteira, com tudo dentro."), reason], required: ["path"]),
     tool("run_command", "Roda um comando do Terminal (zsh) na pasta do projeto e devolve a saída: testes, compilação, git, instalar dependências. Não responde a perguntas do comando, e nada continua rodando depois.", .shell,
-      [("command", "string", "O comando inteiro."), ("reason", "string", "Para que serve, em uma frase simples para quem não programa."),
+      [("command", "string", "O comando inteiro."), reason,
        ("seconds", "number", "Tempo máximo; sem isso, \(Int(ProjectCommand.standard)). No máximo \(Int(ProjectCommand.longest)).")], required: ["command", "reason"]),
   ]
   static let names = Set(all.map(\.name))
+
+  /// O porquê escrito por quem pediu, para o cartão.
+  static func reason(_ arguments: [String: JSONValue]) -> String? {
+    let text = SecretRedactor.redact(arguments["reason"]?.plainText ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    return text.isEmpty ? nil : String(text.prefix(300))
+  }
 
   /// O que o cartão de permissão mostra, em vez dos argumentos crus.
   static func summary(_ name: String, _ arguments: [String: JSONValue]) -> String? {
@@ -72,7 +80,7 @@ struct FolderTools: ToolProvider {
     case "move_file": return "Mover \(text("path"))\npara \(text("new_path"))"
     case "make_folder": return "Criar a pasta \(text("path"))"
     case "delete_file": return "Mandar para o Lixo \(arguments["folder"] == .bool(true) ? "a pasta inteira " : "")\(text("path"))"
-    case "run_command": return "\(text("command"))\n\nPara: \(text("reason"))"
+    case "run_command": return text("command")
     default: return nil
     }
   }

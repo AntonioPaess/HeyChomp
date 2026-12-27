@@ -374,7 +374,7 @@ actor CodexDriver: ProviderDriver {
           target: Self.clip(SecretRedactor.redact(target), 300),
           summary: text.summary,
           idempotencyKey: key, userInitiated: false, background: false, requestedAt: clock(),
-          detail: text.detail)))
+          detail: text.detail, reason: command == nil ? nil : reason.map { Self.clip(SecretRedactor.redact($0), 300) })))
   }
 
   /// Chave de idempotência com espaço de nomes (provedor + thread). O id do JSON-RPC

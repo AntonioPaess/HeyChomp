@@ -21,17 +21,21 @@ extension AppModel {
         return new
     }()
 
-    /// Bots, projetos e a Ada trabalham no Mac. Saúde e finanças moram no iPhone e não saem daqui.
+    /// A equipe, os bots e os projetos trabalham no Mac. Um Mac de antes da 185 só atende bots e a Ada.
     func canUseMac(_ kind: Conversation.Kind) -> Bool {
         guard cloud.isOn, cloud.offer?.asks == true else { return false }
-        switch kind { case .bot, .project, .agent(.ada): return true; case .agent, .team: return false }
+        switch kind { case .bot, .project, .agent(.ada): return true; case .agent, .chat, .team: return cloud.offer?.team == true }
     }
     func runsOnMac(_ kind: Conversation.Kind) -> Bool { canUseMac(kind) && conversation(kind).staysHere != true }
-    func isBusy(_ kind: Conversation.Kind) -> Bool { macWork[kind] != nil || (!runsOnMac(kind) && thinking != nil) }
+    /// O que é deste iPhone fica nele, mesmo com o Mac ligado.
+    func goesToMac(_ text: String, _ kind: Conversation.Kind) -> Bool { runsOnMac(kind) && !Errand.staysHere(text, in: kind) }
+    /// Um bot sem o Mac não tem pasta nem ferramentas; a equipe tem as do iPhone.
+    func canAnswerHere(_ kind: Conversation.Kind) -> Bool { kind == .team || kind.agent != nil }
+    func isBusy(_ kind: Conversation.Kind) -> Bool { macWork[kind] != nil || thinking == kind || (!runsOnMac(kind) && thinking != nil) }
 
     /// Onde a conversa responde: neste iPhone, ou no Mac com um modelo (vazio é o de cada bot).
     func choose(_ kind: Conversation.Kind, here: Bool, model: BotModelRef?) {
-        if !archive.conversations.contains(where: { $0.kind == kind }) { archive.conversations.append(Conversation(kind: kind)) }
+        if !archive.conversations.contains(where: { $0.kind == kind }) { archive.conversations.append(Conversation(kind: kind, thread: Self.newThread(kind))) }
         guard let at = archive.conversations.firstIndex(where: { $0.kind == kind }) else { return }
         archive.conversations[at].staysHere = here ? true : nil
         archive.conversations[at].model = here ? nil : model
@@ -40,19 +44,22 @@ extension AppModel {
     func askMac(_ raw: String, in kind: Conversation.Kind) {
         let text = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20_000))
         guard !text.isEmpty, macWork[kind] == nil else { return }
-        let talk = conversation(kind)
+        let talk = conversation(kind), question = ChatMessage(speaker: .person, text: text, date: .now)
+        append(question, to: kind)
         var ask = CloudAsk(from: Self.device, text: text, model: talk.model, english: AppLanguage.english)
         switch kind {
         case .bot(let id): ask.bot = id.uuidString; ask.project = project(of: id)?.id.uuidString
         case .project(let id): ask.project = id.uuidString
-        case .agent(let agent): ask.agent = agent.rawValue
-        case .team: return
+        case .agent(let agent), .chat(let agent, _): ask.agent = agent.rawValue
+        case .team: break
         }
+        ask.talk = self.talk(of: kind); ask.line = question.id.uuidString
         // No grupo a conversa é a do Mac; em particular ela mora aqui e vai junto.
-        if case .project = kind {} else {
-            ask.history = talk.messages.filter { $0.speaker != .notice && !$0.mayHoldHealth }.suffix(20).map { .init(who: $0.speaker == .person ? "Usuário" : nil, text: String($0.text.prefix(4000))) }
+        switch kind {
+        case .project, .team: break
+        case .agent, .bot, .chat:
+            ask.history = talk.shareable.suffix(20).map { .init(who: $0.speaker == .person ? "Usuário" : nil, text: String($0.text.prefix(4000))) }
         }
-        append(ChatMessage(speaker: .person, text: text, date: .now), to: kind)
         macWork[kind] = MacWork(ask: ask)
         desk.put(ask); desk.kick()
     }
@@ -91,6 +98,7 @@ extension AppModel {
     }
 
     private func kind(of ask: CloudAsk) -> Conversation.Kind? {
+        if let talk = ask.talk { return kind(talk: talk) }
         if let agent = ask.agent { return Agent(rawValue: agent).map { .agent($0) } }
         if let bot = ask.bot { return UUID(uuidString: bot).flatMap { self.bot($0) == nil ? nil : .bot($0) } }
         return ask.project.flatMap(UUID.init(uuidString:)).flatMap { project($0) == nil ? nil : .project($0) }
@@ -109,7 +117,7 @@ extension AppModel {
                 // O que é só chamada de ferramenta não vira resposta, a não ser que a pessoa tenha pedido código.
                 let isMachine = !line.isNotice && !PlainReply.asksForCode(ask.text) && PlainReply.readable(line.text).isEmpty
                 fresh.insert(id)
-                append(ChatMessage(id: id, speaker: speaker, text: isMachine ? tr("Não consegui responder a este pedido. Peça de novo.", "I couldn't answer this request. Ask again.") : line.text, date: line.date, by: line.by), to: kind)
+                append(ChatMessage(id: id, speaker: speaker, text: isMachine ? tr("Não consegui responder a este pedido. Peça de novo.", "I couldn't answer this request. Ask again.") : line.text, date: line.date, by: line.by, remote: true), to: kind)
             }
             if let reply, reply.isOver {
                 if let problem = reply.problem, let id = UUID(uuidString: ask.id), !known.contains(id) { append(ChatMessage(id: id, speaker: .notice, text: problem, date: .now), to: kind) }
@@ -135,10 +143,11 @@ extension AppModel {
     }
 
     static func address(_ kind: Conversation.Kind) -> String {
-        switch kind { case .bot(let id): "bot/" + id.uuidString; case .project(let id): "project/" + id.uuidString; case .agent(let agent): "agent/" + agent.rawValue; case .team: "team" }
+        switch kind { case .bot(let id): "bot/" + id.uuidString; case .project(let id): "project/" + id.uuidString; case .agent(let agent): "agent/" + agent.rawValue; case .team: "team"; case .chat(let agent, let id): "chat/\(agent.rawValue)/\(id.uuidString)" }
     }
     static func kind(at address: String) -> Conversation.Kind? {
         let parts = address.split(separator: "/").map(String.init)
+        if parts.count == 3, parts[0] == "chat", let agent = Agent(rawValue: parts[1]), let id = UUID(uuidString: parts[2]) { return .chat(agent, id) }
         guard parts.count == 2 else { return address == "team" ? .team : nil }
         switch parts[0] {
         case "bot": return UUID(uuidString: parts[1]).map { .bot($0) }

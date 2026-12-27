@@ -208,7 +208,8 @@ actor ToolSession {
     var key: String?
     defer { if let key { runningKeys.remove(key) } }
     if let effect = CalendarTools.effect(name, arguments) ?? spec.effect {
-      let canonical = JSONValue.object(arguments).canonical
+      // O mesmo arquivo pedido com outro motivo é o mesmo pedido. Um comando pode rodar de novo.
+      let canonical = JSONValue.object(name == "run_command" ? arguments : arguments.filter { $0.key != "reason" }).canonical
       let text = ActionRequest.describe(
         SecretRedactor.redact(FolderTools.summary(name, arguments) ?? GitHubTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
       let request = ActionRequest(
@@ -218,7 +219,7 @@ actor ToolSession {
         idempotencyKey: "tool|\(turnID)|\(name)|\(Self.stableHash(canonical))"
           + (changes > 0 && (effect == .read || effect == .screenRead) ? "|\(changes)" : ""),
         userInitiated: userInitiated(spec, userText), background: false, requestedAt: Date(),
-        detail: text.detail)
+        detail: text.detail, reason: FolderTools.names.contains(name) ? FolderTools.reason(arguments) : nil)
       // Já feita neste turno (inclusive por outro modelo da mesma sessão): não repete.
       if executedKeys.contains(request.idempotencyKey) {
         return readResults[request.idempotencyKey] ?? Self.alreadyDone

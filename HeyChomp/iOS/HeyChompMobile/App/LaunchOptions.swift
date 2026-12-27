@@ -43,8 +43,9 @@ enum LaunchOptions {
         case "chat": router.path = [.chat(.agent(.chomp))]
         case "team": router.path = [.chat(.team)]
         // Com `-reviewMac YES`. `-askMac "texto"` pede e permite sozinho, para ver a conversa andar.
-        case "macBot":
-            let kind = Conversation.Kind.bot(UUID(uuidString: ReviewMac.dev)!)
+        case "macBot", "macAgent":
+            let who = UserDefaults.standard.string(forKey: "who") ?? ""
+            let kind = screen == "macBot" ? Conversation.Kind.bot(UUID(uuidString: ReviewMac.dev)!) : Agent(rawValue: who).map { .agent($0) } ?? .team
             router.path = [.chat(kind)]
             if let text = UserDefaults.standard.string(forKey: "askMac") {
                 Task {
@@ -52,7 +53,7 @@ enum LaunchOptions {
                     try? await Task.sleep(for: .seconds(2))
                     app.send(text, to: kind)
                     while app.isBusy(kind) {
-                        if let permit = app.macWork[kind]?.permits.first { app.answerMac(permit.id, in: kind, allow: true) }
+                        if !UserDefaults.standard.bool(forKey: "holdMac"), let permit = app.macWork[kind]?.permits.first { app.answerMac(permit.id, in: kind, allow: true) }
                         try? await Task.sleep(for: .milliseconds(200))
                     }
                 }

@@ -8,10 +8,11 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
     static let project = "11111111-1111-1111-1111-111111111111", dev = "22222222-2222-2222-2222-222222222222", ana = "33333333-3333-3333-3333-333333333333"
 
     private let lock = NSLock()
-    private var items: [String: (body: Data, version: Int)] = [:], log: [(version: Int, name: String)] = [], version = 0
+    private var items: [String: (body: Data, version: Int)] = [:], log: [(version: Int, name: String)] = [], version = Int(Date.now.timeIntervalSince1970)
     /// Segundos de cada passo.
     let pace: Double
     var answer = "Achei o erro: o botão **Salvar** ficava apagado quando o nome tinha espaço no fim. Corrigi em `FormView.swift` e rodei os testes, os 42 passaram.\n\n| Arquivo | Mudança |\n|---|---|\n| FormView.swift | tira o espaço do fim |\n| FormTests.swift | um teste novo |\n\nQuer que eu faça o commit?"
+    var teamAnswer = "Encontrei três pontos em comum nas recomendações: horário fixo para dormir, luz baixa na última hora e café só até o começo da tarde."
     var names: [String] { lock.withLock { items.keys.sorted() } }
 
     init(pace: Double = 1.6) {
@@ -20,12 +21,22 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
         put("models", CloudOffer(mac: "MacBook", models: [
             model("codex", "default", "Codex"), model("codex", "gpt-6.3-astra", "Codex · gpt-6.3-astra"), model("claudeCode", "default", "Claude Code"), model("claudeCode", "opus", "Claude Code · opus"),
             model("claudeCode", "sonnet", "Claude Code · sonnet"), model("antigravity", "default", "Antigravity"), model("appleOnDevice", "default", "Apple no aparelho"),
-        ], asks: true))
+        ], asks: true, team: true))
         put("project-" + Self.project, CloudProject(id: Self.project, name: "Site", about: "loja de plantas", bots: [
             CloudBot(id: Self.dev, name: "Dev", job: "developer", trait: "glasses", paint: "blue", brief: "Escreve e corrige o código", model: BotModelRef(provider: "claudeCode", model: "opus")),
             CloudBot(id: Self.ana, name: "Ana", job: "quality", trait: "sprout", paint: "coral", brief: "Testa tudo"),
         ]))
+        if Self.isOn { startChat() }
     }
+
+    /// Uma conversa com a Elinor que a pessoa começou no Mac.
+    static let chat = "44444444-4444-4444-4444-444444444444"
+    func startChat() {
+        let talk = "agent/elinor/" + Self.chat, now = Date.now
+        put("line-55555555-5555-5555-5555-555555555555", CloudLine(id: "55555555-5555-5555-5555-555555555555", talk: talk, who: CloudLine.you, text: "Compara conta digital com conta de banco", date: now.addingTimeInterval(-90)))
+        put("line-66666666-6666-6666-6666-666666666666", CloudLine(id: "66666666-6666-6666-6666-666666666666", talk: talk, who: "agent/elinor", text: "A digital costuma não ter tarifa mensal. O banco tem agência, se você usa dinheiro vivo.", date: now.addingTimeInterval(-60), by: "Claude Code · opus"))
+    }
+    func remove(_ name: String) { lock.withLock { version += 1; items[name] = nil; log.append((version, name)) } }
 
     private func put(_ name: String, _ value: some Encodable) {
         guard let body = try? JSONEncoder().encode(value) else { return }
@@ -67,8 +78,14 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
             reply.step = step; put("reply-" + id, reply)
             try? await Task.sleep(for: .seconds(pace))
         }
+        if ask.agent != nil || ask.talk == CloudLine.team {
+            reply.state = .done; reply.step = nil
+            reply.lines = [.init(id: UUID().uuidString, bot: nil, agent: ask.agent ?? "chomp", text: teamAnswer, date: .now, by: "Claude Code · opus")]
+            put("reply-" + id, reply)
+            return
+        }
         reply.step = "esperando você"
-        reply.permits = [.init(id: "k-" + id, bot: bot, title: "Dev quer rodar um comando", place: "no Terminal · ~/Projetos/site", summary: "swift test --filter FormTests")]
+        reply.permits = [.init(id: "k-" + id, bot: bot, title: "Dev quer rodar um comando", place: "no Terminal · ~/Projetos/site", summary: "swift test --filter FormTests", reason: "Quero conferir se a correção do botão Salvar funciona antes de te dizer que terminei.")]
         put("reply-" + id, reply)
         while let now = self.ask(id), now.answers["k-" + id] == nil { try? await Task.sleep(for: .seconds(pace / 8)) }
         guard let now = self.ask(id) else { return }

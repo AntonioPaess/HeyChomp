@@ -189,6 +189,9 @@ actor TurnRunner {
     var continuations = 0
     var producedInTurn = false
     var lastAnswer: String?
+    /// O pedido e as respostas deste turno, quando ele continua.
+    var asked = request.text
+    var followed: [TranscriptEntry] = []
     /// Modelos que já tiveram a nova tentativa curta neste turno.
     var retried: Set<ModelRef> = []
     let maxSwitches = 2 * plan.order.count
@@ -215,18 +218,30 @@ actor TurnRunner {
         // Liberada sem confirmação: a continuação não pode repeti-la.
         await settleUnconfirmed(unconfirmed, steps: &steps)
         ledger.recordSuccess(current)
-        guard let judge else { return .finished(text, .done) }
+        guard let judge, judge.checks(request, model: current, answer: text, steps: steps) else { return .finished(text, .done) }
         let result = await FinishCheck.run(
-          request: request.text, answer: text, steps: steps, judge: judge)
+          request: request.text, answer: text, steps: steps, judge: judge, after: current,
+          spent: { emit(.spent($0, $1)) })
         if Task.isCancelled { return .failed(Self.cancelledMessage) }
         guard result.verdict == .continue, continuations < Self.maxContinuations else {
+          // Tentou de novo e ainda falta: a pessoa fica sabendo, em vez de ler um "terminei".
+          if result.verdict == .continue, let missing = result.missing {
+            return .finished(text + "\n\n" + tr("Conferi, e ainda falta: \(missing)", "I checked, and this is still missing: \(missing)"), .continue)
+          }
           return .finished(text, result.verdict)
         }
         continuations += 1
+        // Quem continua precisa saber o que foi pedido e o que já fez, para não repetir.
+        let done = steps.suffix(FinishCheck.maxSteps).map { "- \($0.tool): \($0.summary)" }.joined(separator: "\n")
+        followed.append(TranscriptEntry(id: UUID().uuidString, role: "user", text: asked, date: clock()))
+        followed.append(TranscriptEntry(id: UUID().uuidString, role: "assistant", text: done.isEmpty ? text : text + "\n\nPassos já feitos, não repita:\n" + done, date: clock()))
+        asked = "Continue: \(result.missing ?? "")"
         input = DriverTurnInput(
-          model: current, agent: request.agent, instructions: instructions, handoff: nil,
-          userText: "Continue: \(result.missing ?? "")", workingDirectory: workingDirectory,
-          tools: session, history: window(transcript, for: current),
+          model: current, agent: request.agent,
+          instructions: instructions + "\nVocê está terminando um pedido que ficou pela metade. No fim, responda com o resultado completo, porque só esta última resposta aparece para o usuário.",
+          handoff: nil,
+          userText: asked, workingDirectory: workingDirectory,
+          tools: session, history: window(transcript + followed, for: current),
           conversationID: conversationID)
 
       case .failed(let failure, let driverProduced, let unconfirmed):
@@ -273,7 +288,7 @@ actor TurnRunner {
         }
         // Sem texto nem passo, o reserva recebe o mesmo pedido (com o pacote que já havia).
         input.model = next
-        input.history = window(transcript, for: next)
+        input.history = window(transcript + followed, for: next)
         current = next
       }
     }

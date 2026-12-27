@@ -72,7 +72,10 @@ struct HeyChompApp: App {
         appDelegate.onLaunch = {
             notch.startUtilities()
             PhoneLinkViewModel.shared.start()
-            CloudSync.mac?.serve(.shared) { notch.agentRoom.localChat.engineModels }
+            if let cloud = CloudSync.mac {
+                TalkCloud.serve(cloud, projects: .shared, chat: notch.agentRoom.localChat)
+                cloud.serve(.shared) { notch.agentRoom.localChat.engineModels }
+            }
         }
         appDelegate.onTerminate = { notch.stopUtilities() }
     }

@@ -97,7 +97,9 @@ extension LogicTests {
       for level in [AccessLevel.askAlways, .readAllowed, .allowed] {
         #expect(SimpleActionPolicy().decide(request, state: GateState(levels: [agent.id: level], standingGrants: [], completedKeys: [])) == .ask)
       }
-      #expect(FolderTools.summary("run_command", ["command": .string("npm test"), "reason": .string("Rodar os testes")]) == "npm test\n\nPara: Rodar os testes")
+      #expect(FolderTools.summary("run_command", ["command": .string("npm test"), "reason": .string("Rodar os testes")]) == "npm test")
+      #expect(FolderTools.reason(["reason": .string("  Rodar\nos testes ")]) == "Rodar os testes")
+      #expect(FolderTools.reason([:]) == nil)
       #expect(EnginePermissionCard.toolTitle("run_command", english: false) == "comandos no Terminal")
     }
 

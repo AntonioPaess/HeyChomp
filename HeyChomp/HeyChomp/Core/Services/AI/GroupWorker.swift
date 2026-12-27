@@ -87,6 +87,9 @@ enum GroupHandoff {
   private let team: @MainActor (LocalChatPersona) async -> String
   private var tasks: [String: Task<Void, Never>] = [:]
   private var choices: [String: ModelRef] = [:]
+  private var began: [String: Date] = [:]
+  /// Grupos respondendo ao iPhone: o que teve saúde antes não entra no que eles leem.
+  private var phoned: Set<String> = []
 
   init(
     model: ProjectsViewModel, runner: any GroupTurnRunning, attachments: AttachmentStore = .shared,
@@ -110,18 +113,21 @@ enum GroupHandoff {
   func send(_ text: String, group: String, to called: [AgentRef]) { send(text, group: group, to: called, model: nil) }
 
   /// `model` vale só para este pedido, no lugar do modelo de cada bot.
-  func send(_ text: String, group: String, to called: [AgentRef], model choice: ModelRef?) {
+  func send(_ text: String, group: String, to called: [AgentRef], model choice: ModelRef?, fromPhone: Bool = false) {
     guard tasks[group] == nil else { return }
     let members = model.members(of: group)
     let first = called.isEmpty ? fallback(group, members) : members.filter { called.contains($0.ref) }
     guard !first.isEmpty else { return }
     model.setWriting(first[0].author, in: group)
     choices[group] = choice
+    began[group] = .now
+    if fromPhone { phoned.insert(group) }
     tasks[group] = Task { [weak self] in
       await self?.work(text, group: group, first: first)
       self?.model.setWriting(nil, in: group)
       self?.model.gestures[group] = nil
       self?.choices[group] = nil
+      self?.phoned.remove(group)
       self?.tasks[group] = nil
     }
   }
@@ -276,9 +282,11 @@ enum GroupHandoff {
   }
 
   /// Onde a Ada trabalha quando quem chama é o iPhone.
-  static let phone = "iphone"
+  static func phone(_ agent: String) -> String { "iphone/" + agent }
+  /// O nome de cada um no iPhone é o dele; aqui o Chomp ainda se chama "sig".
+  static func persona(_ agent: String) -> LocalChatPersona? { agent == "chomp" ? .sig : LocalChatPersona(rawValue: agent) }
 
-  /// Um pedido do iPhone para um bot em particular, ou para a Ada. A conversa mora no iPhone e vem junto.
+  /// Um pedido do iPhone para um bot em particular, ou para alguém da equipe. A conversa mora no iPhone e vem junto.
   func answer(_ ask: CloudAsk, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String {
     let transcript = ask.history.map { TranscriptEntry(id: UUID().uuidString, role: $0.who == nil ? "assistant" : "user", text: $0.text, date: ask.date) }
     let place = "\nEsta é uma conversa particular com o usuário, que escreve do iPhone e lê numa tela pequena. Os arquivos e programas são os deste Mac."
@@ -295,11 +303,13 @@ enum GroupHandoff {
         agent: AgentRef(role: .bot, id: id, project: owner), text: ask.text, transcript: transcript,
         instructions: Self.instructions(bot, in: alone, from: nil) + place, folder: project.folder,
         choice: ask.model?.engine ?? bot.model, work: bot.duty?.work, access: bot.access, delegated: true, avoidsBilled: project.monthlyLimit != nil)
-    } else if ask.agent == LocalChatPersona.ada.rawValue {
-      group = ProjectBook.board; who = LocalChatPersona.ada.rawValue
+    } else if let agent = ask.agent, let persona = Self.persona(agent) {
+      group = ProjectBook.board; who = persona.rawValue
+      // O Chomp pode chamar os especialistas; os outros respondem sozinhos.
       turn = GroupTurn(
-        agent: AgentRef(role: .ada, id: who, project: Self.phone), text: ask.text, transcript: transcript,
-        instructions: await team(.ada) + place, choice: ask.model?.engine, work: .code, delegated: true)
+        agent: AgentRef(role: persona == .sig ? .chomp : AgentRole(rawValue: who) ?? .bot, id: who, project: Self.phone(agent)), text: ask.text, transcript: transcript,
+        instructions: await team(persona) + place + " Os números de saúde ficam no iPhone e não existem neste pedido: se precisar deles, diga ao usuário para perguntar sem pedir pesquisa, que a resposta sai no próprio iPhone.",
+        choice: ask.model?.engine, work: persona == .ada ? .code : nil, delegated: persona != .sig)
     } else { throw LocalChatError.generationFailed(tr("Este Mac não sabe quem responde a isto. Atualize o HeyChomp no Mac.", "This Mac doesn't know who answers this. Update HeyChomp on the Mac.")) }
 
     var use = GroupUse()
@@ -349,7 +359,10 @@ enum GroupHandoff {
   }
 
   private func say(_ text: String, by author: GroupMessage.Author, _ kind: GroupMessage.Kind, in group: String) {
-    model.receive(GroupMessage(author: author, text: text, date: .now, kind: kind), in: group)
+    var message = GroupMessage(author: author, text: text, date: .now, kind: kind)
+    // Leu a saúde agora, ou leu uma fala que tinha: não sai deste Mac.
+    if !phoned.contains(group), HealthViewModel.wasShared(since: began[group] ?? .distantFuture) || model.messages(group).suffix(Self.maxHistory + 1).contains(where: { $0.stays == true }) { message.stays = true }
+    model.receive(message, in: group)
   }
 
   // MARK: O que cada um recebe
@@ -443,6 +456,7 @@ enum GroupHandoff {
 
   private func transcript(_ group: String, for job: Job) -> [TranscriptEntry] {
     var messages = model.messages(group).filter { $0.kind != .failed }
+    if phoned.contains(group) { messages = TalkCloud.shareable(messages, in: group) }
     // O pedido que abre o turno vai separado; aqui só entra se alguém já respondeu a ele.
     if let last = messages.last, last.text == job.text { messages.removeLast() }
     let names = Dictionary(model.members(of: group).map { ($0.author, $0.name) }, uniquingKeysWith: { first, _ in first })

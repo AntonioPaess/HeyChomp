@@ -16,6 +16,8 @@ struct ActionRequest: Codable, Sendable, Equatable {
   var requestedAt: Date
   /// Texto completo (sem segredos) quando `summary` foi cortado.
   var detail: String? = nil
+  /// Por que ele precisa disto, nas palavras de quem pediu.
+  var reason: String? = nil
 
   static let maxDetail = 16_000
 

@@ -74,6 +74,8 @@ final class CloudSync: ObservableObject {
         set(false); memory = Memory(); offer = nil; syncedAt = nil
         try? FileManager.default.removeItem(at: url)
     }
+    /// Outro aparelho apagou o que estava no iCloud.
+    func stopErased() { stop(); problem = .erased }
     private func set(_ on: Bool) { isOn = on; defaults.set(!on, forKey: Self.offKey) }
 
     func sync() async {
@@ -169,7 +171,7 @@ final class CloudSync: ObservableObject {
         case .other, .conflict: return en ? "Couldn't sync now. I'll try again" : "Não consegui sincronizar agora. Tento de novo"
         case nil: break
         }
-        guard isOn else { return en ? "Projects and bots stay only on this device" : "Projetos e bots só neste aparelho" }
-        return syncedAt.map { (en ? "Projects and bots up to date at " : "Projetos e bots em dia às ") + $0.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) } ?? (en ? "Projects and bots on all your devices" : "Projetos e bots nos seus aparelhos")
+        guard isOn else { return en ? "Projects and conversations stay only on this device" : "Projetos e conversas só neste aparelho" }
+        return syncedAt.map { (en ? "Projects and conversations up to date at " : "Projetos e conversas em dia às ") + $0.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) } ?? (en ? "Projects and conversations on all your devices" : "Projetos e conversas nos seus aparelhos")
     }
 }

@@ -27,6 +27,8 @@ import Foundation
     var recovery: AnyCancellable?
     /// A pessoa apagou um projeto; ligado ao iCloud.
     var onDelete: (@MainActor (String) -> Void)?
+    /// A pessoa apagou estas conversas; ligado ao iCloud.
+    var onClear: (@MainActor (Set<String>) -> Void)?
     var refreshPrices: (@MainActor () async -> Void)?
     @Published private(set) var refreshing = false
     @Published private(set) var refreshedAt: Date?
@@ -55,7 +57,21 @@ import Foundation
     }
 
     var project: Project? { book.projects.first { $0.id == selected } }
-    func project(_ id: String) -> Project? { book.projects.first { $0.id == id } }
+    /// `id` é um projeto ou a conversa particular com um bot, que é o projeto dele com ele sozinho.
+    func project(_ id: String) -> Project? {
+        guard let bot = Self.bot(in: id) else { return book.projects.first { $0.id == id } }
+        guard var project = book.projects.first(where: { $0.bots.contains { $0.id == bot } }) else { return nil }
+        project.bots.removeAll { $0.id != bot }
+        return project
+    }
+    static func privately(_ bot: String) -> String { "bot/" + bot }
+    static func bot(in group: String) -> String? { group.hasPrefix("bot/") ? String(group.dropFirst(4)) : nil }
+    /// O projeto onde o trabalho desta conversa é registrado.
+    private func home(_ group: String) -> String { Self.bot(in: group).flatMap { bot in book.projects.first { $0.bots.contains { $0.id == bot } }?.id } ?? group }
+    /// As conversas particulares que já começaram, a mais recente primeiro.
+    var privateTalks: [String] {
+        book.projects.flatMap(\.bots).map { Self.privately($0.id) }.filter { !messages($0).isEmpty }.sorted { (messages($0).last?.date ?? .distantPast) > (messages($1).last?.date ?? .distantPast) }
+    }
     func state(_ bot: ProjectBot) -> BotState { states[bot.id] ?? .free }
 
     func save(_ project: Project) {
@@ -67,6 +83,7 @@ import Foundation
     }
 
     /// Os projetos como vão para o iCloud, ou `nil` com o arquivo ilegível.
+    var isUnreadable: Bool { file.isLocked }
     var cloudProjects: [CloudProject]? { file.isLocked ? nil : book.projects.map(\.cloud) }
     /// O que chegou de outro aparelho. O que é só deste Mac (pasta, acesso, gastos, conversa) fica como está.
     func takeCloud(_ keep: [CloudProject], removing: [String]) -> Bool {
@@ -82,8 +99,20 @@ import Foundation
         return !saveFailed
     }
 
+    /// Apaga só a conversa; o projeto e os bots ficam.
+    func clear(_ group: String) {
+        guard writing[group] != nil || !messages(group).isEmpty else { return }
+        if writing[group] != nil { engine?.stop(group) }
+        store.remove(messages(group).flatMap { $0.attachments ?? [] })
+        onClear?([group])
+        change { $0.messages[group] = nil }
+        if Self.bot(in: group) != nil, openGroup == group { openGroup = nil }
+    }
+
     func delete(_ project: Project) {
         onDelete?(project.id)
+        project.bots.forEach { clear(Self.privately($0.id)) }
+        onClear?([project.id])
         engine?.stop(project.id)
         store.remove(messages(project.id).flatMap { $0.attachments ?? [] })
         drafts[project.id] = nil; attachments[project.id] = nil; notices[project.id] = nil
@@ -103,6 +132,7 @@ import Foundation
 
     func delete(_ bot: ProjectBot, in id: String) {
         if writing[id] == .bot(bot.id) { engine?.stop(id) }
+        clear(Self.privately(bot.id))
         change { book in
             guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
             book.projects[at].bots.removeAll { $0.id == bot.id }; book.projects[at].entries.removeAll { $0.bot == bot.id }
@@ -111,6 +141,7 @@ import Foundation
 
     /// Uma linha em Atividade. O motor usa a mesma para contar o que cada bot fez.
     func note(_ text: String, bot: String?, in id: String) {
+        let id = home(id)
         let entry = Project.Entry(date: now(), bot: bot, text: text)
         change { book in
             guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
@@ -125,6 +156,7 @@ import Foundation
     /// O que um bot acabou de fazer, com o consumo que a IA informou. Sem informação fica sem valor.
     func record(_ use: GroupUse, bot: String, request: String, answer: String, failed: Bool, in id: String, from: String? = nil, conversation: String? = nil) {
         guard id == ProjectBook.board || project(id) != nil else { return }
+        let id = home(id)
         var uses = use.spent.map { part in
             let model = part.spend.model ?? part.model.model, value = price?(ModelRef(provider: part.model.provider, model: model, account: nil), part.spend)
             return BotRun.Use(provider: part.model.provider, model: model, tokens: part.spend.tokens, read: part.spend.input, cached: part.spend.cached, usd: value?.usd ?? part.spend.usd.map { Decimal($0) }, brl: value?.brl)
@@ -294,13 +326,30 @@ import Foundation
     }
 
     /// Um pedido que veio do iPhone. O que está sendo escrito ou anexado aqui no Mac não vai junto.
-    func send(_ text: String, fromPhone group: String, model: ModelRef?) -> Bool {
+    func send(_ text: String, fromPhone group: String, model: ModelRef?, line: String? = nil) -> Bool {
         guard let engine = engine as? GroupWorker, !text.isEmpty, writing[group] == nil else { return false }
         let members = members(of: group), called = GroupMention.called(in: text, among: members.map(\.name))
         guard !members.isEmpty else { return false }
-        receive(GroupMessage(author: .you, text: text, date: now()), in: group)
-        engine.send(text, group: group, to: members.filter { called.contains($0.name) }.map(\.ref), model: model)
+        if let line { if !messages(group).contains(where: { $0.id == line }) { receive(GroupMessage(id: line, author: .you, text: text, date: now()), in: group) } }
+        else { receive(GroupMessage(author: .you, text: text, date: now()), in: group) }
+        engine.send(text, group: group, to: members.filter { called.contains($0.name) }.map(\.ref), model: model, fromPhone: true)
         return true
+    }
+
+    /// Falas que chegaram de outro aparelho, no lugar delas pela hora. Devolve as que couberam em uma conversa daqui.
+    func take(_ new: [String: [GroupMessage]], removing gone: Set<String>) -> Set<String>? {
+        let known = new.filter { group, _ in group == ProjectBook.board || project(group) != nil }
+        change { book in
+            if !gone.isEmpty {
+                for group in book.messages.keys { book.messages[group]?.removeAll { gone.contains($0.id) }; if book.messages[group]?.isEmpty == true { book.messages[group] = nil } }
+            }
+            for (group, lines) in known {
+                var list = book.messages[group] ?? []
+                for line in lines where !list.contains(where: { $0.id == line.id }) { list.insert(line, at: (list.lastIndex { $0.date <= line.date } ?? -1) + 1) }
+                book.messages[group] = Array(list.suffix(500))
+            }
+        }
+        return saveFailed ? nil : Set(known.values.flatMap { $0 }.map(\.id))
     }
 
     func stop(_ group: String) { engine?.stop(group) }

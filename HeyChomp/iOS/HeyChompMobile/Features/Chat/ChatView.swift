@@ -51,7 +51,7 @@ struct ChatView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Button(action: openProfile) {
-                    HStack(spacing: 8) { SpeakerFace(kind: kind, size: 30); Text(app.title(of: kind)).font(.headline) }
+                    HStack(spacing: 8) { SpeakerFace(kind: kind, size: 30); Text(app.title(of: kind)).font(.headline).lineLimit(1) }
                 }
                 .buttonStyle(.hapticPlain)
             }
@@ -63,14 +63,14 @@ struct ChatView: View {
                     .accessibilityLabel(tr("Mais", "More"))
             }
         }
-        .confirmationDialog(tr("Apagar esta conversa? Não dá para desfazer.", "Delete this conversation? This can't be undone."), isPresented: $confirmsClear, titleVisibility: .visible) {
+        .confirmationDialog(app.cloud.isOn ? tr("Apagar esta conversa? Ela sai também do Mac. Não dá para desfazer.", "Delete this conversation? It also leaves your Mac. This can't be undone.") : tr("Apagar esta conversa? Não dá para desfazer.", "Delete this conversation? This can't be undone."), isPresented: $confirmsClear, titleVisibility: .visible) {
             Button(tr("Apagar", "Delete"), role: .destructive) { app.clear(kind) }
         }
     }
 
     private func openProfile() {
         switch kind {
-        case .agent(let agent): router.push(.agent(agent))
+        case .agent(let agent), .chat(let agent, _): router.push(.agent(agent))
         case .bot(let id): router.push(.bot(id))
         case .project(let id): router.push(.project(id))
         case .team: break
@@ -104,7 +104,7 @@ struct ChatView: View {
         case .agent(.toni): [tr("Acha um restaurante japonês perto", "Find a Japanese restaurant nearby"), tr("Escreve uma mensagem avisando que vou atrasar 15 minutos", "Write a message saying I'll be 15 minutes late")]
         case .agent(.ada): [tr("Me explica o que é um rebase", "Explain what a rebase is"), tr("Escreve uma regex para CEP", "Write a regex for ZIP codes")]
         case .agent(.chomp), .team: [tr("Como está meu dia e quanto posso gastar?", "How is my day looking and how much can I spend?"), tr("@Rita como foi meu sono?", "@Rita how did I sleep?")]
-        case .bot, .project: []
+        case .bot, .project, .chat: []
         }
     }
 
@@ -112,14 +112,14 @@ struct ChatView: View {
         HStack(spacing: 10) {
             SpeakerFace(kind: app.thinkingAgent.map { .agent($0) } ?? kind, size: 30)
             ProgressView().controlSize(.small)
-            Text(app.thinkingAgent == nil && (isGroup || kind == .agent(.chomp)) ? tr("Escolhendo quem responde", "Choosing who answers") : tr("Pensando no iPhone", "Thinking on the iPhone")).font(.footnote).foregroundStyle(Palette.muted)
+            Text(app.thinkingAgent == nil && (isGroup || kind.agent == .chomp) ? tr("Escolhendo quem responde", "Choosing who answers") : tr("Pensando no iPhone", "Thinking on the iPhone")).font(.footnote).foregroundStyle(Palette.muted)
         }
         .accessibilityElement(children: .combine)
     }
 
     private var placeholder: String {
         switch kind {
-        case .agent(let agent): agent.askPrompt
+        case .agent(let agent), .chat(let agent, _): agent.askPrompt
         case .team: tr("Mensagem, @ para chamar alguém", "Message · @ calls just one")
         case .project: tr("Mensagem · @ para um bot", "Message · @ for a bot")
         case .bot: tr("Pergunte ao \(app.title(of: kind))", "Ask \(app.title(of: kind))")
@@ -140,7 +140,7 @@ struct ChatView: View {
             } else if text.isEmpty {
                 round("mic", Palette.accent, Palette.onAccent, tr("Falar", "Talk")) { isTyping = false; router.voice = kind }.disabled(isBusy)
             } else {
-                round("arrow.up", Palette.ink, .black, tr("Enviar", "Send")) { app.send(text, to: kind); draft = "" }.disabled(isBusy)
+                round("arrow.up", Palette.ink, .black, tr("Enviar", "Send")) { if app.send(text, to: kind) { draft = "" } }.disabled(isBusy)
             }
         }
             if app.canUseMac(kind) { ModelChip(kind: kind).padding(.leading, 6).padding(.bottom, 6) }

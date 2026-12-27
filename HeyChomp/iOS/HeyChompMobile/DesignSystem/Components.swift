@@ -242,7 +242,7 @@ struct SpeakerFace: View {
 
     var body: some View {
         switch kind {
-        case .agent(let agent): AgentAvatar(agent: agent, size: size)
+        case .agent(let agent), .chat(let agent, _): AgentAvatar(agent: agent, size: size)
         case .bot(let id):
             if let bot = app.bot(id) { BotFace(bot, size: size) } else { Image(systemName: "questionmark").frame(width: size, height: size) }
         case .team: pair(AnyView(AgentAvatar(agent: .chomp, size: size * 0.66, showsRing: false)), AnyView(AgentAvatar(agent: .rita, size: size * 0.66, showsRing: false)))

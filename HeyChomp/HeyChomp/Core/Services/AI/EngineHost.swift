@@ -54,6 +54,8 @@ import Foundation
   private var delegatedRunners: [UUID: TurnRunner] = [:]
   /// Drivers fora da conversa (especialistas e pesquisa), para encerrar junto com o app.
   private var sideDrivers: [UUID: [any ProviderDriver]] = [:]
+  /// Confere se o pedido foi mesmo cumprido. Ligado no app; os testes escolhem.
+  var checksFinish = false
   private var helpers: [String] = []
   /// Quem acompanha um turno de grupo, para mostrar o trabalho sendo passado.
   /// O que veio anexado ao turno de cada agente: o especialista chamado por ele também vê.
@@ -219,7 +221,7 @@ import Foundation
     refreshedAt = clock()
     runner = Self.makeRunner(
       drivers: next.mapValues(\.driver), gate: gate, usage: usage, ledger: ledger,
-      providers: usable, clock: clock, sleep: sleep, tools: tools, relay: screenRelay, drill: drill)
+      providers: usable, clock: clock, sleep: sleep, tools: tools, relay: screenRelay, drill: drill, judge: finishJudge)
     for (_, old) in dropped { await old.driver.shutdown() }
   }
 
@@ -421,12 +423,12 @@ import Foundation
     drivers: [ProviderID: any ProviderDriver], gate: ActionGate, usage: GatedUsage?,
     ledger: RestLedger, providers: [DetectedProvider], clock: @Sendable @escaping () -> Date,
     sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)?,
-    relay: ScreenShareRelay, drill: LimitDrill? = nil
+    relay: ScreenShareRelay, drill: LimitDrill? = nil, judge: (any FinishJudge)? = nil
   ) -> TurnRunner {
     let windows = Dictionary(
       providers.map { ($0.id, $0.capabilities.contextWindowTokens) }, uniquingKeysWith: { first, _ in first })
     return TurnRunner(
-      drivers: drivers, gate: gate, judge: nil, clock: clock, sleep: sleep,
+      drivers: drivers, gate: gate, judge: judge, clock: clock, sleep: sleep,
       contextWindow: { windows[$0.provider] ?? 32_768 }, ledger: ledger, usage: usage,
       tools: tools, screenShared: { relay.fire($0) }, drill: drill)
   }
@@ -724,7 +726,7 @@ extension EngineHost {
     for provider in available { fresh[provider.id] = await makeDriver(provider) }
     let runner = Self.makeRunner(
       drivers: fresh, gate: gate, usage: usage, ledger: await self.runner.ledger, providers: available,
-      clock: clock, sleep: sleep, tools: tools ?? delegatedTools, relay: screenRelay, drill: drill)
+      clock: clock, sleep: sleep, tools: tools ?? delegatedTools, relay: screenRelay, drill: drill, judge: finishJudge)
     return (Array(fresh.values), runner)
   }
 
@@ -956,7 +958,7 @@ extension EngineHost {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     let agenda: CalendarTools.Agenda = { CalendarTools.live }
     let github: GitHubTools.Source = { GitHubTools.live }
-    return EngineHost(
+    let host = EngineHost(
       environment: SystemEngineEnvironment(
         hasKey: { keyPresence.hasKey($0) },
         apple: AppleModelProbe(
@@ -973,5 +975,55 @@ extension EngineHost {
       }), agenda: agenda), source: github),
       delegatedTools: GitHubTools(base: CalendarTools(base: MacToolCatalog.production(delegated: true), agenda: agenda), source: github),
       mcp: MCPToolEndpoint(), keyPresence: keyPresence)
+    host.checksFinish = true
+    return host
+  }
+}
+
+// MARK: Conferir antes de dizer que terminou
+
+/// A mesma IA que respondeu relê o pedido e a resposta, sem ferramentas. Assim nada vai para outra empresa.
+private final class HostJudge: FinishJudge {
+  private weak let host: EngineHost?
+  @MainActor init(_ host: EngineHost) { self.host = host }
+  func checks(_ request: RouteRequest, model: ModelRef, answer: String, steps: [CompletedStep]) -> Bool {
+    !request.isVoice && [.claudeCode, .codex, .antigravity].contains(model.provider) && FinishCheck.isWork(answer: answer, steps: steps)
+  }
+  func judge(prompt: String) async throws -> String { throw CancellationError() }
+  func judge(prompt: String, after model: ModelRef, spent: @Sendable @escaping (ModelRef, TurnSpend) -> Void) async throws -> String {
+    guard let host else { throw CancellationError() }
+    return try await host.review(prompt, after: model, spent: spent)
+  }
+}
+
+extension EngineHost {
+  private var finishJudge: (any FinishJudge)? { checksFinish ? HostJudge(self) : nil }
+
+  fileprivate func review(_ prompt: String, after model: ModelRef, spent: @Sendable @escaping (ModelRef, TurnSpend) -> Void) async throws -> String {
+    guard let provider = providers.first(where: { $0.id == model.provider }), let driver = await makeDriver(provider) else { throw CancellationError() }
+    let id = UUID()
+    sideDrivers[id] = [driver]
+    let runner = Self.makeRunner(
+      drivers: [provider.id: driver], gate: gate, usage: nil, ledger: RestLedger(), providers: [provider],
+      clock: clock, sleep: sleep, tools: nil, relay: screenRelay)
+    // Conferir é leitura curta: no Claude Code, o modelo menor basta.
+    let ref = provider.id == .claudeCode ? ModelRef(provider: .claudeCode, model: "haiku", account: model.account) : model
+    let request = RouteRequest(text: prompt, agent: AgentRef(role: .bot, id: "conferencia", project: nil), isVoice: false, online: true, userChoice: ref)
+    var answer: String?
+    for await event in runner.run(
+      request, plan: FallbackPlan(primary: ref, backups: [], exclusive: true), transcript: [],
+      instructions: "Você só confere texto. Não use ferramentas, não abra arquivos e responda só com o JSON pedido.")
+    {
+      switch event {
+      case .finished(let text, _): answer = text
+      case .spent(let model, let spend): spent(model, spend)
+      case .permission(let asked): await runner.respond(asked.idempotencyKey, allow: false, always: false)
+      default: break
+      }
+    }
+    sideDrivers[id] = nil
+    await driver.shutdown()
+    guard let answer else { throw CancellationError() }
+    return answer
   }
 }

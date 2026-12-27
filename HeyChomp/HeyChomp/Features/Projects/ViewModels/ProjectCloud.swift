@@ -46,7 +46,7 @@ extension CloudSync {
             return CloudOffer(mac: PhoneLinkViewModel.macName, models: found.compactMap { model in
                 let ref = BotModelRef(provider: model.provider.rawValue, model: model.model)
                 return seen.insert(ref).inserted ? .init(ref: ref, title: BotEditor.title(model)) : nil
-            }, asks: PhoneDesk.shared?.accepts)
+            }, asks: PhoneDesk.shared?.accepts, team: true)
         }
         projects.onDelete = { [weak self] in self?.deleted($0) }
         watching = [
@@ -69,7 +69,7 @@ private struct PhoneAsksSwitch: View {
     @ObservedObject var desk: PhoneDesk
     var body: some View {
         Toggle(en ? "Requests from iPhone" : "Pedidos do iPhone", isOn: $desk.accepts).toggleStyle(.checkbox).font(.system(size: 12))
-            .help(en ? "Your iPhone can ask this Mac's bots to work. Permissions work the same as here." : "Seu iPhone pode pedir trabalho aos bots deste Mac. As permissões valem como aqui.")
+            .help(en ? "Your iPhone can ask this Mac's team and bots to work. Permissions work the same as here." : "Seu iPhone pode pedir trabalho à equipe e aos bots deste Mac. As permissões valem como aqui.")
     }
 }
 
@@ -84,7 +84,7 @@ struct CloudSetting: View {
             if let desk = PhoneDesk.shared, cloud.isOn { PhoneAsksSwitch(en: en, desk: desk) }
             Button(cloud.isOn ? (en ? "Turn off…" : "Desligar…") : (en ? "Turn on" : "Ligar")) { if cloud.isOn { stopping = true } else { cloud.turnOn() } }.buttonStyle(IslandActionStyle(height: 28))
         }
-        .confirmationDialog(en ? "Stop syncing projects and bots?" : "Parar de sincronizar projetos e bots?", isPresented: $stopping) {
+        .confirmationDialog(en ? "Stop syncing projects and conversations?" : "Parar de sincronizar projetos e conversas?", isPresented: $stopping) {
             Button(en ? "Only on this Mac" : "Só neste Mac") { Task { await cloud.turnOff() } }
             Button(en ? "Also erase from iCloud" : "Apagar também do iCloud", role: .destructive) { Task { await cloud.turnOff(erasing: true) } }
         } message: { Text(en ? "Everything stays saved on this Mac, and on your other devices too." : "Tudo continua salvo neste Mac, e nos seus outros aparelhos também.") }

@@ -207,6 +207,10 @@ struct GroupMessage: Identifiable, Codable, Equatable, Sendable {
     var date: Date
     var kind = Kind.said
     var attachments: [ChatAttachment]? = nil
+    /// Usou dados de saúde: fica só neste Mac.
+    var stays: Bool? = nil
+    /// O modelo que respondeu, quando a fala veio do iPhone.
+    var by: String? = nil
 }
 
 struct ProjectBook: Codable, Equatable, Sendable {

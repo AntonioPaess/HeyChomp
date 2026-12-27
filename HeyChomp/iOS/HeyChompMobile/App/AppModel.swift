@@ -5,7 +5,7 @@ import WidgetKit
 @MainActor
 @Observable
 final class AppModel {
-    var archive: TeamArchive { didSet { save(archive, to: archiveFile); if archive.projects != oldValue.projects { cloud.touch() } } }
+    var archive: TeamArchive { didSet { save(archive, to: archiveFile); if archive.projects != oldValue.projects { cloud.touch() }; if archive.conversations != oldValue.conversations { talks.touch() } } }
     var finance: FinanceBook { didSet { save(finance, to: financeFile); publish() } }
     private(set) var focus: FocusTimer { didSet { save(focus, to: focusFile) } }
 
@@ -14,6 +14,7 @@ final class AppModel {
     let mac: MacLink
     let cloud: CloudSync
     let desk: CloudDesk
+    let talks: CloudTalks
     /// Falso no simulador e nos testes, onde não há iCloud.
     let usesCloud: Bool
     /// O que está com o Mac agora, por conversa.
@@ -40,6 +41,7 @@ final class AppModel {
         mac = MacLink(folder: folder)
         cloud = Self.cloud(folder, store ?? PrivateCloud())
         desk = Self.desk(folder, store ?? PrivateCloud(zone: PrivateCloud.asks))
+        talks = Self.talks(folder, store ?? PrivateCloud(zone: PrivateCloud.talks))
         usesCloud = store != nil || PrivateCloud.isAvailable
         archiveFile = JSONFile(folder + "equipe")
         financeFile = JSONFile(folder + "financas")
@@ -98,6 +100,7 @@ final class AppModel {
         mac.onChange = { [weak self] in self?.publish() }
         serveCloud()
         serveDesk()
+        serveTalks()
         mac.health = { [weak self] in self?.healthForMac }
         mac.movedAt = { [weak self] in self?.health.movedAt }
         Task { await agenda.watchForChanges() }
@@ -142,6 +145,7 @@ final class AppModel {
         await cloud.sync()
         // Desligado, aqui ou em outro aparelho: o que esperava o Mac não espera mais.
         if !cloud.isOn, !macWork.isEmpty || !desk.asks.isEmpty { for kind in macWork.keys { stopMac(kind) }; desk.reset() }
+        if cloud.isOn { await talks.sync() } else if talks.memory.known != nil { talks.reset() }
     }
 
     /// Quem andou há pouco não recebe o próximo "que tal levantar".
@@ -272,19 +276,29 @@ final class AppModel {
     func clear(_ kind: Conversation.Kind) {
         if thinking == kind { cancelReply() }
         stopMac(kind, saying: false)
+        if let talk = talk(of: kind) { talks.forget([talk]) }
         archive.conversations.removeAll { $0.kind == kind }
         publish()
     }
 
     func append(_ message: ChatMessage, to kind: Conversation.Kind) {
         if let index = archive.conversations.firstIndex(where: { $0.kind == kind }) { archive.conversations[index].messages.append(message) }
-        else { archive.conversations.append(Conversation(kind: kind, messages: [message])) }
+        else { archive.conversations.append(Conversation(kind: kind, messages: [message], thread: Self.newThread(kind))) }
     }
 
-    func send(_ text: String, to kind: Conversation.Kind) {
-        if runsOnMac(kind) { return askMac(text, in: kind) }
-        guard thinking == nil else { return }
-        reply = Task { _ = await respond(to: text, in: kind) }
+    /// Falso quando não dá para mandar agora: o texto continua no campo.
+    @discardableResult func send(_ text: String, to kind: Conversation.Kind) -> Bool {
+        if goesToMac(text, kind) { guard macWork[kind] == nil else { return false }; askMac(text, in: kind); return true }
+        guard thinking == nil else { return false }
+        reply = Task { _ = await respondHere(to: text, in: kind) }
+        return true
+    }
+
+    /// O Mac não atendeu: a pergunta que já está na conversa é respondida por aqui.
+    func answerHere(_ kind: Conversation.Kind) {
+        guard thinking == nil, let ask = macWork[kind]?.ask else { return }
+        stopMac(kind, saying: false)
+        reply = Task { _ = await respondHere(to: ask.text, in: kind, asked: ask.line.flatMap(UUID.init(uuidString:))) }
     }
 
     func cancelReply() { reply?.cancel() }
@@ -293,17 +307,29 @@ final class AppModel {
     /// Guarda o pedido, escolhe quem responde e guarda a resposta. Devolve o que foi respondido.
     /// `here` não chama o Mac: o relógio espera pouco.
     func respond(to raw: String, in kind: Conversation.Kind, here: Bool = false) async -> [ChatMessage] {
-        if !here, runsOnMac(kind) {
+        if !here, goesToMac(raw, kind) {
             askMac(raw, in: kind)
             let known = Set(conversation(kind).messages.map(\.id))
-            while macWork[kind] != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(300)) }
+            while let work = macWork[kind], !Task.isCancelled {
+                // Quem está falando não espera um Mac desligado.
+                if canAnswerHere(kind), thinking == nil, work.reply == nil, Date.now.timeIntervalSince(work.ask.date) > 25 {
+                    stopMac(kind, saying: false)
+                    return await respondHere(to: raw, in: kind, asked: work.ask.line.flatMap(UUID.init(uuidString:)))
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
             return conversation(kind).messages.filter { !known.contains($0.id) }
         }
+        return await respondHere(to: raw, in: kind)
+    }
+
+    /// `asked` é a pergunta que já está na conversa.
+    private func respondHere(to raw: String, in kind: Conversation.Kind, asked: UUID? = nil) async -> [ChatMessage] {
         let text = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
         guard !text.isEmpty, thinking == nil else { return [] }
-        let history = conversation(kind).messages.filter { $0.speaker != .notice }
-        append(ChatMessage(speaker: .person, text: text, date: .now), to: kind)
+        let history = conversation(kind).messages.filter { $0.speaker != .notice && $0.id != asked }
         thinking = kind
+        if asked == nil { append(ChatMessage(speaker: .person, text: text, date: .now), to: kind) }
         defer { thinking = nil; thinkingAgent = nil; publish() }
 
         if let problem = TeamBrain.problem { return [await quickAnswer(to: text, in: kind) ?? note(problem, in: kind)] }
@@ -354,18 +380,18 @@ final class AppModel {
     }
 
     /// O agente da conversa particular. Grupos não têm dono.
-    private func owner(of kind: Conversation.Kind) -> Speaker? { if case .agent(let agent) = kind { .agent(agent) } else { nil } }
+    private func owner(of kind: Conversation.Kind) -> Speaker? { kind.agent.map { .agent($0) } }
 
     /// Um agente responde na conversa dele. No Chomp e nos grupos, o Chomp escolhe, ou a pessoa com @.
     private func speakers(for text: String, in kind: Conversation.Kind) async throws -> [Speaker] {
         let called = called(in: text, kind)
         if !called.isEmpty { return called.map(\.speaker) }
         switch kind {
-        case .agent(.chomp), .team:
+        case .agent(.chomp), .chat(.chomp, _), .team:
             let picked = try await TeamBrain.route(text, limit: kind == .team ? 2 : 1)
             for agent in picked where agent != .chomp { archive.handoffs.append(Handoff(agent: agent, text: text, date: .now)) }
             return picked.map(Speaker.agent)
-        case .agent(let agent): return [.agent(agent)]
+        case .agent(let agent), .chat(let agent, _): return [.agent(agent)]
         case .bot(let id): return [.bot(id)]
         case .project(let id):
             return (project(id)?.bots.prefix(1) ?? []).map { .bot($0.id) }
@@ -377,9 +403,9 @@ final class AppModel {
     /// Quem dá para marcar com @ nesta conversa.
     func members(of kind: Conversation.Kind) -> [Member] {
         switch kind {
-        case .agent(.chomp), .team: Agent.allCases.map { Member(id: $0.rawValue, name: $0.name, speaker: .agent($0)) }
+        case .agent(.chomp), .chat(.chomp, _), .team: Agent.allCases.map { Member(id: $0.rawValue, name: $0.name, speaker: .agent($0)) }
         case .project(let id): (project(id)?.bots ?? []).map { Member(id: $0.id.uuidString, name: $0.name, speaker: .bot($0.id)) }
-        case .agent, .bot: []
+        case .agent, .chat, .bot: []
         }
     }
 
@@ -428,6 +454,7 @@ final class AppModel {
     func title(of kind: Conversation.Kind) -> String {
         switch kind {
         case .agent(let agent): agent.name
+        case .chat(let agent, _): conversation(kind).messages.first { $0.speaker == .person }.map { "\(agent.name) · \($0.text.prefix(40))" } ?? agent.name
         case .team: tr("Equipe toda", "Whole team")
         case .bot(let id): bot(id)?.name ?? tr("Bot apagado", "Deleted bot")
         case .project(let id): archive.projects.first { $0.id == id }?.name ?? tr("Projeto apagado", "Deleted project")
@@ -612,7 +639,7 @@ final class AppModel {
         erased = true
         // Desliga antes de esvaziar: apagar daqui não pode virar "apagar no Mac".
         cloud.stop()
-        macWork = [:]; fresh = []; desk.reset()
+        macWork = [:]; fresh = []; desk.reset(); talks.reset()
         if usesCloud { Task { await cloud.turnOff(erasing: true) } }
         unread = []
         // A tela de confirmação ainda está aberta: a apresentação só volta em `restartOnboarding`.

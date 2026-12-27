@@ -138,6 +138,40 @@ extension LogicTests {
       #expect(room.phone.replies[ask.id] == nil && room.runner.turns.isEmpty)
     }
 
+    @Test("Os seis da diretoria atendem o iPhone, cada um como ele mesmo, com o modelo escolhido", arguments: ["chomp", "rita", "ada", "gantt", "elinor", "toni"])
+    func everyone(_ who: String) async throws {
+      let room = Room()
+      var ask = CloudAsk(from: "iphone", agent: who, text: "pesquisa isso"); ask.model = BotModelRef(provider: "claudeCode", model: "opus")
+      room.phone.put(ask)
+      await room.settle { room.phone.replies[ask.id]?.isOver == true }
+      let turn = try #require(room.runner.turns.first)
+      #expect(room.phone.replies[ask.id]?.lines.first?.agent == who && room.phone.replies[ask.id]?.state == .done)
+      #expect(turn.agent.id == (who == "chomp" ? "sig" : who) && turn.agent.role.rawValue == who && turn.agent.project == GroupWorker.phone(who) && turn.choice == ModelRef(provider: .claudeCode, model: "opus"))
+    }
+
+    @Test("Qualquer um da equipe responde pelo Mac, e a Diretoria responde no grupo dela")
+    func team() async throws {
+      let room = Room()
+      let rita = CloudAsk(from: "iphone", agent: "rita", text: "pesquisa sobre sono"), chomp = CloudAsk(from: "iphone", agent: "chomp", text: "resume")
+      room.runner.request = ActionRequest(agent: AgentRef(role: .rita, id: "rita", project: GroupWorker.phone("rita")), tool: "run_command", kind: .shell, target: "/tmp", summary: "ls", idempotencyKey: "r1", userInitiated: false, background: false, requestedAt: .now, reason: "Quero achar o artigo.")
+      room.phone.put(rita)
+      await room.settle { room.phone.replies[rita.id]?.permits.isEmpty == false }
+      #expect(room.phone.replies[rita.id]?.permits.first?.reason == "Quero achar o artigo." && room.phone.replies[rita.id]?.permits.first?.agent == "rita")
+      var answered = rita; answered.answers["r1"] = true
+      room.phone.put(answered)
+      await room.settle { room.phone.replies[rita.id]?.isOver == true }
+      room.runner.request = nil
+      room.phone.put(chomp)
+      await room.settle { room.phone.replies[chomp.id]?.isOver == true }
+      #expect(room.runner.turns.map(\.agent.role) == [.rita, .chomp] && room.runner.turns.map(\.delegated) == [true, false])
+      #expect(room.runner.turns.first?.instructions.contains("saúde ficam no iPhone") == true)
+
+      var board = CloudAsk(from: "iphone", text: "@Rita oi"); board.talk = CloudLine.team; board.line = UUID().uuidString
+      room.phone.put(board)
+      await room.settle { room.phone.replies[board.id]?.isOver == true }
+      #expect(room.projects.messages(ProjectBook.board).map(\.author) == [.you, .team(.rita)] && room.projects.messages(ProjectBook.board).first?.id == board.line)
+    }
+
     @Test("Com um pedido do iPhone em andamento, a saúde não vai para nenhuma resposta")
     func health() {
       let model = HealthViewModel(url: FileManager.default.temporaryDirectory.appendingPathComponent("saude-\(UUID())/health.json"))

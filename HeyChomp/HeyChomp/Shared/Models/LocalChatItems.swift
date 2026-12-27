@@ -53,6 +53,8 @@ struct LocalChatMessage: Identifiable, Codable, Equatable, Sendable {
     var utilityReceipt: LocalChatUtilityReceipt? = nil
     /// Modelo que escreveu a resposta, quando o motor sabe.
     var answeredBy: String? = nil
+    /// Usou dados de saúde: fica só neste Mac.
+    var stays: Bool? = nil
 
     init(id: String = UUID().uuidString, role: Role, text: String, date: Date = Date()) {
         self.id = id

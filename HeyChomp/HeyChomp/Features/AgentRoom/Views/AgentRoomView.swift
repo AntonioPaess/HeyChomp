@@ -254,6 +254,7 @@ struct WorkspaceConversations: View {
     /// Conversas marcadas; `nil` fora do modo de seleção.
     @State private var picked: Set<String>?
     @State private var archived = false
+    @State private var choosing = false
     @State private var doomed: Set<String> = []
     @State private var settings = false
     @Environment(\.locale) private var locale
@@ -312,7 +313,7 @@ struct WorkspaceConversations: View {
                     ForEach(Array(members.prefix(2).enumerated()), id: \.element.id) { index, member in
                         Group {
                             if case .team(let person) = member.author { AgentRingAvatar(persona: person, size: 25) } else { BotRingAvatar(look: member.look ?? BotLook(), size: 25) }
-                        }.offset(x: index == 0 ? -5 : 5, y: index == 0 ? -4 : 5)
+                        }.offset(x: members.count == 1 ? 0 : index == 0 ? -5 : 5, y: members.count == 1 ? 0 : index == 0 ? -4 : 5)
                     }
                     if members.isEmpty { Image(systemName: "briefcase").font(.system(size: 14)).foregroundStyle(CompanionStyle.muted) }
                 }.frame(width: 34, height: 34)
@@ -336,19 +337,21 @@ struct WorkspaceConversations: View {
                         .help(en ? "Select several conversations" : "Selecionar várias conversas")
                 }
                 Menu {
-                    ForEach([LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni], id: \.self) { persona in
-                        Button(en ? "New with \(persona.title)" : "Nova com \(persona.title)") { Task { _ = await chat.create(persona); room.page = .chat } }
-                    }
-                    Divider()
-                    Button(archived ? (en ? "Show conversations" : "Ver conversas") : (en ? "Show archived" : "Ver arquivadas")) { archived.toggle(); picked = nil }
                     Button(en ? "Model and GitHub…" : "Modelo e GitHub…") { settings = true }
-                } label: {
+                } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.muted).frame(width: 28, height: 32).contentShape(Rectangle()) }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(en ? "More" : "Mais")
+                Button { choosing = true } label: {
                     Image(systemName: "square.and.pencil").font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.ink)
                         .frame(width: 32, height: 32).background(Color.white.opacity(0.08), in: Circle())
                         .overlay { Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75) }
-                } primaryAction: { Task { _ = await chat.create(); room.page = .chat } }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                .help(en ? "New conversation (hold for an agent)" : "Nova conversa (segure para escolher o agente)")
+                }
+                .buttonStyle(PressScale()).help(en ? "New conversation" : "Nova conversa")
+                .popover(isPresented: $choosing, arrowEdge: .bottom) {
+                    NewTalkPicker(en: en) { person in
+                        choosing = false; archived = false
+                        Task { _ = await chat.create(person); projects.openGroup = nil; room.page = .chat }
+                    } group: { choosing = false; archived = false; projects.openGroup = $0; room.page = .chat }
+                }
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
@@ -360,7 +363,7 @@ struct WorkspaceConversations: View {
             else if !archived { PageChoices(values: [false, true], selection: $onlyGroups, columns: 2, height: 28) { $0 ? (en ? "Groups" : "Grupos") : (en ? "All" : "Todas") } }
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    if picked == nil, !archived, query.isEmpty { ForEach([ProjectBook.board] + projects.book.projects.map(\.id), id: \.self) { groupRow($0) } }
+                    if picked == nil, !archived, query.isEmpty { ForEach([ProjectBook.board] + projects.book.projects.map(\.id) + (onlyGroups ? [] : projects.privateTalks), id: \.self) { groupRow($0) } }
                     if !onlyGroups || archived || picked != nil { ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(item).cascade(min(index, 8)) } }
                     if items.isEmpty && (!onlyGroups || archived) {
                         Text(archived && query.isEmpty ? (en ? "Nothing archived." : "Nada arquivado.") : query.isEmpty
@@ -370,6 +373,18 @@ struct WorkspaceConversations: View {
                     }
                 }
             }.scrollIndicators(.hidden)
+            // Quem arquivou precisa achar de novo, para ler ou apagar.
+            let kept = chat.conversations.count { $0.archived == true }
+            if archived || kept > 0 {
+                Button { archived.toggle(); picked = nil } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: archived ? "chevron.left" : "archivebox").font(.system(size: 12))
+                        Text(archived ? (en ? "Back to conversations" : "Voltar às conversas") : (en ? "Archived" : "Arquivadas")).font(.system(size: 13))
+                        Spacer(minLength: 0)
+                        if !archived { Text(verbatim: "\(kept)").font(.system(size: 12).monospacedDigit()) }
+                    }.foregroundStyle(CompanionStyle.muted).padding(.horizontal, 10).frame(height: 34).contentShape(Rectangle())
+                }.buttonStyle(PressScale()).focusEffectDisabled()
+            }
         }
         .padding(14)
         .frame(maxHeight: .infinity, alignment: .top)

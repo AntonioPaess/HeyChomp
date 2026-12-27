@@ -555,7 +555,7 @@ struct EnergyTests {
     private func room() async -> (AppModel, ReviewMac) {
         let mac = ReviewMac(pace: 0.02), app = AppModel(folder: "teste-\(UUID().uuidString)-", store: mac)
         UserDefaults.standard.removeObject(forKey: "cloud.off")
-        app.serveCloud(); app.serveDesk()
+        app.serveCloud(); app.serveDesk(); app.serveTalks()
         // Uma chave desligada por outro teste não vale aqui.
         app.cloud.turnOn()
         await app.syncCloud()
@@ -567,7 +567,7 @@ struct EnergyTests {
 
     @Test("O pedido vai ao Mac, a permissão volta, e a resposta entra uma vez só e sai do iCloud") func whole() async throws {
         let (app, mac) = await room(), kind = Conversation.Kind.bot(UUID(uuidString: ReviewMac.dev)!)
-        #expect(app.runsOnMac(kind) && app.runsOnMac(.agent(.ada)) && !app.runsOnMac(.agent(.rita)) && !app.runsOnMac(.team))
+        #expect(app.runsOnMac(kind) && app.runsOnMac(.agent(.ada)) && app.runsOnMac(.agent(.rita)) && app.runsOnMac(.team))
         app.choose(kind, here: false, model: BotModelRef(provider: "codex", model: "gpt-6.3-astra"))
         app.send("arruma o botão", to: kind)
         #expect(app.isBusy(kind) && app.thinking == nil && !app.isBusy(.agent(.chomp)))
@@ -610,11 +610,107 @@ struct EnergyTests {
         app.append(ChatMessage(speaker: .agent(.ada), text: "Você dormiu 7h", date: .now, helper: .rita), to: kind)
         app.send("e o código?", to: kind)
         #expect(app.macWork[kind]?.ask.agent == "ada" && app.macWork[kind]?.ask.history.isEmpty == true)
-        for kind in [Conversation.Kind.bot(UUID()), .project(UUID()), .agent(.ada), .team] { #expect(AppModel.kind(at: AppModel.address(kind)) == kind) }
+        for kind in [Conversation.Kind.bot(UUID()), .project(UUID()), .agent(.ada), .team, .chat(.elinor, UUID())] { #expect(AppModel.kind(at: AppModel.address(kind)) == kind) }
         #expect(MacModels.groups(app.cloud.offer?.models ?? []).map(\.name).prefix(3) == ["Claude Code", "Codex", "Antigravity"])
         #expect(MacModels.groups(app.cloud.offer?.models ?? []).flatMap(\.choices).count == app.cloud.offer?.models.count)
         try app.eraseEverything()
         UserDefaults.standard.removeObject(forKey: "cloud.off")
+    }
+}
+
+@MainActor @Suite("Conversas iguais") struct TalkTests {
+    private func room(_ mac: ReviewMac = ReviewMac(pace: 0.02)) async -> (AppModel, ReviewMac) {
+        let app = AppModel(folder: "teste-\(UUID().uuidString)-", store: mac)
+        UserDefaults.standard.removeObject(forKey: "cloud.off")
+        app.serveCloud(); app.serveDesk(); app.serveTalks()
+        app.cloud.turnOn()
+        await app.syncCloud()
+        return (app, mac)
+    }
+    private func sent(_ mac: ReviewMac) async throws -> [CloudLine] {
+        try await mac.changes(since: nil).items.filter { $0.key.hasPrefix("line-") }.values.compactMap { try? JSONDecoder().decode(CloudLine.self, from: $0.body) }.sorted { $0.date < $1.date }
+    }
+    private func leave(_ app: AppModel) throws { try app.eraseEverything(); UserDefaults.standard.removeObject(forKey: "cloud.off") }
+
+    @Test("A Rita pesquisa pelo Mac, e a pergunta e a resposta ficam com o mesmo nome nos dois") func research() async throws {
+        let (app, mac) = await room(), kind = Conversation.Kind.agent(.rita)
+        #expect(app.send("pesquisa o que os estudos dizem sobre sono", to: kind))
+        let ask = try #require(app.macWork[kind]?.ask)
+        #expect(ask.agent == "rita" && ask.talk == app.talk(of: kind) && ask.line == app.conversation(kind).messages.first?.id.uuidString)
+        for _ in 0..<300 where !app.macWork.isEmpty { await app.desk.round(); try? await Task.sleep(for: .milliseconds(10)) }
+        await app.talks.sync()
+        let lines = try await sent(mac)
+        #expect(lines.map(\.who) == ["you", "agent/rita"] && lines.map(\.id) == app.conversation(kind).messages.map(\.id.uuidString) && Set(lines.map(\.talk)).count == 1)
+        try leave(app)
+    }
+
+    @Test("Cada um da diretoria vai ao Mac no que pede internet ou texto, e fica no iPhone no que é seu", arguments: [
+        (Agent.chomp, "Me ajuda a montar um plano para a viagem", "O que eu tenho na agenda hoje?"),
+        (.rita, "Pesquisa artigos sobre sono e memória", "Como eu dormi essa noite?"),
+        (.ada, "Explica esse erro de compilação do projeto", ""),
+        (.gantt, "Escreve um e-mail pedindo mais prazo", "Marca reunião amanhã às 10h"),
+        (.elinor, "Compara os rendimentos do Tesouro e do CDB", "Quanto eu gastei esse mês?"),
+        (.toni, "Pesquisa os melhores tênis de corrida até 500 reais", "Liga para o restaurante mais perto"),
+    ]) func everyone(_ agent: Agent, _ away: String, _ mine: String) async throws {
+        let (app, _) = await room(), kind = Conversation.Kind.agent(agent)
+        #expect(app.goesToMac(away, kind) && app.goesToMac(away, .chat(agent, UUID())))
+        if !mine.isEmpty { #expect(!app.goesToMac(mine, kind) && !app.goesToMac(mine, .chat(agent, UUID()))) }
+        #expect(app.send(away, to: kind) && app.macWork[kind]?.ask.agent == agent.rawValue)
+        for _ in 0..<300 where !app.macWork.isEmpty { await app.desk.round(); try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(app.conversation(kind).messages.count == 2 && app.conversation(kind).messages.last?.text.isEmpty == false)
+        try leave(app)
+    }
+
+    @Test("O que é do iPhone fica no iPhone; pesquisa vai para o Mac", arguments: [
+        ("como foi meu sono?", true), ("quanto posso gastar até o salário?", true), ("me lembra de ligar para a escola amanhã às 9h", true), ("começa um foco de 25 minutos", true),
+        ("o que tenho na agenda hoje?", true), ("acha um restaurante japonês perto", true), ("minha pressão deu 14 por 9, pesquisa isso", true), ("how did I sleep?", true),
+        ("pesquisa sobre sono e treino", false), ("compara conta digital com banco", false), ("me explica juros compostos", false), ("pesquisa se 8 horas de sono fazem bem", false), ("search the web for sleep studies", false)])
+    func errands(_ text: String, _ here: Bool) {
+        #expect(Errand.staysHere(text, in: .agent(.chomp)) == here && Errand.staysHere(text, in: .team) == here)
+        #expect(!Errand.staysHere(text, in: .bot(UUID())) && !Errand.staysHere(text, in: .agent(.ada)))
+    }
+
+    @Test("Saúde respondida aqui, a pergunta dela e o que vem depois não saem do iPhone") func health() async throws {
+        let (app, mac) = await room(), kind = Conversation.Kind.agent(.chomp)
+        func say(_ speaker: Speaker, _ text: String, helper: Agent? = nil, by: String? = nil) { app.append(ChatMessage(speaker: speaker, text: text, date: .now, helper: helper, by: by), to: kind) }
+        say(.person, "oi"); say(.agent(.chomp), "Olá."); say(.person, "como dormi?"); say(.agent(.chomp), "Você dormiu 5h.", helper: .rita)
+        say(.person, "e então?"); say(.agent(.chomp), "Com 5h, descanse."); say(.person, "pesquisa cochilo"); say(.agent(.chomp), "Vinte minutos.", by: "Claude Code · opus"); say(.person, "eu peso 82 kg")
+        await app.talks.sync()
+        #expect(try await sent(mac).map(\.text) == ["oi", "Olá.", "pesquisa cochilo", "Vinte minutos."])
+        try leave(app)
+    }
+
+    @Test("Conversa começada no Mac aparece aqui, continua no Mac e some quando é apagada") func fromMac() async throws {
+        let (app, mac) = await room(), kind = Conversation.Kind.chat(.elinor, UUID(uuidString: ReviewMac.chat)!)
+        mac.startChat()
+        await app.syncCloud()
+        #expect(app.conversation(kind).messages.map(\.speaker) == [.person, .agent(.elinor)] && app.title(of: kind).hasPrefix("Elinor · Compara") && app.runsOnMac(kind))
+        #expect(app.send("e a poupança rende?", to: kind) && app.macWork[kind]?.ask.history.count == 2 && app.macWork[kind]?.ask.talk == "agent/elinor/" + ReviewMac.chat)
+        app.stop(kind)
+        app.clear(kind)
+        await app.syncCloud(); await app.syncCloud()
+        #expect(try await sent(mac).isEmpty && app.archive.conversations.allSatisfy { $0.kind != kind })
+        // Apagada no Mac, some daqui.
+        mac.startChat(); await app.syncCloud()
+        #expect(app.conversation(kind).messages.count == 2)
+        app.append(ChatMessage(speaker: .person, text: "outra", date: .now), to: .team); await app.syncCloud()
+        for id in ["55555555-5555-5555-5555-555555555555", "66666666-6666-6666-6666-666666666666"] { mac.remove("line-" + id) }
+        await app.syncCloud()
+        #expect(app.archive.conversations.allSatisfy { $0.kind != kind } && app.conversation(.team).messages.count == 1 && app.cloud.isOn)
+        try leave(app)
+    }
+
+    @Test("Sem o Mac, a pergunta que já está na conversa é respondida por aqui, sem repetir") func falls() async throws {
+        let (app, mac) = await room(), kind = Conversation.Kind.agent(.toni)
+        app.send("me explica juros compostos", to: kind)
+        #expect(app.canAnswerHere(kind) && !app.canAnswerHere(.bot(UUID())))
+        app.answerHere(kind)
+        #expect(app.macWork[kind] == nil && app.conversation(kind).messages.map(\.text) == ["me explica juros compostos"])
+        app.cancelReply()
+        for _ in 0..<200 where app.thinking != nil { try? await Task.sleep(for: .milliseconds(20)) }
+        await app.desk.round()
+        #expect(app.conversation(kind).messages.filter { $0.speaker == .person }.count == 1 && !mac.names.contains { $0.hasPrefix("ask-") })
+        try leave(app)
     }
 }
 

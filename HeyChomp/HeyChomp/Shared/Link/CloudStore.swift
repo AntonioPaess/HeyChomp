@@ -37,7 +37,7 @@ protocol CloudStore: Sendable {
 struct PrivateCloud: CloudStore {
     static let container = "iCloud.com.heychomp"
     private static let kind = "Item", field = "body"
-    static let projects = "HeyChomp", asks = "Pedidos"
+    static let projects = "HeyChomp", asks = "Pedidos", talks = "Conversas"
     private let zone: CKRecordZone.ID
     init(zone: String = Self.projects) { self.zone = CKRecordZone.ID(zoneName: zone) }
     private var database: CKDatabase { CKContainer(identifier: Self.container).privateCloudDatabase }
@@ -104,9 +104,9 @@ struct PrivateCloud: CloudStore {
         }
     }
 
-    /// Tudo o que o app tem no iCloud da pessoa: projetos e pedidos.
+    /// Tudo o que o app tem no iCloud da pessoa: projetos, pedidos e conversas.
     func erase() async throws {
-        for zone in [Self.projects, Self.asks].map({ CKRecordZone.ID(zoneName: $0) }) {
+        for zone in [Self.projects, Self.asks, Self.talks].map({ CKRecordZone.ID(zoneName: $0) }) {
             do { _ = try await database.modifyRecordZones(saving: [], deleting: [zone]).deleteResults[zone]?.get() }
             catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {}
             catch { throw Self.translate(error) }

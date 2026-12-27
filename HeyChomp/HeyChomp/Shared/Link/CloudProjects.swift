@@ -33,6 +33,8 @@ struct CloudOffer: Codable, Equatable, Sendable {
     var models: [Choice]
     /// Este Mac faz os pedidos do iPhone. Ausente nas versões que ainda não faziam.
     var asks: Bool?
+    /// Faz também os da equipe fixa, e não só os dos bots e da Ada.
+    var team: Bool?
 }
 
 /// Junta três versões: a última em que os dois aparelhos concordaram, a daqui e a do iCloud.

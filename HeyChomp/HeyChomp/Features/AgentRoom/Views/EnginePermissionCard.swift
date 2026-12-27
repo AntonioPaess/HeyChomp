@@ -101,8 +101,17 @@ struct EnginePermissionCard: View {
     case "read_screen", "screen_controls", "screen_action": english ? "on your screen" : "na sua tela"
     default: toolTitle(request.tool, english: english)
     }
+    // O comando inteiro já aparece no cartão.
+    if request.tool == "run_command" { return place }
     let target = (request.target as NSString).abbreviatingWithTildeInPath
     return target.isEmpty || request.target == request.tool || place.localizedCaseInsensitiveContains(target) ? place : "\(place) · \(target)"
+  }
+
+  /// O motivo vem antes do comando. Comando sem motivo é dito com franqueza.
+  static func why(_ request: ActionRequest, english: Bool) -> String? {
+    if let reason = request.reason { return reason }
+    guard request.kind == .shell else { return nil }
+    return english ? "It didn't say why. If in doubt, deny it and ask." : "Ele não disse por quê. Na dúvida, negue e pergunte."
   }
 
   /// Um pedido longo só pode ser permitido depois de lido até o fim. Negar vale sempre.
@@ -134,6 +143,10 @@ struct EnginePermissionCard: View {
             .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
             .lineLimit(2).truncationMode(.middle).help(request.target).textSelection(.enabled)
         }
+      }
+      if let why = Self.why(request, english: english) {
+        Text(verbatim: why).font(.system(size: 14)).foregroundStyle(CompanionStyle.ink).textSelection(.enabled)
+          .fixedSize(horizontal: false, vertical: true)
       }
       if let detail = request.detail {
         fullText(detail)

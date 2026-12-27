@@ -242,6 +242,57 @@ struct LocalChatMessageFocus: Equatable {
         if let chat = matchingConversations(persona: persona).first { select(chat.id); return chat.id }
         return await create(persona)
     }
+    // MARK: iCloud
+
+    /// A pessoa apagou estas conversas aqui; ligado ao iCloud.
+    var onDelete: (@MainActor ([LocalChatConversation]) -> Void)?
+    /// As conversas sem a resposta que ainda está sendo escrita. `nil` enquanto o histórico não abriu.
+    var settled: [LocalChatConversation]? { loaded && canPersist ? conversations.map(finished) : nil }
+    private func finished(_ chat: LocalChatConversation) -> LocalChatConversation {
+        var value = chat
+        if states[chat.id] == .working, value.messages.last?.role == .assistant { value.messages.removeLast(); if value.messages.last?.role == .user { value.messages.removeLast() } }
+        return value
+    }
+    /// Falas que chegaram de outro aparelho, no lugar delas pela hora. Devolve as que ficaram guardadas aqui.
+    func take(_ new: [CloudLine], removing gone: Set<String>) -> Set<String>? {
+        guard loaded, canPersist else { return new.isEmpty && gone.isEmpty ? [] : nil }
+        var taken: Set<String> = [], touched = false, ended: [LocalChatConversation] = []
+        for index in conversations.indices where conversations[index].id != generatingID && conversations[index].messages.contains(where: { gone.contains($0.id) }) {
+            let before = conversations[index]
+            conversations[index].messages.removeAll { gone.contains($0.id) }
+            if conversations[index].messages.isEmpty { ended.append(before) }
+            touched = true
+        }
+        for line in new {
+            let parts = line.talk.split(separator: "/", maxSplits: 2).map(String.init)
+            guard parts.count == 3, let persona = GroupWorker.persona(parts[1]), parts[2] != generatingID else { continue }
+            var index = conversations.firstIndex { $0.id == parts[2] }
+            if index == nil {
+                guard conversations.count < JSONLocalChatStore.maximumConversations else { continue }
+                conversations.insert(LocalChatConversation(id: parts[2], persona: persona, title: "Chat with " + persona.title, createdAt: line.date, updatedAt: line.date), at: 0)
+                states[parts[2]] = .ready; index = 0
+            }
+            guard let index else { continue }
+            taken.insert(line.id)
+            guard !conversations[index].messages.contains(where: { $0.id == line.id }) else { continue }
+            var text = line.text
+            while text.utf8.count > 16_384 { text = String(text.prefix(text.count * 9 / 10)) }
+            var message = LocalChatMessage(id: line.id, role: line.who == CloudLine.you ? .user : .assistant, text: text, date: line.date)
+            message.answeredBy = line.by
+            let place = (conversations[index].messages.lastIndex { $0.date <= line.date } ?? -1) + 1
+            conversations[index].messages.insert(message, at: place)
+            // Deixa lugar para continuar por aqui.
+            let extra = conversations[index].messages.count - (JSONLocalChatStore.maximumMessages - 40)
+            if extra > 0 { conversations[index].messages.removeFirst(extra) }
+            if conversations[index].title == "Chat with " + persona.title, let first = conversations[index].messages.first(where: { $0.role == .user }) { conversations[index].title = String(first.text.prefix(70)) }
+            conversations[index].updatedAt = max(conversations[index].updatedAt, line.date)
+            touched = true
+        }
+        if !ended.isEmpty { Self.deleted?(ended); Task { await remove(Set(ended.map(\.id))) } }
+        else if touched { Task { await persist() } }
+        return taken
+    }
+
     func delete(_ id: String) async { await delete([id]) }
     /// Quem guarda um resumo das conversas apaga o seu; ligado pelo app.
     static var deleted: (@MainActor ([LocalChatConversation]) -> Void)?
@@ -249,8 +300,12 @@ struct LocalChatMessageFocus: Equatable {
     func delete(_ ids: Set<String>) async {
         guard !ids.isEmpty else { return }
         if let generatingID, ids.contains(generatingID) { stop() }
-        files.remove(conversations.filter { ids.contains($0.id) }.flatMap { $0.messages.flatMap { $0.attachments ?? [] } })
+        onDelete?(conversations.filter { ids.contains($0.id) })
         Self.deleted?(conversations.filter { ids.contains($0.id) })
+        await remove(ids)
+    }
+    private func remove(_ ids: Set<String>) async {
+        files.remove(conversations.filter { ids.contains($0.id) }.flatMap { $0.messages.flatMap { $0.attachments ?? [] } })
         conversations.removeAll { ids.contains($0.id) }
         for id in ids {
             drafts[id] = nil; attachments[id] = nil; submitted[id] = nil; failures[id] = nil; states[id] = nil
@@ -309,7 +364,7 @@ struct LocalChatMessageFocus: Equatable {
         if text.isEmpty, bareFiles(id) { text = CompanionDocument.bareRequest }
         guard !text.isEmpty else { return false }
         guard text.utf8.count <= LocalChatContext.maximumPromptBytes else { notice = LocalChatError.inputTooLong.localizedDescription; return false }
-        guard screenRetry != nil || conversations[index].messages.count <= 58 else { notice = "This chat has reached its local history limit. Start a new chat to continue."; return false }
+        guard screenRetry != nil || conversations[index].messages.count <= JSONLocalChatStore.maximumMessages - 2 else { notice = "This chat has reached its local history limit. Start a new chat to continue."; return false }
         let destination = screenRetry == nil && forwarded == nil ? CompanionConversationRouting.destination(for: text, current: conversations[index].persona, history: conversations[index].messages) : conversations[index].persona
         if destination != conversations[index].persona {
             route(text, from: id, to: destination)
@@ -342,7 +397,7 @@ struct LocalChatMessageFocus: Equatable {
             submitted[id] = UUID()
         }
         notice = nil; states[id] = .working; generatingID = id; gestureHold.begin()
-        let run = UUID(); runID = run
+        let run = UUID(), began = Date.now; runID = run
         generationStartedAt = .now; pendingTurn = (id, user, reply, previousReply)
         deadlineTask?.cancel(); deadlineTask = nil
         if let responseTimeout {
@@ -379,7 +434,9 @@ struct LocalChatMessageFocus: Equatable {
                 guard runID == run else { return }
                 if screenRetry == nil, forwarded == nil { attachments[id] = nil }
                 guard !final.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, final.utf8.count <= 16_384 else { throw LocalChatError.emptyResponse }
-                flush(); replace(reply.id, in: id, text: final); states[id] = .completed
+                flush(); replace(reply.id, in: id, text: final)
+                keepHere(reply.id, in: id, since: began)
+                states[id] = .completed
                 if documents.isEmpty || engine, screenRetry == nil, let author = (generator as? EngineChatGenerator)?.answeredBy,
                    let chatIndex = conversations.firstIndex(where: { $0.id == id }), let messageIndex = conversations[chatIndex].messages.firstIndex(where: { $0.id == reply.id }) {
                     conversations[chatIndex].messages[messageIndex].answeredBy = author
@@ -461,9 +518,18 @@ struct LocalChatMessageFocus: Equatable {
         Task { [weak self] in await self?.persist() }
     }
     func stop() { abortGeneration(timedOut: false) }
+    /// A resposta leu a saúde agora, ou leu uma fala que tinha: fica só neste Mac.
+    private func keepHere(_ message: String, in id: String, since date: Date) {
+        guard let index = conversations.firstIndex(where: { $0.id == id }), let item = conversations[index].messages.firstIndex(where: { $0.id == message }),
+              HealthViewModel.wasShared(since: date) || conversations[index].messages[..<item].contains(where: { $0.stays == true }) else { return }
+        conversations[index].messages[item].stays = true
+    }
+    /// Quanto dura, no máximo, uma resposta que começou fora daqui.
+    private static let outside: TimeInterval = 600
     func appendExternalReply(_ text: String, to id: String) {
         guard let index = conversations.firstIndex(where: { $0.id == id }) else { return }
         conversations[index].messages.append(.init(role: .assistant, text: String(text.prefix(16_000))))
+        keepHere(conversations[index].messages.last!.id, in: id, since: .now.addingTimeInterval(-Self.outside))
         conversations[index].updatedAt = .now
         Task { [weak self] in await self?.persist() }
     }
@@ -477,6 +543,7 @@ struct LocalChatMessageFocus: Equatable {
         guard let id, let index = conversations.firstIndex(where: { $0.id == id }) else { return }
         if conversations[index].messages.count >= 2, conversations[index].messages[conversations[index].messages.count-2].text == question { return }
         conversations[index].messages += [.init(role: .user, text: question), .init(role: .assistant, text: String(reply.prefix(16000)))]
+        keepHere(conversations[index].messages.last!.id, in: id, since: .now.addingTimeInterval(-Self.outside))
         if conversations[index].messages.count == 2 { conversations[index].title = String(question.prefix(70)) }
         conversations[index].updatedAt = .now; await persist()
     }
@@ -497,11 +564,7 @@ struct LocalChatMessageFocus: Equatable {
     private func persist() async {
         guard canPersist else { return }
         // Never write token snapshots or unfinished turns on each display tick.
-        let snapshot = conversations.map { chat in
-            var value = chat
-            if states[chat.id] == .working, value.messages.last?.role == .assistant { value.messages.removeLast(); if value.messages.last?.role == .user { value.messages.removeLast() } }
-            return value
-        }
+        let snapshot = conversations.map(finished)
         do { try await store.save(snapshot) }
         catch { showNotice("This chat is available in memory, but local history could not be saved.", detail: error.localizedDescription) }
     }

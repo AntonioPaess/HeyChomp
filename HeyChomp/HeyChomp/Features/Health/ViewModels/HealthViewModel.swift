@@ -38,7 +38,16 @@ final class HealthViewModel: ObservableObject {
     /// O que os bots recebem no lugar da saúde enquanto isso.
     static let away = "Health: not available now. A request from the user's iPhone is running and its answer goes through iCloud, where health data never goes. Tell the user to ask Rita directly on the iPhone or on this Mac. Never invent measurements."
     /// Por onde a saúde chega aos bots.
-    func share() -> String { Self.phoneWork == 0 ? brief() : Self.away }
+    func share() -> String {
+        guard Self.phoneWork == 0 else { return Self.away }
+        if snapshot != nil, teamUses { Self.sharedAt = .now }
+        return brief()
+    }
+    /// Quando a saúde foi entregue a uma resposta pela última vez. O que saiu disso não vai para o iCloud.
+    static var sharedAt: Date?
+    static func wasShared(since date: Date) -> Bool { sharedAt.map { $0 >= date } ?? false }
+    /// Quando a pessoa deu a permissão; antes disso nenhuma conversa teve saúde.
+    var allowedAt: Date? { teamUses ? (try? FileManager.default.attributesOfItem(atPath: permission.path))?[.creationDate] as? Date : nil }
 
     /// O que a Rita recebe quando alguém pergunta de saúde.
     func brief(now: Date = .now) -> String {

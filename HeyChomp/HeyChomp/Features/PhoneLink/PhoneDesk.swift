@@ -89,7 +89,7 @@ final class PhoneDesk: ObservableObject {
 
     /// Um pedido por vez em cada projeto: dois bots na mesma pasta se atropelariam.
     private func start(_ ask: CloudAsk) {
-        let lane = ask.project ?? ask.agent ?? ""
+        let lane = Self.group(ask) ?? ask.agent ?? ""
         guard lanes[lane] == nil, projects.writing[lane] == nil else { return }
         guard let worker = projects.engine as? GroupWorker else { return fail(ask, tr(ask, "As IAs do Mac estão desligadas. Ligue em Ajustes, no Mac.", "The AIs on your Mac are off. Turn them on in Settings, on the Mac.")) }
         lanes[lane] = ask.id
@@ -107,9 +107,19 @@ final class PhoneDesk: ObservableObject {
         }
     }
 
-    /// Um bot em particular, ou a Ada.
+    /// O grupo do pedido neste Mac: um projeto ou a Diretoria.
+    private static func group(_ ask: CloudAsk) -> String? { ask.talk == CloudLine.team ? ProjectBook.board : ask.project }
+
+    /// A fala entra na conversa daqui na hora, com o mesmo nome que tem no iPhone.
+    private func write(_ id: String?, _ ask: CloudAsk, who: String, _ text: String, by: String? = nil) {
+        guard let id, let talk = ask.talk else { return }
+        TalkCloud.shared?.write(CloudLine(id: id, talk: talk, who: who, text: text, date: .now, by: by))
+    }
+
+    /// Alguém em particular: um bot ou uma pessoa da equipe.
     private func single(_ ask: CloudAsk, _ worker: GroupWorker) async {
         var use = GroupUse()
+        write(ask.line, ask, who: CloudLine.you, ask.text)
         do {
             let answer = try await worker.answer(ask) { [weak self] step in
                 switch step {
@@ -119,19 +129,20 @@ final class PhoneDesk: ObservableObject {
                 }
             }
             guard !Task.isCancelled else { return }
-            let by = use.model.map(BotEditor.title)
+            let by = use.model.map(BotEditor.title), line = UUID().uuidString
+            write(line, ask, who: ask.bot.map { "bot/" + $0 } ?? "agent/" + (ask.agent ?? ""), Self.clean(answer), by: by)
             update(ask.id) {
                 $0.state = .done; $0.step = nil; $0.permits = []
-                $0.lines = [.init(id: UUID().uuidString, bot: ask.bot, agent: ask.agent, text: Self.clean(answer), date: .now, by: by)]
+                $0.lines = [.init(id: line, bot: ask.bot, agent: ask.agent, text: Self.clean(answer), date: .now, by: by)]
             }
         } catch { if !Task.isCancelled { fail(ask, error.localizedDescription) } }
     }
 
     /// O grupo do projeto: a conversa é a deste Mac, e o que cada bot disser vai para o iPhone.
     private func group(_ ask: CloudAsk, _ worker: GroupWorker) async {
-        guard let id = ask.project, projects.project(id) != nil else { return fail(ask, tr(ask, "Este projeto não está no Mac.", "This project isn't on the Mac.")) }
+        guard let id = Self.group(ask), id == ProjectBook.board || projects.project(id) != nil else { return fail(ask, tr(ask, "Este projeto não está no Mac.", "This project isn't on the Mac.")) }
         let known = Set(projects.messages(id).map(\.id))
-        guard projects.send(ask.text, fromPhone: id, model: ask.model?.engine) else { return fail(ask, tr(ask, "O projeto não tem bots no Mac.", "The project has no bots on the Mac.")) }
+        guard projects.send(ask.text, fromPhone: id, model: ask.model?.engine, line: ask.line) else { return fail(ask, tr(ask, "O projeto não tem bots no Mac.", "The project has no bots on the Mac.")) }
         while projects.writing[id] != nil {
             if Task.isCancelled { projects.stop(id); break }
             show(ask, id, known)
@@ -166,11 +177,11 @@ final class PhoneDesk: ObservableObject {
 
     private func showPermits(_ pending: [ActionRequest]) {
         for ask in desk.asks.values where jobs[ask.id] != nil {
-            let mine = pending.filter { request in ask.agent.map { request.agent.id == $0 && request.agent.project == GroupWorker.phone } ?? (request.agent.project == ask.project && (ask.bot == nil || request.agent.id == ask.bot)) }
+            let mine = pending.filter { request in ask.agent.map { request.agent.project == GroupWorker.phone($0) } ?? (request.agent.project == Self.group(ask) && (ask.bot == nil || request.agent.id == ask.bot)) }
             update(ask.id) {
                 $0.permits = mine.map { request in
-                    .init(id: request.idempotencyKey, bot: request.agent.role == .bot ? request.agent.id : nil, agent: request.agent.role == .bot ? nil : request.agent.id,
-                          title: EnginePermissionCard.headline(request, english: ask.english), place: EnginePermissionCard.place(request, english: ask.english), summary: request.summary, detail: request.detail)
+                    .init(id: request.idempotencyKey, bot: request.agent.role == .bot ? request.agent.id : nil, agent: request.agent.role == .bot ? nil : TalkCloud.name(request.agent.id),
+                          title: EnginePermissionCard.headline(request, english: ask.english), place: EnginePermissionCard.place(request, english: ask.english), summary: request.summary, detail: request.detail, reason: EnginePermissionCard.why(request, english: ask.english))
                 }
             }
         }
