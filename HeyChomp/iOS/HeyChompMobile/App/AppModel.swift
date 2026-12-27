@@ -13,6 +13,13 @@ final class AppModel {
     let health = HealthService()
     let mac: MacLink
     let cloud: CloudSync
+    let desk: CloudDesk
+    /// Falso no simulador e nos testes, onde não há iCloud.
+    let usesCloud: Bool
+    /// O que está com o Mac agora, por conversa.
+    var macWork: [Conversation.Kind: MacWork] = [:]
+    /// Respostas que acabaram de chegar e ainda vão se escrever na tela.
+    var fresh: Set<UUID> = []
     var canReadArchive: Bool { !unread.contains(archiveFile.url) }
 
     /// Quem está pensando agora. Só uma resposta por vez.
@@ -29,9 +36,11 @@ final class AppModel {
     @ObservationIgnored private var reply: Task<Void, Never>?
 
     /// `folder` separa os arquivos dos testes e das prévias.
-    init(folder: String = "") {
+    init(folder: String = "", store: (any CloudStore)? = nil) {
         mac = MacLink(folder: folder)
-        cloud = Self.cloud(folder)
+        cloud = Self.cloud(folder, store ?? PrivateCloud())
+        desk = Self.desk(folder, store ?? PrivateCloud(zone: PrivateCloud.asks))
+        usesCloud = store != nil || PrivateCloud.isAvailable
         archiveFile = JSONFile(folder + "equipe")
         financeFile = JSONFile(folder + "financas")
         focusFile = JSONFile(folder + "foco")
@@ -88,6 +97,7 @@ final class AppModel {
         if profile.finishedOnboarding, ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { Task(priority: .utility) { await SpeechText.prepare() } }
         mac.onChange = { [weak self] in self?.publish() }
         serveCloud()
+        serveDesk()
         mac.health = { [weak self] in self?.healthForMac }
         mac.movedAt = { [weak self] in self?.health.movedAt }
         Task { await agenda.watchForChanges() }
@@ -127,7 +137,12 @@ final class AppModel {
     }
 
     /// Ao abrir, a cada meio minuto e ao sair do app.
-    func syncCloud() async { if PrivateCloud.isAvailable { await cloud.sync() } }
+    func syncCloud() async {
+        guard usesCloud else { return }
+        await cloud.sync()
+        // Desligado, aqui ou em outro aparelho: o que esperava o Mac não espera mais.
+        if !cloud.isOn, !macWork.isEmpty || !desk.asks.isEmpty { for kind in macWork.keys { stopMac(kind) }; desk.reset() }
+    }
 
     /// Quem andou há pouco não recebe o próximo "que tal levantar".
     private func planStands() async {
@@ -256,24 +271,34 @@ final class AppModel {
 
     func clear(_ kind: Conversation.Kind) {
         if thinking == kind { cancelReply() }
+        stopMac(kind, saying: false)
         archive.conversations.removeAll { $0.kind == kind }
         publish()
     }
 
-    private func append(_ message: ChatMessage, to kind: Conversation.Kind) {
+    func append(_ message: ChatMessage, to kind: Conversation.Kind) {
         if let index = archive.conversations.firstIndex(where: { $0.kind == kind }) { archive.conversations[index].messages.append(message) }
         else { archive.conversations.append(Conversation(kind: kind, messages: [message])) }
     }
 
     func send(_ text: String, to kind: Conversation.Kind) {
+        if runsOnMac(kind) { return askMac(text, in: kind) }
         guard thinking == nil else { return }
         reply = Task { _ = await respond(to: text, in: kind) }
     }
 
     func cancelReply() { reply?.cancel() }
+    func stop(_ kind: Conversation.Kind) { if macWork[kind] != nil { stopMac(kind) } else if thinking == kind { cancelReply() } }
 
     /// Guarda o pedido, escolhe quem responde e guarda a resposta. Devolve o que foi respondido.
-    func respond(to raw: String, in kind: Conversation.Kind) async -> [ChatMessage] {
+    /// `here` não chama o Mac: o relógio espera pouco.
+    func respond(to raw: String, in kind: Conversation.Kind, here: Bool = false) async -> [ChatMessage] {
+        if !here, runsOnMac(kind) {
+            askMac(raw, in: kind)
+            let known = Set(conversation(kind).messages.map(\.id))
+            while macWork[kind] != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(300)) }
+            return conversation(kind).messages.filter { !known.contains($0.id) }
+        }
         let text = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
         guard !text.isEmpty, thinking == nil else { return [] }
         let history = conversation(kind).messages.filter { $0.speaker != .notice }
@@ -570,7 +595,7 @@ final class AppModel {
             } else { await decide(id, allow: allow) }
         case .ask(let agent, let text):
             if thinking != nil { reply.failure = tr("A equipe ainda está respondendo no iPhone.", "The team is still answering on your iPhone.") }
-            else if let answer = await respond(to: text, in: .agent(agent)).last {
+            else if let answer = await respond(to: text, in: .agent(agent), here: true).last {
                 reply.helper = answer.helper
                 if case .agent(let speaker) = answer.speaker { reply.text = answer.text; reply.speaker = speaker } else { reply.failure = answer.text }
             }
@@ -587,7 +612,8 @@ final class AppModel {
         erased = true
         // Desliga antes de esvaziar: apagar daqui não pode virar "apagar no Mac".
         cloud.stop()
-        if PrivateCloud.isAvailable { Task { await cloud.turnOff(erasing: true) } }
+        macWork = [:]; fresh = []; desk.reset()
+        if usesCloud { Task { await cloud.turnOff(erasing: true) } }
         unread = []
         // A tela de confirmação ainda está aberta: a apresentação só volta em `restartOnboarding`.
         var empty = TeamArchive()

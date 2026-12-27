@@ -42,6 +42,22 @@ enum LaunchOptions {
         case "accounts": router.path = [.agent(.elinor), .accounts]
         case "chat": router.path = [.chat(.agent(.chomp))]
         case "team": router.path = [.chat(.team)]
+        // Com `-reviewMac YES`. `-askMac "texto"` pede e permite sozinho, para ver a conversa andar.
+        case "macBot":
+            let kind = Conversation.Kind.bot(UUID(uuidString: ReviewMac.dev)!)
+            router.path = [.chat(kind)]
+            if let text = UserDefaults.standard.string(forKey: "askMac") {
+                Task {
+                    while !app.runsOnMac(kind) { try? await Task.sleep(for: .milliseconds(200)) }
+                    try? await Task.sleep(for: .seconds(2))
+                    app.send(text, to: kind)
+                    while app.isBusy(kind) {
+                        if let permit = app.macWork[kind]?.permits.first { app.answerMac(permit.id, in: kind, allow: true) }
+                        try? await Task.sleep(for: .milliseconds(200))
+                    }
+                }
+            }
+        case "macGroup": router.path = [.chat(.project(UUID(uuidString: ReviewMac.project)!))]
         default: break
         }
     }

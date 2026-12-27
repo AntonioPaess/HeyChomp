@@ -810,6 +810,7 @@ extension EngineHost: GroupTurnRunning {
       instructions: { _ in
         turn.instructions + (turn.folder != nil && folder == nil ? "\nO usuário não liberou a pasta agora: você não enxerga os arquivos e as ferramentas de arquivo não estão disponíveis neste turno." : "")
       })
+    generator.onGesture = { watch(.gesture($0)) }
     let result: Result<String, any Error>
     do {
       result = .success(try await generator.generate(

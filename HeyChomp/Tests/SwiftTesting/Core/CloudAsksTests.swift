@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+
+/// Responde pelo roteiro; `asks` abre um cartão de permissão no meio, como o motor de verdade.
+@MainActor private final class PhoneGroup: GroupTurnRunning {
+  let center: EnginePermissionCenter
+  var answer = "Pronto.", request: ActionRequest?, hangs = false
+  private(set) var turns: [GroupTurn] = [], stopped = 0, allowed: Bool?
+  init(_ center: EnginePermissionCenter) { self.center = center }
+  func confirm(_ request: ActionRequest) async -> Bool { await center.ask(request).allow }
+  func groupTurn(_ turn: GroupTurn, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String {
+    turns.append(turn)
+    watch(.gesture(.files))
+    if let request { allowed = await center.ask(request).allow }
+    if hangs { do { try await Task.sleep(for: .seconds(30)) } catch { stopped += 1; throw error } }
+    watch(.used(GroupUse(model: ModelRef(provider: .claudeCode, model: "opus", account: nil), spent: [], seconds: 1)))
+    return answer
+  }
+}
+
+extension LogicTests {
+  @Suite @MainActor struct CloudAsksTests {
+    @MainActor final class Room {
+      let cloud = FakeCloud(), center = EnginePermissionCenter(), folder = FileManager.default.temporaryDirectory.appendingPathComponent("pedidos-\(UUID())")
+      let projects: ProjectsViewModel, phone: CloudDesk
+      fileprivate let runner: PhoneGroup
+      let worker: GroupWorker, project: Project
+      private(set) var mac: PhoneDesk
+      private(set) var defaults: UserDefaults
+      init() {
+        projects = ProjectsViewModel(url: folder.appendingPathComponent("projects.json"))
+        runner = PhoneGroup(center)
+        worker = GroupWorker(model: projects, runner: runner, team: { $0.rawValue })
+        projects.engine = worker
+        project = Project(name: "Site", folder: "/tmp/site", bots: [ProjectBot(id: "dev", name: "Dev", model: ModelRef(provider: .codex, model: "gpt", account: nil), access: .readAllowed), ProjectBot(id: "ana", name: "Ana")])
+        projects.save(project)
+        phone = CloudDesk(store: cloud, url: folder.appendingPathComponent("iphone.json"))
+        defaults = Self.fresh()
+        mac = PhoneDesk(desk: CloudDesk(store: cloud, url: folder.appendingPathComponent("mac.json")), projects: projects, center: center, defaults: defaults)
+      }
+      static func fresh() -> UserDefaults { let name = "pedidos-\(UUID())"; return UserDefaults(suiteName: name)! }
+      func anotherMac() -> PhoneDesk { PhoneDesk(desk: CloudDesk(store: cloud, url: folder.appendingPathComponent("mac-\(UUID()).json")), projects: projects, center: center, defaults: Self.fresh()) }
+      /// O mesmo Mac, com o app aberto de novo.
+      func reopen() { mac = PhoneDesk(desk: CloudDesk(store: cloud, url: folder.appendingPathComponent("mac.json")), projects: projects, center: center, defaults: defaults) }
+      func ask(_ text: String = "arruma", bot: String? = "dev", model: BotModelRef? = nil) -> CloudAsk {
+        CloudAsk(from: "iphone", project: project.id, bot: bot, text: text, model: model, history: [.init(who: "Usuário", text: "oi"), .init(who: nil, text: "olá")])
+      }
+      func settle(_ done: () -> Bool) async {
+        for _ in 0..<200 where !done() { await phone.round(); await mac.desk.round(); try? await Task.sleep(for: .milliseconds(10)) }
+      }
+    }
+
+    @Test("O pedido do iPhone roda no Mac com a pasta, o acesso e o modelo do bot, e some do iCloud depois de entregue")
+    func delivers() async throws {
+      let room = Room(), ask = room.ask()
+      room.phone.put(ask)
+      await room.settle { room.phone.replies[ask.id]?.isOver == true }
+      let reply = try #require(room.phone.replies[ask.id]), turn = try #require(room.runner.turns.first)
+      #expect(reply.state == .done && reply.lines.map(\.text) == ["Pronto."] && reply.lines.first?.bot == "dev" && reply.lines.first?.by?.contains("opus") == true)
+      #expect(turn.folder == "/tmp/site" && turn.access == .readAllowed && turn.choice?.model == "gpt" && turn.delegated && room.runner.turns.count == 1)
+      #expect(turn.transcript.map(\.role) == ["user", "assistant"] && !turn.instructions.contains("Ana"))
+      #expect(room.projects.project(room.project.id)?.history.first?.request == "arruma" && room.projects.messages(room.project.id).isEmpty)
+      room.phone.drop(ask.id)
+      await room.phone.round()
+      #expect(room.cloud.names.isEmpty)
+    }
+
+    @Test("O modelo escolhido na conversa vale no lugar do modelo do bot, em particular e no grupo")
+    func model() async throws {
+      let room = Room(), choice = BotModelRef(provider: "claudeCode", model: "opus")
+      let first = room.ask(model: choice), second = room.ask("@Ana olha isso", bot: nil, model: choice)
+      room.phone.put(first); room.phone.put(second)
+      await room.settle { [first, second].allSatisfy { room.phone.replies[$0.id]?.isOver == true } }
+      #expect(room.runner.turns.map { $0.choice?.model } == ["opus", "opus"] && Set(room.runner.turns.map(\.agent.id)) == ["dev", "ana"])
+      #expect(room.phone.replies[second.id]?.lines.map(\.bot) == ["ana"])
+      #expect(room.projects.messages(room.project.id).map(\.author) == [.you, .bot("ana")])
+      // O modelo do bot no projeto continua o mesmo.
+      #expect(room.projects.project(room.project.id)?.bots.first?.model?.model == "gpt")
+    }
+
+    @Test("A permissão aparece no iPhone, e a resposta dele vale no Mac", arguments: [true, false])
+    func permission(allow: Bool) async throws {
+      let room = Room()
+      var ask = room.ask()
+      room.runner.request = ActionRequest(agent: AgentRef(role: .bot, id: "dev", project: room.project.id), tool: "run_command", kind: .shell, target: "/tmp/site", summary: "rm -rf build", idempotencyKey: "k1", userInitiated: false, background: false, requestedAt: .now)
+      room.phone.put(ask)
+      await room.settle { room.phone.replies[ask.id]?.permits.isEmpty == false }
+      let permit = try #require(room.phone.replies[ask.id]?.permits.first)
+      #expect(permit.id == "k1" && permit.summary == "rm -rf build" && permit.title.hasPrefix("Bot ") && room.runner.allowed == nil)
+      ask.answers["k1"] = allow
+      room.phone.put(ask)
+      await room.settle { room.phone.replies[ask.id]?.isOver == true }
+      #expect(room.runner.allowed == allow && room.center.pending.isEmpty && room.phone.replies[ask.id]?.permits.isEmpty == true)
+    }
+
+    @Test("Parar ou apagar a conversa no iPhone para o trabalho no Mac e limpa o iCloud")
+    func stops() async {
+      let room = Room(), ask = room.ask()
+      room.runner.hangs = true
+      room.phone.put(ask)
+      await room.settle { room.runner.turns.count == 1 }
+      room.phone.drop(ask.id)
+      await room.settle { room.runner.stopped == 1 && room.cloud.names.isEmpty }
+      #expect(room.runner.stopped == 1 && room.cloud.names.isEmpty)
+    }
+
+    @Test("Dois Macs: só um faz. O app fechado no meio não repete o pedido sozinho")
+    func once() async {
+      let room = Room(), other = room.anotherMac(), ask = room.ask()
+      room.runner.hangs = true
+      room.phone.put(ask); await room.phone.round()
+      async let one: Void = room.mac.desk.round()
+      async let two: Void = other.desk.round()
+      _ = await (one, two)
+      for _ in 0..<5 { await other.desk.round(); await room.mac.desk.round() }
+      try? await Task.sleep(for: .milliseconds(50))
+      #expect(room.runner.turns.count == 1)
+
+      let alone = Room(), second = alone.ask()
+      alone.runner.hangs = true
+      alone.phone.put(second)
+      await alone.settle { alone.phone.replies[second.id]?.state == .working }
+      alone.reopen()
+      await alone.settle { alone.phone.replies[second.id]?.isOver == true }
+      #expect(alone.phone.replies[second.id]?.state == .failed && alone.runner.turns.count == 1)
+    }
+
+    @Test("Pedido velho não roda, e com a chave desligada o Mac não pega nada")
+    func refuses() async {
+      let room = Room()
+      var old = room.ask(); old.date = .now.addingTimeInterval(-2 * PhoneDesk.oldest)
+      room.phone.put(old)
+      await room.settle { room.phone.replies[old.id]?.isOver == true }
+      #expect(room.phone.replies[old.id]?.state == .failed && room.runner.turns.isEmpty)
+      room.mac.accepts = false
+      let ask = room.ask(); room.phone.put(ask)
+      for _ in 0..<5 { await room.phone.round(); await room.mac.desk.round() }
+      #expect(room.phone.replies[ask.id] == nil && room.runner.turns.isEmpty)
+    }
+
+    @Test("Com um pedido do iPhone em andamento, a saúde não vai para nenhuma resposta")
+    func health() {
+      let model = HealthViewModel(url: FileManager.default.temporaryDirectory.appendingPathComponent("saude-\(UUID())/health.json"))
+      HealthViewModel.phoneWork += 1
+      defer { HealthViewModel.phoneWork -= 1 }
+      #expect(model.share() == HealthViewModel.away && HealthViewModel.away.contains("never goes"))
+    }
+  }
+}

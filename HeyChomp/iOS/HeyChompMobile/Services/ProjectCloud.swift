@@ -26,13 +26,14 @@ extension Project {
 }
 
 extension AppModel {
-    static func cloud(_ folder: String) -> CloudSync {
-        CloudSync(store: PrivateCloud(), url: JSONFile<CloudSync.Memory>(folder + "icloud").url)
+    static func cloud(_ folder: String, _ store: any CloudStore) -> CloudSync {
+        CloudSync(store: store, url: JSONFile<CloudSync.Memory>(folder + "icloud").url)
     }
 
     /// Ao sair do app: um projeto criado agora ainda precisa chegar ao Mac.
     func finishCloud() async {
         let task = UIApplication.shared.beginBackgroundTask()
+        await finishDesk()
         await syncCloud()
         if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
     }

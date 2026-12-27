@@ -33,6 +33,13 @@ final class HealthViewModel: ObservableObject {
         else { teamUses = false; try? FileManager.default.removeItem(at: permission) }
     }
 
+    /// Pedidos do iPhone em andamento. A resposta deles passa pelo iCloud, onde saúde nunca entra.
+    static var phoneWork = 0
+    /// O que os bots recebem no lugar da saúde enquanto isso.
+    static let away = "Health: not available now. A request from the user's iPhone is running and its answer goes through iCloud, where health data never goes. Tell the user to ask Rita directly on the iPhone or on this Mac. Never invent measurements."
+    /// Por onde a saúde chega aos bots.
+    func share() -> String { Self.phoneWork == 0 ? brief() : Self.away }
+
     /// O que a Rita recebe quando alguém pergunta de saúde.
     func brief(now: Date = .now) -> String {
         guard let snapshot else { return "Health: no data on this Mac. The user can link the iPhone in Settings, General, iPhone, and turn on health there. Never invent measurements." }

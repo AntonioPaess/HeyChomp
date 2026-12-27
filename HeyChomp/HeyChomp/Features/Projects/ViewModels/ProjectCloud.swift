@@ -46,7 +46,7 @@ extension CloudSync {
             return CloudOffer(mac: PhoneLinkViewModel.macName, models: found.compactMap { model in
                 let ref = BotModelRef(provider: model.provider.rawValue, model: model.model)
                 return seen.insert(ref).inserted ? .init(ref: ref, title: BotEditor.title(model)) : nil
-            })
+            }, asks: PhoneDesk.shared?.accepts)
         }
         projects.onDelete = { [weak self] in self?.deleted($0) }
         watching = [
@@ -54,7 +54,22 @@ extension CloudSync {
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).sink { [weak self] _ in self?.touch() },
             Timer.publish(every: 60, tolerance: 15, on: .main, in: .common).autoconnect().sink { [weak self] _ in self?.touch() },
         ]
+        if let desk = PhoneDesk.shared {
+            watching.append(desk.$accepts.removeDuplicates().dropFirst().sink { [weak self] _ in self?.touch() })
+            watching.append($isOn.removeDuplicates().sink { on in if !on { desk.stop() } })
+            desk.serve(isOn: { [weak self] in self?.isOn == true }, projects: { [weak self] in await self?.sync() })
+        }
         touch()
+    }
+}
+
+/// O iPhone pode pedir trabalho a este Mac, de qualquer lugar.
+private struct PhoneAsksSwitch: View {
+    let en: Bool
+    @ObservedObject var desk: PhoneDesk
+    var body: some View {
+        Toggle(en ? "Requests from iPhone" : "Pedidos do iPhone", isOn: $desk.accepts).toggleStyle(.checkbox).font(.system(size: 12))
+            .help(en ? "Your iPhone can ask this Mac's bots to work. Permissions work the same as here." : "Seu iPhone pode pedir trabalho aos bots deste Mac. As permissões valem como aqui.")
     }
 }
 
@@ -66,6 +81,7 @@ struct CloudSetting: View {
 
     var body: some View {
         PageSetting(title: "iCloud", detail: cloud.status(en)) {
+            if let desk = PhoneDesk.shared, cloud.isOn { PhoneAsksSwitch(en: en, desk: desk) }
             Button(cloud.isOn ? (en ? "Turn off…" : "Desligar…") : (en ? "Turn on" : "Ligar")) { if cloud.isOn { stopping = true } else { cloud.turnOn() } }.buttonStyle(IslandActionStyle(height: 28))
         }
         .confirmationDialog(en ? "Stop syncing projects and bots?" : "Parar de sincronizar projetos e bots?", isPresented: $stopping) {

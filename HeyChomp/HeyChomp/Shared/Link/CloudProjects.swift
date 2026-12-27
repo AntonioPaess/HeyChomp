@@ -31,6 +31,8 @@ struct CloudOffer: Codable, Equatable, Sendable {
     struct Choice: Codable, Equatable, Sendable, Identifiable { var ref: BotModelRef; var title: String; var id: BotModelRef { ref } }
     var mac: String
     var models: [Choice]
+    /// Este Mac faz os pedidos do iPhone. Ausente nas versões que ainda não faziam.
+    var asks: Bool?
 }
 
 /// Junta três versões: a última em que os dois aparelhos concordaram, a daqui e a do iCloud.

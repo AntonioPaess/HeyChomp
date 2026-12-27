@@ -75,6 +75,11 @@ enum Alerts {
         }
     }
 
+    /// O Mac respondeu ou precisa da pessoa, com o iPhone em outro app. `talk` é a conversa a abrir.
+    static func mac(title: String, body: String, talk: String) {
+        add("mac-\(talk)", title: title, body: body, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 0.5, repeats: false))
+    }
+
     static func removeAll() {
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()

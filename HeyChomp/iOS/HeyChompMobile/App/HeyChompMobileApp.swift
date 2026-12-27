@@ -10,7 +10,11 @@ struct HeyChompMobileApp: App {
     private let notifications: NotificationHandler
 
     init() {
+        #if DEBUG
+        let app = ReviewMac.isOn ? AppModel(folder: "ensaio-", store: ReviewMac()) : AppModel(), router = AppRouter()
+        #else
         let app = AppModel(), router = AppRouter()
+        #endif
         var account = AccountViewModel(erase: { try app.eraseEverything() })
         #if DEBUG
         LaunchOptions.apply(to: app, router: router)
@@ -61,6 +65,7 @@ final class NotificationHandler: NSObject, UNUserNotificationCenterDelegate {
     private func handle(action: String, id: String) {
         if action == Alerts.stoodAction { app.archive.stands.append(.now); return }
         router.popToRoot(); router.tab = .today
+        if id.hasPrefix("mac-"), let kind = AppModel.kind(at: String(id.dropFirst(4))) { router.push(.chat(kind)); return }
         if id == "foco" || id.hasPrefix("levantar-") || id.hasPrefix("repete-") { router.push(.agent(.rita)) }
         if id.hasPrefix("evento-") { router.push(.agent(.gantt)) }
     }

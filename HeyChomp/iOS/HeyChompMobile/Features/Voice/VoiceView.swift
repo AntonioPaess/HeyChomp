@@ -11,7 +11,7 @@ struct VoiceView: View {
     @State private var answer: String?
     @State private var levels = Array(repeating: 0.05, count: 15)
 
-    private var isBusy: Bool { app.thinking != nil }
+    private var isBusy: Bool { app.isBusy(kind) }
 
     var body: some View {
         VStack(spacing: 18) {
@@ -55,7 +55,8 @@ struct VoiceView: View {
     private func status(now: Date) -> String {
         if speech.phase == .opening { return tr("Abrindo o microfone", "Opening the microphone") }
         if speech.phase == .closing { return tr("Entendendo", "Understanding") }
-        if isBusy { return tr("Pensando", "Thinking") }
+        if app.macWork[kind]?.permits.isEmpty == false { return tr("Precisa da sua permissão na conversa", "Needs your permission in the chat") }
+        if isBusy { return app.macWork[kind] == nil ? tr("Pensando", "Thinking") : tr("Trabalhando no Mac", "Working on your Mac") }
         if let start = speech.startedAt { return tr("Ouvindo", "Listening") + " · \(Int(now.timeIntervalSince(start)) / 60):\(String(format: "%02d", max(0, Int(now.timeIntervalSince(start))) % 60))" }
         return answer == nil ? tr("Microfone fechado", "Microphone off") : tr("Resposta", "Reply")
     }

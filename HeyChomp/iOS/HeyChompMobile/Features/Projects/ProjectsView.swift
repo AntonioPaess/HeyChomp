@@ -201,7 +201,7 @@ struct ProjectView: View {
                     }
                     Button(tr("Novo bot", "New bot")) { router.sheet = .newBot(project: id) }.buttonStyle(.chompLargeNeutral)
                 }
-                Text(tr("Neste iPhone os bots só conversam. Usar arquivos, código e contas vai depender do Mac, em breve.", "On this iPhone bots only talk. Using files, code and accounts will depend on the Mac, coming soon.")).font(.footnote).foregroundStyle(Palette.muted)
+                Text(app.canUseMac(.project(id)) ? tr("Os bots trabalham no seu Mac, na pasta do projeto, com as IAs que ele tem. O que apagar, enviar ou rodar pede a sua permissão aqui.", "Bots work on your Mac, in the project folder, with the AIs it has. Anything that deletes, sends or runs asks for your permission here.") : tr("Sem o Mac, os bots só conversam. Abra o HeyChomp no Mac, com o iCloud ligado, para usarem arquivos e código.", "Without the Mac, bots only talk. Open HeyChomp on your Mac, with iCloud on, so they can use files and code.")).font(.footnote).foregroundStyle(Palette.muted)
             }
         }
         .navigationTitle(app.title(of: .project(id))).navigationBarTitleDisplayMode(.inline)
@@ -303,7 +303,7 @@ struct BotForm: View {
                     }
                     .card()
                 }
-                Text(tr("Ele responde com o modelo da Apple, neste iPhone, e só conversa.", "It answers with Apple's model, on this iPhone, and only talks.")).font(.footnote).foregroundStyle(Palette.muted)
+                if app.cloud.offer?.asks != true { Text(tr("Sem o Mac, ele responde com o modelo da Apple, neste iPhone, e só conversa.", "Without the Mac, it answers with Apple's model, on this iPhone, and only talks.")).font(.footnote).foregroundStyle(Palette.muted) }
             }
             .buttonStyle(.hapticPlain)
             .navigationTitle(editing == nil ? tr("Novo bot", "New bot") : tr("Editar bot", "Edit bot")).navigationBarTitleDisplayMode(.inline)

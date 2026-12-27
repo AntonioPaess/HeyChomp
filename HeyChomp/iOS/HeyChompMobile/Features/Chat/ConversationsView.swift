@@ -49,7 +49,8 @@ struct ConversationsView: View {
                 HStack {
                     Text(app.title(of: kind)).font(.body.weight(.semibold))
                     Spacer()
-                    if app.thinking == kind { Text(tr("respondendo", "answering")).font(.footnote).foregroundStyle(Palette.accent) }
+                    if app.macWork[kind]?.permits.isEmpty == false { Text(tr("precisa de você", "needs you")).font(.footnote).foregroundStyle(Palette.warning) }
+                    else if app.thinking == kind || app.macWork[kind] != nil { Text(tr("respondendo", "answering")).font(.footnote).foregroundStyle(Palette.accent) }
                     else if let last { Text(Self.stamp(last.date)).font(.footnote).foregroundStyle(Palette.muted) }
                 }
                 Text(preview(kind, last)).font(.subheadline).foregroundStyle(Palette.muted).lineLimit(1)

@@ -31,6 +31,8 @@ import Foundation
     @Published private(set) var refreshing = false
     @Published private(set) var refreshedAt: Date?
     @Published private(set) var writing: [String: GroupMessage.Author] = [:]
+    /// O que quem escreve em cada grupo está fazendo, para o iPhone mostrar.
+    var gestures: [String: WorkGesture] = [:]
     @Published private(set) var ready = false
     /// O pedido em que cada bot está agora.
     @Published private(set) var doing: [String: String] = [:]
@@ -288,6 +290,16 @@ import Foundation
         let called = GroupMention.called(in: text, among: members.map(\.name))
         receive(GroupMessage(author: .you, text: text, date: now(), attachments: files.isEmpty ? nil : files), in: group)
         engine.send(text, group: group, to: members.filter { called.contains($0.name) }.map(\.ref))
+        return true
+    }
+
+    /// Um pedido que veio do iPhone. O que está sendo escrito ou anexado aqui no Mac não vai junto.
+    func send(_ text: String, fromPhone group: String, model: ModelRef?) -> Bool {
+        guard let engine = engine as? GroupWorker, !text.isEmpty, writing[group] == nil else { return false }
+        let members = members(of: group), called = GroupMention.called(in: text, among: members.map(\.name))
+        guard !members.isEmpty else { return false }
+        receive(GroupMessage(author: .you, text: text, date: now()), in: group)
+        engine.send(text, group: group, to: members.filter { called.contains($0.name) }.map(\.ref), model: model)
         return true
     }
 

@@ -53,7 +53,7 @@ struct TodayView: View {
             .card()
         }
 
-        if app.thinking != nil || app.focus.isActive { working(now: now) }
+        if app.thinking != nil || app.focus.isActive || !app.macWork.isEmpty { working(now: now) }
 
         team
 
@@ -95,6 +95,11 @@ struct TodayView: View {
             if let kind = app.thinking {
                 Button { router.push(.chat(kind)) } label: {
                     row(face: AnyView(SpeakerFace(kind: app.thinkingAgent.map { .agent($0) } ?? kind, size: 36)), title: tr("\(app.thinkingAgent?.name ?? app.title(of: kind)) · respondendo", "\(app.thinkingAgent?.name ?? app.title(of: kind)) · answering"), value: tr("agora", "now"))
+                }
+            }
+            ForEach(app.macWork.sorted { $0.value.ask.date < $1.value.ask.date }, id: \.key) { kind, work in
+                Button { router.push(.chat(kind)) } label: {
+                    row(face: AnyView(SpeakerFace(kind: kind, size: 36)), title: app.title(of: kind), value: work.permits.isEmpty ? work.reply?.step ?? tr("no Mac", "on the Mac") : tr("precisa de você", "needs you"))
                 }
             }
             if app.focus.isActive {

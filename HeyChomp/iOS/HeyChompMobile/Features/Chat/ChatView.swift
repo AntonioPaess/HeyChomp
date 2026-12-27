@@ -7,32 +7,44 @@ struct ChatView: View {
     @State private var draft = ""
     @State private var confirmsClear = false
     @FocusState private var isTyping: Bool
+    /// A tela acompanha a resposta enquanto ela se escreve, até a pessoa rolar ou o começo do texto ir sumir.
+    @State private var follows = true
+    @State private var base: CGFloat = 0
+    @State private var position = ScrollPosition(edge: .bottom)
 
     private var messages: [ChatMessage] { app.conversation(kind).messages }
     private var names: [String] { app.members(of: kind).map(\.name) }
     private var isGroup: Bool { switch kind { case .team, .project: true; default: false } }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    if messages.isEmpty { opening }
-                    ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
-                        if index == 0 || !Calendar.current.isDate(message.date, inSameDayAs: messages[index - 1].date) {
-                            Text(Self.day(message.date)).font(.footnote).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
-                        }
-                        MessageRow(message: message, showsSpeaker: isGroup, names: names)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                if messages.isEmpty { opening }
+                ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+                    if index == 0 || !Calendar.current.isDate(message.date, inSameDayAs: messages[index - 1].date) {
+                        Text(Self.day(message.date)).font(.footnote).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
                     }
-                    if app.thinking == kind { typing }
-                    Color.clear.frame(height: 1).id("fim")
+                    MessageRow(message: message, showsSpeaker: isGroup, names: names)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
+                if let work = app.macWork[kind] { MacWorkRow(kind: kind, work: work) } else if app.thinking == kind { typing }
+                Color.clear.frame(height: 1).id("fim")
             }
-            .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(.bottom)
-            .onChange(of: messages.count) { withAnimation(Motion.page) { proxy.scrollTo("fim", anchor: .bottom) } }
-            .onChange(of: isTyping) { proxy.scrollTo("fim", anchor: .bottom) }
+            .padding(.horizontal, 16).padding(.vertical, 12)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .defaultScrollAnchor(.bottom).scrollPosition($position)
+        .onScrollGeometryChange(for: [CGFloat].self) { [$0.contentSize.height, $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom, $0.contentOffset.y] } action: { old, new in
+            if app.fresh.isEmpty { base = new[0] }
+            guard follows, new[0] != old[0] || new[1] != old[1] else { return }
+            // Resposta maior que a tela: para no começo dela, para dar para ler.
+            if new[0] - base < new[1] * 0.8 { position.scrollTo(edge: .bottom) } else { position.scrollTo(y: new[2]); follows = false }
+        }
+        .onScrollPhaseChange { _, phase, context in
+            if phase == .interacting { follows = false }
+            if phase == .idle { follows = context.geometry.visibleRect.maxY >= context.geometry.contentSize.height - 60 }
+        }
+        .onChange(of: messages.count) { if messages.last?.speaker == .person { follows = true }; if follows { withAnimation(Motion.page) { position.scrollTo(edge: .bottom) } } }
+        .onChange(of: isTyping) { follows = true; position.scrollTo(edge: .bottom) }
         .screen()
         .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { mentions; composer }.background(Palette.page.ignoresSafeArea()) }
         .navigationBarTitleDisplayMode(.inline)
@@ -68,7 +80,7 @@ struct ChatView: View {
     /// Conversa nova: exemplos do que dá para pedir de verdade.
     private var opening: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let problem = TeamBrain.problem {
+            if !app.runsOnMac(kind), let problem = TeamBrain.problem {
                 EmptyCard(title: tr("Ainda não dá para conversar", "You can't chat yet"), text: problem)
             } else {
                 Text(prompts.isEmpty ? tr("Escreva para começar.", "Write to begin.") : tr("Experimente", "Try")).font(.footnote).foregroundStyle(Palette.muted)
@@ -115,21 +127,23 @@ struct ChatView: View {
     }
 
     private var composer: some View {
-        let isBusy = app.thinking != nil, text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        return HStack(alignment: .bottom, spacing: 6) {
+        let isBusy = app.isBusy(kind), text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 0) { HStack(alignment: .bottom, spacing: 6) {
             if isGroup, !names.isEmpty {
                 Button(action: startMention) { Image(systemName: "at").font(.body).foregroundStyle(Palette.muted).frame(width: 44, height: 50).contentShape(Rectangle()) }
                     .buttonStyle(.hapticPlain).accessibilityLabel(tr("Marcar alguém", "Mention someone"))
             }
             TextField(placeholder, text: $draft, axis: .vertical).lineLimit(1...5).focused($isTyping)
                 .padding(.leading, isGroup && !names.isEmpty ? 0 : 16).padding(.vertical, 14)
-            if app.thinking == kind {
-                round("stop.fill", Palette.raised, Palette.ink, tr("Parar", "Stop")) { app.cancelReply() }
+            if app.thinking == kind || app.macWork[kind] != nil {
+                round("stop.fill", Palette.raised, Palette.ink, tr("Parar", "Stop")) { app.stop(kind) }
             } else if text.isEmpty {
                 round("mic", Palette.accent, Palette.onAccent, tr("Falar", "Talk")) { isTyping = false; router.voice = kind }.disabled(isBusy)
             } else {
                 round("arrow.up", Palette.ink, .black, tr("Enviar", "Send")) { app.send(text, to: kind); draft = "" }.disabled(isBusy)
             }
+        }
+            if app.canUseMac(kind) { ModelChip(kind: kind).padding(.leading, 6).padding(.bottom, 6) }
         }
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0x1A1A1D)))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.hairline))
@@ -223,12 +237,16 @@ struct MessageRow: View {
             if showsSpeaker { face }
             VStack(alignment: .leading, spacing: 8) {
                 if showsSpeaker { Text(name).font(.footnote).foregroundStyle(tint) }
-                ForEach(Array(ReplyTable.split(message.text).enumerated()), id: \.offset) { _, piece in
-                    switch piece {
-                    case .text(let text): Text(ReplyTable.shown(text)).font(.body).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                    case .table(let table): ReplyTableView(table: table, size: 15, ink: Palette.ink, muted: Palette.muted, line: Palette.track, fill: Palette.card)
+                WrittenReply(text: message.text, isFresh: app.fresh.contains(message.id), finished: { app.fresh.remove(message.id) }) { shown, tail in
+                    let pieces = Array(ReplyTable.split(shown).enumerated())
+                    ForEach(pieces, id: \.offset) { index, piece in
+                        switch piece {
+                        case .text(let text): Text(WrittenReply<EmptyView>.fading(ReplyTable.shown(text), index == pieces.count - 1 ? tail : 0)).font(.body).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        case .table(let table): ReplyTableView(table: table, size: 15, ink: Palette.ink, muted: Palette.muted, line: Palette.track, fill: Palette.card)
+                        }
                     }
                 }
+                if let by = message.by, !app.fresh.contains(message.id) { Text(by).font(.caption).foregroundStyle(Palette.muted) }
                 ForEach(message.actions) { ActionCard(action: $0) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

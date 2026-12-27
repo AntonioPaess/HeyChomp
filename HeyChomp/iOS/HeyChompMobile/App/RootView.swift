@@ -40,6 +40,7 @@ struct RootView: View {
             Task { await app.refresh() }
         }
         .task(id: phase) { if phase == .active { await app.keepUp() } }
+        .task(id: phase) { if phase == .active { await app.keepDesk() } }
         // Fecha a sessão na hora certa com o app aberto.
         .task(id: app.focus.endsAt) {
             guard let end = app.focus.endsAt else { return }

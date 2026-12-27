@@ -28,6 +28,8 @@ enum GroupStep: Sendable, Equatable {
   case answered(LocalChatPersona, text: String, failed: Bool)
   /// O turno acabou: quem respondeu, em quanto tempo e o consumo informado.
   case used(GroupUse)
+  /// O que ele faz neste instante.
+  case gesture(WorkGesture)
 }
 
 struct GroupUse: Sendable, Equatable {
@@ -84,6 +86,7 @@ enum GroupHandoff {
   private let attachments: AttachmentStore
   private let team: @MainActor (LocalChatPersona) async -> String
   private var tasks: [String: Task<Void, Never>] = [:]
+  private var choices: [String: ModelRef] = [:]
 
   init(
     model: ProjectsViewModel, runner: any GroupTurnRunning, attachments: AttachmentStore = .shared,
@@ -104,15 +107,21 @@ enum GroupHandoff {
     if ProjectsViewModel.shared.engine !== engine { ProjectsViewModel.shared.engine = engine }
   }
 
-  func send(_ text: String, group: String, to called: [AgentRef]) {
+  func send(_ text: String, group: String, to called: [AgentRef]) { send(text, group: group, to: called, model: nil) }
+
+  /// `model` vale só para este pedido, no lugar do modelo de cada bot.
+  func send(_ text: String, group: String, to called: [AgentRef], model choice: ModelRef?) {
     guard tasks[group] == nil else { return }
     let members = model.members(of: group)
     let first = called.isEmpty ? fallback(group, members) : members.filter { called.contains($0.ref) }
     guard !first.isEmpty else { return }
     model.setWriting(first[0].author, in: group)
+    choices[group] = choice
     tasks[group] = Task { [weak self] in
       await self?.work(text, group: group, first: first)
       self?.model.setWriting(nil, in: group)
+      self?.model.gestures[group] = nil
+      self?.choices[group] = nil
       self?.tasks[group] = nil
     }
   }
@@ -163,6 +172,7 @@ enum GroupHandoff {
           switch step {
           case .waiting(let on): self.model.setState(on ? .waiting : .working(""), for: job.member.ref.id)
           case .used(let value): use = value
+          case .gesture(let gesture): self.model.gestures[group] = gesture
           case .passed(let persona, let question):
             delegated = true
             self.say(question, by: author, .passed(to: .team(persona)), in: group)
@@ -265,6 +275,54 @@ enum GroupHandoff {
     }
   }
 
+  /// Onde a Ada trabalha quando quem chama é o iPhone.
+  static let phone = "iphone"
+
+  /// Um pedido do iPhone para um bot em particular, ou para a Ada. A conversa mora no iPhone e vem junto.
+  func answer(_ ask: CloudAsk, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String {
+    let transcript = ask.history.map { TranscriptEntry(id: UUID().uuidString, role: $0.who == nil ? "assistant" : "user", text: $0.text, date: ask.date) }
+    let place = "\nEsta é uma conversa particular com o usuário, que escreve do iPhone e lê numa tela pequena. Os arquivos e programas são os deste Mac."
+    let turn: GroupTurn, group: String, who: String
+    if let id = ask.bot, let owner = ask.project {
+      guard let project = model.project(owner), let bot = project.bots.first(where: { $0.id == id }) else {
+        throw LocalChatError.generationFailed(tr("Este bot ainda não chegou ao Mac. Tente de novo em um minuto.", "This bot hasn't reached the Mac yet. Try again in a minute."))
+      }
+      if let notice = model.limitNotice(owner) { throw LocalChatError.generationFailed(notice) }
+      // Sozinho: em particular não há colega para receber tarefa.
+      var alone = project; alone.bots = [bot]
+      group = owner; who = id
+      turn = GroupTurn(
+        agent: AgentRef(role: .bot, id: id, project: owner), text: ask.text, transcript: transcript,
+        instructions: Self.instructions(bot, in: alone, from: nil) + place, folder: project.folder,
+        choice: ask.model?.engine ?? bot.model, work: bot.duty?.work, access: bot.access, delegated: true, avoidsBilled: project.monthlyLimit != nil)
+    } else if ask.agent == LocalChatPersona.ada.rawValue {
+      group = ProjectBook.board; who = LocalChatPersona.ada.rawValue
+      turn = GroupTurn(
+        agent: AgentRef(role: .ada, id: who, project: Self.phone), text: ask.text, transcript: transcript,
+        instructions: await team(.ada) + place, choice: ask.model?.engine, work: .code, delegated: true)
+    } else { throw LocalChatError.generationFailed(tr("Este Mac não sabe quem responde a isto. Atualize o HeyChomp no Mac.", "This Mac doesn't know who answers this. Update HeyChomp on the Mac.")) }
+
+    var use = GroupUse()
+    model.setState(.working(""), for: who); model.setDoing(ask.text, for: who)
+    defer { model.setState(.free, for: who); model.setDoing(nil, for: who) }
+    do {
+      let answer = try await runner.groupTurn(turn) { [weak self] step in
+        switch step {
+        case .waiting(let on): self?.model.setState(on ? .waiting : .working(""), for: who)
+        case .used(let value): use = value
+        default: break
+        }
+        watch(step)
+      }
+      try Task.checkCancellation()
+      model.record(use, bot: who, request: ask.text, answer: answer, failed: false, in: group)
+      return answer
+    } catch {
+      model.record(use, bot: who, request: ask.text, answer: Task.isCancelled ? tr("Parado por você.", "Stopped by you.") : error.localizedDescription, failed: true, in: group)
+      throw error
+    }
+  }
+
   /// Com "espera o seu ok", a tarefa só anda depois do cartão.
   private func allowed(_ pass: Job, by member: ProjectsViewModel.Member, in group: String) async -> Bool {
     guard model.project(group)?.bots.first(where: { $0.id == member.id })?.asksFirst == true else { return true }
@@ -322,7 +380,7 @@ enum GroupHandoff {
       return GroupTurn(
         agent: job.member.ref, text: job.text, transcript: history,
         instructions: Self.instructions(bot, in: project, from: job.from?.name, asked: { if case .question = job.kind { true } else { false } }()), folder: project.folder,
-        choice: bot.model, work: bot.duty?.work, access: bot.access, delegated: true,
+        choice: choices[group] ?? bot.model, work: bot.duty?.work, access: bot.access, delegated: true,
         avoidsBilled: project.monthlyLimit != nil, avoids: Self.provider(of: project.rival(of: bot), in: project), attached: attached)
     }
   }

@@ -74,6 +74,8 @@ struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
     var actions: [ProposedAction] = []
     /// Quem fez o trabalho quando o dono da conversa respondeu por ele.
     var helper: Agent?
+    /// O modelo do Mac que respondeu.
+    var by: String?
 
     /// Pode citar sono e passos, que não vão para a nuvem.
     var mayHoldHealth: Bool { speaker == .agent(.rita) || helper == .rita }
@@ -84,6 +86,10 @@ struct Conversation: Codable, Identifiable, Hashable, Sendable {
 
     var kind: Kind
     var messages: [ChatMessage] = []
+    /// O modelo do Mac escolhido nesta conversa. Vazio usa o de cada bot.
+    var model: BotModelRef?
+    /// A pessoa preferiu o modelo deste iPhone.
+    var staysHere: Bool?
     var id: Kind { kind }
 
     /// Conversas de versões anteriores: numa conversa particular só o dono fala, e JSON não é resposta.

@@ -551,6 +551,73 @@ struct EnergyTests {
     }
 }
 
+@MainActor @Suite("Pedidos ao Mac") struct MacDeskTests {
+    private func room() async -> (AppModel, ReviewMac) {
+        let mac = ReviewMac(pace: 0.02), app = AppModel(folder: "teste-\(UUID().uuidString)-", store: mac)
+        UserDefaults.standard.removeObject(forKey: "cloud.off")
+        app.serveCloud(); app.serveDesk()
+        // Uma chave desligada por outro teste não vale aqui.
+        app.cloud.turnOn()
+        await app.syncCloud()
+        return (app, mac)
+    }
+    private func settle(_ app: AppModel, _ done: () -> Bool) async {
+        for _ in 0..<300 where !done() { await app.desk.round(); try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test("O pedido vai ao Mac, a permissão volta, e a resposta entra uma vez só e sai do iCloud") func whole() async throws {
+        let (app, mac) = await room(), kind = Conversation.Kind.bot(UUID(uuidString: ReviewMac.dev)!)
+        #expect(app.runsOnMac(kind) && app.runsOnMac(.agent(.ada)) && !app.runsOnMac(.agent(.rita)) && !app.runsOnMac(.team))
+        app.choose(kind, here: false, model: BotModelRef(provider: "codex", model: "gpt-6.3-astra"))
+        app.send("arruma o botão", to: kind)
+        #expect(app.isBusy(kind) && app.thinking == nil && !app.isBusy(.agent(.chomp)))
+        await settle(app) { app.macWork[kind]?.permits.isEmpty == false }
+        let work = try #require(app.macWork[kind]), permit = try #require(work.permits.first)
+        #expect(work.ask.model?.model == "gpt-6.3-astra" && work.ask.project == ReviewMac.project && permit.summary.contains("swift test"))
+        app.answerMac(permit.id, in: kind, allow: true)
+        #expect(app.macWork[kind]?.permits.isEmpty == true)
+        await settle(app) { app.macWork.isEmpty }
+        for _ in 0..<3 { await app.desk.round() }
+        let messages = app.conversation(kind).messages
+        #expect(messages.map(\.speaker) == [.person, .bot(UUID(uuidString: ReviewMac.dev)!)] && messages.last?.by == "Claude Code · opus" && app.fresh == [messages.last!.id])
+        #expect(!mac.names.contains { $0.hasPrefix("ask-") || $0.hasPrefix("reply-") })
+        // A conversa vai junto no pedido seguinte; em particular ela mora aqui.
+        app.send("faz o commit", to: kind)
+        #expect(app.macWork[kind]?.ask.history.count == 2 && app.macWork[kind]?.ask.history.last?.who == nil)
+        try app.eraseEverything()
+        UserDefaults.standard.removeObject(forKey: "cloud.off")
+    }
+
+    @Test("Parar ou apagar a conversa tira o pedido do iCloud, e a escolha deste iPhone não chama o Mac") func leaves() async throws {
+        let (app, mac) = await room(), kind = Conversation.Kind.bot(UUID(uuidString: ReviewMac.dev)!)
+        app.send("arruma", to: kind)
+        await settle(app) { app.macWork[kind]?.reply != nil }
+        app.stop(kind)
+        #expect(app.macWork.isEmpty && app.conversation(kind).messages.last?.speaker == .notice)
+        app.send("de novo", to: kind)
+        await settle(app) { app.macWork[kind]?.reply != nil }
+        app.clear(kind)
+        await app.desk.round()
+        #expect(app.macWork.isEmpty && app.conversation(kind).messages.isEmpty && !mac.names.contains { $0.hasPrefix("ask-") })
+        app.choose(kind, here: true, model: nil)
+        #expect(!app.runsOnMac(kind) && app.canUseMac(kind))
+        try app.eraseEverything()
+        UserDefaults.standard.removeObject(forKey: "cloud.off")
+    }
+
+    @Test("Saúde não vai no histórico, e o aviso abre a conversa certa") func quiet() async throws {
+        let (app, _) = await room(), kind = Conversation.Kind.agent(.ada)
+        app.append(ChatMessage(speaker: .agent(.ada), text: "Você dormiu 7h", date: .now, helper: .rita), to: kind)
+        app.send("e o código?", to: kind)
+        #expect(app.macWork[kind]?.ask.agent == "ada" && app.macWork[kind]?.ask.history.isEmpty == true)
+        for kind in [Conversation.Kind.bot(UUID()), .project(UUID()), .agent(.ada), .team] { #expect(AppModel.kind(at: AppModel.address(kind)) == kind) }
+        #expect(MacModels.groups(app.cloud.offer?.models ?? []).map(\.name).prefix(3) == ["Claude Code", "Codex", "Antigravity"])
+        #expect(MacModels.groups(app.cloud.offer?.models ?? []).flatMap(\.choices).count == app.cloud.offer?.models.count)
+        try app.eraseEverything()
+        UserDefaults.standard.removeObject(forKey: "cloud.off")
+    }
+}
+
 @MainActor @Suite("Projetos no iCloud") struct ProjectCloudTests {
     @Test("Vai e volta sem mudar, e o que o iPhone não mostra continua como veio") func roundTrip() throws {
         let app = AppModel(folder: "teste-\(UUID().uuidString)-"), bot = UUID().uuidString

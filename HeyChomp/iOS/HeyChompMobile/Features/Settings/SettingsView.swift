@@ -55,7 +55,7 @@ struct SettingsView: View {
             link(.mac) { ValueRow(title: "Mac", detail: tr("Uso de IA e saúde", "AI usage and health"), value: app.mac.isLinked ? tr("ligado", "linked") : "", tint: Palette.muted, opens: true) }
             CloudCard(cloud: app.cloud)
             if let problem = TeamBrain.problem { Text(problem).font(.footnote).foregroundStyle(Palette.muted) }
-            else { Text(tr("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.", "Conversations use Apple's model, on the iPhone itself. Nothing goes to a server.")).font(.footnote).foregroundStyle(Palette.muted) }
+            else { Text(app.cloud.offer?.asks == true ? tr("Os bots e a Ada respondem pelo seu Mac, com as IAs que ele tem. O resto da equipe usa o modelo da Apple.", "Bots and Ada answer through your Mac, with the AIs it has. The rest of the team uses Apple's model.") : tr("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.", "Conversations use Apple's model, on the iPhone itself. Nothing goes to a server.")).font(.footnote).foregroundStyle(Palette.muted) }
         }
         .task(id: phase) { alerts = await Alerts.status() }
     }
@@ -86,7 +86,7 @@ private struct CloudCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle("iCloud", isOn: Binding(get: { cloud.isOn }, set: { if $0 { cloud.turnOn() } else { stopping = true } })).font(.callout)
             Text(cloud.status(AppLanguage.english)).font(.footnote).foregroundStyle(cloud.problem == .full || cloud.problem == .noAccount ? Palette.warning : Palette.muted)
-            Text(tr("Projetos e bots ficam iguais no iPhone e no Mac. Sua saúde nunca vai para o iCloud.", "Projects and bots stay the same on iPhone and Mac. Your health never goes to iCloud.")).font(.footnote).foregroundStyle(Palette.muted)
+            Text(tr("Projetos e bots ficam iguais no iPhone e no Mac, e os pedidos aos bots passam por aqui: saem do iCloud assim que a resposta chega. Ocupa o seu espaço no iCloud, 5 GB no plano grátis, divididos com fotos e backup. É só texto, então pesa pouco. Se encher, tudo continua salvo aqui. Sua saúde nunca vai para o iCloud.", "Projects and bots stay the same on iPhone and Mac, and requests to bots pass through here: they leave iCloud as soon as the answer arrives. It uses your iCloud space, 5 GB on the free plan, shared with photos and backup. It is only text, so it weighs little. If it fills up, everything stays saved here. Your health never goes to iCloud.")).font(.footnote).foregroundStyle(Palette.muted)
         }
         .card()
         .confirmationDialog(tr("Parar de sincronizar projetos e bots?", "Stop syncing projects and bots?"), isPresented: $stopping, titleVisibility: .visible) {
