@@ -16,6 +16,8 @@ struct EngineSettings: Codable, Sendable, Equatable {
   var afterLimit: [ProviderID: ModelRef]?
   /// Nível de acesso de cada agente; copiado para `GateState.levels`.
   var accessLevels: [String: AccessLevel] = [:]
+  /// Quem alcança cada dado, escolhido no Cofre. Opcional para abrir arquivos antigos.
+  var reach: [String: TeamReach]?
 
   init(
     disabledProviders: Set<ProviderID> = [], defaultModel: [ProviderID: String] = [:],

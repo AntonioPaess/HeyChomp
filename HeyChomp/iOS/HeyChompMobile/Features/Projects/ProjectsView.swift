@@ -1,21 +1,5 @@
 import SwiftUI
 
-/// Lista do sistema com a cara do app: é ela que dá o gesto de deslizar para editar e apagar.
-private struct CardList<Content: View>: View {
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        List {
-            Group(content: content)
-                .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 6, leading: Metrics.screenPadding, bottom: 6, trailing: Metrics.screenPadding))
-        }
-        .listStyle(.plain).scrollContentBackground(.hidden).environment(\.defaultMinListRowHeight, 0)
-        .contentMargins(.vertical, 6, for: .scrollContent)
-        .screen()
-    }
-}
-
 private extension View {
     /// Deslizar para a esquerda, como no Mail. Apagar sempre confirma; tocar e segurar dá o mesmo.
     func editable(edit: @escaping () -> Void, delete: @escaping () -> Void) -> some View {

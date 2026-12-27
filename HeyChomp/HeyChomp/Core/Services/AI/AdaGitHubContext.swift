@@ -153,6 +153,14 @@ struct AdaGitHubPullRequest: Equatable, Sendable {
     var draft: Bool
     var ci: String
     var review: String
+    var author: String? = nil
+    var added: Int? = nil
+    var removed: Int? = nil
+    var files: Int? = nil
+    var branch: String? = nil
+    var base: String? = nil
+    var about: String? = nil
+    var updatedAt: Date? = nil
 }
 
 struct AdaGitHubBranchCI: Equatable, Sendable {
@@ -529,7 +537,12 @@ actor AdaGitHubContext {
         let review = ["APPROVED": "approved", "CHANGES_REQUESTED": "changes requested", "REVIEW_REQUIRED": "pending"][decision ?? ""] ?? "unknown"
         return .init(repository: name, number: number, title: bounded(title, limit: 300),
             url: "https://github.com/\(name)/pull/\(number)", draft: item["isDraft"] as? Bool ?? false,
-            ci: ci(rollup?["state"] as? String), review: review)
+            ci: ci(rollup?["state"] as? String), review: review,
+            author: ((item["author"] as? [String: Any])?["login"] as? String).map { bounded($0, limit: 60) },
+            added: item["additions"] as? Int, removed: item["deletions"] as? Int, files: item["changedFiles"] as? Int,
+            branch: (item["headRefName"] as? String).map { bounded($0, limit: 120) }, base: (item["baseRefName"] as? String).map { bounded($0, limit: 120) },
+            about: (item["bodyText"] as? String).map { String(SecretRedactor.redact($0).trimmingCharacters(in: .whitespacesAndNewlines).prefix(700)) }.flatMap { $0.isEmpty ? nil : $0 },
+            updatedAt: (item["updatedAt"] as? String).flatMap { try? Date($0, strategy: .iso8601) })
     }
 
     private static func validLogin(_ value: String) -> Bool {
@@ -572,7 +585,7 @@ actor AdaGitHubContext {
         login
         pullRequests(states: OPEN, first: 20, orderBy: {field: UPDATED_AT, direction: DESC}) {
           nodes {
-            number title isDraft reviewDecision
+            number title isDraft reviewDecision author { login } additions deletions changedFiles headRefName baseRefName bodyText updatedAt
             repository { nameWithOwner }
             commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
           }
@@ -586,7 +599,7 @@ actor AdaGitHubContext {
       }
       reviewRequested: search(query: "is:pr is:open review-requested:@me archived:false", type: ISSUE, first: 20) {
         issueCount
-        nodes { ... on PullRequest { number title isDraft repository { nameWithOwner } } }
+        nodes { ... on PullRequest { number title isDraft reviewDecision author { login } additions deletions changedFiles headRefName baseRefName bodyText updatedAt repository { nameWithOwner } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } }
       }
     }
     """])

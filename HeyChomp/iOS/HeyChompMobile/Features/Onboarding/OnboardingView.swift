@@ -153,7 +153,7 @@ struct OnboardingView: View {
         case .access:
             heading(tr("Você decide o acesso.", "You decide the access."), tr("Libere o que quiser agora. Dá para mudar depois.", "Allow what you want now. You can change it later."))
             VStack(spacing: 2) { AccessRows(includesAlerts: true) }.card()
-            Text(tr("Calendário, Saúde e finanças ficam guardados neste iPhone. Para responder, a equipe usa o modelo da Apple: no aparelho ou no Private Cloud Compute, a nuvem privada dela, com os dados que o pedido precisa. Os do app Saúde não vão para a nuvem.", "Calendar, Health and finances stay on this iPhone. To answer, the team uses Apple's model: on the device or in Private Cloud Compute, Apple's private cloud, with the data the request needs. Health data never goes to the cloud.")).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            Text(tr("Seus dados ficam neste iPhone e, com o iCloud ligado, no seu iCloud, menos os de Saúde. Para responder, a equipe usa o modelo da Apple: no aparelho ou no Private Cloud Compute, a nuvem privada dela, com os dados que o pedido precisa. Os do app Saúde não vão para a nuvem.", "Your data stays on this iPhone and, with iCloud on, in your iCloud, except Health. To answer, the team uses Apple's model: on the device or in Private Cloud Compute, Apple's private cloud, with the data the request needs. Health data never goes to the cloud.")).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         case .likes:
             HStack(alignment: .top, spacing: 12) {
                 Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 56)

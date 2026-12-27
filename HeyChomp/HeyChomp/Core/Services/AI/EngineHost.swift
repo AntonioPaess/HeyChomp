@@ -130,6 +130,7 @@ import Foundation
       ?? GateState(levels: [:], standingGrants: [], completedKeys: [])
     // Os níveis de acesso vêm dos ajustes (tela Provedores).
     state.levels = settings.accessLevels
+    state.reach = settings.reach
     gate = ActionGate(policy: SimpleActionPolicy(), state: state, now: clock, onAnswer: onAccess)
     let relay = screenRelay
     runner = Self.makeRunner(
@@ -138,6 +139,7 @@ import Foundation
     relay.set { [weak self] provider in
       Task { @MainActor in self?.noteScreenShared(provider) }
     }
+    openGitHub()
   }
 
   /// Publica o aviso de tela vista por modelo de fora e o apaga depois do prazo.
@@ -270,12 +272,29 @@ import Foundation
     }
   }
 
+  /// Muda quem alcança um dado. Vale para o próximo pedido, sem nova detecção das IAs.
+  @discardableResult
+  func setReach(_ reach: TeamReach, _ data: TeamData, for agent: String) async -> Bool {
+    settings.reach = (settings.reach ?? [:]).merging([TeamReach.key(agent, data): reach]) { $1 }
+    let saved = settings.save(to: stateDirectory)
+    await gate.setReach(settings.reach)
+    openGitHub()
+    save(await gate.snapshot(), to: Self.gateFile)
+    return saved
+  }
+  private func openGitHub() {
+    let suffix = "|" + TeamData.github.rawValue
+    GitHubTools.open = Set((settings.reach ?? [:]).filter { $0.key.hasSuffix(suffix) && $0.value != .no }.map { String($0.key.dropLast(suffix.count)) })
+  }
+
   /// Grava os ajustes, aplica os níveis de acesso e força uma nova detecção.
   @discardableResult
   func update(_ settings: EngineSettings) async -> Bool {
     self.settings = settings
     let saved = settings.save(to: stateDirectory)
     await gate.setLevels(settings.accessLevels)
+    await gate.setReach(settings.reach)
+    openGitHub()
     save(await gate.snapshot(), to: Self.gateFile)
     modelCache = nil
     await refresh()
@@ -800,8 +819,9 @@ extension EngineHost: GroupTurnRunning {
     if let path = folder, !(await mayRead(path, turn.agent, center: center, watch: watch)) { folder = nil }
     try Task.checkCancellation()
     let base = turn.delegated ? delegatedTools : tools ?? delegatedTools
+    let working: (any ToolProvider)? = folder.map { FolderTools(base: base, root: URL(fileURLWithPath: $0, isDirectory: true)) } ?? base
     let (drivers, runner) = await makeDelegatedRunner(
-      tools: folder.map { FolderTools(base: base, root: URL(fileURLWithPath: $0, isDirectory: true)) } ?? base)
+      tools: TeamTools(base: working, colleagues: turn.colleagues, canGoPrivate: turn.agent.role == .bot) { watch(.told($0)) })
     let id = UUID()
     delegatedRunners[id] = runner
     sideDrivers[id] = drivers

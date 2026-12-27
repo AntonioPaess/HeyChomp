@@ -327,6 +327,7 @@ struct WorkspaceConversations: View {
                     Text(verbatim: last.map { Self.preview($0.text) } ?? (group == ProjectBook.board ? (en ? "Group · the whole team" : "Grupo · a equipe toda") : (en ? "Group · " : "Grupo · ") + ProjectsPage.count(members.count, en).lowercased())).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                if projects.calls.contains(where: { $0.group == group }) { Circle().fill(CompanionStyle.accent).frame(width: 8, height: 8).accessibilityLabel(en ? "Waiting for you" : "Esperando você") }
             }.padding(.horizontal, 10).frame(height: 54).background(Color.white.opacity(on ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(PressScale()).focusEffectDisabled().accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }

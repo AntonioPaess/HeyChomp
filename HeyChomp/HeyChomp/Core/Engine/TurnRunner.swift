@@ -200,7 +200,8 @@ actor TurnRunner {
       if Task.isCancelled { return .failed(Self.cancelledMessage) }
       currentProvider.set(current.provider)
       activity.reset()
-      let result = await attempt(input, steps: &steps, activity: activity, emit: emit)
+      var written = ""
+      let result = await attempt(input, steps: &steps, written: &written, activity: activity, emit: emit)
       // Ferramenta ainda rodando quando o driver parou: pode ter efeito.
       let toolRunning = activity.busy
       let drained = toolSteps.drain()
@@ -282,8 +283,8 @@ actor TurnRunner {
           if let lastAnswer { summary += "\nÚltima resposta: \(lastAnswer)" }
           input.handoff = HandoffPack.build(
             HandoffInput(
-              summary: summary, entries: transcript, openPlan: [], changedFiles: [], commands: [],
-              steps: steps, interrupted: (current, failure),
+              summary: summary, entries: transcript, openPlan: [], note: await tools?.workNote(), unfinished: written,
+              changedFiles: steps.changedFiles, commands: steps.commands, steps: steps, interrupted: (current, failure),
               targetContextTokens: contextWindow(next)))
         }
         // Sem texto nem passo, o reserva recebe o mesmo pedido (com o pacote que já havia).
@@ -507,7 +508,7 @@ actor TurnRunner {
   }
 
   private func attempt(
-    _ input: DriverTurnInput, steps: inout [CompletedStep], activity: ToolActivity,
+    _ input: DriverTurnInput, steps: inout [CompletedStep], written: inout String, activity: ToolActivity,
     emit: @Sendable (EngineEvent) -> Void
   ) async -> Attempt {
     guard let driver = drivers[input.model.provider] else {
@@ -580,6 +581,7 @@ actor TurnRunner {
         continue
       case .text(let text):
         produced = true
+        written += text
         emit(.text(text))
       case .toolRequest(let request):
         if await handleTool(request, driver: driver, emit: emit) {

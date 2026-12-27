@@ -57,6 +57,8 @@ struct VoiceWeatherObservation: Equatable, Sendable {
     let code: Int?
     let isDay: Bool
     var regionEstimate = false
+    /// Dado da Apple: a marca e as fontes aparecem junto.
+    var isApple = false
 
     var symbol: String {
         switch code ?? -1 {
@@ -111,16 +113,19 @@ extension VoiceWeatherProviding {
     }
 }
 
-/// Current model estimates from Open-Meteo. No browser, location permission,
+/// Apple Weather when the app is signed for it, Open-Meteo otherwise. No browser, location permission,
 /// API key or language-model guess is needed for a named city's temperature.
 struct VoiceWeatherService: VoiceWeatherProviding {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
     private let transport: Transport
     private let now: @Sendable () -> Date
     private let resolvesWithMaps: Bool
+    private let apple: (@Sendable (Double, Double) async throws -> AppleForecast.Now)?
 
-    init(transport: Transport? = nil, now: @escaping @Sendable () -> Date = Date.init) {
+    /// `transport` de teste não chama a Apple, a não ser que o teste diga como.
+    init(transport: Transport? = nil, apple: (@Sendable (Double, Double) async throws -> AppleForecast.Now)? = nil, now: @escaping @Sendable () -> Date = Date.init) {
         self.resolvesWithMaps = transport == nil
+        if apple == nil, transport == nil { self.apple = AppleForecast.now } else { self.apple = apple }
         self.transport = transport ?? { request in
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
@@ -173,6 +178,11 @@ struct VoiceWeatherService: VoiceWeatherProviding {
             (-90...90).contains(place.latitude), (-180...180).contains(place.longitude) else {
             return .init(reply: en ? "I couldn't find that location. Try another spelling. A country or region is optional and can help distinguish places." : "Não encontrei essa localidade. Tente outra grafia. Estado ou país são opcionais e ajudam se houver lugares com o mesmo nome.", observation: nil)
         }
+        if let apple, let current = try? await apple(place.latitude, place.longitude), current.temperature.isFinite, current.feelsLike.isFinite,
+           (-100...65).contains(current.temperature), abs(now().timeIntervalSince(current.date)) <= 10_800, TimeZone(identifier: current.timezone) != nil {
+            return Self.report(place, current, isApple: true, en: en, language: language)
+        }
+        try Task.checkCancellation()
         let weather: Forecast = try await get("https://api.open-meteo.com/v1/forecast", items: [
             .init(name: "latitude", value: String(place.latitude)), .init(name: "longitude", value: String(place.longitude)),
             .init(name: "current", value: "temperature_2m,apparent_temperature,weather_code,is_day"),
@@ -184,20 +194,24 @@ struct VoiceWeatherService: VoiceWeatherProviding {
               (-100...65).contains(current.temperature_2m),
               (-150...100).contains(current.apparent_temperature),
               abs(now().timeIntervalSince1970 - current.time) <= 10_800 else { throw URLError(.cannotParseResponse) }
+        guard TimeZone(identifier: weather.timezone) != nil else { throw URLError(.cannotParseResponse) }
+        return Self.report(place, .init(temperature: current.temperature_2m, feelsLike: current.apparent_temperature, date: Date(timeIntervalSince1970: current.time),
+                                        code: current.weather_code ?? -1, isDay: current.is_day != 0, timezone: weather.timezone), isApple: false, en: en, language: language)
+    }
+
+    private static func report(_ place: Place, _ current: AppleForecast.Now, isApple: Bool, en: Bool, language: String) -> VoiceWeatherReport {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: en ? "en_US" : "pt_BR")
-        guard let timezone = TimeZone(identifier: weather.timezone) else { throw URLError(.cannotParseResponse) }
-        formatter.timeZone = timezone
+        formatter.timeZone = TimeZone(identifier: current.timezone)
         formatter.dateFormat = "HH:mm"
-        let time = formatter.string(from: Date(timeIntervalSince1970: current.time))
+        let time = formatter.string(from: current.date)
         let location = [place.name, place.admin1, place.country].compactMap { $0 }.joined(separator: ", ")
-        let observation = VoiceWeatherObservation(location: location, temperature: current.temperature_2m,
-            feelsLike: current.apparent_temperature, date: Date(timeIntervalSince1970: current.time),
-            timezone: weather.timezone, code: current.weather_code, isDay: current.is_day != 0, regionEstimate: place.isRegion)
-        let temperature = DisplayUnits().degrees(current.temperature_2m), feels = DisplayUnits().degrees(current.apparent_temperature)
+        let observation = VoiceWeatherObservation(location: location, temperature: current.temperature, feelsLike: current.feelsLike, date: current.date,
+            timezone: current.timezone, code: current.code < 0 ? nil : current.code, isDay: current.isDay, regionEstimate: place.isRegion, isApple: isApple)
+        let temperature = DisplayUnits().degrees(current.temperature), feels = DisplayUnits().degrees(current.feelsLike)
         let reply = en
-            ? "According to Open-Meteo, the estimated temperature in \(location) is \(temperature) degrees \(DisplayUnits().degreeName) and feels like \(feels). \(observation.condition(language: language)). Updated at \(time), local time."
-            : "Segundo a Open-Meteo, em \(location) a temperatura estimada é de \(temperature) graus \(DisplayUnits().degreeName), com sensação de \(feels) graus. \(observation.condition(language: language)). Dados das \(time), no horário local."
+            ? "According to \(isApple ? AppleForecast.brand : "Open-Meteo"), the estimated temperature in \(location) is \(temperature) degrees \(DisplayUnits().degreeName) and feels like \(feels). \(observation.condition(language: language)). Updated at \(time), local time."
+            : "Segundo \(isApple ? "o " + AppleForecast.brand : "a Open-Meteo"), em \(location) a temperatura estimada é de \(temperature) graus \(DisplayUnits().degreeName), com sensação de \(feels) graus. \(observation.condition(language: language)). Dados das \(time), no horário local."
         let regionNote = place.isRegion ? (en ? " This is an estimate for a reference point in this region; conditions vary by city." : " É uma estimativa para um ponto dessa região; o clima varia entre as cidades.") : ""
         return .init(reply: reply + regionNote, observation: observation)
     }

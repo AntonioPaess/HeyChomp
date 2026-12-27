@@ -213,11 +213,11 @@ struct HealthBoard: View {
     }
 
     private var body_: some View {
-        let pounds = DisplayUnits().measure == .imperial, fat = fact(.bodyFat)
+        let fat = fact(.bodyFat)
         func text(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1)).locale(locale)) }
         return PageCard(title: en ? "Weight" : "Peso", spacing: 6) {
             if let weight = snapshot.weight {
-                Text(verbatim: text(pounds ? weight.value * 2.204_622_6 : weight.value) + (pounds ? " lb" : " kg")).font(.system(size: 38, weight: .thin)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                Text(verbatim: text(DisplayUnits().weight(weight.value).value) + " " + DisplayUnits().weight(weight.value).unit).font(.system(size: 38, weight: .thin)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                 Text(verbatim: ProjectsPage.when(weight.date, en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 Spacer(minLength: 0)
                 if let fat { Text(verbatim: (en ? "body fat " : "gordura corporal ") + text(fat) + "%").foregroundStyle(CompanionStyle.muted) }
@@ -250,5 +250,61 @@ struct HealthBoard: View {
         var style = Date.FormatStyle.dateTime.hour().minute().locale(locale)
         style.timeZone = snapshot.calendar.timeZone
         return date.formatted(style)
+    }
+}
+
+/// Os dias de treino do mês. O que o Hevy e o relógio gravam no Saúde entra aqui, sem ligar nada a mais.
+struct TrainingCalendar: View {
+    let workouts: [HealthWorkout]
+    let en: Bool
+    /// O iPhone manda 90 dias: dois meses para trás ainda estão inteiros.
+    @State private var back = 0
+    private static let deepest = 2
+    private var locale: Locale { Locale(identifier: en ? "en_US" : "pt_BR") }
+    private var calendar: Calendar { var calendar = Calendar.current; calendar.locale = locale; return calendar }
+
+    var body: some View {
+        let calendar = calendar, month = TrainingMonth(workouts, month: calendar.date(byAdding: .month, value: -back, to: .now) ?? .now, calendar: calendar)
+        PageCard(title: month.start.formatted(.dateTime.month(.wide).locale(locale)).capitalized(with: locale), spacing: 10) {
+            HStack(spacing: 4) {
+                step("chevron.left", en ? "Previous month" : "Mês anterior", off: back >= Self.deepest) { back += 1 }
+                step("chevron.right", en ? "Next month" : "Próximo mês", off: back == 0) { back -= 1 }
+            }
+        } content: {
+            HStack(alignment: .top, spacing: 28) {
+                grid(month, calendar)
+                VStack(alignment: .leading, spacing: 12) {
+                    figure("\(month.count)", en ? (month.count == 1 ? "workout" : "workouts") : (month.count == 1 ? "treino" : "treinos"))
+                    figure(HealthText.span(month.minutes), en ? "duration" : "duração")
+                    if let calories = month.calories { figure("\(calories.formatted(.number.locale(locale)))", "kcal") }
+                }.frame(width: 96, alignment: .leading)
+            }.frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private func grid(_ month: TrainingMonth, _ calendar: Calendar) -> some View {
+        let names = calendar.veryShortStandaloneWeekdaySymbols, first = calendar.firstWeekday - 1
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 3) {
+            ForEach(0..<7, id: \.self) { at in Text(verbatim: names[(first + at) % 7]).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).frame(height: 16).accessibilityHidden(true) }
+            ForEach(0..<month.blanks, id: \.self) { at in Color.clear.frame(height: 24).id("vazio-\(at)") }
+            ForEach(month.days, id: \.self) { day in
+                let done = month.workouts[day] ?? [], today = calendar.isDateInToday(day)
+                Text(verbatim: "\(calendar.component(.day, from: day))").font(.system(size: 12, weight: done.isEmpty ? .regular : .semibold)).monospacedDigit()
+                    .foregroundStyle(done.isEmpty ? (today ? CompanionStyle.accent : day > .now ? CompanionStyle.muted : CompanionStyle.ink) : CompanionStyle.accentOnFill)
+                    .frame(width: 24, height: 24).background(done.isEmpty ? Color.clear : CompanionStyle.accent, in: Circle())
+                    .help(done.map { $0.activity.title(en) + " · " + HealthText.span($0.minutes) }.joined(separator: "\n"))
+                    .accessibilityLabel(day.formatted(.dateTime.day().month(.wide).locale(locale))).accessibilityValue(done.isEmpty ? "" : done.map { $0.activity.title(en) }.joined(separator: ", "))
+            }
+        }
+    }
+    private func figure(_ value: String, _ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: value).font(.system(size: 22, weight: .light)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(verbatim: name).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+        }.accessibilityElement(children: .combine)
+    }
+    private func step(_ symbol: String, _ label: String, off: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 11, weight: .medium)).frame(width: 24, height: 24).contentShape(Rectangle()) }
+            .buttonStyle(.plain).disabled(off).opacity(off ? 0.3 : 1).help(label).accessibilityLabel(label)
     }
 }

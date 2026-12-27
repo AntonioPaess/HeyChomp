@@ -1285,6 +1285,11 @@ final class NotchWidgetViewModel: ObservableObject {
     func endQuiet() { quietUntil = nil; refreshResting(); updateSnapshot(); if hasIslandActivity, !isVisible { showIsland() } }
     private func endQuietIfDue() { if !isQuiet { endQuiet() } }
 
+    /// A conversa de um grupo, aberta pelo aviso.
+    func openGroup(_ group: String) {
+        ProjectsViewModel.shared.openGroup = group; agentRoom.page = .chat
+        focusMainWindow(); NotificationCenter.default.post(name: .openWorkspaceChats, object: nil)
+    }
     func openSettings() {
         focusMainWindow(); NotificationCenter.default.post(name: .openWorkspaceSettings, object: nil)
     }

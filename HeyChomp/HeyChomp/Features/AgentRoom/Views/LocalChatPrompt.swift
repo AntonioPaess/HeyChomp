@@ -224,9 +224,8 @@ struct LocalChatPrompt: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     if active { AgentTypingDots() }
-                    Text(en ? "\(conversation.persona.title) is preparing your reply…" : "\(conversation.persona.title) está preparando sua resposta…")
+                    WorkPhraseText(step: chat.gesture.title(en), since: chat.generationStartedAt ?? .now, prefix: conversation.persona.title + " · ", showsTime: true)
                         .font(AdaRoomTheme.badgeFont(size: 11))
-                    if let started = chat.generationStartedAt { Text(started, style: .relative).font(.caption2).foregroundStyle(.secondary) }
                     Spacer(minLength: 32)
                 }
             }

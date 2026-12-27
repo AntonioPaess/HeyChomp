@@ -73,6 +73,10 @@ enum SiegDesktopToolAuthorization {
     func call(arguments: Arguments) async throws -> String {
         try Task.checkCancellation()
         guard await budget.consume() else { return "Tool budget reached. Answer using the verified results already returned." }
+        // O caminho da Apple não passa pelo portão do motor: a escolha do Cofre vale aqui também.
+        if let data = TeamData.of(arguments.operation, target: arguments.query), await EngineHost.shared.settings.reach?[TeamReach.key(LocalChatPersona.sig.rawValue, data)] == .no {
+            return "The user hasn't given you access to \(data.title(true)). Say so and point to the Vault page."
+        }
         let result = await bridge.execute(arguments.operation, String(arguments.query.prefix(300)), arguments.minutes, originalRequest)
         try Task.checkCancellation()
         return String(result.prefix(5000))

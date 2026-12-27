@@ -71,7 +71,7 @@ struct ModelSheet: View {
                 Section {
                     row(tr("Modelo da Apple", "Apple's model"), app.canAnswerHere(kind) ? tr("funciona sem o Mac; não pesquisa na internet", "works without the Mac; can't search the web") : tr("funciona sem o Mac; só conversa", "works without the Mac; only talks"), !runsOnMac) { app.choose(kind, here: true, model: nil) }
                 } header: { Text(tr("Neste iPhone", "On this iPhone")) } footer: {
-                    if app.canAnswerHere(kind) { Text(tr("Saúde, finanças, agenda e lembretes são sempre respondidos no iPhone, qualquer que seja o modelo.", "Health, finances, calendar and reminders are always answered on this iPhone, whatever the model.")) }
+                    if app.canAnswerHere(kind) { Text(tr("Com um modelo do Mac escolhido, agenda, lembretes e finanças vão para ele. Saúde é sempre respondida no iPhone, porque esses dados nunca passam pelo iCloud.", "With a Mac model chosen, calendar, reminders and finances go to it. Health is always answered on this iPhone, because that data never goes through iCloud.")) }
                 }
             }
             .scrollContentBackground(.hidden).background(Color(hex: 0x1C1C1E))
@@ -115,8 +115,11 @@ struct MacWorkRow: View {
                 TimelineView(.periodic(from: work.ask.date, by: 1)) { context in
                     HStack(spacing: 10) {
                         SpeakerFace(kind: face, size: 30)
-                        ProgressView().controlSize(.small)
-                        Text(status(context.date)).font(.footnote).foregroundStyle(Palette.muted).contentTransition(.opacity)
+                        if let step = working { WorkPhraseText(step: step, since: work.ask.date, prefix: app.title(of: face) + " · ", showsTime: true).font(.footnote) }
+                        else {
+                            ProgressView().controlSize(.small)
+                            Text(status(context.date)).font(.footnote).foregroundStyle(Palette.muted).contentTransition(.opacity)
+                        }
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -134,16 +137,20 @@ struct MacWorkRow: View {
 
     private var face: Conversation.Kind { work.reply?.bot.flatMap(UUID.init(uuidString:)).flatMap { app.bot($0) == nil ? nil : .bot($0) } ?? kind }
 
+    /// O passo do Mac, quando ele já está trabalhando e nada impede a conversa.
+    private var working: String? {
+        guard app.desk.problem == nil, let reply = work.reply, reply.state != .queued else { return nil }
+        return reply.step ?? tr("pensando", "thinking")
+    }
+
     private func status(_ now: Date) -> String {
         if app.desk.problem == .offline { return tr("Sem internet. O pedido vai assim que voltar.", "No internet. The request goes as soon as it's back.") }
         if app.desk.problem == .full { return tr("Seu iCloud está cheio, e o pedido não saiu daqui. Libere espaço ou use o modelo deste iPhone.", "Your iCloud is full, and the request didn't leave. Free up space or use this iPhone's model.") }
         if app.desk.problem == .noAccount { return tr("Entre no iCloud nos Ajustes do iPhone para falar com o Mac.", "Sign in to iCloud in iPhone Settings to reach your Mac.") }
-        guard let reply = work.reply else {
+        guard let reply = work.reply, reply.state == .queued else {
             return now.timeIntervalSince(work.ask.date) < 20 ? tr("Chamando o Mac", "Calling your Mac") : tr("Esperando o Mac. Ele precisa estar ligado, com o HeyChomp aberto.", "Waiting for your Mac. It must be on, with HeyChomp open.")
         }
-        if reply.state == .queued { return tr("Na fila do \(reply.name)", "In line on \(reply.name)") }
-        let name = app.title(of: face), step = reply.step ?? tr("pensando", "thinking"), seconds = max(0, Int(now.timeIntervalSince(work.ask.date)))
-        return "\(name) · \(step) · \(seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min")"
+        return tr("Na fila do \(reply.name)", "In line on \(reply.name)")
     }
 }
 

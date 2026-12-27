@@ -45,6 +45,8 @@ struct GateState: Codable, Sendable, Equatable {
   /// Ordem de chegada das chaves concluídas, para guardar só as mais recentes
   /// (ausente em estados antigos).
   var completedOrder: [String]?
+  /// O que a pessoa escolheu no Cofre, por agente e tipo de dado (`TeamReach.key`).
+  var reach: [String: TeamReach]?
 }
 
 /// Ponto de extensão: a tese de segurança (Aegis) entra como outra política.
@@ -58,7 +60,14 @@ struct SimpleActionPolicy: ActionPolicy {
       return .deny(tr("Ação já executada (chave \(request.idempotencyKey)).", "Action already done (key \(request.idempotencyKey))."))
     }
     if request.kind == .spend { return .ask }
+    let data = TeamData.of(request.tool, target: request.target)
+    let reach = data.flatMap { state.reach?[TeamReach.key(request.agent.id, $0)] }
+    if reach == .no, let data {
+      return .deny(tr("A pessoa não liberou \(data.title(false)) para você. Diga isso e aponte a página Cofre, em Quem alcança o quê.", "The person hasn't given you access to \(data.title(true)). Say so and point to the Vault page, under Who reaches what."))
+    }
     if request.kind == .screenRead && request.userInitiated { return .allow }
+    // A escolha do Cofre vale só para ler. Mudar alguma coisa segue a regra de sempre.
+    if let reach, request.kind == .read || request.kind == .screenRead { return reach == .yes ? .allow : .ask }
     if state.standingGrants.contains(Self.grantKey(request.agent.id, request.tool)) {
       return .allow
     }
@@ -82,7 +91,8 @@ struct SimpleActionPolicy: ActionPolicy {
 }
 
 actor ActionGate {
-  static let backgroundTimeout: TimeInterval = 1800
+  /// Meio dia: a pessoa sai, vê o pedido no iPhone e responde de lá.
+  static let backgroundTimeout: TimeInterval = 43_200
   /// Chaves concluídas guardadas (as mais antigas saem).
   static let maxCompletedKeys = 500
 
@@ -146,6 +156,8 @@ actor ActionGate {
 
   /// Troca os níveis de acesso por agente (vêm dos ajustes do motor).
   /// Voltar para "Só perguntar" também retira as permissões permanentes do agente.
+  func setReach(_ reach: [String: TeamReach]?) { state.reach = reach }
+
   func setLevels(_ levels: [String: AccessLevel]) {
     for (agent, old) in state.levels where old != .askAlways && (levels[agent] ?? .askAlways) == .askAlways {
       revokeGrants(agent)

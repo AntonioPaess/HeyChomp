@@ -235,6 +235,53 @@ extension LogicTests {
       #expect(model.messages(ProjectBook.board).last?.author == .you && model.writing.isEmpty)
     }
 
+    @Test("G33.211 no meio do trabalho o bot fala no grupo, marca a pessoa e ela responde a quem marcou")
+    func talks() async {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = project(model)
+      var rung: [String] = []
+      model.onCall = { rung.append($1 + ": " + $0.text) }
+      runner.script = ["dev": ["Parei no login.", "Vou de Apple."], "qa": ["Entendi."]]
+      runner.steps = [.told(.group("Vou mexer no login.")), .told(.colleague("QA", "o botão mudou de lugar")), .told(.user("Apple ou Google?")), .told(.privately("A chave venceu.")), .told(.note("Feito: tela"))]
+      model.send("@Dev Bot faça o login", in: project.id); await worker.finish(project.id)
+      let messages = model.messages(project.id)
+      #expect(messages.map(\.calls) == [nil, nil, .bot("qa"), .you, nil])
+      #expect(rung == [project.id + ": Apple ou Google?", "bot/dev: A chave venceu."])
+      #expect(Set(model.calls.map(\.group)) == [project.id, "bot/dev"])
+      #expect(runner.turns[0].colleagues == ["QA"] && runner.turns[0].instructions.contains("team_message"))
+      #expect(model.project(project.id)?.notes?["dev"]?.text == "Feito: tela")
+      // O colega falou depois, mas a resposta sem @ é de quem marcou.
+      model.receive(GroupMessage(author: .bot("qa"), text: "ok", date: .now), in: project.id)
+      runner.steps = []
+      model.send("Apple", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.last?.agent.id == "dev" && runner.turns.last?.instructions.contains("Feito: tela") == true)
+      #expect(model.calls.map(\.group) == ["bot/dev"])
+      // Em particular ele sabe do que se tratava, e não há colega para marcar.
+      runner.script["dev"] = ["Troco agora."]
+      model.send("troque", in: "bot/dev"); await worker.finish("bot/dev")
+      #expect(runner.turns.last?.instructions.contains("Usuário: Apple") == true && runner.turns.last?.colleagues == [] && model.calls.isEmpty)
+      model.clear(project.id)
+      #expect(model.project(project.id)?.notes == nil)
+    }
+
+    @Test("G33.212 as ferramentas da equipe entregam a quem existe, têm teto e guardam o bilhete")
+    func teamTools() async {
+      final class Heard { var words: [TeamWord] = [] }
+      let heard = Heard(), agent = AgentRef(role: .bot, id: "dev", project: "p")
+      let tools = TeamTools(base: nil, colleagues: ["QA"], canGoPrivate: true) { heard.words.append($0) }
+      func say(_ to: String, _ text: String) async -> Bool? { await tools.executor.execute("team_message", arguments: ["to": .string(to), "text": .string(text)], agent: agent, userText: "").confirmed }
+      #expect(await say("@qa", "vi") == true); #expect(await say("Usuário", "e aí?") == true); #expect(await say("particular", "só nós") == true)
+      #expect(await say("Fulano", "oi") == false); #expect(await say("grupo", " ") == false)
+      #expect(heard.words == [.colleague("QA", "vi"), .user("e aí?"), .privately("só nós")])
+      for _ in 0..<3 { #expect(await say("grupo", "x") == true) }
+      #expect(await say("grupo", "x") == false)
+      #expect(await tools.workNote() == nil)
+      _ = await tools.executor.execute("work_note", arguments: ["done": .string("a.swift"), "next": .string("testar"), "decisions": .string("")], agent: agent, userText: "")
+      #expect(await tools.workNote() == "Feito: a.swift\nFalta: testar")
+      let alone = TeamTools(base: nil, colleagues: []) { _ in }
+      #expect(alone.own.map(\.name) == ["work_note"])
+    }
+
     @Test("G33.109 só a linha @Nome: pedido passa trabalho")
     func handoffLines() {
       let result = GroupHandoff.split("O @QA viu isso.\n**@qa: teste o botão**\n@Outro: x\n@QA obrigado", colleagues: ["QA"])

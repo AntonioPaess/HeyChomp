@@ -55,6 +55,16 @@ extension LogicTests {
         func rent() {
             #expect(!RepeatedCharge(key: "aluguel", title: "Aluguel", amount: 1450, months: 6, category: .home).canBeForgotten)
             #expect(RepeatedCharge(key: "filmes", title: "Filmes", amount: 44, months: 6, category: .subscriptions).canBeForgotten)
+            #expect(!RepeatedCharge(key: "mercado", title: "Mercado", amount: 212, months: 4, category: .groceries).canBeForgotten)
+        }
+
+        @Test("G36.03c finance: the limit is compared only with the categories that have one")
+        func plan() {
+            let account = UUID(), now = Date(timeIntervalSince1970: 1_800_000_000)
+            var book = FinanceBook(); book.budgets = [.groceries: 900]
+            book.transactions = [MoneyTransaction(id: "a", accountID: account, date: now, title: "Aluguel", amount: -1850, category: .home), MoneyTransaction(id: "b", accountID: account, date: now, title: "Mercado", amount: -300, category: .groceries)]
+            let summary = FinanceSummary(book: book, now: now)
+            #expect(summary.spentThisMonth == 2150 && summary.spentInPlan(inMonthOf: now) == 300 && summary.monthlyBudget == 900)
         }
 
         @Test("G36.04 journal: open tasks stay as leftovers until done or brought to today")

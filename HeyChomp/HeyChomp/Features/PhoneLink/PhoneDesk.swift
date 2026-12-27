@@ -144,6 +144,7 @@ final class PhoneDesk: ObservableObject {
             let answer = try await worker.answer(ask) { [weak self] step in
                 switch step {
                 case .gesture(let gesture): self?.update(ask.id) { $0.step = gesture.title(ask.english) }
+                case .told: break
                 case .used(let value): use = value
                 case .waiting, .passed, .answered: break
                 }

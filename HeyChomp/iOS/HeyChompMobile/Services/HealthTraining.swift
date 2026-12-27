@@ -46,12 +46,12 @@ struct TrainingSummary {
     var records: [Record] {
         let runs = items.filter { $0.activity == .running && ($0.kilometers ?? 0) >= 1 }
         var result: [Record] = []
-        if let far = runs.max(by: { ($0.kilometers ?? 0) < ($1.kilometers ?? 0) }), let distance = far.kilometers {
-            result.append(Record(title: tr("Maior corrida", "Longest run"), value: "\(distance.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.locale))) km", date: far.start))
+        if let far = runs.max(by: { ($0.kilometers ?? 0) < ($1.kilometers ?? 0) }), let distance = far.kilometers.map({ DisplayUnits().distance($0) }) {
+            result.append(Record(title: tr("Maior corrida", "Longest run"), value: "\(distance.value.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.locale))) \(distance.unit)", date: far.start))
         }
         if let fast = runs.min(by: { Self.pace($0) < Self.pace($1) }) {
-            let seconds = Int(Self.pace(fast) * 60)
-            result.append(Record(title: tr("Melhor ritmo", "Best pace"), value: "\(seconds / 60):\(String(format: "%02d", seconds % 60)) /km", date: fast.start))
+            let unit = DisplayUnits().distance(1), seconds = Int(Self.pace(fast) * 60 / unit.value)
+            result.append(Record(title: tr("Melhor ritmo", "Best pace"), value: "\(seconds / 60):\(String(format: "%02d", seconds % 60)) /\(unit.unit)", date: fast.start))
         }
         if let long = items.max(by: { $0.minutes < $1.minutes }), result.count < 2 { result.append(Record(title: tr("Treino mais longo", "Longest workout"), value: Clock.span(minutes: long.minutes), date: long.start)) }
         return result

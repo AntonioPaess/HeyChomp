@@ -49,9 +49,11 @@ struct AdaBoard: View {
     let locale: Locale
     let go: (AppSection) -> Void
     let open: (String) -> Void
+    /// Manda o pedido para a Ada numa conversa nova e abre a conversa.
+    let ask: (String) -> Void
+    @State private var panel: PullPanel.Opened?
     @EnvironmentObject private var aiUsage: AIUsageViewModel
     @EnvironmentObject private var codex: CodexUsageViewModel
-    @Environment(\.openURL) private var openURL
     @State private var usage: MacUsage?
 
     private struct Going: Identifiable { var id: String, title: String, detail: String, value: String }
@@ -75,7 +77,7 @@ struct AdaBoard: View {
                 DayFigure(title: en ? "Tokens · 7 days" : "Tokens · 7 dias", value: pane.map { compact($0.tokens) } ?? "–", detail: en ? "all AIs on this Mac" : "todas as IAs deste Mac", action: { go(.aiLimits) }) { EmptyView() }
                 DayFigure(title: en ? "Open PRs" : "PRs abertos", value: github.snapshot == nil ? "–" : "\(asked.count + mine.count)",
                           detail: !github.connected ? (en ? "connect GitHub below" : "conecte o GitHub abaixo") : github.snapshot == nil ? (en ? "reading GitHub" : "lendo o GitHub") : asked.isEmpty ? (en ? "none waiting for you" : "nenhum esperando você") : en ? "\(asked.count) waiting for you" : "\(asked.count) esperando você",
-                          action: { if let url = URL(string: "https://github.com/pulls") { openURL(url) } }) { EmptyView() }
+                          action: { if github.connected { panel = PullPanel.Opened(url: nil) } }) { EmptyView() }
             }.cascade(1)
             PageRow { providers; projectList }.cascade(2)
             PageRow {
@@ -95,6 +97,9 @@ struct AdaBoard: View {
             AdaGitHubCard(model: chat.github, en: en).cascade(4)
         }
         .task(id: aiUsage.analytics.points.count) { usage = .now(projects: projects, ai: aiUsage, codex: codex) }
+        .sheet(item: $panel) { opened in
+            PullPanel(pulls: asked.map { ($0, true) } + mine.map { ($0, false) }, opened: opened.url, busy: chat.generatingID != nil, en: en, locale: locale) { ask($0) }
+        }
     }
 
     private func inProgress(_ list: [Going], last: BotRun?) -> some View {
@@ -156,7 +161,7 @@ struct AdaBoard: View {
     }
 
     private func pull(_ item: AdaGitHubPullRequest, asks: Bool) -> some View {
-        Button { if let url = URL(string: item.url), url.scheme == "https" { openURL(url) } } label: {
+        Button { panel = PullPanel.Opened(url: item.url) } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: "#\(item.number) " + item.title).lineLimit(1)
@@ -176,7 +181,7 @@ struct ToniBoard: View {
     @ObservedObject var chat: LocalChatViewModel
     @ObservedObject var projects = ProjectsViewModel.shared
     let en: Bool
-    /// Abre a conversa com o pedido escrito, para a pessoa ajustar e enviar.
+    /// Manda o pedido para o Toni numa conversa nova e abre a conversa.
     let ask: (String) -> Void
     let open: (String) -> Void
     @State private var place = ""
@@ -185,17 +190,11 @@ struct ToniBoard: View {
     @State private var found: [ReplyProduct] = []
     @Environment(\.openURL) private var openURL
 
-    private struct Idea: Identifiable { var icon: String, title: String, detail: String, ask: String; var id: String { icon } }
-    private var ideas: [Idea] {
-        en ? [Idea(icon: "bag", title: "Find a product", detail: "with photo, price and link", ask: "Find running shoes under 100 dollars"),
-              Idea(icon: "fork.knife", title: "Choose where to eat", detail: "options with address and hours", ask: "Find a Japanese restaurant nearby for tonight"),
-              Idea(icon: "airplane", title: "Plan a trip", detail: "route, stay and what to pack", ask: "Plan a weekend trip for me"),
-              Idea(icon: "bubble.left", title: "Write a message", detail: "you review and send it", ask: "Write a message saying I'll be 15 minutes late")]
-           : [Idea(icon: "bag", title: "Achar um produto", detail: "com foto, preço e link", ask: "Acha um tênis de corrida até 400 reais"),
-              Idea(icon: "fork.knife", title: "Escolher onde comer", detail: "opções com endereço e horário", ask: "Acha um restaurante japonês perto para hoje à noite"),
-              Idea(icon: "airplane", title: "Planejar uma viagem", detail: "trajeto, hospedagem e mala", ask: "Planeja uma viagem de fim de semana para mim"),
-              Idea(icon: "bubble.left", title: "Escrever uma mensagem", detail: "você revisa e envia", ask: "Escreve uma mensagem avisando que vou atrasar 15 minutos")]
-    }
+    @State private var asking: ToniAsk?
+    @State private var first = ""
+    @State private var second = ""
+    @FocusState private var typing: Bool
+    private static let ideas: [ToniAsk] = [.product, .place, .trip, .message]
     private var talks: [LocalChatConversation] { chat.conversations.filter { $0.persona == .toni }.sorted { $0.updatedAt > $1.updatedAt } }
 
     var body: some View {
@@ -203,15 +202,18 @@ struct ToniBoard: View {
         VStack(spacing: PageGrid.gap) {
             PageRow {
                 PageCard(title: en ? "Leave it to me" : "Deixa comigo", spacing: 4) {
-                    ForEach(Array(ideas.enumerated()), id: \.element.id) { at, idea in
-                        Button { ask(idea.ask) } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: idea.icon).font(.system(size: 14)).frame(width: 34, height: 34).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                VStack(alignment: .leading, spacing: 2) { Text(verbatim: idea.title).font(.system(size: 14)); Text(verbatim: idea.detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium)).foregroundStyle(CompanionStyle.muted)
-                            }.pageLine(first: at == 0).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
+                    ForEach(Array(Self.ideas.enumerated()), id: \.element.id) { at, idea in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Button { withAnimation(.snappy(duration: 0.25)) { asking = asking == idea ? nil : idea }; first = ""; second = ""; typing = asking != nil } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: idea.icon).font(.system(size: 14)).frame(width: 34, height: 34).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 2) { Text(verbatim: idea.title(en)).font(.system(size: 14)); Text(verbatim: idea.detail(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium)).foregroundStyle(CompanionStyle.muted).rotationEffect(.degrees(asking == idea ? 90 : 0))
+                                }.contentShape(Rectangle())
+                            }.buttonStyle(.plain).accessibilityAddTraits(asking == idea ? .isSelected : [])
+                            if asking == idea { form(idea).transition(.opacity) }
+                        }.pageLine(first: at == 0)
                     }
                 }
                 PageCard(title: doing == nil ? (en ? "Latest requests" : "Últimos pedidos") : en ? "In progress" : "Em andamento", spacing: 4) {
@@ -235,12 +237,12 @@ struct ToniBoard: View {
                 }.cascade(1)
             }
             PageRow {
-                PageCard(title: en ? "Find a place" : "Achar um lugar") {
+                PageCard(title: en ? "Open in Maps" : "Abrir no Mapas") {
                     QuietNote(en ? "Restaurant, store or address, in Maps." : "Restaurante, loja ou endereço, no Mapas.")
                     TextField("", text: $place, prompt: hint(en ? "Italian near me" : "Italiano perto de mim")).accessibilityLabel(en ? "Place" : "Lugar").onSubmit { go(AssistantLinks.place(place)) }
                     Button(en ? "Search in Maps" : "Procurar no Mapas") { go(AssistantLinks.place(place)) }.buttonStyle(FinanceButton(primary: true)).disabled(AssistantLinks.place(place) == nil)
                 }
-                PageCard(title: en ? "Write or call" : "Escrever ou ligar") {
+                PageCard(title: en ? "WhatsApp and phone" : "WhatsApp e telefone") {
                     QuietNote(en ? "WhatsApp opens with the text ready. You press send." : "O WhatsApp abre com o texto pronto. Quem envia é você.")
                     TextField("", text: $phone, prompt: hint(en ? "Number with country code (optional)" : "Número com DDI e DDD (opcional)")).accessibilityLabel(en ? "Number" : "Número")
                     TextField("", text: $message, prompt: hint(en ? "Message" : "Mensagem"), axis: .vertical).accessibilityLabel(en ? "Message" : "Mensagem").lineLimit(2...5)
@@ -256,6 +258,19 @@ struct ToniBoard: View {
         .task(id: talks.first?.updatedAt) { found = Self.products(talks) }
     }
 
+    private func form(_ idea: ToniAsk) -> some View {
+        let words = idea.fields(en), request = idea.request(first, second, en), busy = chat.generatingID != nil
+        func go() { if let request, !busy { ask(request); asking = nil } }
+        return VStack(alignment: .leading, spacing: 8) {
+            TextField("", text: $first, prompt: hint(words[0])).accessibilityLabel(words[0]).focused($typing).onSubmit(go)
+            TextField("", text: $second, prompt: hint(words[1])).accessibilityLabel(words[1]).onSubmit(go)
+            HStack(spacing: 10) {
+                Button(en ? "Ask Toni" : "Pedir ao Toni", action: go).buttonStyle(FinanceButton(primary: true)).disabled(request == nil || busy)
+                if busy { QuietNote(en ? "Someone is answering. Wait for them to finish." : "Alguém da equipe está respondendo. Espere terminar.").font(.system(size: 12)) }
+            }
+        }
+    }
+
     /// Os produtos da resposta mais recente que tem algum.
     static func products(_ talks: [LocalChatConversation]) -> [ReplyProduct] {
         for talk in talks.prefix(6) {
@@ -267,4 +282,78 @@ struct ToniBoard: View {
         return []
     }
     private func go(_ url: URL?) { if let url { openURL(url) } }
+}
+
+/// Os PRs abertos sem sair do app: o que mudou, como estão os testes e o botão para a Ada revisar.
+struct PullPanel: View {
+    struct Opened: Identifiable { var url: String?; var id: String { url ?? "todos" } }
+    let pulls: [(item: AdaGitHubPullRequest, asksMe: Bool)]
+    let busy: Bool
+    let en: Bool
+    let locale: Locale
+    let ask: (String) -> Void
+    @State private var opened: String?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    init(pulls: [(item: AdaGitHubPullRequest, asksMe: Bool)], opened: String?, busy: Bool, en: Bool, locale: Locale, ask: @escaping (String) -> Void) {
+        self.pulls = pulls; self.busy = busy; self.en = en; self.locale = locale; self.ask = ask
+        _opened = State(initialValue: opened ?? pulls.first?.item.url)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(en ? "Open PRs" : "PRs abertos").font(.system(size: 28, weight: .thin)).accessibilityAddTraits(.isHeader)
+                Text(verbatim: "\(pulls.count)").font(.system(size: 14)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
+                Spacer(minLength: 8)
+                Button(en ? "Close" : "Fechar") { dismiss() }.buttonStyle(IslandActionStyle(height: 34)).fixedSize().keyboardShortcut(.cancelAction)
+            }
+            if pulls.isEmpty { QuietNote(en ? "No open pull requests." : "Nenhum PR aberto.") }
+            ScrollView {
+                VStack(spacing: 12) { ForEach(pulls, id: \.item.url) { card($0.item, asksMe: $0.asksMe) } }
+            }
+            QuietNote(en ? "Ada only reads GitHub. She answers in chat and publishes nothing." : "A Ada só lê o GitHub. Ela responde na conversa e não publica nada.").font(.system(size: 12))
+        }
+        .padding(24).frame(width: 640, height: min(700, 420 + CGFloat(pulls.count) * 82)).background(Color.black).preferredColorScheme(.dark)
+    }
+
+    private func card(_ item: AdaGitHubPullRequest, asksMe: Bool) -> some View {
+        let isOpen = opened == item.url, ci = PullAsk.ci(item.ci, en), failed = item.ci == "failure"
+        return VStack(alignment: .leading, spacing: 12) {
+            Button { withAnimation(.snappy(duration: 0.25)) { opened = isOpen ? nil : item.url } } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: item.title).font(.system(size: 15)).lineLimit(isOpen ? 3 : 1).multilineTextAlignment(.leading)
+                        Text(verbatim: ["\(item.repository) #\(item.number)", item.author, item.updatedAt?.formatted(.relative(presentation: .named).locale(locale))].compactMap(\.self).joined(separator: " · ")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                    }
+                    Spacer(minLength: 6)
+                    if asksMe { Text(en ? "your review" : "sua revisão").font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.accent) }
+                    else if let ci { Text(verbatim: ci).font(.system(size: 12)).foregroundStyle(failed ? CompanionStyle.negative : CompanionStyle.muted) }
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            if isOpen {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top, spacing: 24) {
+                        if let files = item.files { fact(en ? "Files" : "Arquivos", "\(files)") }
+                        if let added = item.added, let removed = item.removed { fact(en ? "Lines" : "Linhas", "+\(added)  −\(removed)") }
+                        fact(en ? "Checks" : "Testes", ci ?? (en ? "none" : "sem testes"), failed ? CompanionStyle.negative : CompanionStyle.ink)
+                        fact(en ? "Review" : "Revisão", item.draft ? (en ? "draft" : "rascunho") : PullAsk.review(state: item.review, en) ?? (en ? "not asked" : "não pedida"))
+                    }
+                    if let branch = item.branch, let base = item.base { Text(verbatim: branch + " → " + base).font(.system(size: 12, design: .monospaced)).foregroundStyle(CompanionStyle.muted).lineLimit(1).truncationMode(.middle).textSelection(.enabled) }
+                    if let about = item.about { Text(verbatim: about).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).lineLimit(8).textSelection(.enabled) }
+                    HStack(spacing: 8) {
+                        Button(en ? "Ask Ada to review" : "Pedir revisão à Ada") { dismiss(); ask(PullAsk.review(item.repository, item.number, en)) }.buttonStyle(FinanceButton(primary: true)).disabled(busy)
+                        Button(en ? "Open on GitHub" : "Abrir no GitHub") { if let url = URL(string: item.url), url.scheme == "https" { openURL(url) } }.buttonStyle(FinanceButton())
+                        if busy { QuietNote(en ? "The team is answering something." : "A equipe está respondendo algo.").font(.system(size: 12)) }
+                    }
+                }.transition(.opacity)
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func fact(_ title: String, _ value: String, _ tint: Color = CompanionStyle.ink) -> some View {
+        VStack(alignment: .leading, spacing: 2) { Text(verbatim: title).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted); Text(verbatim: value).font(.system(size: 14)).monospacedDigit().foregroundStyle(tint).lineLimit(1) }.accessibilityElement(children: .combine)
+    }
 }

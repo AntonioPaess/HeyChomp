@@ -14,6 +14,9 @@ struct VaultPage: View {
     @State private var adding = false
     @State private var picking = false
     @State private var removing: VaultItem?
+    @State private var settings = EngineHost.shared.settings
+    @State private var note: String?
+    @State private var healthAsk: (person: LocalChatPersona, reach: TeamReach)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -113,38 +116,75 @@ struct VaultPage: View {
 
     // MARK: Quem alcança o quê
 
-    enum Reach: Equatable { case yes, asks, no }
-    struct Rule: Identifiable { var id: String; var name: String; var reach: [LocalChatPersona: Reach] }
-    /// Só o que o app faz hoje. Uma linha sem ninguém também é resposta.
-    static func rules(healthAllowed: Bool, calendarAllowed: Bool, github: Bool, en: Bool) -> [Rule] {
-        [Rule(id: "vault", name: en ? "Passwords and documents" : "Senhas e documentos", reach: [:]),
-         Rule(id: "money", name: en ? "Finances" : "Finanças", reach: [.elinor: .yes]),
-         Rule(id: "health", name: en ? "Health" : "Saúde", reach: healthAllowed ? [.rita: .yes] : [:]),
-         Rule(id: "calendar", name: en ? "Calendar" : "Agenda", reach: calendarAllowed ? [.gantt: .yes] : [:]),
-         Rule(id: "github", name: "GitHub", reach: github ? [.ada: .yes] : [:]),
-         Rule(id: "screen", name: en ? "Screen" : "Tela", reach: Dictionary(uniqueKeysWithValues: [LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni].map { ($0, .asks) }))]
+    /// O que está ligado no Mac. Sem isso, ninguém alcança, qualquer que seja a escolha.
+    struct Open { var health: Bool, calendar: Bool, github: Bool }
+    static func reach(_ person: LocalChatPersona, _ data: TeamData, _ settings: EngineSettings, _ open: Open) -> TeamReach {
+        if (data == .health && !open.health) || (data == .calendar && !open.calendar) || (data == .github && !open.github) { return .no }
+        return TeamReach.current(person.rawValue, data, settings)
     }
+    private static func word(_ reach: TeamReach, _ en: Bool) -> String { reach == .yes ? (en ? "yes" : "sim") : reach == .asks ? (en ? "asks" : "pede") : (en ? "no" : "não") }
 
     private var reach: some View {
         let people: [LocalChatPersona] = [.sig, .rita, .ada, .gantt, .elinor, .toni]
+        let open = Open(health: health.snapshot != nil && health.teamUses, calendar: calendar.accessState == .fullAccess, github: chat.github.status.connected)
         return PageCard(title: en ? "Who reaches what" : "Quem alcança o quê", spacing: 4) {
             HStack(spacing: 0) {
+                Text(en ? "Click to change" : "Clique para mudar").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 Spacer(minLength: 0)
-                ForEach(people, id: \.self) { AgentRingAvatar(persona: $0, size: 26).frame(width: 42).help($0.title) }
+                ForEach(people, id: \.self) { AgentRingAvatar(persona: $0, size: 26).frame(width: 46).help($0.title) }
             }
-            ForEach(Self.rules(healthAllowed: health.snapshot != nil && health.teamUses, calendarAllowed: calendar.accessState == .fullAccess, github: chat.github.status.connected, en: en)) { rule in
+            HStack {
+                Text(en ? "Passwords and documents" : "Senhas e documentos").lineLimit(1)
+                Spacer(minLength: 4)
+                Text(en ? "nobody, ever" : "ninguém, nunca").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            }.pageLine()
+            ForEach(TeamData.allCases, id: \.self) { data in
                 HStack(spacing: 0) {
-                    Text(verbatim: rule.name).lineLimit(1)
+                    Text(verbatim: data.title(en)).lineLimit(1)
                     Spacer(minLength: 4)
-                    ForEach(people, id: \.self) { person in
-                        let reach = rule.reach[person] ?? .no
-                        Text(verbatim: reach == .yes ? (en ? "yes" : "sim") : reach == .asks ? (en ? "asks" : "pede") : "·").font(.system(size: 12))
-                            .foregroundStyle(reach == .yes ? CompanionStyle.accent : reach == .asks ? CompanionStyle.ink : CompanionStyle.muted.opacity(0.5)).frame(width: 42)
-                            .accessibilityLabel(person.title + ": " + (reach == .yes ? (en ? "yes" : "sim") : reach == .asks ? (en ? "asks" : "pede") : (en ? "no" : "não")))
-                    }
+                    ForEach(people, id: \.self) { cell($0, data, open) }
                 }.pageLine()
             }
-            QuietNote(en ? "Spending always asks. Sending, deleting and publishing ask until you allow them for good." : "Gastar sempre pergunta. Enviar, apagar e publicar perguntam até você liberar de vez.").font(.system(size: 12))
+            QuietNote(note ?? (en ? "This is about reading. Changing, sending, deleting and spending keep asking you." : "Isto vale para ler. Mudar, enviar, apagar e gastar continuam perguntando a você.")).font(.system(size: 12))
+        }
+        .confirmationDialog(en ? "Let the team use your health data in chat?" : "Deixar a equipe usar sua saúde na conversa?", isPresented: Binding { healthAsk != nil } set: { if !$0 { healthAsk = nil } }, presenting: healthAsk) { ask in
+            Button(en ? "Allow" : "Permitir") { health.letTeamUse(true); choose(ask.reach, .health, ask.person) }
+        } message: { _ in Text(en ? "The answer comes from the AI you connected, outside this Mac. The data only goes when someone needs it to answer you." : "Quem responde é a IA que você conectou, fora deste Mac. O dado só vai quando alguém precisa dele para responder você.") }
+    }
+
+    private func cell(_ person: LocalChatPersona, _ data: TeamData, _ open: Open) -> some View {
+        let value = Self.reach(person, data, settings, open)
+        return Menu {
+            Picker("", selection: Binding { value } set: { pick($0, data, person, open) }) {
+                Text(en ? "Yes, reads directly" : "Sim, lê direto").tag(TeamReach.yes)
+                Text(en ? "Asks first" : "Pede antes").tag(TeamReach.asks)
+                Text(en ? "No" : "Não").tag(TeamReach.no)
+            }.pickerStyle(.inline).labelsHidden()
+        } label: {
+            Text(verbatim: Self.word(value, en)).font(.system(size: 12, weight: value == .yes ? .medium : .regular))
+                .foregroundStyle(value == .yes ? CompanionStyle.accent : value == .asks ? CompanionStyle.ink : CompanionStyle.muted.opacity(0.6))
+                .frame(width: 40, height: 24).background(Color.white.opacity(value == .no ? 0.03 : 0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous)).contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).frame(width: 46)
+        .accessibilityLabel(person.title + ", " + data.title(en)).accessibilityValue(Self.word(value, en))
+    }
+
+    private func pick(_ reach: TeamReach, _ data: TeamData, _ person: LocalChatPersona, _ open: Open) {
+        note = nil
+        if reach != .no {
+            if data == .health, !open.health {
+                if health.snapshot == nil { note = en ? "No health data here yet. Link the iPhone on Rita's page first." : "Ainda não há dados de saúde aqui. Ligue o iPhone na página da Rita antes." } else { healthAsk = (person, reach) }
+                return
+            }
+            if data == .calendar, !open.calendar { note = en ? "The calendar isn't connected. Allow it on Gantt's page first." : "A agenda não está ligada. Permita na página do Gantt antes."; return }
+            if data == .github, !open.github { note = en ? "GitHub isn't connected. Connect it on Ada's page first." : "O GitHub não está conectado. Conecte na página da Ada antes."; return }
+        }
+        choose(reach, data, person)
+    }
+    private func choose(_ reach: TeamReach, _ data: TeamData, _ person: LocalChatPersona) {
+        Task {
+            if !(await EngineHost.shared.setReach(reach, data, for: person.rawValue)) { note = en ? "It applies now, but I couldn't save it. Check the free space." : "Já vale, mas não consegui salvar. Confira o espaço livre." }
+            settings = EngineHost.shared.settings
         }
     }
 
@@ -152,10 +192,13 @@ struct VaultPage: View {
 
     private struct Account: Identifiable { var id: String, detail: String, uses: String }
     private var accounts: [Account] {
+        Self.accounts(chat).map { Account(id: $0.name, detail: $0.login ?? (en ? "AI" : "IA"), uses: $0.login == nil ? (en ? "the whole team" : "a equipe toda") : "Ada") }
+    }
+    /// `login` só na conta do GitHub, que é da Ada; as IAs são da equipe toda.
+    static func accounts(_ chat: LocalChatViewModel) -> [(name: String, login: String?)] {
         var seen = Set<ProviderID>()
-        let models = chat.engineModels.map(\.provider).filter { seen.insert($0).inserted }
-        var list = models.map { Account(id: TurnRunner.providerName($0), detail: en ? "AI" : "IA", uses: en ? "the whole team" : "a equipe toda") }
-        if chat.github.status.connected { list.append(Account(id: "GitHub", detail: chat.github.status.login ?? "", uses: "Ada")) }
+        var list: [(name: String, login: String?)] = chat.engineModels.map(\.provider).filter { seen.insert($0).inserted }.map { (TurnRunner.providerName($0), nil) }
+        if chat.github.status.connected { list.append(("GitHub", chat.github.status.login ?? "")) }
         return list
     }
     private var linked: some View {

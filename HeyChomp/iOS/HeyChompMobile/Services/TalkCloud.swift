@@ -1,27 +1,50 @@
 import Foundation
 
-/// O que fica no iPhone, mesmo quando a conversa responde pelo Mac: os dados e as ações que só existem aqui.
+/// Onde um pedido é feito quando a conversa responde pelo Mac. Saúde nunca sai do iPhone.
 enum Errand {
+    /// `both`: a saúde é respondida aqui, e o resto vai para o Mac.
+    enum Place { case here, mac, both }
     private static func plain(_ text: String) -> String { text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() }
+    /// Acima disto o pedido costuma ter mais de uma parte, e o modelo do iPhone se perde.
+    private static let long = 160
 
-    static func staysHere(_ raw: String, in kind: Conversation.Kind) -> Bool {
-        switch kind { case .bot, .project, .agent(.ada), .chat(.ada, _): return false; case .agent, .chat, .team: break }
-        if QuickRequest.parse(raw) != nil || tellsHealth(raw) { return true }
+    /// `chosen`: a pessoa escolheu um modelo do Mac nesta conversa. Sem escolha, o que é curto e só daqui responde na hora, aqui.
+    static func place(_ raw: String, in kind: Conversation.Kind, chosen: Bool) -> Place {
+        switch kind { case .bot, .project, .agent(.ada), .chat(.ada, _): return .mac; case .agent, .chat, .team: break }
+        if QuickRequest.parse(raw) != nil || tellsHealth(raw) { return .here }
         let text = plain(raw)
         let researches = text.firstMatch(of: /\b(?:pesquis\w*|artigos?|estudos?|internet|noticias?|compar\w*|fontes?|cientific\w*|sites?|research|articles?|stud(?:y|ies)|news|sources?|papers?|web)\b/) != nil
-        if researches { return false }
+        if researches { return .mac }
         let mine = text.firstMatch(of: /\b(?:eu|meus?|minhas?|dormi|andei|corri|treinei|queimei|gastei|recebi|estou|to|tenho|posso|devo|i|my|i'm|am|slept|did)\b/) != nil
-        if mine, text.firstMatch(of: /\b(?:son[oa]|dormi\w*|passos?|andei|corri|trein\w*|prontidao|batimentos?|coracao|frequencia|calorias?|queimei|recuperacao|saude|aneis|peso|foco|sleep|slept|steps?|workouts?|readiness|heart|calories|recovery|health|rings|weight|focus)\b/) != nil { return true }
-        if mine || text.contains("quanto") || text.contains("how much"),
-           text.firstMatch(of: /\b(?:gast\w*|saldo|contas?|faturas?|salario|livre|extrato|parcelas?|orcamento|dinheiro|spend\w*|spent|balance|bills?|payday|budget|money|statement)\b/) != nil { return true }
-        if text.firstMatch(of: /\b(?:agenda|compromissos?|eventos?|reuni(?:ao|oes)|meu\s+dia|lembretes?|minhas\s+tarefas|diario|calendar|appointments?|events?|meetings?|my\s+day|reminders?|my\s+tasks|journal)\b/) != nil { return true }
-        guard OrderText.isOrder(raw) else { return false }
-        return text.firstMatch(of: /\b(?:lembr\w*|avis\w*|alarme|marc(?:a|ar|que)|agend\w*|anot\w*|guard\w*|registr\w*|lig(?:a|ar|ue)|telefon\w*|mensagem|whatsapp|perto|restaurantes?|mapas?|foco|remind|alert|schedule|book|call|text|message|nearby|near|restaurants?|maps?|focus)\b/) != nil
+        let body = mine && text.firstMatch(of: /\b(?:son[oa]|dormi\w*|passos?|andei|corri|trein\w*|prontidao|batimentos?|coracao|frequencia|calorias?|queimei|recuperacao|saude|aneis|peso|foco|sleep|slept|steps?|workouts?|readiness|heart|calories|recovery|health|rings|weight|focus)\b/) != nil
+        let money = (mine || text.contains("quanto") || text.contains("how much"))
+            && text.firstMatch(of: /\b(?:gast\w*|saldo|contas?|faturas?|salario|livre|extrato|parcelas?|orcamento|dinheiro|spend\w*|spent|balance|bills?|payday|budget|money|statement)\b/) != nil
+        let agenda = text.firstMatch(of: /\b(?:agenda|compromissos?|eventos?|reuni(?:ao|oes)|meu\s+dia|lembretes?|minhas\s+tarefas|diario|calendar|appointments?|events?|meetings?|my\s+day|reminders?|my\s+tasks|journal)\b/) != nil
+        let order = OrderText.isOrder(raw)
+        let plans = agenda || (order && text.firstMatch(of: /\b(?:lembr\w*|avis\w*|marc(?:a|ar|que)|agend\w*|anot\w*|guard\w*|registr\w*|remind|alert|schedule|book)\b/) != nil)
+        // Ligar, escrever para alguém, o mapa e o foco são deste aparelho.
+        let device = order && text.firstMatch(of: /\b(?:alarme|lig(?:a|ar|ue)|telefon\w*|mensagem|whatsapp|perto|restaurantes?|mapas?|foco|call|text|message|nearby|near|restaurants?|maps?|focus)\b/) != nil
+
+        let goes = chosen || raw.count > long || (money && plans)
+        if body {
+            guard money || plans else { return .here }
+            // "Me lembra de treinar" não pede número nenhum; "como foi minha semana de treinos" pede.
+            let asks = text.firstMatch(of: /\b(?:como|quant\w*|qual|quais|resumo|media|analis\w*|how|what|which|summary|average)\b/) != nil
+            return asks ? .both : goes ? .mac : .here
+        }
+        if money || plans { return goes ? .mac : .here }
+        return device ? .here : .mac
     }
 
     /// A pessoa conta uma medida do próprio corpo. Isso não sai do iPhone.
     static func tellsHealth(_ raw: String) -> Bool {
         let text = plain(raw)
+        // "Cria um evento às 15h" tem número, mas não é medida do corpo.
+        let numbers = text.split(whereSeparator: { ".?!;\n".contains($0) }).filter { $0.firstMatch(of: /\d/) != nil }
+        guard !numbers.allSatisfy({ part in
+            part.firstMatch(of: /\b(?:evento|lembrete|reuniao|compromisso|agenda|event|reminder|meeting|appointment)\b/) != nil
+                && part.firstMatch(of: /\b(?:bpm|pressao|glicose|glicemia|batimentos?|dormi|sono|peso|febre|colesterol|saturacao|medi|deu|blood|glucose|heart|slept|sleep|weigh|weight|fever|kg)\b/) == nil
+        }) else { return false }
         return text.firstMatch(of: /\d/) != nil
             && text.firstMatch(of: /\b(?:eu|meu|minha|dormi|peso|estou|to|tive|medi|deu|i|my|slept|weigh)\b/) != nil
             && text.firstMatch(of: /(?:\b(?:bpm|pressao|glicose|glicemia|batimentos?|dormi|sono|peso|febre|colesterol|saturacao|blood|glucose|heart|slept|sleep|weigh|weight|fever)\b|\d\s*kg\b)/) != nil

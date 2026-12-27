@@ -692,8 +692,24 @@ struct EnergyTests {
         ("o que tenho na agenda hoje?", true), ("acha um restaurante japonês perto", true), ("minha pressão deu 14 por 9, pesquisa isso", true), ("how did I sleep?", true),
         ("pesquisa sobre sono e treino", false), ("compara conta digital com banco", false), ("me explica juros compostos", false), ("pesquisa se 8 horas de sono fazem bem", false), ("search the web for sleep studies", false)])
     func errands(_ text: String, _ here: Bool) {
-        #expect(Errand.staysHere(text, in: .agent(.chomp)) == here && Errand.staysHere(text, in: .team) == here)
-        #expect(!Errand.staysHere(text, in: .bot(UUID())) && !Errand.staysHere(text, in: .agent(.ada)))
+        #expect(Errand.place(text, in: .agent(.chomp), chosen: false) == (here ? .here : .mac) && Errand.place(text, in: .team, chosen: false) == (here ? .here : .mac))
+        #expect(Errand.place(text, in: .bot(UUID()), chosen: false) == .mac && Errand.place(text, in: .agent(.ada), chosen: false) == .mac)
+    }
+
+    @Test("Com um modelo do Mac escolhido, só a saúde e o que é do aparelho ficam no iPhone", arguments: [
+        ("o que tenho na agenda hoje?", Errand.Place.mac), ("quanto posso gastar até o salário?", .mac), ("cria um evento amanhã das 15 às 16 chamado aniversário", .mac), ("adiciona um lembrete para eu treinar de manhã", .mac),
+        ("como foi meu sono?", .here), ("minha pressão deu 14 por 9, anota na agenda", .here), ("começa um foco de 25 minutos", .here), ("acha um restaurante japonês perto", .here),
+        ("como foi minha semana de treinos? e cria um evento às 15h", .both), ("como foi meu sono? cria um evento das 15 às 16", .both), ("medi minha pressão. deu 14 por 9. cria um evento às 15h", .here), ("dormi 5 horas, cria um evento às 15h", .here), ("how was my sleep this week? also add an event at 3pm", .both)])
+    func chosen(_ text: String, _ place: Errand.Place) { #expect(Errand.place(text, in: .chat(.chomp, UUID()), chosen: true) == place) }
+
+    @Test("Um pedido comprido, com treinos, lembrete e evento, é dividido mesmo sem modelo escolhido") func mixed() async throws {
+        let text = "Pergunta como foi minha semana referente a treinos. Outra coisa: pede para o Gantt adicionar um lembrete para treinar pela manhã e criar um evento, sabendo que vou dormir umas 2 horas da manhã, que começa às 15h, das 15 às 16, chamado Aniversário"
+        #expect(Errand.place(text, in: .agent(.chomp), chosen: false) == .both)
+        let (app, _) = await room(), kind = Conversation.Kind.agent(.chomp)
+        #expect(app.send(text, to: kind) && app.macWork[kind]?.ask.text == text)
+        for _ in 0..<600 where !app.macWork.isEmpty || app.thinking != nil { await app.desk.round(); try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(app.conversation(kind).messages.filter { $0.speaker == .person }.count == 1 && app.conversation(kind).messages.contains { $0.by != nil || $0.remote == true })
+        try leave(app)
     }
 
     @Test("Saúde respondida aqui, a pergunta dela e o que vem depois não saem do iPhone") func health() async throws {

@@ -86,7 +86,7 @@ struct GroupConversation: View {
                 }
             }
             Text(isBoard ? (en ? "Without a name, Chomp decides who answers. With @, only the one you called." : "Sem nome, o Chomp decide quem responde. Com @, responde só quem você chamou.")
-                         : (en ? "With @, the bot you called answers. Without it, whoever spoke last. The files stay in the project's folder." : "Com @, responde o bot que você chamou. Sem @, quem falou por último. Os arquivos ficam na pasta do projeto."))
+                         : (en ? "With @, the bot you called answers. Without it, whoever called you or spoke last. They talk to each other while they work, and tag you when they need you. The files stay in the project's folder." : "Com @, responde o bot que você chamou. Sem @, quem te marcou ou falou por último. Eles conversam entre si enquanto trabalham e marcam você quando precisam. Os arquivos ficam na pasta do projeto."))
                 .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
         }.padding(18).frame(width: 300)
     }
@@ -163,7 +163,9 @@ struct GroupConversation: View {
                 HStack(alignment: .top, spacing: 12) {
                     face(message.author, size: 34)
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) { Text(verbatim: who(message.author)).font(.system(size: 13, weight: .medium)); Text(verbatim: ProjectsPage.when(message.date, en)).font(.system(size: 11)).monospacedDigit().foregroundStyle(CompanionStyle.muted) }
+                        HStack(spacing: 8) { Text(verbatim: who(message.author)).font(.system(size: 13, weight: .medium)); Text(verbatim: ProjectsPage.when(message.date, en)).font(.system(size: 11)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
+                            if let to = message.calls { Text(verbatim: to == .you ? (en ? "for you" : "para você") : (en ? "for " : "para ") + who(to)).font(.system(size: 11, weight: .medium)).foregroundStyle(to == .you ? CompanionStyle.accent : CompanionStyle.muted) }
+                        }
                         AgentMarkdownView(markdown: message.text, shops: [.team(.toni), .team(.sig)].contains(message.author))
                     }
                     Spacer(minLength: 0)
@@ -172,9 +174,11 @@ struct GroupConversation: View {
         }
     }
     private func writing(_ author: GroupMessage.Author) -> some View {
-        HStack(spacing: 12) { face(author, size: 34); Text(verbatim: "\(who(author)) \(en ? "is writing…" : "está escrevendo…")").font(.system(size: 13)).foregroundStyle(CompanionStyle.muted) }
+        HStack(spacing: 12) { face(author, size: 34); WorkPhraseText(step: (model.gestures[group] ?? .thinking).title(en), since: startedAt, prefix: who(author) + " · ", showsTime: true).font(.system(size: 13)) }
+            .onAppear { startedAt = .now }.id(author)
     }
     private func who(_ author: GroupMessage.Author) -> String { author == .you ? (en ? "You" : "Você") : members.first { $0.author == author }?.name ?? (en ? "Removed bot" : "Bot removido") }
+    @State private var startedAt = Date.now
     private var busy: Bool { model.writing[group] != nil }
     @ViewBuilder private func face(_ author: GroupMessage.Author, size: CGFloat) -> some View {
         switch author {

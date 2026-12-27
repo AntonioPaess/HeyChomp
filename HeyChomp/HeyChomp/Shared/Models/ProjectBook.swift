@@ -163,6 +163,9 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
     /// Do mais novo para o mais antigo. Ausente nos projetos criados antes da 143.
     var runs: [BotRun]?
     var history: [BotRun] { runs ?? [] }
+    /// O último bilhete de cada bot: o que fez e o que falta. Só neste Mac.
+    struct Note: Codable, Equatable, Sendable { var date: Date; var text: String }
+    var notes: [String: Note]?
     /// Com quem planeja, quem faz e quem testa, a equipe trabalha em sprint.
     var sprints: Bool { Set(bots.compactMap(\.duty)).isSuperset(of: [.product, .developer, .quality]) }
     func bot(_ duty: BotJob) -> ProjectBot? { bots.first { $0.duty == duty } }
@@ -206,6 +209,8 @@ struct GroupMessage: Identifiable, Codable, Equatable, Sendable {
     var text: String
     var date: Date
     var kind = Kind.said
+    /// Quem esta fala marca: a pessoa, que recebe um aviso, ou um colega.
+    var calls: Author? = nil
     var attachments: [ChatAttachment]? = nil
     /// Usou dados de saúde: fica só neste Mac.
     var stays: Bool? = nil

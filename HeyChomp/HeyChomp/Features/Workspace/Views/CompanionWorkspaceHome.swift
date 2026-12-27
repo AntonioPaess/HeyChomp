@@ -817,6 +817,19 @@ struct AgentBoard: View {
     @Environment(\.locale) private var locale
     private var en: Bool { locale.language.languageCode?.identifier == "en" }
 
+    /// Fecha o grupo que estiver aberto: ele ficaria na frente da conversa pedida.
+    private func openTalk(_ id: String) {
+        ProjectsViewModel.shared.openGroup = nil; notch.agentRoom.localChat.select(id); notch.agentRoom.page = .chat; go(.agentRoom)
+    }
+    /// Um pedido pronto vai para uma conversa nova, já enviado.
+    private func ask(_ text: String, _ person: LocalChatPersona) {
+        Task {
+            let room = notch.agentRoom.localChat
+            guard let id = await room.create(person) else { notch.agentRoom.page = .chat; go(.agentRoom); return }
+            room.drafts[id] = text; room.send(to: id); openTalk(id)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if persona != .elinor, persona != .rita { askBar }
@@ -824,18 +837,11 @@ struct AgentBoard: View {
             case .sig: ChompBoard(go: go, en: en)
             case .rita: RitaBoard(nudges: notch.ritaNudges, health: health, en: en); askBar
             case .gantt: GanttBoard(calendar: notch.calendar, files: notch.files, clipboard: notch.clipboard, journal: journal, en: en, locale: locale, go: go)
-            case .ada: AdaBoard(chat: notch.agentRoom.localChat, en: en, locale: locale, go: go, open: { id in
-                notch.agentRoom.localChat.select(id); notch.agentRoom.page = .chat; go(.agentRoom) })
+            case .ada: AdaBoard(chat: notch.agentRoom.localChat, en: en, locale: locale, go: go, open: openTalk, ask: { ask($0, .ada) })
             case .elinor:
                 ElinorBoard(finance: finance, en: en, remind: remindTomorrow) { ElinorAICosts(en: en, locale: locale, go: go) }
                 askBar
-            case .toni: ToniBoard(chat: notch.agentRoom.localChat, en: en, ask: { text in
-                Task {
-                    let room = notch.agentRoom.localChat
-                    guard await room.openPersona(.toni) != nil else { return }
-                    room.draft = text; notch.agentRoom.page = .chat; go(.agentRoom)
-                }
-            }, open: { id in notch.agentRoom.localChat.select(id); notch.agentRoom.page = .chat; go(.agentRoom) })
+            case .toni: ToniBoard(chat: notch.agentRoom.localChat, en: en, ask: { ask($0, .toni) }, open: openTalk)
             }
         }
     }
@@ -1272,7 +1278,10 @@ private struct RitaBoard: View {
             if health.snapshot != nil, !health.teamUses { HealthInvite(model: health, en: en).cascade(0) }
             if let snapshot = health.snapshot { HealthBoard(model: health, snapshot: snapshot, en: en).cascade(1) }
             hero.frame(height: health.snapshot == nil ? max(230, room * 0.54) : 230).cascade(2)
-            PageRow(height: health.snapshot == nil ? max(176, room * 0.46) : 200) { month; breaks }.cascade(3)
+            PageRow(height: health.snapshot == nil ? max(176, room * 0.46) : 262) {
+                if let snapshot = health.snapshot { TrainingCalendar(workouts: snapshot.workouts, en: en) } else { month }
+                breaks
+            }.cascade(3)
             if health.snapshot == nil { Text(en ? "Sleep, workouts and heart are on your iPhone, from Apple Health. To see them here, link your iPhone in Settings, General, and turn on health there." : "Sono, treinos e coração estão no iPhone, lidos do Apple Saúde. Para ver aqui, ligue o iPhone em Ajustes, Geral, e ative a saúde nele.")
                 .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading) }
         }

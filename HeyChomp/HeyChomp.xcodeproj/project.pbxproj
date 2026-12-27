@@ -461,6 +461,7 @@
 		CCFC8ADAD96981D3B35F2559 /* CompanionArtifactLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3DED9C355F76224912CDCF5 /* CompanionArtifactLibrary.swift */; };
 		C2E8C72B0043CB0136BFAF36 /* ScreenAccessRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1365AC76D953764ACF2890 /* ScreenAccessRecovery.swift */; };
 		C0C58CB1AEEFAD5D9496F2E0 /* WeatherLocationResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B5C18CA205E3E25328C571 /* WeatherLocationResolver.swift */; };
+		C9588811EAD8F45E15CB032A /* AppleForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = C91F3F4205B60479B3E3AA9C /* AppleForecast.swift */; };
 		C5BF7E4CF04F95EE19175AEB /* CompanionWeatherScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDCE1B4F99E4E871205201EB /* CompanionWeatherScene.swift */; };
 		C18536E3CA1609667414CA99 /* CompanionVoiceTutorial.swift in Sources */ = {isa = PBXBuildFile; fileRef = C685A38222C6C08E410A128B /* CompanionVoiceTutorial.swift */; };
 		CB23EE5C8A354A876AD09B56 /* CompanionArtifactShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = C59FBD0810ABA39C6170A6CB /* CompanionArtifactShelf.swift */; };
@@ -468,6 +469,7 @@
 		C49E2C28D0923C367EB33473 /* CompanionArtifactLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3DED9C355F76224912CDCF5 /* CompanionArtifactLibrary.swift */; };
 		CD26FA429187186D2E1FD696 /* ScreenAccessRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1365AC76D953764ACF2890 /* ScreenAccessRecovery.swift */; };
 		C508CC05ED8C8A8488747692 /* WeatherLocationResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B5C18CA205E3E25328C571 /* WeatherLocationResolver.swift */; };
+		C93E7CB563329F52F74AB1BA /* AppleForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = C91F3F4205B60479B3E3AA9C /* AppleForecast.swift */; };
 		C8D6688706051246FAE824E4 /* CompanionWeatherScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDCE1B4F99E4E871205201EB /* CompanionWeatherScene.swift */; };
 		CA9F704EF6F09C815806E473 /* CompanionVoiceTutorial.swift in Sources */ = {isa = PBXBuildFile; fileRef = C685A38222C6C08E410A128B /* CompanionVoiceTutorial.swift */; };
 		CC4DBED242EDC6D19D60FDFF /* CompanionArtifactShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = C59FBD0810ABA39C6170A6CB /* CompanionArtifactShelf.swift */; };
@@ -624,6 +626,7 @@
 		CCCD78A9457BC9A68270D447 /* FinanceSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = C982F5124AEFA16AC0445C2A /* FinanceSheets.swift */; };
 		C23D744BA0DB9341BAAB37B4 /* FinanceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB949FA4D8714F65071D61F /* FinanceModels.swift */; };
 		C3CB401660CE36898F4A0A06 /* FinanceSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = C828F1BD29D53514AECD31B7 /* FinanceSummary.swift */; };
+		C909EE7F608890E73A9FD138 /* FinanceSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9D0015166F100F4FD0D6A06 /* FinanceSample.swift */; };
 		CC26865C11588A843697AD23 /* StatementImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6AAF9FB97F87292861A1C64 /* StatementImport.swift */; };
 		C155B0D25387C80E59E68714 /* AssistantLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB281F67FF145A0A355754A3 /* AssistantLinks.swift */; };
 		CD0D39EC4E5A1FBFC86E6E5C /* FocusLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB57113F887F9CD686250C25 /* FocusLog.swift */; };
@@ -633,6 +636,7 @@
 		C2F3B22BB705946926F9B040 /* FinanceSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = C982F5124AEFA16AC0445C2A /* FinanceSheets.swift */; };
 		C6A4A842CAFF76FC2956415B /* FinanceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB949FA4D8714F65071D61F /* FinanceModels.swift */; };
 		C7688B2C3D432F672A6E8B06 /* FinanceSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = C828F1BD29D53514AECD31B7 /* FinanceSummary.swift */; };
+		C9007DA3A26F072C292D960A /* FinanceSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9D0015166F100F4FD0D6A06 /* FinanceSample.swift */; };
 		CFDEFC211AC97B83263F01EF /* StatementImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6AAF9FB97F87292861A1C64 /* StatementImport.swift */; };
 		CFB9A881D81A4004384E88D0 /* FinanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6860C5AE136C9BD6E3E923C /* FinanceTests.swift */; };
 		CF79DC342DE026432834F511 /* VoiceLevelMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA2F5F4BFB1241D42E9C952 /* VoiceLevelMeter.swift */; };
@@ -772,7 +776,11 @@
 		C7D914DB4F5B2FC8C7D8C40D /* DisplayUnits.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C362FB20948D727ED4CE55 /* DisplayUnits.swift */; };
 		C9312E21B19A9C625B9155AF /* DisplayUnitsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE6260BC6D91A2223B48ED9A /* DisplayUnitsTests.swift */; };
 		CEC2F84181F78A0F95DBEC12 /* FolderTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */; };
+		C9E9A48A1F838252FC1E5AAC /* TeamReach.swift in Sources */ = {isa = PBXBuildFile; fileRef = C957A56FA947E1EDDC264B53 /* TeamReach.swift */; };
+		C9497D0F9316756860090F78 /* TeamTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C6A44F4C2D56CBF113B3A3 /* TeamTools.swift */; };
 		CCA28F94CF07C26D72C32EF8 /* FolderTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */; };
+		C900BF8D1E0EC0137F0D5D5E /* TeamReach.swift in Sources */ = {isa = PBXBuildFile; fileRef = C957A56FA947E1EDDC264B53 /* TeamReach.swift */; };
+		C9D513F16EEB406B963E4FEC /* TeamTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C6A44F4C2D56CBF113B3A3 /* TeamTools.swift */; };
 		C7E9DF22B82A835135316C3A /* FolderToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD064F321C303D51CB31871D /* FolderToolsTests.swift */; };
 		C63C088C0E337E047636A90B /* TmpLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD34EEE02BD7EF4752E017F /* TmpLive.swift */; };
 		C5B0AA1FD401AED0DD298446 /* CalendarTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34BE1B8959C412150C647AF /* CalendarTools.swift */; };
@@ -814,6 +822,8 @@
 		C9380AE99911FD6E3BB02982 /* CloudStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9782851DC717EE85515CFA5 /* CloudStore.swift */; };
 		C97765D9F2A58B1D7954A4CB /* CloudProjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */; };
 		C9469DDE53C0BBCFC3E97236 /* ReplyTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */; };
+		C944D97C09A2B362B497B28B /* ToniAsk.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B332C2A28DB4C55677CCB4 /* ToniAsk.swift */; };
+		C95B74AAB0309549307E3D8F /* WorkPhrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C968730716BA412D31828E79 /* WorkPhrase.swift */; };
 		C9469DDE53C0BBCFC3E9A000 /* ReplyProducts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */; };
 		C94981AC95B8C75465D7C471 /* DeviceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E753F10C2C878E0D94768C /* DeviceLink.swift */; };
 		C4A78F9421366D87E97360C5 /* HealthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D8BC56999578198920AE60 /* HealthViewModel.swift */; };
@@ -831,6 +841,8 @@
 		C98C43EE992284E5FD526E3A /* CloudStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9782851DC717EE85515CFA5 /* CloudStore.swift */; };
 		C97A35E446B41524E110CE5A /* CloudProjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */; };
 		C9225E27BD79F866001B3B1F /* ReplyTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */; };
+		C988EAE4DF3507A3A78F599C /* ToniAsk.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B332C2A28DB4C55677CCB4 /* ToniAsk.swift */; };
+		C971360345D774C192A16094 /* WorkPhrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C968730716BA412D31828E79 /* WorkPhrase.swift */; };
 		C9225E27BD79F866001BA002 /* ReplyProducts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */; };
 		C94CB9B91F25AE8393AC7152 /* DeviceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E753F10C2C878E0D94768C /* DeviceLink.swift */; };
 		C617F53FC514B1C76E5859A5 /* HealthFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97E6E3D2C878D76935CA84D /* HealthFixture.swift */; };
@@ -1169,6 +1181,7 @@
 		C3DED9C355F76224912CDCF5 /* CompanionArtifactLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionArtifactLibrary.swift; sourceTree = "<group>"; };
 		CA1365AC76D953764ACF2890 /* ScreenAccessRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenAccessRecovery.swift; sourceTree = "<group>"; };
 		C4B5C18CA205E3E25328C571 /* WeatherLocationResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherLocationResolver.swift; sourceTree = "<group>"; };
+		C91F3F4205B60479B3E3AA9C /* AppleForecast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleForecast.swift; sourceTree = "<group>"; };
 		CDCE1B4F99E4E871205201EB /* CompanionWeatherScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionWeatherScene.swift; sourceTree = "<group>"; };
 		C685A38222C6C08E410A128B /* CompanionVoiceTutorial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionVoiceTutorial.swift; sourceTree = "<group>"; };
 		C59FBD0810ABA39C6170A6CB /* CompanionArtifactShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionArtifactShelf.swift; sourceTree = "<group>"; };
@@ -1270,6 +1283,7 @@
 		CB57113F887F9CD686250C25 /* FocusLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusLog.swift; sourceTree = "<group>"; };
 		CBB949FA4D8714F65071D61F /* FinanceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceModels.swift; sourceTree = "<group>"; };
 		C828F1BD29D53514AECD31B7 /* FinanceSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceSummary.swift; sourceTree = "<group>"; };
+		C9D0015166F100F4FD0D6A06 /* FinanceSample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceSample.swift; sourceTree = "<group>"; };
 		C6AAF9FB97F87292861A1C64 /* StatementImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatementImport.swift; sourceTree = "<group>"; };
 		C6860C5AE136C9BD6E3E923C /* FinanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceTests.swift; sourceTree = "<group>"; };
 		CEA2F5F4BFB1241D42E9C952 /* VoiceLevelMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceLevelMeter.swift; sourceTree = "<group>"; };
@@ -1353,6 +1367,8 @@
 		C9C362FB20948D727ED4CE55 /* DisplayUnits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayUnits.swift; sourceTree = "<group>"; };
 		CE6260BC6D91A2223B48ED9A /* DisplayUnitsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayUnitsTests.swift; sourceTree = "<group>"; };
 		CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderTools.swift; sourceTree = "<group>"; };
+		C957A56FA947E1EDDC264B53 /* TeamReach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamReach.swift; sourceTree = "<group>"; };
+		C9C6A44F4C2D56CBF113B3A3 /* TeamTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamTools.swift; sourceTree = "<group>"; };
 		CD064F321C303D51CB31871D /* FolderToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderToolsTests.swift; sourceTree = "<group>"; };
 		CAD34EEE02BD7EF4752E017F /* TmpLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLive.swift; sourceTree = "<group>"; };
 		C34BE1B8959C412150C647AF /* CalendarTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarTools.swift; sourceTree = "<group>"; };
@@ -1383,6 +1399,8 @@
 		C9782851DC717EE85515CFA5 /* CloudStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudStore.swift; sourceTree = "<group>"; };
 		C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudProjects.swift; sourceTree = "<group>"; };
 		C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyTable.swift; sourceTree = "<group>"; };
+		C9B332C2A28DB4C55677CCB4 /* ToniAsk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToniAsk.swift; sourceTree = "<group>"; };
+		C968730716BA412D31828E79 /* WorkPhrase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkPhrase.swift; sourceTree = "<group>"; };
 		C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyProducts.swift; sourceTree = "<group>"; };
 		C9E753F10C2C878E0D94768C /* DeviceLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLink.swift; sourceTree = "<group>"; };
 		CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTests.swift; sourceTree = "<group>"; };
@@ -1677,6 +1695,7 @@
 				CA038F45D6F786FFA4DFD189 /* VoiceVocabulary.swift */,
 				4BC9774F32606C698CE8F507 /* VoiceWeatherService.swift */,
 				C4B5C18CA205E3E25328C571 /* WeatherLocationResolver.swift */,
+				C91F3F4205B60479B3E3AA9C /* AppleForecast.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -2705,6 +2724,8 @@
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
 				C0E16D6E0221A336E40096E5 /* FinishCheck.swift */,
 				CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */,
+				C957A56FA947E1EDDC264B53 /* TeamReach.swift */,
+				C9C6A44F4C2D56CBF113B3A3 /* TeamTools.swift */,
 				C30E4542DB0ADC0A80082F77 /* GitHubTools.swift */,
 				CE4A4FDBFCBB805ADAAEC802 /* HandoffPack.swift */,
 				C372C74E7899971CB03309C8 /* LimitDrill.swift */,
@@ -2813,6 +2834,7 @@
 			children = (
 				CBB949FA4D8714F65071D61F /* FinanceModels.swift */,
 				C828F1BD29D53514AECD31B7 /* FinanceSummary.swift */,
+				C9D0015166F100F4FD0D6A06 /* FinanceSample.swift */,
 				C6AAF9FB97F87292861A1C64 /* StatementImport.swift */,
 			);
 		};
@@ -2888,6 +2910,8 @@
 				C9782851DC717EE85515CFA5 /* CloudStore.swift */,
 				C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */,
 				C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */,
+				C9B332C2A28DB4C55677CCB4 /* ToniAsk.swift */,
+				C968730716BA412D31828E79 /* WorkPhrase.swift */,
 				C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */,
 			);
 		};
@@ -3072,6 +3096,8 @@
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
 				CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */,
 				CEC2F84181F78A0F95DBEC12 /* FolderTools.swift in Sources */,
+				C9E9A48A1F838252FC1E5AAC /* TeamReach.swift in Sources */,
+				C9497D0F9316756860090F78 /* TeamTools.swift in Sources */,
 				C4E7D52512E03CBB03D87027 /* GitHubTools.swift in Sources */,
 				C5B368124053E9044B5A186E /* HandoffPack.swift in Sources */,
 				C1D97A24C0D715618997462F /* LimitDrill.swift in Sources */,
@@ -3186,6 +3212,7 @@
 				C0BB7BFB1E5041AD60316A2B /* VoiceVocabulary.swift in Sources */,
 				7C4F91E82CD1DC4BB3576E46 /* VoiceWeatherService.swift in Sources */,
 				C0C58CB1AEEFAD5D9496F2E0 /* WeatherLocationResolver.swift in Sources */,
+				C9588811EAD8F45E15CB032A /* AppleForecast.swift in Sources */,
 				C03D442CE006EB3FC447EF0E /* CompanionAccessory.swift in Sources */,
 				B03C78A9F07D6723CB2B9444 /* IslandPanels.swift in Sources */,
 				BFDC49EB56BD2389B85FAEF3 /* AIUsageViewModel.swift in Sources */,
@@ -3351,6 +3378,7 @@
 				B6E7ED90787BE2B5E53684C9 /* UtilityControls.swift in Sources */,
 				C23D744BA0DB9341BAAB37B4 /* FinanceModels.swift in Sources */,
 				C3CB401660CE36898F4A0A06 /* FinanceSummary.swift in Sources */,
+				C909EE7F608890E73A9FD138 /* FinanceSample.swift in Sources */,
 				CC26865C11588A843697AD23 /* StatementImport.swift in Sources */,
 				C0B1909E0289AB25D5888F7D /* HealthInsights.swift in Sources */,
 				CE8583DFE21E7D5A1F86413F /* HealthModels.swift in Sources */,
@@ -3363,6 +3391,8 @@
 				C9380AE99911FD6E3BB02982 /* CloudStore.swift in Sources */,
 				C97765D9F2A58B1D7954A4CB /* CloudProjects.swift in Sources */,
 				C9469DDE53C0BBCFC3E97236 /* ReplyTable.swift in Sources */,
+				C944D97C09A2B362B497B28B /* ToniAsk.swift in Sources */,
+				C95B74AAB0309549307E3D8F /* WorkPhrase.swift in Sources */,
 				C9469DDE53C0BBCFC3E9A000 /* ReplyProducts.swift in Sources */,
 				C94981AC95B8C75465D7C471 /* DeviceLink.swift in Sources */,
 				C4F0B29D855B2F4503B14FD9 /* AboutPerson.swift in Sources */,
@@ -3427,6 +3457,8 @@
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
 				C195B60436366D3914CED242 /* FinishCheck.swift in Sources */,
 				CCA28F94CF07C26D72C32EF8 /* FolderTools.swift in Sources */,
+				C900BF8D1E0EC0137F0D5D5E /* TeamReach.swift in Sources */,
+				C9D513F16EEB406B963E4FEC /* TeamTools.swift in Sources */,
 				C90854E4D56FFD14F1607DFC /* GitHubTools.swift in Sources */,
 				C955018A0663D233F0CB21BA /* HandoffPack.swift in Sources */,
 				CC75FF1996556C05C5117185 /* LimitDrill.swift in Sources */,
@@ -3541,6 +3573,7 @@
 				CBA750FD03AC72FF49FE17F7 /* VoiceVocabulary.swift in Sources */,
 				F5B6B04FA3CC35C48AD89A4F /* VoiceWeatherService.swift in Sources */,
 				C508CC05ED8C8A8488747692 /* WeatherLocationResolver.swift in Sources */,
+				C93E7CB563329F52F74AB1BA /* AppleForecast.swift in Sources */,
 				C9DE26E7BD14D40D6BE26E8A /* CompanionAccessory.swift in Sources */,
 				CD38D5B8D789B5634B3FA62B /* IslandPanels.swift in Sources */,
 				CBE6C2B53759C2BEEDCBFDBF /* AIUsageViewModel.swift in Sources */,
@@ -3706,6 +3739,7 @@
 				C06C903ECFF8515DEECA2000 /* UtilityControls.swift in Sources */,
 				C6A4A842CAFF76FC2956415B /* FinanceModels.swift in Sources */,
 				C7688B2C3D432F672A6E8B06 /* FinanceSummary.swift in Sources */,
+				C9007DA3A26F072C292D960A /* FinanceSample.swift in Sources */,
 				CFDEFC211AC97B83263F01EF /* StatementImport.swift in Sources */,
 				C82045F45C4C8170F1F21390 /* HealthInsights.swift in Sources */,
 				C7A5324C8FE9B8F5707AFDB4 /* HealthModels.swift in Sources */,
@@ -3718,6 +3752,8 @@
 				C98C43EE992284E5FD526E3A /* CloudStore.swift in Sources */,
 				C97A35E446B41524E110CE5A /* CloudProjects.swift in Sources */,
 				C9225E27BD79F866001B3B1F /* ReplyTable.swift in Sources */,
+				C988EAE4DF3507A3A78F599C /* ToniAsk.swift in Sources */,
+				C971360345D774C192A16094 /* WorkPhrase.swift in Sources */,
 				C9225E27BD79F866001BA002 /* ReplyProducts.swift in Sources */,
 				C94CB9B91F25AE8393AC7152 /* DeviceLink.swift in Sources */,
 				C55635DC1B26AD8220F502CF /* AboutPerson.swift in Sources */,

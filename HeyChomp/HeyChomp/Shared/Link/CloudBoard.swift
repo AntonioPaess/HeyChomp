@@ -36,6 +36,14 @@ struct CloudBoard: Codable, Equatable, Sendable {
         var review: String
         /// Espera a revisão da pessoa.
         var asksMe: Bool
+        var author: String?
+        var added: Int?
+        var removed: Int?
+        var files: Int?
+        var branch: String?
+        var base: String?
+        var about: String?
+        var updatedAt: Date?
         var id: String { "\(repository)#\(number)" }
     }
 
@@ -54,6 +62,28 @@ struct CloudBoard: Codable, Equatable, Sendable {
     /// Ausente quando a Ada não está no GitHub.
     var pulls: [Pull]?
     var usage: MacUsage?
+    var vault: Vault?
+
+    /// O que o Cofre do Mac mostra e pode sair de lá: contas, alcances e acessos. Senha e documento não entram
+    /// aqui, nem o nome deles.
+    struct Vault: Codable, Equatable, Sendable {
+        struct Account: Codable, Equatable, Sendable, Identifiable { var id: String; var detail: String?; var who: String? }
+        /// `id` é "money", "health", "calendar", "github" ou "screen". Quem lê direto e quem pede antes.
+        struct Reach: Codable, Equatable, Sendable, Identifiable { var id: String; var who: [String]; var asks: [String] }
+        struct Access: Codable, Equatable, Sendable, Identifiable {
+            var id: String
+            var who: String
+            var name: String
+            var text: String?
+            var date: Date
+            /// "person", "standing" ou "denied".
+            var answer: String
+        }
+        var accounts: [Account]
+        var reaches: [Reach]
+        var accesses: [Access]
+        var today: Int
+    }
 
     /// Mudou de verdade, e não só a hora.
     func says(sameAs other: CloudBoard?) -> Bool {

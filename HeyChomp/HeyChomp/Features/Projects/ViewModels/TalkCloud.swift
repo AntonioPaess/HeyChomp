@@ -98,7 +98,10 @@ final class TalkCloud {
         switch message.kind {
         case .passed(let to): return tr("Para \(name(to)): ", "To \(name(to)): ") + message.text
         case .asked(let to): return tr("Pergunta para \(name(to)): ", "Question for \(name(to)): ") + message.text
-        case .said, .summary, .failed: return message.text
+        case .said, .summary, .failed:
+            guard let to = message.calls, message.kind == .said else { return message.text }
+            if to == .you { return GroupWorker.callsYou(message.text) ? message.text : tr("@Você ", "@You ") + message.text }
+            return "@\(name(to)) " + message.text
         }
     }
 

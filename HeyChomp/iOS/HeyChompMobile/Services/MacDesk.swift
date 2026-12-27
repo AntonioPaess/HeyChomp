@@ -27,8 +27,9 @@ extension AppModel {
         switch kind { case .bot, .project, .agent(.ada): return true; case .agent, .chat, .team: return cloud.offer?.team == true }
     }
     func runsOnMac(_ kind: Conversation.Kind) -> Bool { canUseMac(kind) && conversation(kind).staysHere != true }
-    /// O que é deste iPhone fica nele, mesmo com o Mac ligado.
-    func goesToMac(_ text: String, _ kind: Conversation.Kind) -> Bool { runsOnMac(kind) && !Errand.staysHere(text, in: kind) }
+    /// O que é só deste iPhone fica nele, mesmo com o Mac ligado.
+    func place(_ text: String, _ kind: Conversation.Kind) -> Errand.Place { runsOnMac(kind) ? Errand.place(text, in: kind, chosen: conversation(kind).model != nil) : .here }
+    func goesToMac(_ text: String, _ kind: Conversation.Kind) -> Bool { place(text, kind) != .here }
     /// Um bot sem o Mac não tem pasta nem ferramentas; a equipe tem as do iPhone.
     func canAnswerHere(_ kind: Conversation.Kind) -> Bool { kind == .team || kind.agent != nil }
     func isBusy(_ kind: Conversation.Kind) -> Bool { macWork[kind] != nil || thinking == kind || (!runsOnMac(kind) && thinking != nil) }
@@ -41,9 +42,10 @@ extension AppModel {
         archive.conversations[at].model = here ? nil : model
     }
 
-    func askMac(_ raw: String, in kind: Conversation.Kind) {
+    /// `healthHere`: a parte de saúde está sendo respondida aqui ao mesmo tempo. Devolve a fala da pessoa.
+    @discardableResult func askMac(_ raw: String, in kind: Conversation.Kind, healthHere: Bool = false) -> UUID? {
         let text = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20_000))
-        guard !text.isEmpty, macWork[kind] == nil else { return }
+        guard !text.isEmpty, macWork[kind] == nil else { return nil }
         let talk = conversation(kind), question = ChatMessage(speaker: .person, text: text, date: .now)
         append(question, to: kind)
         var ask = CloudAsk(from: Self.device, text: text, model: talk.model, english: AppLanguage.english)
@@ -54,6 +56,7 @@ extension AppModel {
         case .team: break
         }
         ask.talk = self.talk(of: kind); ask.line = question.id.uuidString
+        ask.healthHere = healthHere ? true : nil
         // No grupo a conversa é a do Mac; em particular ela mora aqui e vai junto.
         switch kind {
         case .project, .team: break
@@ -64,6 +67,7 @@ extension AppModel {
         // A hora em que o aviso faz sentido: a pessoa acabou de pedir algo que pode demorar.
         if PrivateCloud.isAvailable { Task { if await Alerts.status() == .notDetermined { await Alerts.request() } } }
         desk.put(ask); desk.kick()
+        return question.id
     }
 
     func answerMac(_ permit: String, in kind: Conversation.Kind, allow: Bool) {

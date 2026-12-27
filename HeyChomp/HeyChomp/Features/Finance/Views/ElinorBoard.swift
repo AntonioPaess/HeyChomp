@@ -375,7 +375,7 @@ private struct SummaryTab<Tab: Hashable>: View {
                     }
                 }.frame(maxHeight: .infinity)
                 if let budget = summary.monthlyBudget {
-                    let left = budget - total
+                    let left = budget - summary.spentInPlan(inMonthOf: .now)
                     Text(verbatim: left < 0 ? (en ? "\(money(-left)) over your plan of \(money(budget))." : "Passou \(money(-left)) do plano de \(money(budget)).")
                                             : (en ? "\(money(left)) left in your plan of \(money(budget))." : "Ainda cabem \(money(left)) no plano de \(money(budget)).")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 }
@@ -431,7 +431,7 @@ private struct SpendingTab: View {
             HStack(spacing: 24) {
                 SpendRing(items: items, caption: en ? "spent" : "gastos", width: 200)
                 if let budget = summary.monthlyBudget {
-                    let left = budget - items.reduce(0) { $0 + $1.spent }
+                    let left = budget - summary.spentInPlan(inMonthOf: month)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: left < 0 ? (en ? "Over the plan" : "Passou do plano") : (en ? "Left in the plan" : "Ainda cabem no plano")).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                         Text(verbatim: Money.text(abs(left))).font(.system(size: 34, weight: .thin)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(left < 0 ? CompanionStyle.negative : CompanionStyle.ink)
@@ -571,10 +571,10 @@ private struct CommitmentsTab: View {
                 }
             }
             HStack(spacing: 8) {
-                Button(en ? "Add a bill" : "Nova conta a pagar") { sheet = .commitment(Commitment(title: "", amount: 0, firstDue: .now)) }.buttonStyle(FinanceButton())
-                Spacer()
+                Button { sheet = .commitment(Commitment(title: "", amount: 0, firstDue: .now)) } label: { Text(en ? "Add a bill" : "Nova conta").lineLimit(1).fixedSize() }.buttonStyle(FinanceButton())
+                Spacer(minLength: 0)
                 Button { sheet = .salary } label: {
-                    Text(verbatim: finance.book.salary.map { (en ? "Salary " : "Salário ") + "+\(Money.text($0.amount))" } ?? (en ? "Add salary" : "Informar salário"))
+                    Text(verbatim: finance.book.salary.map { (en ? "Salary " : "Salário ") + "+\(Money.text($0.amount))" } ?? (en ? "Add salary" : "Informar salário")).lineLimit(1).fixedSize()
                 }.buttonStyle(FinanceButton(primary: finance.book.salary == nil))
             }
             .padding(.top, 10)
@@ -640,8 +640,8 @@ private struct AccountsTab: View {
                 Button(en ? "Import statement" : "Importar extrato", action: importFile).buttonStyle(FinanceButton(primary: true))
                 Button(en ? "Add by hand" : "Cadastrar à mão") { sheet = .account(MoneyAccount(name: "", updatedAt: .now)) }.buttonStyle(FinanceButton())
             }.padding(.vertical, 10)
-            Text(en ? "Takes OFX and CSV files exported by your bank; you can also drop the file on this page. Importing the same statement again adds nothing twice. What you add here stays on this Mac and does not sync with the iPhone yet."
-                    : "Aceita OFX e CSV exportados pelo banco; também dá para soltar o arquivo nesta página. Importar o mesmo extrato de novo não duplica nada. O que você cadastra aqui fica neste Mac e ainda não passa para o iPhone.")
+            Text(en ? "Takes OFX and CSV files exported by your bank; you can also drop the file on this page. Importing the same statement again adds nothing twice. With iCloud on, what you add here also shows on the iPhone."
+                    : "Aceita OFX e CSV exportados pelo banco; também dá para soltar o arquivo nesta página. Importar o mesmo extrato de novo não duplica nada. Com o iCloud ligado, o que você cadastra aqui aparece também no iPhone.")
                 .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
         }
         .financeCard()

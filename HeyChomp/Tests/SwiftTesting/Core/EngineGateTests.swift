@@ -55,6 +55,42 @@ extension LogicTests {
       #expect(await gate.check(request(kind, tool: "b", key: "3")) == .ask)
     }
 
+    @Test("G33.213 o Cofre decide quem lê cada dado, e só ler")
+    func reach() {
+      func ask(_ who: String, _ tool: String, _ target: String, _ kind: ActionKind, _ level: AccessLevel, _ reach: [String: TeamReach], byUser: Bool = false) -> ActionDecision {
+        var state = GateState(levels: [who: level], standingGrants: [], completedKeys: []); state.reach = reach
+        return SimpleActionPolicy().decide(ActionRequest(agent: AgentRef(role: AgentRole(rawValue: who) ?? .bot, id: who, project: nil), tool: tool, kind: kind, target: target, summary: "", idempotencyKey: "k", userInitiated: byUser, background: false, requestedAt: t0), state: state)
+      }
+      func denied(_ decision: ActionDecision) -> Bool { if case .deny = decision { true } else { false } }
+      // Não barra mesmo com o agente liberado, e só aquele dado daquele agente.
+      let noMoney = [TeamReach.key("toni", .money): TeamReach.no]
+      #expect(denied(ask("toni", "specialist_context", "elinor", .read, .allowed, noMoney)))
+      #expect(denied(ask("toni", "specialist_context", " Elinor ", .read, .allowed, noMoney)))
+      #expect(ask("toni", "specialist_context", "gantt", .read, .allowed, noMoney) == .allow && ask("elinor", "specialist_context", "elinor", .read, .allowed, noMoney) == .allow)
+      // Sim lê direto e pede pergunta, qualquer que seja o nível.
+      #expect(ask("toni", "specialist_context", "elinor", .read, .askAlways, [TeamReach.key("toni", .money): .yes]) == .allow)
+      #expect(ask("elinor", "specialist_context", "elinor", .read, .allowed, [TeamReach.key("elinor", .money): .asks]) == .ask)
+      // Tela: "não" vale mais que o pedido da pessoa no turno.
+      #expect(denied(ask("ada", "read_screen", "", .screenRead, .allowed, [TeamReach.key("ada", .screen): .no], byUser: true)))
+      // "Sim" na agenda não libera mudar nem apagar.
+      let calendar = [TeamReach.key("gantt", .calendar): TeamReach.yes]
+      #expect(ask("gantt", "list_events", "", .read, .askAlways, calendar) == .allow && ask("gantt", "create_event", "", .write, .askAlways, calendar) == .ask && ask("gantt", "delete_event", "", .delete, .allowed, calendar) == .ask)
+    }
+
+    @Test("G33.214 sem escolha no Cofre vale o nível de acesso, e o GitHub é só da Ada")
+    func reachDefaults() throws {
+      var settings = EngineSettings()
+      #expect(TeamReach.current("toni", .money, settings) == .asks && TeamReach.current("toni", .github, settings) == .no && TeamReach.current("ada", .github, settings) == .asks)
+      settings.accessLevels["toni"] = .readAllowed
+      #expect(TeamReach.current("toni", .money, settings) == .yes)
+      settings.reach = [TeamReach.key("toni", .money): .no]
+      #expect(TeamReach.current("toni", .money, settings) == .no)
+      // Um arquivo de antes, sem o campo, abre com os outros ajustes inteiros.
+      var old = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as? [String: Any]); old["reach"] = nil
+      let opened = try JSONDecoder().decode(EngineSettings.self, from: JSONSerialization.data(withJSONObject: old))
+      #expect(opened.reach == nil && opened.accessLevels == settings.accessLevels)
+    }
+
     @Test("G31.24 'sempre para este bot' vale só para aquela ferramenta")
     func standingGrant() async {
       let gate = ActionGate(policy: SimpleActionPolicy(), state: state(), now: { self.t0 })
@@ -113,7 +149,7 @@ extension LogicTests {
       #expect(reason.contains("já executada"))
     }
 
-    @Test("G31.27 pedidos em segundo plano expiram em 30 minutos")
+    @Test("G31.27 pedidos em segundo plano expiram em doze horas")
     func expiry() async {
       let clock = Clock()
       let gate = ActionGate(policy: SimpleActionPolicy(), state: state(), now: { clock.value })
@@ -124,9 +160,9 @@ extension LogicTests {
       #expect(await gate.check(bg) == .ask)
       #expect(await gate.check(fg) == .ask)
       #expect(await gate.pending() == [bg, fg])
-      clock.value = t0.addingTimeInterval(29 * 60)
+      clock.value = t0.addingTimeInterval(ActionGate.backgroundTimeout - 60)
       #expect(await gate.expireStale().isEmpty)
-      clock.value = t0.addingTimeInterval(31 * 60)
+      clock.value = t0.addingTimeInterval(ActionGate.backgroundTimeout + 60)
       #expect(await gate.expireStale() == [bg])
       #expect(await gate.pending() == [fg])
     }

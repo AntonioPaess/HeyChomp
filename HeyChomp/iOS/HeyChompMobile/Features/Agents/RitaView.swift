@@ -159,8 +159,10 @@ struct RitaView: View {
         .accessibilityElement(children: .combine)
     }
 
+    private static func measured(_ item: (value: Double, unit: String)) -> String { decimal(item.value) + " " + item.unit }
+
     private func workoutRow(_ item: HealthWorkout, dated: Bool = true) -> some View {
-        let distance = item.kilometers.flatMap { $0 >= 0.1 ? "\(Self.decimal($0)) km" : nil }
+        let distance = item.kilometers.flatMap { $0 >= 0.1 ? Self.measured(DisplayUnits().distance($0)) : nil }
         let beat = app.health.average(of: item).map { "\($0) bpm" }
         return activity(symbol: item.activity.symbol, tint: Self.orange, title: item.activity.title(AppLanguage.english), detail: [dated ? Clock.day(item.start) : nil, distance, beat, item.source].compactMap { $0 }.joined(separator: " · "), value: Clock.span(minutes: item.minutes))
     }
@@ -258,7 +260,7 @@ struct RitaView: View {
             if app.health.aerobic != nil || app.health.weight != nil {
                 HStack(spacing: Metrics.spacing) {
                     if let item = app.health.aerobic { StatCard(label: tr("VO₂ máx.", "VO₂ max"), value: Self.decimal(item.value), detail: Clock.day(item.date)) }
-                    if let item = app.health.weight { StatCard(label: tr("Peso", "Weight"), value: "\(Self.decimal(item.value)) kg", detail: Clock.day(item.date)) }
+                    if let item = app.health.weight { StatCard(label: tr("Peso", "Weight"), value: Self.measured(DisplayUnits().weight(item.value)), detail: Clock.day(item.date)) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

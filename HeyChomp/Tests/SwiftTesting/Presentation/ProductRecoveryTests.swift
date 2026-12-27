@@ -34,6 +34,20 @@ extension LogicTests {
                 #expect(CompanionWeatherMood.resolve(observation) == expected)
             }
         }
+        @Test("Clima · vem da Apple com a marca; se ela não responde, a outra fonte cobre") func appleWeather() async throws {
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let transport: VoiceWeatherService.Transport = { request in
+                let url = try #require(request.url)
+                let data = url.host == "geocoding-api.open-meteo.com" ? #"{"results":[{"name":"Recife","latitude":-8.05,"longitude":-34.9,"country":"Brasil","feature_code":"PPLA","population":1500000}]}"# : #"{"timezone":"America/Recife","current":{"time":1800000000,"temperature_2m":28,"apparent_temperature":31,"weather_code":2,"is_day":1}}"#
+                return (Data(data.utf8), try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)))
+            }
+            let apple = VoiceWeatherService(transport: transport, apple: { _, _ in .init(temperature: 30, feelsLike: 33, date: now, code: 0, isDay: true, timezone: "America/Recife") }, now: { now })
+            let first = try await apple.report(to: .init(city: "recife", future: false), language: "pt-BR")
+            #expect(first.observation?.isApple == true && first.observation?.temperature == 30 && first.reply.contains(AppleForecast.brand) && !first.reply.contains("Open-Meteo"))
+            let down = VoiceWeatherService(transport: transport, apple: { _, _ in throw URLError(.userAuthenticationRequired) }, now: { now })
+            let second = try await down.report(to: .init(city: "recife", future: false), language: "pt-BR")
+            #expect(second.observation?.isApple == false && second.observation?.temperature == 28 && second.reply.contains("Open-Meteo"))
+        }
         @Test("G30.02 · Region searches preserve regional scope and source while making audio concise")
         func regionalWeather() async throws {
             let service = VoiceWeatherService(transport: { request in

@@ -324,7 +324,7 @@ extension LogicTests {
       #expect(Array(args.prefix(3)) == ["app-server", "--listen", "stdio://"])
       #expect(args.contains(#"mcp_servers.heychomp.url="http://127.0.0.1:4242/mcp""#))
       #expect(args.contains(#"mcp_servers.heychomp.bearer_token_env_var="HEYCHOMP_MCP_TOKEN""#))
-      #expect(args.contains("mcp_servers.heychomp.tool_timeout_sec=1800"))
+      #expect(args.contains("mcp_servers.heychomp.tool_timeout_sec=43800"))
       #expect(args.filter { $0 == "-c" }.count == 3)
       #expect(!args.contains { $0.contains(token) })
       let environment = try #require(process.environments.first)

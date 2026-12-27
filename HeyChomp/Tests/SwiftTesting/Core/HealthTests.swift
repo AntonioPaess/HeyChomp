@@ -231,5 +231,19 @@ extension LogicTests {
             let short = HealthSignal.all(HealthFixture.snapshot(now: now, days: 3), now: now, en: false)
             #expect(short.count == 2 && short.allSatisfy { $0.place == nil })
         }
+
+        @Test("Rita · o calendário acende só os dias treinados do mês, na semana do país") func trainingMonth() throws {
+            var calendar = Calendar(identifier: .gregorian); calendar.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo")); calendar.firstWeekday = 1
+            func day(_ month: Int, _ day: Int, _ hour: Int = 18) throws -> Date { try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))) }
+            func workout(_ start: Date, _ calories: Int?) -> HealthWorkout { HealthWorkout(id: UUID(), activity: .strength, start: start, minutes: 45, calories: calories, source: "Hevy") }
+            let all = [workout(try day(12, 3), 200), workout(try day(12, 3, 7), nil), workout(try day(12, 26), 100), workout(try day(11, 30), 900)]
+            let month = TrainingMonth(all, month: try day(12, 27), calendar: calendar)
+            // Dezembro de 2026 começa numa terça: domingo e segunda ficam vazios.
+            #expect(month.blanks == 2 && month.days.count == 31 && month.count == 3 && month.minutes == 135 && month.calories == 300)
+            #expect(month.workouts.keys.map { calendar.component(.day, from: $0) }.sorted() == [3, 26])
+            calendar.firstWeekday = 2
+            let empty = TrainingMonth([], month: try day(12, 27), calendar: calendar)
+            #expect(empty.blanks == 1 && empty.calories == nil)
+        }
     }
 }

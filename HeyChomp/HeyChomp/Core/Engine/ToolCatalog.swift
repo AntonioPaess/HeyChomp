@@ -93,11 +93,14 @@ protocol ToolProvider: Sendable {
   func executor(for request: RouteRequest) -> any ToolExecutor
   /// Diz se o pedido do usuário pede esta ferramenta de forma explícita (vale como permissão no turno).
   var userInitiated: @Sendable (EngineToolSpec, String) -> Bool { get }
+  /// O último bilhete de quem está no turno: vai para a IA que assumir.
+  func workNote() async -> String?
 }
 
 extension ToolProvider {
   func executor(for request: RouteRequest) -> any ToolExecutor { executor }
   var userInitiated: @Sendable (EngineToolSpec, String) -> Bool { { _, _ in false } }
+  func workNote() async -> String? { nil }
 }
 
 /// Ferramentas de um turno: limite de chamadas, permissão, redação de segredos e registro
@@ -214,7 +217,8 @@ actor ToolSession {
         SecretRedactor.redact(FolderTools.summary(name, arguments) ?? GitHubTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
       let request = ActionRequest(
         agent: agent, tool: name, kind: effect,
-        target: (arguments["target"] ?? arguments["repository"] ?? arguments["path"] ?? arguments["command"] ?? arguments["query"] ?? (CalendarTools.names.contains(name) ? arguments["title"] : nil))?.plainText ?? name,
+        // O Cofre decide pelo dado pedido: um "target" a mais não pode escondê-lo.
+        target: ((name == "specialist_context" ? arguments["query"] : nil) ?? arguments["target"] ?? arguments["repository"] ?? arguments["path"] ?? arguments["command"] ?? arguments["query"] ?? (CalendarTools.names.contains(name) ? arguments["title"] : nil))?.plainText ?? name,
         summary: text.summary,
         idempotencyKey: "tool|\(turnID)|\(name)|\(Self.stableHash(canonical))"
           + (changes > 0 && (effect == .read || effect == .screenRead) ? "|\(changes)" : ""),
@@ -246,7 +250,8 @@ actor ToolSession {
       CompletedStep(
         tool: name, summary: summary,
         idempotencyKey: key ?? "tool|\(turnID)|\(name)|\(calls)", hadEffect: hadEffect,
-        result: asked == nil ? nil : String(SecretRedactor.redact(outcome.text).prefix(Self.maxOutput))))
+        result: asked == nil ? nil : String(SecretRedactor.redact(outcome.text).prefix(Self.maxOutput)),
+        target: hadEffect ? (arguments["command"] ?? arguments["path"]).map { String(SecretRedactor.redact($0.plainText).prefix(240)) } : nil))
     let output = String(SecretRedactor.redact(outcome.text).prefix(Self.maxOutput))
     if let asked { delegated[asked] = (asker, output) }
     if hadEffect, spec.effect == .read, let key { readResults[key] = output }

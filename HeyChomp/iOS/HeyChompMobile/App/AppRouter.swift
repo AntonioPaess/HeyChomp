@@ -6,7 +6,7 @@ enum Route: Hashable {
     case spending, commitments, accounts
     case project(UUID)
     case bot(UUID)
-    case account, deleteAccount, appIcon, mac, usage
+    case account, deleteAccount, appIcon, mac, usage, vault
     case usageGroup(String)
 }
 
@@ -53,6 +53,7 @@ final class AppRouter {
         sheet = nil; voice = nil; path = []; tab = .today
         if url.host() == "agente", let agent = Agent(rawValue: url.lastPathComponent) { path = [.agent(agent)] }
         if url.host() == "conversa", let agent = Agent(rawValue: url.lastPathComponent) { path = [.chat(.agent(agent))] }
+        if url.host() == "uso" { path = [.usage] }
     }
 }
 

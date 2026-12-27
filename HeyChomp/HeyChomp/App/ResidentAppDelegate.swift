@@ -36,11 +36,13 @@ final class ResidentAppDelegate: NSObject, NSApplicationDelegate, UNUserNotifica
         let reminderID = info["reminderID"] as? String
         let eventKey = info["calendarEventKey"] as? String
         let taskModule = info["siegTaskModule"] as? String
+        let teamGroup = info["teamGroup"] as? String
         Task { @MainActor [weak self] in
             self?.calendar?.handleNotificationAction(action, reminderID: reminderID, eventKey: eventKey)
             if action == UNNotificationDefaultActionIdentifier {
                 self?.calendar?.handleNotificationDelivered(reminderID: reminderID, eventKey: eventKey)
-                if taskModule == CompanionNotificationModule.capture.rawValue { self?.notch?.showCapture() }
+                if let teamGroup { self?.notch?.openGroup(teamGroup) }
+                else if taskModule == CompanionNotificationModule.capture.rawValue { self?.notch?.showCapture() }
                 else if taskModule == CompanionNotificationModule.downloads.rawValue { self?.notch?.showFiles(downloads: true) }
                 else if taskModule == CompanionNotificationModule.files.rawValue { self?.notch?.showFiles() }
                 else if reminderID != nil || eventKey != nil { self?.notch?.showCalendar() }

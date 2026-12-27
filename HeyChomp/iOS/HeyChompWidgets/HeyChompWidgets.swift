@@ -10,6 +10,8 @@ struct HeyChompWidgetBundle: WidgetBundle {
         MoneyWidget()
         RequestsWidget()
         ChompWidget()
+        TeamWidget()
+        UsageWidget()
         FocusLiveActivity()
     }
 }
@@ -30,7 +32,7 @@ struct SnapshotProvider: TimelineProvider {
     /// Uma entrada a cada mudança conhecida: fim do foco, começo e fim de cada evento.
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
         let first = entry, now = first.date
-        let changes = (first.snapshot.map { snapshot in snapshot.events.flatMap { [$0.start, $0.end] } + [snapshot.focus.endsAt].compactMap { $0 } } ?? [])
+        let changes = (first.snapshot.map { snapshot in snapshot.events.flatMap { [$0.start, $0.end] } + [snapshot.focus.endsAt, snapshot.macAt?.addingTimeInterval(45 * 60)].compactMap { $0 } } ?? [])
             + [Calendar.current.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime)].compactMap { $0 }
         let entries = Set(changes.filter { $0 > now }).sorted().prefix(20).map { SnapshotEntry(date: $0, snapshot: first.snapshot) }
         completion(Timeline(entries: [first] + entries, policy: .after(now.addingTimeInterval(3600))))
@@ -55,7 +57,7 @@ private struct Track: View {
 
 private extension View {
     func dark(_ url: URL) -> some View {
-        widgetURL(url).containerBackground(Palette.card, for: .widget).foregroundStyle(Palette.ink).environment(\.colorScheme, .dark)
+        widgetURL(url).containerBackground(for: .widget) { ZStack { Color.black; Palette.glass } }.foregroundStyle(Palette.ink).environment(\.colorScheme, .dark)
     }
 }
 
@@ -123,7 +125,7 @@ struct FocusWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "foco", provider: SnapshotProvider()) { FocusContent(entry: $0).dark(link(.rita)) }
             .configurationDisplayName(tr("Foco", "Focus")).description(tr("O foco de hoje, com a Rita.", "Today's focus, with Rita."))
-            .supportedFamilies([.systemSmall, .accessoryCircular])
+            .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular])
     }
 }
 
@@ -137,6 +139,13 @@ private struct FocusContent: View {
         let minutes = focus.minutes(on: entry.date, now: entry.date), goal = Double(minutes) / Double(max(1, focus.dailyGoal))
         if family == .accessoryCircular {
             Gauge(value: min(1, goal)) { Text(tr("foco", "focus")) } currentValueLabel: { Text("\(minutes)") }.gaugeStyle(.accessoryCircular)
+        } else if family == .accessoryRectangular {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(focus.endsAt == nil ? tr("Foco hoje", "Focus today") : tr("Foco agora", "Focus now")).font(.caption).foregroundStyle(.secondary)
+                if let end = focus.endsAt, let start = focus.startedAt { Text(timerInterval: min(start, end)...end, countsDown: true).font(.headline).monospacedDigit() }
+                else { Text(Clock.span(minutes: minutes)).font(.headline) }
+                Gauge(value: min(1, goal)) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity)
+            }.frame(maxWidth: .infinity, alignment: .leading)
         } else {
             VStack(alignment: .leading, spacing: 3) {
                 AgentAvatar(agent: .rita, size: 34)
@@ -237,6 +246,104 @@ private struct ChompContent: View {
     var body: some View {
         if family == .accessoryCircular { Image(decorative: Agent.chomp.face).resizable().scaledToFit().padding(8) }
         else { VStack(spacing: 10) { Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 76); Text(tr("Falar com o Chomp", "Talk to Chomp")).font(.footnote) } }
+    }
+}
+
+// MARK: Equipe
+
+/// O que o Mac contou por último. A hora aparece porque o iOS decide quando atualizar um widget.
+struct TeamWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "equipe", provider: SnapshotProvider()) { TeamContent(entry: $0).dark(URL(string: "heychomp://hoje")!) }
+            .configurationDisplayName(tr("Equipe", "Team")).description(tr("Quem está trabalhando no seu Mac e o que acabou de sair.", "Who is working on your Mac and what just came out."))
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+    }
+}
+
+private struct TeamContent: View {
+    let entry: SnapshotEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        // Depois de 45 minutos sem notícia do Mac, ninguém aparece como trabalhando.
+        let recent = entry.snapshot?.macAt.map { entry.date.timeIntervalSince($0) < 45 * 60 } ?? false, working = recent ? entry.snapshot?.working ?? [] : [], latest = entry.snapshot?.latest ?? []
+        let count = working.isEmpty ? tr("Todos livres", "Everyone is free") : working.count == 1 ? tr("1 trabalhando", "1 working") : tr("\(working.count) trabalhando", "\(working.count) working")
+        if family == .accessoryRectangular {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(tr("Equipe", "Team")).font(.caption).foregroundStyle(.secondary)
+                Text(count).font(.headline)
+                Text(working.first?.detail ?? latest.first?.detail ?? "").font(.subheadline).lineLimit(1)
+            }.frame(maxWidth: .infinity, alignment: .leading).privacySensitive()
+        } else if entry.snapshot?.macAt == nil {
+            VStack(alignment: .leading) { AgentAvatar(agent: .chomp, size: 34); Spacer(); NeedsApp(text: tr("Ligue o HeyChomp do Mac no app.", "Link HeyChomp on your Mac in the app.")) }.frame(maxWidth: .infinity, alignment: .leading)
+        } else if family == .systemSmall {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: -8) { ForEach(Array((working.isEmpty ? latest : working).prefix(3).enumerated()), id: \.offset) { AgentAvatar(agent: $1.agent ?? .chomp, size: 34) } }
+                Spacer()
+                Text(count).font(.footnote).foregroundStyle(working.isEmpty ? Palette.muted : Palette.accent)
+                Text((working.first ?? latest.first)?.detail ?? "").font(.subheadline).lineLimit(2)
+                seen
+            }.frame(maxWidth: .infinity, alignment: .leading).privacySensitive()
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack { Text(count).font(.subheadline.weight(.medium)); Spacer(); seen }
+                ForEach(Array((working.isEmpty ? latest : working).prefix(2).enumerated()), id: \.offset) { _, row in
+                    HStack(spacing: 10) {
+                        AgentAvatar(agent: row.agent ?? .chomp, size: 32)
+                        VStack(alignment: .leading, spacing: 0) { Text(row.title).font(.subheadline); Text(row.detail).font(.caption).foregroundStyle(Palette.muted).lineLimit(1) }
+                        Spacer(minLength: 0)
+                        if !working.isEmpty { Circle().fill(Palette.accent).frame(width: 7, height: 7) }
+                    }
+                }
+                Spacer(minLength: 0)
+            }.privacySensitive()
+        }
+    }
+
+    @ViewBuilder private var seen: some View {
+        if let date = entry.snapshot?.macAt { Text(tr("visto ", "seen ") + (Calendar.current.isDate(date, inSameDayAs: entry.date) ? Clock.time(date) : Clock.day(date))).font(.caption2).foregroundStyle(Palette.muted) }
+    }
+}
+
+// MARK: Uso de IA
+
+struct UsageWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "uso", provider: SnapshotProvider()) { UsageContent(entry: $0).dark(URL(string: "heychomp://uso")!) }
+            .configurationDisplayName(tr("Uso de IA", "AI usage")).description(tr("Gasto estimado em 7 dias e quanto já foi de cada cota.", "Estimated cost over 7 days and how much of each quota is used."))
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
+    }
+}
+
+private struct UsageContent: View {
+    let entry: SnapshotEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        let limits = entry.snapshot?.aiLimits ?? []
+        if family == .accessoryCircular {
+            Gauge(value: min(1, max(0, limits.first?.part ?? 0))) { Text(tr("cota", "quota")) } currentValueLabel: { Text(limits.first.map { "\(Int(($0.part * 100).rounded()))" } ?? "–") }.gaugeStyle(.accessoryCircular)
+        } else if entry.snapshot?.aiWeek == nil {
+            VStack(alignment: .leading) { AgentAvatar(agent: .ada, size: 34); Spacer(); NeedsApp(text: tr("Ligue o HeyChomp do Mac no app.", "Link HeyChomp on your Mac in the app.")) }.frame(maxWidth: .infinity, alignment: .leading)
+        } else if family == .systemSmall {
+            VStack(alignment: .leading, spacing: 3) { AgentAvatar(agent: .ada, size: 34); Spacer(); spent; if let first = limits.first { gauge(first).padding(.top, 4) } }.frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(spacing: 18) {
+                VStack(alignment: .leading, spacing: 3) { AgentAvatar(agent: .ada, size: 34); Spacer(); spent }.frame(maxWidth: .infinity, alignment: .leading)
+                VStack(spacing: 10) { ForEach(limits.prefix(3), id: \.title) { gauge($0) } }.frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    @ViewBuilder private var spent: some View {
+        Text(tr("IA · 7 dias", "AI · 7 days")).font(.footnote).foregroundStyle(Palette.muted)
+        Text(entry.snapshot?.aiWeek ?? "").font(.title2.weight(.light)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+    }
+    private func gauge(_ item: SnapshotGauge) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack { Text(item.title).lineLimit(1); Spacer(minLength: 4); Text("\(Int((item.part * 100).rounded()))%").monospacedDigit() }.font(.caption2).foregroundStyle(Palette.muted)
+            Track(progress: item.part)
+        }
     }
 }
 

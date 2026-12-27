@@ -29,6 +29,23 @@ struct ScreenScroll<Content: View>: View {
     }
 }
 
+/// Lista do sistema com a cara do app: é ela que dá o gesto de deslizar.
+struct CardList<Content: View>: View {
+    var gap: CGFloat = 6
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        List {
+            Group(content: content)
+                .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: gap, leading: Metrics.screenPadding, bottom: gap, trailing: Metrics.screenPadding))
+        }
+        .listStyle(.plain).scrollContentBackground(.hidden).environment(\.defaultMinListRowHeight, 0)
+        .contentMargins(.vertical, 6, for: .scrollContent)
+        .screen()
+    }
+}
+
 /// Número grande com rótulo em cima e detalhe embaixo.
 struct StatCard: View {
     let label: String

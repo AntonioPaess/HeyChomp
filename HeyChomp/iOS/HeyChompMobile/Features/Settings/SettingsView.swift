@@ -8,6 +8,9 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var phase
     @State private var alerts = UNAuthorizationStatus.notDetermined
 
+    @AppStorage(DisplayUnits.currencyKey) private var currency = ""
+    @AppStorage(DisplayUnits.measureKey) private var measure = ""
+
     var body: some View {
         ScreenScroll {
             Text(tr("Ajustes", "Settings")).font(Typography.title).accessibilityAddTraits(.isHeader)
@@ -47,15 +50,24 @@ struct SettingsView: View {
             }
             .card()
 
+            VStack(alignment: .leading, spacing: 4) {
+                CardTitle(title: tr("Moeda e medidas", "Currency and units"))
+                Picker(tr("Moeda", "Currency"), selection: Binding(get: { DisplayCurrency(rawValue: currency) ?? DisplayUnits().currency }, set: { currency = $0.rawValue })) { ForEach(DisplayCurrency.allCases) { Text($0.title(AppLanguage.english)).tag($0) } }
+                Picker(tr("Medidas", "Units"), selection: Binding(get: { DisplayMeasure(rawValue: measure) ?? DisplayUnits().measure }, set: { measure = $0.rawValue })) { ForEach(DisplayMeasure.allCases) { Text($0.title(AppLanguage.english)).tag($0) } }
+                Text(tr("As medidas valem para peso e distância. A moeda vale para os preços que a equipe estima. Suas contas e extratos continuam na moeda do banco.", "Units apply to weight and distance. Currency applies to prices the team estimates. Your bills and statements stay in the bank's currency.")).font(.footnote).foregroundStyle(Palette.muted)
+            }
+            .font(.callout).tint(Palette.muted).card()
+
             link(.appIcon) { ValueRow(title: tr("Ícone do app", "App icon"), opens: true) }
             Button { router.path.removeAll(); app.profile.finishedOnboarding = false } label: {
                 ValueRow(title: tr("Rever a apresentação", "See the introduction again"), detail: tr("Nada do que você guardou muda", "Nothing you saved changes"), opens: true).card()
             }
             .buttonStyle(.hapticPlain)
             link(.mac) { ValueRow(title: "Mac", detail: tr("Uso de IA e saúde", "AI usage and health"), value: app.mac.isLinked ? tr("ligado", "linked") : "", tint: Palette.muted, opens: true) }
+            link(.vault) { ValueRow(title: tr("Cofre", "Vault"), detail: tr("Contas ligadas e quem mexeu em quê", "Linked accounts and who touched what"), opens: true) }
             CloudCard(cloud: app.cloud)
             if let problem = TeamBrain.problem { Text(problem).font(.footnote).foregroundStyle(Palette.muted) }
-            else { Text(app.cloud.offer?.asks == true && app.cloud.offer?.team == true ? tr("A equipe, os bots e os projetos respondem pelo seu Mac, com as IAs que ele tem. Saúde, finanças, agenda e lembretes ficam neste iPhone.", "The team, bots and projects answer through your Mac, with the AIs it has. Health, finances, calendar and reminders stay on this iPhone.") : app.cloud.offer?.asks == true ? tr("Os bots e a Ada respondem pelo seu Mac, com as IAs que ele tem. O resto da equipe usa o modelo da Apple.", "Bots and Ada answer through your Mac, with the AIs it has. The rest of the team uses Apple's model.") : tr("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.", "Conversations use Apple's model, on the iPhone itself. Nothing goes to a server.")).font(.footnote).foregroundStyle(Palette.muted) }
+            else { Text(app.cloud.offer?.asks == true && app.cloud.offer?.team == true ? tr("A equipe, os bots e os projetos respondem pelo seu Mac, com as IAs que ele tem. Pedidos simples de agenda, lembretes e finanças são feitos aqui; com um modelo do Mac escolhido, vão para ele. Saúde é sempre respondida no iPhone.", "The team, bots and projects answer through your Mac, with the AIs it has. Simple calendar, reminder and finance requests are done here; with a Mac model chosen, they go to it. Health is always answered on the iPhone.") : app.cloud.offer?.asks == true ? tr("Os bots e a Ada respondem pelo seu Mac, com as IAs que ele tem. O resto da equipe usa o modelo da Apple.", "Bots and Ada answer through your Mac, with the AIs it has. The rest of the team uses Apple's model.") : tr("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.", "Conversations use Apple's model, on the iPhone itself. Nothing goes to a server.")).font(.footnote).foregroundStyle(Palette.muted) }
         }
         .task(id: phase) { alerts = await Alerts.status() }
     }

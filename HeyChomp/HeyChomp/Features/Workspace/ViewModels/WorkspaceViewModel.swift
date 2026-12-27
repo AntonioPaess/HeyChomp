@@ -128,5 +128,6 @@ final class WorkspaceViewModel: ObservableObject {
 
 extension Notification.Name {
     /// Posted by ⌘, so the main window shows Ferramentas > Ajustes.
+    static let openWorkspaceChats = Notification.Name("HeyChomp.openWorkspaceChats")
     static let openWorkspaceSettings = Notification.Name("HeyChomp.openWorkspaceSettings")
 }

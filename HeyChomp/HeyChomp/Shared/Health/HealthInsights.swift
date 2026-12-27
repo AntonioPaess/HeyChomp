@@ -162,3 +162,27 @@ struct HealthInsights: Sendable {
         return total
     }
 }
+
+/// Um mês do calendário com os dias em que houve treino.
+struct TrainingMonth: Equatable, Sendable {
+    /// O dia 1.
+    let start: Date
+    /// Casas vazias antes do dia 1, pela semana do país da pessoa.
+    let blanks: Int
+    let days: [Date]
+    let workouts: [Date: [HealthWorkout]]
+    let count: Int, minutes: Int, calories: Int?
+
+    init(_ workouts: [HealthWorkout], month: Date, calendar: Calendar = .current) {
+        let start = calendar.dateInterval(of: .month, for: month)?.start ?? calendar.startOfDay(for: month)
+        self.start = start
+        blanks = (calendar.component(.weekday, from: start) - calendar.firstWeekday + 7) % 7
+        days = (calendar.range(of: .day, in: .month, for: start) ?? 1..<2).compactMap { calendar.date(byAdding: .day, value: $0 - 1, to: start) }
+        let mine = workouts.filter { calendar.isDate($0.start, equalTo: start, toGranularity: .month) }
+        self.workouts = Dictionary(grouping: mine) { calendar.startOfDay(for: $0.start) }
+        count = mine.count
+        minutes = mine.reduce(0) { $0 + $1.minutes }
+        let burned = mine.compactMap(\.calories)
+        calories = burned.isEmpty ? nil : burned.reduce(0, +)
+    }
+}

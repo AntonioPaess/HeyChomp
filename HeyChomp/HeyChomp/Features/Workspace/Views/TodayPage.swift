@@ -57,7 +57,8 @@ struct TodayPage: View {
             Spacer()
             HStack(spacing: 16) {
                 if !busy.isEmpty { HStack(spacing: 7) { Circle().fill(CompanionStyle.accent).frame(width: 7, height: 7); Text(verbatim: en ? "\(busy.count) working" : "\(busy.count) trabalhando") } }
-                if !state.approvals.isEmpty { Text(verbatim: en ? "\(state.approvals.count) waiting for you" : "\(state.approvals.count) esperando você").foregroundStyle(CompanionStyle.ink) }
+                let asks = state.approvals.count + projects.calls.count
+                if asks > 0 { Text(verbatim: en ? "\(asks) waiting for you" : "\(asks) esperando você").foregroundStyle(CompanionStyle.ink) }
             }.font(.system(size: 13)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
         }
     }
@@ -195,13 +196,20 @@ struct TodayPage: View {
 
     // MARK: Equipe e o seu dia
 
-    private struct Mate: Identifiable { var id: String, name: String, persona: LocalChatPersona?, text: String, value: String, live: Bool }
+    private struct Mate: Identifiable { var id: String, name: String, persona: LocalChatPersona?, text: String, value: String, live: Bool, group: String? = nil }
     /// Bots de projeto trabalhando vêm primeiro; depois a diretoria, com o que faz ou fez por último.
     private var mates: [Mate] {
         let busy = busy, now = en ? "now" : "agora"
         func clean(_ text: String) -> String { text.replacingOccurrences(of: "\n", with: " ") }
         let bots = projects.book.projects.flatMap { project in project.bots.compactMap { bot in busy[bot.id].map { Mate(id: bot.id, name: bot.name, persona: nil, text: clean($0), value: now, live: true) } } }
-        return bots.prefix(3) + [LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni].map { person in
+        // Quem marcou a pessoa vem antes de todos: é o que só ela destrava.
+        let calls = projects.calls.prefix(3).map { call -> Mate in
+            let member = projects.members(of: call.group).first { $0.author == call.message.author }
+            var persona: LocalChatPersona?
+            if case .team(let person) = call.message.author { persona = person }
+            return Mate(id: call.id, name: member?.name ?? "Bot", persona: persona, text: clean(call.message.text), value: en ? "answer" : "responder", live: true, group: call.group)
+        }
+        return calls + bots.prefix(3) + [LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni].map { person in
             if let request = busy[person.rawValue] { return Mate(id: person.rawValue, name: person.title, persona: person, text: clean(request), value: now, live: true) }
             let last = projects.team.first { $0.bot == person.rawValue }
             return Mate(id: person.rawValue, name: person.title, persona: person, text: last.map { clean($0.request) } ?? (en ? "free" : "livre"), value: last.map { ProjectsPage.when($0.date, en) } ?? "", live: false)
@@ -210,7 +218,9 @@ struct TodayPage: View {
     private var team: some View {
         PageCard(title: en ? "Team" : "Equipe", spacing: 4) { Button(en ? "See all" : "Ver tudo") { go(.chompBoard) }.buttonStyle(.plain) } content: {
             ForEach(Array(mates.enumerated()), id: \.element.id) { at, mate in
-                Button { go(mate.persona.map(AppSection.board) ?? .projects) } label: {
+                Button {
+                    if let group = mate.group { projects.openGroup = group; notch.agentRoom.page = .chat; go(.agentRoom) } else { go(mate.persona.map(AppSection.board) ?? .projects) }
+                } label: {
                     HStack(spacing: 10) {
                         if let person = mate.persona { AgentRingAvatar(persona: person, size: 28) } else { Circle().fill(CompanionStyle.accent).frame(width: 7, height: 7).frame(width: 28) }
                         VStack(alignment: .leading, spacing: 1) {

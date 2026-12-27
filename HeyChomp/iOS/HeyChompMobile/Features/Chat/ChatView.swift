@@ -109,13 +109,13 @@ struct ChatView: View {
         }
     }
 
+    @State private var typingSince = Date.now
     private var typing: some View {
         HStack(spacing: 10) {
             SpeakerFace(kind: app.thinkingAgent.map { .agent($0) } ?? kind, size: 30)
-            ProgressView().controlSize(.small)
-            Text(app.thinkingAgent == nil && (isGroup || kind.agent == .chomp) ? tr("Escolhendo quem responde", "Choosing who answers") : tr("Pensando no iPhone", "Thinking on the iPhone")).font(.footnote).foregroundStyle(Palette.muted)
+            WorkPhraseText(step: app.thinkingAgent == nil && (isGroup || kind.agent == .chomp) ? tr("escolhendo quem responde", "choosing who answers") : tr("pensando", "thinking"), since: typingSince, prefix: app.thinkingAgent.map { $0.name + " · " } ?? "").font(.footnote)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .combine).onAppear { typingSince = .now }
     }
 
     private var placeholder: String {
@@ -253,6 +253,8 @@ struct MessageRow: View {
                 let products = !shops || app.fresh.contains(message.id) ? [] : ReplyProduct.find(message.text)
                 if !products.isEmpty { ReplyProductsView(products: products, en: AppLanguage.english, size: 15, ink: Palette.ink, muted: Palette.muted, line: Palette.track, fill: Palette.card) }
                 if let by = message.by, !app.fresh.contains(message.id) { Text(by).font(.caption).foregroundStyle(Palette.muted) }
+                // Com o Mac ligado, a pessoa precisa saber quando não foi o modelo dele.
+                else if message.by == nil, message.remote != true, message.speaker != .notice, app.cloud.isOn, app.cloud.offer?.asks == true { Text(tr("Modelo da Apple, neste iPhone", "Apple's model, on this iPhone")).font(.caption).foregroundStyle(Palette.muted) }
                 ForEach(message.actions) { ActionCard(action: $0) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

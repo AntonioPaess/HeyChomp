@@ -69,6 +69,7 @@ struct RootView: View {
         case .appIcon: AppIconPickerView(viewModel: AppIconPickerViewModel(service: SystemAppIconService()))
         case .mac: MacView()
         case .usage: UsageView()
+        case .vault: VaultView()
         case .usageGroup(let id): UsageGroupView(id: id)
         }
     }

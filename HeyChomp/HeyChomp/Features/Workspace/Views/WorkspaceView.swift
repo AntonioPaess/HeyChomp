@@ -93,6 +93,7 @@ struct ContentView: View {
         .buttonStyle(.bordered)
         .onAppear { installTypeToChat() }
         .onDisappear { if let typeToChatMonitor { NSEvent.removeMonitor(typeToChatMonitor) }; typeToChatMonitor = nil }
+        .onReceive(NotificationCenter.default.publisher(for: .openWorkspaceChats)) { _ in viewModel.section = .agentRoom }
         .onReceive(NotificationCenter.default.publisher(for: .openWorkspaceSettings)) { _ in
             toolsExpanded = true; viewModel.section = .settings
         }

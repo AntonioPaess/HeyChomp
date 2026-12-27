@@ -103,10 +103,18 @@ extension CloudBoard {
         for task in notch.spatialAssistant.taskJournal.current() where task.state != .paused { running.append(Row(id: task.id.uuidString, who: "chomp", name: "Chomp", text: text(task.request, LocalChatPersona.sig.rawValue))) }
 
         let team = projects.team, today = team.filter { calendar.isDate($0.date, inSameDayAs: now) }, github = chat.github.status.snapshot
-        func pull(_ item: AdaGitHubPullRequest, _ asks: Bool) -> Pull { Pull(repository: item.repository, number: item.number, title: String(item.title.prefix(120)), url: item.url, draft: item.draft, ci: item.ci, review: item.review, asksMe: asks) }
+        func pull(_ item: AdaGitHubPullRequest, _ asks: Bool) -> Pull { Pull(repository: item.repository, number: item.number, title: String(item.title.prefix(120)), url: item.url, draft: item.draft, ci: item.ci, review: item.review, asksMe: asks, author: item.author, added: item.added, removed: item.removed, files: item.files, branch: item.branch, base: item.base, about: item.about, updatedAt: item.updatedAt) }
         // Os pedidos à equipe podem falar do corpo da pessoa: na nuvem vão só os números.
         var shared = usage
         for at in shared.groups.indices where shared.groups[at].name.isEmpty { shared.groups[at].jobs = [] }
+        let log = AccessLog.shared
+        let open = VaultPage.Open(health: health.snapshot != nil && health.teamUses, calendar: notch.calendar.accessState == .fullAccess, github: chat.github.status.connected)
+        let reaches = TeamData.allCases.map { data in
+            @MainActor func who(_ reach: TeamReach) -> [String] { LocalChatPersona.allCases.filter { VaultPage.reach($0, data, EngineHost.shared.settings, open) == reach }.map { TalkCloud.name($0.rawValue) } }
+            return Vault.Reach(id: data.rawValue, who: who(.yes), asks: who(.asks))
+        }
+        let vault = Vault(accounts: VaultPage.accounts(chat).map { .init(id: $0.name, detail: $0.login, who: $0.login == nil ? nil : "ada") }, reaches: reaches,
+            accesses: log.entries.prefix(12).map { .init(id: $0.id, who: TalkCloud.name($0.agent), name: name($0.agent), text: text($0.summary, $0.agent), date: $0.date, answer: $0.answer.rawValue) }, today: log.today(now))
         return CloudBoard(mac: PhoneLinkViewModel.macName, date: now, awake: notch.keepAwake.holding, asked: today.filter { $0.from == nil }.count, handed: today.filter { $0.from != nil }.count,
             delivered: TodayNumbers.delivered(notch.spatialAssistant.taskJournal.tasks, now: now), running: running, latest: team.prefix(8).map(row),
             routines: notch.spatialAssistant.routines.items.prefix(8).map { Routine(id: $0.id.uuidString, title: $0.title, hour: $0.hour, minute: $0.minute, on: $0.enabled) },
@@ -118,6 +126,6 @@ extension CloudBoard {
                 }
             },
             pulls: github.map { found in found.reviewRequested.map { pull($0, true) } + found.myPRs.filter { mine in !found.reviewRequested.contains { $0.url == mine.url } }.map { pull($0, false) } },
-            usage: shared)
+            usage: shared, vault: vault)
     }
 }

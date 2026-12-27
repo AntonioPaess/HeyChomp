@@ -18,6 +18,17 @@ import Testing
 }
 
 @Suite("Personagem reage ao trabalho real") @MainActor struct WorkGestureTests {
+  @Test("A frase começa pelo passo de verdade, só varia no mesmo passo e o que é da pessoa nunca varia") func phrases() {
+    for en in [true, false] {
+      for gesture in [WorkGesture.thinking, .researching, .files, .acting, .drawing, .answering] {
+        let step = gesture.title(en)
+        #expect(WorkPhrase.text(step, after: 0) == step && WorkPhrase.text(step, after: 5) != step && WorkPhrase.text(step, after: -3) == step)
+      }
+      #expect(WorkPhrase.text(WorkGesture.asking.title(en), after: 30) == WorkGesture.asking.title(en))
+    }
+    #expect(MCPLink.toolTimeoutSeconds > Int(ActionGate.backgroundTimeout))
+  }
+
   @Test("Toda ferramenta tem o gesto do que faz")
   func tools() {
     #expect(WorkGesture(tool: "list_events", agent: nil) == .researching)
@@ -61,6 +72,17 @@ import Testing
     let count = shown.count
     try await Task.sleep(for: .seconds(GestureHold.shortest + 0.2))
     #expect(shown.count == count)
+  }
+
+  @Test("Os pedidos prontos do Toni e a revisão da Ada saem como frase inteira")
+  func asks() {
+    #expect(ToniAsk.product.request("  ", "400 reais", false) == nil)
+    #expect(ToniAsk.product.request("tênis de corrida", "400 reais", false) == "Acha tênis de corrida, até 400 reais")
+    #expect(ToniAsk.place.request("restaurante japonês", "", false) == "Acha restaurante japonês perto de mim")
+    #expect(ToniAsk.message.request("vou atrasar", "Ana", false) == "Escreve uma mensagem para Ana dizendo: vou atrasar")
+    #expect(ToniAsk.trip.request("Lisbon", "May", true) == "Plan a trip to Lisbon, May")
+    #expect(ToniAsk.allCases.allSatisfy { $0.fields(true).count == 2 && $0.fields(false).count == 2 })
+    #expect(PullAsk.review("loja/site", 14, false).contains("#14 de loja/site") && PullAsk.review("loja/site", 14, false).contains("não publica nada"))
   }
 
   @Test("O palco usa o gesto do trabalho")

@@ -49,12 +49,12 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
             routines: [.init(id: "h1", title: "Resumo da agenda", hour: 9, minute: 0, on: true)],
             people: [share("ada", "Ada", 9), share("gantt", "Gantt", 5), share("toni", "Toni", 3), share("rita", "Rita", 2)],
             bots: [.init(id: Self.dev, access: "readAllowed", folder: "site", notes: 6, week: share(Self.dev, "Dev", 8, "R$ 21,10"), jobs: jobs), .init(id: Self.ana, access: "askAlways", folder: "site", notes: 0, week: share(Self.ana, "Ana", 4), jobs: [])],
-            pulls: [.init(repository: "loja/site", number: 14, title: "Corrige o formulário de contato", url: "https://github.com", draft: false, ci: "SUCCESS", review: "REVIEW_REQUIRED", asksMe: true), .init(repository: "loja/site", number: 12, title: "Carrinho novo", url: "https://github.com", draft: false, ci: "FAILURE", review: "", asksMe: false)], usage: usage)
+            pulls: [.init(repository: "loja/site", number: 14, title: "Corrige o formulário de contato", url: "https://github.com", draft: false, ci: "SUCCESS", review: "REVIEW_REQUIRED", asksMe: true, author: "marina", added: 84, removed: 21, files: 5, branch: "corrige-contato", base: "main", about: "O formulário não avisava quando o e-mail era inválido. Agora mostra o erro no campo e só envia quando tudo está certo.", updatedAt: now.addingTimeInterval(-5400)), .init(repository: "loja/site", number: 12, title: "Carrinho novo", url: "https://github.com", draft: false, ci: "FAILURE", review: "", asksMe: false)], usage: usage,
+            vault: .init(accounts: [.init(id: "Claude Code"), .init(id: "Codex"), .init(id: "GitHub", detail: "loja", who: "ada")],
+                reaches: [.init(id: "money", who: ["elinor"], asks: ["chomp"]), .init(id: "health", who: [], asks: []), .init(id: "calendar", who: ["gantt"], asks: ["chomp", "toni"]), .init(id: "github", who: ["ada"], asks: []), .init(id: "screen", who: [], asks: ["chomp", "rita", "ada", "gantt", "elinor", "toni"])],
+                accesses: [.init(id: "a1", who: Self.dev, name: "Dev", text: "Escrever em Formulario.tsx", date: now.addingTimeInterval(-600), answer: "person"), .init(id: "a2", who: "ada", name: "Ada", text: "Rodar npm test", date: now.addingTimeInterval(-4000), answer: "denied"), .init(id: "a3", who: "rita", name: "Rita", date: now.addingTimeInterval(-9000), answer: "standing")], today: 11))
         put("vida-mac", [LifeBook.board + "ensaio": LifeBook.pack(board)])
-        var book = FinanceBook()
-        book.accounts = [MoneyAccount(name: "Nubank", balance: 4620, updatedAt: now), MoneyAccount(name: "Itaú", balance: 2638, updatedAt: now)]
-        book.salary = Salary(amount: 6000, day: 5)
-        book.commitments = [Commitment(title: "Internet", amount: 120, firstDue: now.addingTimeInterval(3 * 86_400))]
+        let book = FinanceSample.book(now)
         put("vida-financas", LifeBook.entries(book))
         let notes = LifeBook.entries([CloudNote(id: UUID(), kind: "task", text: "Mandar o orçamento", day: now, state: .open)])
         put("vida-diario-" + (notes.first.map { LifeBook.shelf($0.key, $0.value).replacingOccurrences(of: "diario-", with: "") } ?? ""), notes)

@@ -6,6 +6,7 @@ struct ConversationsView: View {
     @State private var isSearching = false
     @State private var query = ""
     @State private var showsAll = false
+    @State private var deleting: Conversation.Kind?
     @FocusState private var searchFocused: Bool
     /// Conversas começadas no Mac que aparecem antes de "Ver mais".
     private static let few = 5
@@ -27,7 +28,7 @@ struct ConversationsView: View {
     }
 
     var body: some View {
-        ScreenScroll(spacing: 4) {
+        CardList(gap: 2) {
             HStack {
                 Text(tr("Conversas", "Chats")).font(Typography.title).accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -43,12 +44,25 @@ struct ConversationsView: View {
             }
             ForEach(kinds) { kind in
                 Button { router.push(.chat(kind)) } label: { row(kind) }.buttonStyle(.hapticPlain)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) { if canDelete(kind) { Button(tr("Apagar", "Delete"), systemImage: "trash") { deleting = kind }.tint(Palette.destructive) } }
+                    .contextMenu { if canDelete(kind) { Button(tr("Apagar conversa", "Delete conversation"), systemImage: "trash", role: .destructive) { deleting = kind } } }
             }
             if !isSearching, others.count > Self.few {
                 Button(showsAll ? tr("Ver menos", "Show less") : tr("Ver mais \(others.count - Self.few)", "Show \(others.count - Self.few) more")) { withAnimation(Motion.feedback) { showsAll.toggle() } }
                     .font(.subheadline).foregroundStyle(Palette.accent).frame(maxWidth: .infinity, minHeight: 44).buttonStyle(.hapticPlain)
             }
             if kinds.isEmpty { Text(tr("Nada com “\(query)”.", "Nothing with “\(query)”.")).foregroundStyle(Palette.muted).padding(.top, 30).frame(maxWidth: .infinity) }
+        }
+        .confirmationDialog(deleting.map { tr("Apagar a conversa com \(app.title(of: $0))?", "Delete the chat with \(app.title(of: $0))?") } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { kind in
+            Button(tr("Apagar", "Delete"), role: .destructive) { withAnimation(Motion.feedback) { app.clear(kind) } }
+        } message: { _ in Text(app.cloud.isOn ? tr("Ela sai também do Mac. Não dá para desfazer.", "It also leaves your Mac. This can't be undone.") : tr("Não dá para desfazer.", "This can't be undone.")) }
+    }
+
+    /// Grupo não se apaga daqui, e conversa sem nenhuma mensagem não tem o que apagar.
+    private func canDelete(_ kind: Conversation.Kind) -> Bool {
+        switch kind {
+        case .team, .project: false
+        case .agent, .bot, .chat: !app.conversation(kind).messages.isEmpty
         }
     }
 

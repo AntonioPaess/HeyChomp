@@ -102,7 +102,16 @@ struct TalkBall: View {
     private var isListening: Bool { talk.phase == .listening }
     private var isWaiting: Bool { talk.phase == .finishing || model.isAsking }
 
+    @State private var waitingSince = Date.now
+
     var body: some View {
+        VStack(spacing: 4) {
+            if isWaiting { WorkPhraseText(step: talk.phase == .finishing ? tr("ouvindo o que você disse", "reading what you said") : tr("pensando", "thinking"), since: waitingSince).font(.caption2).onAppear { waitingSince = .now }.transition(.opacity) }
+            controls
+        }
+    }
+
+    private var controls: some View {
         ZStack {
             ball
             if talk.phase == .idle, !model.isBusy {

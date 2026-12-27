@@ -89,7 +89,7 @@ struct ChompView: View {
 /// Ada: o que está em andamento no Mac, a cota, os PRs e quem gastou.
 struct AdaView: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.openURL) private var openURL
+    @State private var showing: CloudBoard.Pull?
 
     var body: some View {
         let works = app.macWork.sorted { $0.value.ask.date < $1.value.ask.date }.filter { switch $0.key { case .bot, .project, .agent(.ada), .chat(.ada, _): true; default: false } }
@@ -114,7 +114,7 @@ struct AdaView: View {
                     if board.pulls == nil { Text(tr("Ligue o GitHub na página da Ada, no Mac.", "Connect GitHub on Ada's page, on the Mac.")).font(.subheadline).foregroundStyle(Palette.muted) }
                     else if pulls.isEmpty { Text(tr("Nenhum PR aberto.", "No open PRs.")).font(.subheadline).foregroundStyle(Palette.muted) }
                     ForEach(pulls.prefix(6)) { pull in
-                        Button { if let url = URL(string: pull.url), url.scheme == "https" { openURL(url) } } label: {
+                        Button { showing = pull } label: {
                             ValueRow(title: pull.title, detail: "\(pull.repository) #\(pull.number)", value: Self.state(pull).0, tint: Self.state(pull).1).lineLimit(1)
                         }
                         .buttonStyle(.hapticPlain)
@@ -132,6 +132,7 @@ struct AdaView: View {
             }
             AskBar(agent: .ada)
         }
+        .sheet(item: $showing) { PullSheet(pull: $0) }
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await app.syncCloud(); await app.mac.sync() }
     }
@@ -157,12 +158,25 @@ struct ToniView: View {
         app.archive.conversations.flatMap(\.messages).sorted { $0.date > $1.date }.flatMap(\.actions).filter { $0.agent == .toni }
     }
 
-    private struct Idea: Identifiable { var icon: String, title: String, detail: String, ask: String; var id: String { icon } }
-    private var ideas: [Idea] {
-        [Idea(icon: "bag", title: tr("Achar um produto", "Find a product"), detail: tr("com foto, preço e link", "with photo, price and link"), ask: tr("Acha um tênis de corrida até 400 reais", "Find running shoes under 100 dollars")),
-         Idea(icon: "mappin.and.ellipse", title: tr("Achar um lugar", "Find a place"), detail: tr("abre no Mapas", "opens in Maps"), ask: tr("Acha um restaurante japonês perto", "Find a Japanese restaurant nearby")),
-         Idea(icon: "bubble.left", title: tr("Escrever uma mensagem", "Write a message"), detail: tr("você revisa e envia no WhatsApp", "you review and send it on WhatsApp"), ask: tr("Escreve uma mensagem avisando que vou atrasar 15 minutos", "Write a message saying I'll be 15 minutes late")),
-         Idea(icon: "phone", title: tr("Preparar uma ligação", "Prepare a call"), detail: tr("quem liga é você", "you make the call"), ask: tr("Liga para ", "Call "))]
+    @State private var asking: ToniAsk?
+    @State private var first = ""
+    @State private var second = ""
+    @FocusState private var typing: Bool
+
+    /// O pedido sai pronto daqui e a conversa abre com ele já enviado.
+    private func form(_ idea: ToniAsk) -> some View {
+        let words = idea.fields(AppLanguage.english), request = idea.request(first, second, AppLanguage.english), busy = app.isBusy(.agent(.toni))
+        func go() { if let request, app.send(request, to: .agent(.toni)) { asking = nil; router.push(.chat(.agent(.toni))) } }
+        return VStack(alignment: .leading, spacing: 8) {
+            Group {
+                TextField(words[0], text: $first).focused($typing)
+                TextField(words[1], text: $second)
+            }
+            .submitLabel(.send).onSubmit(go).padding(13).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.raised))
+            Button(tr("Pedir ao Toni", "Ask Toni"), action: go).buttonStyle(.chompLarge).disabled(request == nil || busy)
+            if busy { Text(tr("Ele está respondendo outro pedido.", "He is answering another request.")).font(.footnote).foregroundStyle(Palette.muted) }
+        }
+        .padding(.bottom, 6)
     }
 
     var body: some View {
@@ -178,17 +192,18 @@ struct ToniView: View {
             ForEach(waiting) { ActionCard(action: $0) }
             VStack(alignment: .leading, spacing: 8) {
                 CardTitle(title: tr("Deixa comigo", "Leave it to me"))
-                ForEach(ideas) { idea in
-                    Button { router.draft = idea.ask; router.push(.chat(.agent(.toni))) } label: {
+                ForEach(ToniAsk.allCases) { idea in
+                    Button { withAnimation(Motion.feedback) { asking = asking == idea ? nil : idea }; first = ""; second = ""; typing = asking != nil } label: {
                         HStack(spacing: 12) {
                             Image(systemName: idea.icon).font(.callout).frame(width: 38, height: 38).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.raised))
-                            VStack(alignment: .leading, spacing: 1) { Text(idea.title).font(.callout); Text(idea.detail).font(.footnote).foregroundStyle(Palette.muted) }
+                            VStack(alignment: .leading, spacing: 1) { Text(idea.title(AppLanguage.english)).font(.callout); Text(idea.detail(AppLanguage.english)).font(.footnote).foregroundStyle(Palette.muted) }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted).rotationEffect(.degrees(asking == idea ? 90 : 0))
                         }
                         .padding(.vertical, 3).contentShape(Rectangle()).accessibilityElement(children: .combine)
                     }
                     .buttonStyle(.hapticPlain)
+                    if asking == idea { form(idea) }
                 }
             }
             .card()

@@ -242,14 +242,14 @@ extension LogicTests {
       let step = CompletedStep(
         tool: "mail.send", summary: "enviou o rascunho", idempotencyKey: "k1", hadEffect: true)
       let usage = ProviderFailure(cause: .usageLimit, message: "usage limit", resetsAt: nil)
-      let codexDriver = ScriptedDriver(.codex, [[.stepCompleted(step), .failed(usage)]])
+      let codexDriver = ScriptedDriver(.codex, [[.text("Já anexei o "), .stepCompleted(step), .failed(usage)]])
       let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("feito")]])
       let runner = makeRunner([codexDriver, claudeDriver])
       let transcript = [TranscriptEntry(id: "m1", role: "user", text: "manda o relatório", date: Self.t0)]
       let events = await collect(
         runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: transcript))
       let handoff = claudeDriver.inputs.first?.handoff ?? ""
-      #expect(handoff.contains("k1"))
+      #expect(handoff.contains("k1") && handoff.contains("Já anexei o"))
       #expect(handoff.contains("Não repita passos com efeito"))
       #expect(events.last == .finished("feito", .done))
       #expect(events.contains(.switched(from: codex, to: claude, cause: .usageLimit)))

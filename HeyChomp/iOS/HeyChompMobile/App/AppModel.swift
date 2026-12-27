@@ -17,7 +17,7 @@ final class AppModel {
     let talks: CloudTalks
     let life: CloudLife
     /// O que o Mac contou de si, e o foco que está rodando nele.
-    var board: CloudBoard?
+    var board: CloudBoard? { didSet { if board != oldValue { publish() } } }
     var macFocus: CloudFocus?
     /// Falso no simulador e nos testes, onde não há iCloud.
     let usesCloud: Bool
@@ -308,7 +308,13 @@ final class AppModel {
 
     /// Falso quando não dá para mandar agora: o texto continua no campo.
     @discardableResult func send(_ text: String, to kind: Conversation.Kind) -> Bool {
-        if goesToMac(text, kind) { guard macWork[kind] == nil else { return false }; askMac(text, in: kind); return true }
+        let place = place(text, kind)
+        if place != .here {
+            guard macWork[kind] == nil else { return false }
+            let both = place == .both && thinking == nil && TeamBrain.problem == nil, asked = askMac(text, in: kind, healthHere: both)
+            if both, let asked { reply = Task { _ = await respondHere(to: text, in: kind, asked: asked, healthOnly: true) } }
+            return true
+        }
         guard thinking == nil else { return false }
         reply = Task { _ = await respondHere(to: text, in: kind) }
         return true
@@ -327,9 +333,11 @@ final class AppModel {
     /// Guarda o pedido, escolhe quem responde e guarda a resposta. Devolve o que foi respondido.
     /// `here` não chama o Mac: o relógio espera pouco.
     func respond(to raw: String, in kind: Conversation.Kind, here: Bool = false) async -> [ChatMessage] {
-        if !here, goesToMac(raw, kind) {
-            askMac(raw, in: kind)
+        let place = here ? .here : place(raw, kind)
+        if place != .here {
+            let both = place == .both && thinking == nil && TeamBrain.problem == nil, asked = askMac(raw, in: kind, healthHere: both)
             let known = Set(conversation(kind).messages.map(\.id))
+            if both, let asked { _ = await respondHere(to: raw, in: kind, asked: asked, healthOnly: true) }
             while let work = macWork[kind], !Task.isCancelled {
                 // Quem está falando não espera um Mac desligado.
                 if canAnswerHere(kind), thinking == nil, work.reply == nil, Date.now.timeIntervalSince(work.ask.date) > 25 {
@@ -343,8 +351,8 @@ final class AppModel {
         return await respondHere(to: raw, in: kind)
     }
 
-    /// `asked` é a pergunta que já está na conversa.
-    private func respondHere(to raw: String, in kind: Conversation.Kind, asked: UUID? = nil) async -> [ChatMessage] {
+    /// `asked` é a pergunta que já está na conversa. `healthOnly`: o resto do pedido está com o Mac.
+    private func respondHere(to raw: String, in kind: Conversation.Kind, asked: UUID? = nil, healthOnly: Bool = false) async -> [ChatMessage] {
         let text = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
         guard !text.isEmpty, thinking == nil else { return [] }
         let history = conversation(kind).messages.filter { $0.speaker != .notice && $0.id != asked }
@@ -355,15 +363,15 @@ final class AppModel {
         if let problem = TeamBrain.problem { return [await quickAnswer(to: text, in: kind) ?? note(problem, in: kind)] }
         var answers: [ChatMessage] = []
         do {
-            for worker in try await speakers(for: text, in: kind) {
+            for worker in healthOnly ? [.agent(.rita)] : try await speakers(for: text, in: kind) {
                 // Numa conversa particular quem fala é sempre o dono dela; o especialista só empresta dados e ferramentas.
                 let speaker = owner(of: kind) ?? worker, helper: Agent? = if case .agent(let agent) = worker { agent } else { nil }
                 try Task.checkCancellation()
                 if case .agent(let agent) = speaker { thinkingAgent = agent }
                 // O treino que acabou agora também conta.
                 if helper == .rita { await health.reload(); await health.readMovement() }
-                let answer = try await TeamBrain.answer(text, instructions: instructions(for: worker, speaking: speaker), history: history + answers,
-                                                        names: { [unowned self] in self.name(of: $0.speaker) }, tools: helper)
+                let answer = try await TeamBrain.answer(text, instructions: instructions(for: worker, speaking: speaker) + (healthOnly ? tr("\nResponda só à parte de saúde, sono e treinos. O resto do pedido já está sendo feito no Mac: não comente.", "\nAnswer only the health, sleep and training part. The rest of the request is already being done on the Mac: don't mention it.") : ""), history: history + answers,
+                                                        names: { [unowned self] in self.name(of: $0.speaker) }, tools: healthOnly ? nil : helper)
                 try Task.checkCancellation()
                 let message = ChatMessage(speaker: speaker, text: answer.text, date: .now, actions: answer.actions, helper: speaker == worker ? nil : helper)
                 append(message, to: kind)
@@ -485,7 +493,7 @@ final class AppModel {
 
     private func instructions(for speaker: Speaker, speaking: Speaker) -> String {
         let now = Date.now
-        let base = AppLanguage.english ? """
+        let words = AppLanguage.english ? """
         It is \(now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute().locale(AppLanguage.locale))). Today in yyyy-MM-dd: \(FinanceSummary.dayKey(now, .current)).
         Answer in English, in up to three sentences, direct and warm. Don't use dashes or emoji.
         \(PlainReply.rule)
@@ -500,6 +508,7 @@ final class AppModel {
         Você só faz algo por uma ferramenta. Sem ferramenta para o pedido, diga o que não consegue.
         \(userName.isEmpty ? "Você não sabe o nome da pessoa, então não a chame por nome." : "A pessoa se chama \(userName).")\(profile.likes.isEmpty ? "" : " Gosta de: \(profile.likes.joined(separator: ", ")).")\(profile.dislikes.isEmpty ? "" : " Quer se livrar de: \(profile.dislikes.joined(separator: ", ")).")
         """
+        let base = words + DisplayUnits().instruction
         switch speaker {
         case .agent(let agent):
             if speaking != speaker {
@@ -568,7 +577,7 @@ final class AppModel {
         value.focus.elsewhere = focus.elsewhere?.filter { $0.key >= FinanceSummary.dayKey(now.addingTimeInterval(-7 * 86_400), .current) }
         if !finance.transactions.isEmpty { value.spentToday = Money.shown(summary.spentToday) }
         value.freeUntilPayday = summary.free.map { Money.shown($0) }
-        if let budget = summary.monthlyBudget, budget > 0 { value.budgetProgress = min(1, Money.double(summary.spentThisMonth) / Money.double(budget)) }
+        if let budget = summary.monthlyBudget, budget > 0 { value.budgetProgress = min(1, Money.double(summary.spentInPlan(inMonthOf: .now)) / Money.double(budget)) }
         value.nextPayment = summary.upcoming.first.map { "\($0.title) · \(Clock.day($0.date))" }
         if !finance.transactions.isEmpty {
             value.spentMonth = Money.shown(summary.spentThisMonth)
@@ -585,6 +594,10 @@ final class AppModel {
         if let usage = macUsage {
             if let week = usage.pane(days: 7, provider: nil) { value.aiWeek = week.cost ?? UsageWords.compact(week.tokens) + " tokens"; value.aiAt = usage.readAt }
             value.aiLimits = usage.limits.sorted { $0.used > $1.used }.prefix(4).map { SnapshotGauge(title: $0.title, part: $0.used) }
+        }
+        if let board {
+            func row(_ item: CloudBoard.Row) -> SnapshotRow { SnapshotRow(title: item.name, detail: (item.text ?? "").replacingOccurrences(of: "\n", with: " ").prefix(90).description, agent: Agent(rawValue: item.who)) }
+            value.working = board.running.prefix(4).map(row); value.latest = board.latest.prefix(3).map(row); value.macAt = board.date
         }
         value.projects = archive.projects.prefix(4).map { SnapshotRow(title: $0.name, detail: $0.bots.count == 1 ? "1 bot" : "\($0.bots.count) bots") }
         if health.days.isEmpty {

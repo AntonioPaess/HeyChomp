@@ -30,6 +30,8 @@ import Foundation
     /// A pessoa apagou estas conversas; ligado ao iCloud.
     var onClear: (@MainActor (Set<String>) -> Void)?
     var refreshPrices: (@MainActor () async -> Void)?
+    /// Alguém da equipe marcou a pessoa; ligado aos avisos do Mac e do iPhone.
+    var onCall: (@MainActor (GroupMessage, String) -> Void)?
     @Published private(set) var refreshing = false
     @Published private(set) var refreshedAt: Date?
     @Published private(set) var writing: [String: GroupMessage.Author] = [:]
@@ -105,7 +107,14 @@ import Foundation
         if writing[group] != nil { engine?.stop(group) }
         store.remove(messages(group).flatMap { $0.attachments ?? [] })
         onClear?([group])
-        change { $0.messages[group] = nil }
+        change { book in
+            book.messages[group] = nil
+            // O bilhete conta o que foi pedido na conversa.
+            for at in book.projects.indices {
+                if book.projects[at].id == group { book.projects[at].notes = nil }
+                else if let bot = Self.bot(in: group), book.projects[at].notes?[bot] != nil { book.projects[at].notes?[bot] = nil }
+            }
+        }
         if Self.bot(in: group) != nil, openGroup == group { openGroup = nil }
     }
 
@@ -135,7 +144,7 @@ import Foundation
         clear(Self.privately(bot.id))
         change { book in
             guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
-            book.projects[at].bots.removeAll { $0.id == bot.id }; book.projects[at].entries.removeAll { $0.bot == bot.id }
+            book.projects[at].bots.removeAll { $0.id == bot.id }; book.projects[at].entries.removeAll { $0.bot == bot.id }; book.projects[at].notes?[bot.id] = nil
         }
     }
 
@@ -147,6 +156,23 @@ import Foundation
             guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
             book.projects[at].entries = Array(([entry] + book.projects[at].entries).prefix(200))
         }
+    }
+
+    /// O bilhete de trabalho de um bot; o novo toma o lugar do anterior.
+    func keep(_ note: String, of bot: String, in id: String) {
+        let id = home(id), date = now()
+        change { book in
+            guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
+            book.projects[at].notes = (book.projects[at].notes ?? [:]).merging([bot: .init(date: date, text: note)]) { $1 }
+        }
+    }
+    /// Quem marcou a pessoa em cada conversa e ainda não teve resposta, do mais novo para o mais antigo.
+    struct Call: Identifiable, Equatable { var group: String; var message: GroupMessage; var id: String { message.id } }
+    var calls: [Call] {
+        book.messages.compactMap { group, messages in
+            guard group == ProjectBook.board || project(group) != nil else { return nil }
+            return messages.reversed().prefix { $0.author != .you }.first { $0.calls == .you }.map { Call(group: group, message: $0) }
+        }.sorted { $0.message.date > $1.message.date }
     }
 
     func setState(_ state: BotState, for bot: String) { if states[bot] ?? .free != state { states[bot] = state } }

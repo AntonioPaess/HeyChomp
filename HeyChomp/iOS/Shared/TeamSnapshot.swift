@@ -50,6 +50,10 @@ struct TeamSnapshot: Codable, Hashable, Sendable {
     var aiWeek: String?
     var aiAt: Date?
     var aiLimits: [SnapshotGauge]?
+    /// Quem está trabalhando no Mac, os últimos trabalhos feitos lá e a hora dessa leitura.
+    var working: [SnapshotRow]?
+    var latest: [SnapshotRow]?
+    var macAt: Date?
     /// Quando a pessoa apagou tudo no iPhone. O Watch esquece as conversas ao ver uma data nova.
     var erasedAt: Date?
 

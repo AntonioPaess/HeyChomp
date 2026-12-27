@@ -24,6 +24,8 @@ struct CloudAsk: Codable, Equatable, Sendable, Identifiable {
     /// A conversa e a fala da pessoa, com o mesmo endereço que elas têm em `CloudLine`.
     var talk: String?
     var line: String?
+    /// O iPhone já está respondendo a parte de saúde. Ausente nas versões que não dividiam o pedido.
+    var healthHere: Bool?
 }
 
 /// O andamento e a resposta. Só o Mac que pegou o pedido escreve.
