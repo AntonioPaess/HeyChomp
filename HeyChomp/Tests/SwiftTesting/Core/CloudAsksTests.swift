@@ -104,13 +104,13 @@ extension LogicTests {
       await room.settle { !room.bell.rings.isEmpty }
       for _ in 0..<5 { await room.mac.desk.round() }
       await room.phone.round()
-      #expect(room.bell.rings == [.permit] && room.phone.replies[ask.id]?.permits.isEmpty == false)
+      #expect(room.bell.rings == [CloudRing(who: .bot, needs: true)] && room.phone.replies[ask.id]?.permits.isEmpty == false)
       ask.answers["k1"] = true
       room.phone.put(ask)
       await room.settle { room.bell.rings.count > 1 }
       for _ in 0..<5 { await room.mac.desk.round() }
       await room.phone.round()
-      #expect(room.bell.rings == [.permit, .answer])
+      #expect(room.bell.rings == [CloudRing(who: .bot, needs: true), CloudRing(who: .bot)])
       #expect(room.phone.replies[ask.id]?.isOver == true)
       // Quem parou o pedido não é chamado de volta.
       let stopped = Room(), second = stopped.ask()
@@ -120,6 +120,18 @@ extension LogicTests {
       stopped.phone.drop(second.id)
       await stopped.settle { stopped.runner.stopped == 1 && stopped.cloud.names.isEmpty }
       #expect(stopped.bell.rings.isEmpty)
+    }
+
+    @Test("O aviso diz quem da equipe respondeu, e nunca o nome de um bot ou projeto da pessoa")
+    func names() {
+      func who(_ agent: String?, bot: String? = nil, project: String? = nil, talk: String? = nil) -> CloudRing {
+        CloudRing(CloudAsk(from: "i", project: project, bot: bot, agent: agent, text: "x", talk: talk))
+      }
+      #expect(who("toni").words(false).title == "Toni te respondeu" && who("toni").words(true).title == "Toni answered you")
+      #expect(CloudRing(CloudAsk(from: "i", agent: "rita", text: "x"), needs: true).words(false).title == "Rita precisa de você")
+      #expect(who(nil, talk: CloudLine.team).words(false).title == "A equipe te respondeu")
+      #expect(who(nil, bot: "Segredo", project: "p").words(false).title == "Seu bot te respondeu" && who(nil, project: "Segredo").words(false).title == "Seu projeto te respondeu")
+      #expect(Set(CloudRing.all.map(\.place)).count == 18)
     }
 
     @Test("Parar ou apagar a conversa no iPhone para o trabalho no Mac e limpa o iCloud")

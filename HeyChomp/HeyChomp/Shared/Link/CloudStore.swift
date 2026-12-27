@@ -33,18 +33,38 @@ protocol CloudStore: Sendable {
     func erase() async throws
 }
 
-/// O que o Mac tem a dizer a um iPhone com o app fechado.
-enum CloudRing: String, CaseIterable, Sendable {
-    case answer = "Aviso-resposta", permit = "Aviso-permissao"
-    fileprivate var zone: CKRecordZone.ID { CKRecordZone.ID(zoneName: rawValue) }
-    /// Texto fixo: nada da conversa passa pelo aviso.
-    func words(_ en: Bool) -> (title: String, body: String) {
-        switch self {
-        case .answer: en ? ("Your Mac answered", "Open to read it.") : ("Seu Mac respondeu", "Abra para ler.")
-        case .permit: en ? ("Your Mac needs you", "Someone on the team asked for permission.") : ("Seu Mac precisa de você", "Alguém da equipe pediu permissão.")
-        }
+/// O que o Mac tem a dizer a um iPhone com o app fechado: quem respondeu ou precisa da pessoa.
+struct CloudRing: Hashable, Sendable {
+    /// Só os nomes da equipe, que são iguais para todo mundo, aparecem no aviso que passa pela Apple.
+    /// O nome de um bot ou projeto é da pessoa: o app o escreve depois, no próprio iPhone.
+    enum Who: String, CaseIterable, Sendable { case chomp, rita, ada, gantt, elinor, toni, team, bot, project }
+    var who: Who, needs = false
+    static let all = Who.allCases.flatMap { [CloudRing(who: $0), CloudRing(who: $0, needs: true)] }
+
+    init(who: Who, needs: Bool = false) { self.who = who; self.needs = needs }
+    init(_ ask: CloudAsk, needs: Bool = false) {
+        self.init(who: ask.bot != nil ? .bot : ask.talk == CloudLine.team ? .team : ask.agent.flatMap(Who.init(rawValue:)) ?? .project, needs: needs)
     }
-    fileprivate func name(_ en: Bool) -> String { rawValue + (en ? "-en" : "-pt") }
+
+    func words(_ en: Bool) -> (title: String, body: String) {
+        let name = switch who {
+        case .team: en ? "The team" : "A equipe"
+        case .bot: en ? "Your bot" : "Seu bot"
+        case .project: en ? "Your project" : "Seu projeto"
+        default: who.rawValue.capitalized
+        }
+        return Self.words(name, needs: needs, en)
+    }
+    static func words(_ name: String, needs: Bool, _ en: Bool) -> (title: String, body: String) {
+        if needs { return en ? ("\(name) needs you", "There's a permission to answer.") : ("\(name) precisa de você", "Há uma permissão para responder.") }
+        return en ? ("\(name) answered you", "Open to read it.") : ("\(name) te respondeu", "Abra para ler.")
+    }
+
+    var place: String { "Aviso-\(who.rawValue)-\(needs ? "permissao" : "resposta")" }
+    fileprivate var zone: CKRecordZone.ID { CKRecordZone.ID(zoneName: place) }
+    fileprivate func name(_ en: Bool) -> String { place + (en ? "-en" : "-pt") }
+    /// As da 187, que não diziam quem.
+    fileprivate static let old = ["Aviso-resposta", "Aviso-permissao"]
 }
 
 /// A área privada da pessoa no iCloud. O conteúdo vai cifrado pelo próprio CloudKit; nós não temos acesso.
@@ -120,7 +140,7 @@ struct PrivateCloud: CloudStore {
 
     /// Tudo o que o app tem no iCloud da pessoa: projetos, pedidos e conversas.
     func erase() async throws {
-        for zone in ([Self.projects, Self.asks, Self.talks] + CloudRing.allCases.map(\.rawValue)).map({ CKRecordZone.ID(zoneName: $0) }) {
+        for zone in ([Self.projects, Self.asks, Self.talks] + CloudRing.all.map(\.place) + CloudRing.old).map({ CKRecordZone.ID(zoneName: $0) }) {
             do { _ = try await database.modifyRecordZones(saving: [], deleting: [zone]).deleteResults[zone]?.get() }
             catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {}
             catch { throw Self.translate(error) }
@@ -148,9 +168,10 @@ struct PrivateCloud: CloudStore {
     /// No iPhone: pede à Apple para avisar quando a campainha tocar, no idioma do app.
     static func listen(english: Bool) async throws {
         let database = CKContainer(identifier: container).privateCloudDatabase
+        _ = try? await database.modifyRecordZones(saving: [], deleting: CloudRing.old.map { CKRecordZone.ID(zoneName: $0) })
         do {
-            for result in try await database.modifyRecordZones(saving: CloudRing.allCases.map { CKRecordZone(zoneID: $0.zone) }, deleting: []).saveResults.values { _ = try result.get() }
-            let wanted = CloudRing.allCases.map { ring in
+            for result in try await database.modifyRecordZones(saving: CloudRing.all.map { CKRecordZone(zoneID: $0.zone) }, deleting: []).saveResults.values { _ = try result.get() }
+            let wanted = CloudRing.all.map { ring in
                 let subscription = CKRecordZoneSubscription(zoneID: ring.zone, subscriptionID: ring.name(english)), info = CKSubscription.NotificationInfo(), words = ring.words(english)
                 info.title = words.title; info.alertBody = words.body; info.soundName = "default"
                 // Acorda o app para já deixar a resposta na conversa.
@@ -159,12 +180,12 @@ struct PrivateCloud: CloudStore {
                 return subscription
             }
             // Apagar uma assinatura que não existe falha só nela.
-            for result in try await database.modifySubscriptions(saving: wanted, deleting: CloudRing.allCases.map { $0.name(!english) }).saveResults.values { _ = try result.get() }
+            for result in try await database.modifySubscriptions(saving: wanted, deleting: CloudRing.all.map { $0.name(!english) }).saveResults.values { _ = try result.get() }
         } catch { throw translate(error) }
     }
 
     static func stopListening() async {
-        _ = try? await CKContainer(identifier: container).privateCloudDatabase.modifySubscriptions(saving: [], deleting: CloudRing.allCases.flatMap { [$0.name(true), $0.name(false)] })
+        _ = try? await CKContainer(identifier: container).privateCloudDatabase.modifySubscriptions(saving: [], deleting: CloudRing.all.flatMap { [$0.name(true), $0.name(false)] })
     }
 
     private static func tag(_ record: CKRecord) -> Data {

@@ -84,9 +84,11 @@ enum Alerts {
     }
 
     /// Tira os avisos de texto fixo, quando o de verdade já chegou.
-    static func dropPushes() async {
-        let ids = await center.deliveredNotifications().filter { $0.request.trigger is UNPushNotificationTrigger }.map(\.request.identifier)
-        center.removeDeliveredNotifications(withIdentifiers: ids)
+    static func dropPushes() async -> Bool {
+        let shown = await center.deliveredNotifications()
+        guard shown.contains(where: { $0.request.identifier.hasPrefix("mac-") && $0.date.timeIntervalSinceNow > -60 }) else { return false }
+        center.removeDeliveredNotifications(withIdentifiers: shown.filter { $0.request.trigger is UNPushNotificationTrigger }.map(\.request.identifier))
+        return true
     }
 
     static func removeAll() {

@@ -81,11 +81,11 @@ final class PhoneDesk: ObservableObject {
     /// Só depois que a resposta ou a permissão já está no iCloud: quem abrir pelo aviso a encontra.
     private func ringPhone() {
         for (id, told) in rung {
-            guard desk.asks[id] != nil else { rung[id] = nil; continue }
+            guard let ask = desk.asks[id] else { rung[id] = nil; continue }
             guard let sent = desk.sentReply(id), sent.mac == me else { continue }
-            if sent.isOver { rung[id] = nil; Task { await ring?(.answer) }; continue }
+            if sent.isOver { rung[id] = nil; Task { await ring?(CloudRing(ask)) }; continue }
             let new = Set(sent.permits.map(\.id)).subtracting(told)
-            if !new.isEmpty { rung[id] = told.union(new); Task { await ring?(.permit) } }
+            if !new.isEmpty { rung[id] = told.union(new); Task { await ring?(CloudRing(ask, needs: true)) } }
         }
     }
 

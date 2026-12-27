@@ -125,12 +125,12 @@ extension AppModel {
                 if let problem = reply.problem, let id = UUID(uuidString: ask.id), !known.contains(id) { append(ChatMessage(id: id, speaker: .notice, text: problem, date: .now), to: kind) }
                 // Entregue e guardado aqui: sai do iCloud.
                 desk.drop(ask.id); lastFromMac = kind
-                tell(tr("\(title(of: kind)) respondeu", "\(title(of: kind)) answered"), reply.problem ?? reply.lines.last?.text ?? "", kind)
+                tell(CloudRing.words(kind.agent?.name ?? title(of: kind), needs: false, AppLanguage.english).title, reply.problem ?? reply.lines.last?.text ?? "", kind)
             } else {
                 let work = MacWork(ask: ask, reply: reply)
                 if let permit = work.permits.first, !(macWork[kind]?.permits.contains(permit) ?? false) {
                     lastFromMac = kind
-                    tell(tr("Precisa de você", "Needs you"), permit.title, kind)
+                    tell(CloudRing.words(kind.agent?.name ?? title(of: kind), needs: true, AppLanguage.english).title, permit.title, kind)
                     Haptics.warning()
                 }
                 works[kind] = work
@@ -159,11 +159,10 @@ extension AppModel {
         guard usesCloud, cloud.isOn else { return false }
         // O app pode ter sido aberto só para isto, e então já havia assinatura.
         if listening == nil { listening = AppLanguage.english }
-        lastFromMac = nil
         await desk.round()
-        guard lastFromMac != nil else { return false }
-        await Alerts.dropPushes()
-        return true
+        // Outra conferência pode ter trazido a resposta antes; o aviso daqui leva meio segundo para aparecer.
+        try? await Task.sleep(for: .seconds(1.5))
+        return await Alerts.dropPushes()
     }
 
     /// A pessoa tocou no aviso.
