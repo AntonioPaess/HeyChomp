@@ -148,14 +148,17 @@ enum GroupHandoff {
   func send(_ text: String, group: String, to called: [AgentRef], model choice: ModelRef?, fromPhone: Bool = false) {
     guard tasks[group] == nil else { return }
     let members = model.members(of: group)
-    let first = called.isEmpty ? fallback(group, members) : members.filter { called.contains($0.ref) }
+    let named = members.filter { called.contains($0.ref) }
+    // "Conversem entre si, começando por @Chomp": cada um fala na sua vez, sem o Chomp responder por todos.
+    let round = group == ProjectBook.board && TeamField.asksEveryone(text)
+    let first = round ? TeamRound.order(members, called: named) : called.isEmpty ? fallback(group, members) : named
     guard !first.isEmpty else { return }
     model.setWriting(first[0].author, in: group)
     choices[group] = choice
     began[group] = .now
     if fromPhone { phoned.insert(group) }
     tasks[group] = Task { [weak self] in
-      await self?.work(text, group: group, first: first)
+      await self?.work(text, group: group, first: first, round: round)
       self?.model.setWriting(nil, in: group)
       self?.model.gestures[group] = nil
       self?.choices[group] = nil
@@ -187,10 +190,12 @@ enum GroupHandoff {
     var text: String
     var from: ProjectsViewModel.Member?
     var kind = Kind.task
+    /// Rodada da equipe: fala por si, reagindo a quem falou antes.
+    var round = false
   }
 
-  private func work(_ text: String, group: String, first: [ProjectsViewModel.Member]) async {
-    var queue = first.map { Job(member: $0, text: text, from: nil) }, passes = 0, questions = 0
+  private func work(_ text: String, group: String, first: [ProjectsViewModel.Member], round: Bool = false) async {
+    var queue = first.map { Job(member: $0, text: text, from: nil, round: round) }, passes = 0, questions = 0
     var opened: [String: String] = [:], reviews = 0
     let known = Set(model.messages(group).flatMap { PullRequestLink.all(in: $0.text) }.map(\.url))
     let most = model.project(group)?.sprints == true ? Self.maxSprintPasses : Self.maxPasses
@@ -442,7 +447,7 @@ enum GroupHandoff {
       return GroupTurn(
         agent: agent, text: job.text, transcript: history,
         instructions: await team(persona)
-          + "\nEsta é a Diretoria, o grupo da equipe toda com o usuário. As mensagens dos outros vêm com o nome de quem falou. Responda só por você, sem escrever o seu nome na frente e sem repetir o que já foi dito.\n" + Self.talking,
+          + "\nEsta é a Diretoria, o grupo da equipe toda com o usuário. As mensagens dos outros vêm com o nome de quem falou. Responda só por você, sem escrever o seu nome na frente e sem repetir o que já foi dito.\n" + (job.round ? TeamRound.rule(after: speakerBefore(group)) : Self.talking),
         attached: attached, colleagues: model.members(of: group).filter { $0.id != job.member.id }.map(\.name))
     case .bot(let id):
       guard let project = model.project(group), let bot = project.bots.first(where: { $0.id == id }) else { return nil }
@@ -526,6 +531,12 @@ enum GroupHandoff {
     }
     lines.append("Commit, push e publicação só quando o usuário pedir.")
     return lines.joined(separator: "\n")
+  }
+
+  /// Quem falou por último na rodada; `nil` para quem começa.
+  private func speakerBefore(_ group: String) -> String? {
+    guard let last = model.messages(group).last(where: { $0.kind != .failed }), case .team(let persona) = last.author else { return nil }
+    return persona.title
   }
 
   private func transcript(_ group: String, for job: Job) -> [TranscriptEntry] {

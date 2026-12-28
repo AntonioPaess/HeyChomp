@@ -20,7 +20,8 @@ enum IslandRailAction: String, CaseIterable, Identifiable {
     static let allCases: [Self] = [.tools, .timer, .calendar, .clipboard, .preferences, .audio, .ai, .voice, .companion, .system, .keepAwake, .displayPower, .files, .downloads, .capture, .none]
     var id: String { rawValue }
     /// Recurso congelado: o atalho salvo continua guardado, mas não aparece.
-    var isParked: Bool { !ParkedFeatures.visible && [.clipboard, .capture, .displayPower].contains(self) }
+    /// "Todas as ferramentas" saiu do widget em 28/12: continua no menu da ilha e na janela.
+    var isParked: Bool { self == .tools || !ParkedFeatures.visible && [.clipboard, .capture, .displayPower].contains(self) }
     var symbol: String {
         switch self {
         case .tools: "square.grid.2x2"
@@ -48,9 +49,9 @@ enum IslandRailPreset: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var actions: [IslandRailAction] {
         switch self {
-        case .essentials: [.tools, .timer, .clipboard, .preferences, .audio, .ai]
+        case .essentials: [.timer, .clipboard, .preferences, .audio, .ai, .calendar]
         case .focus: [.timer, .companion, .clipboard, .preferences, .audio, .voice]
-        case .work: [.ai, .clipboard, .tools, .preferences, .audio, .voice]
+        case .work: [.ai, .clipboard, .calendar, .preferences, .audio, .voice]
         }
     }
 }

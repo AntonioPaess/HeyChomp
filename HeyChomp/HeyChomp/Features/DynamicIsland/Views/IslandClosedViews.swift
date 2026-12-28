@@ -171,7 +171,7 @@ struct IslandClosedView: View {
     // MARK: Repouso e faixa
 
     private var rest: some View {
-        row(left: { IslandEyes(width: cutout > 0 ? 5 : 7, height: cutout > 0 ? 9 : 11, highlighted: notch.isPointerHovering, animates: animates) }, middle: { EmptyView() }, right: { EmptyView() }, centered: cutout == 0)
+        row(left: { IslandEyes(width: cutout > 0 ? 5 : 7, height: cutout > 0 ? 9 : 11, highlighted: notch.isPointerHovering, animates: animates).offset(x: cutout > 0 ? 3 : 0) }, middle: { EmptyView() }, right: { EmptyView() }, centered: cutout == 0)
     }
     /// Com câmera, o conteúdo vai para as duas asas; sem câmera, vira uma linha só.
     private func row<L: View, M: View, R: View>(@ViewBuilder left: () -> L, @ViewBuilder middle: () -> M, @ViewBuilder right: () -> R, centered: Bool = false) -> some View {
@@ -179,7 +179,7 @@ struct IslandClosedView: View {
             if centered { left().frame(maxWidth: .infinity) }
             else if cutout > 0 {
                 let wing = (notch.geometry.width - cutout) / 2
-                HStack(spacing: 0) { left().frame(width: wing); Color.clear.frame(width: cutout); right().frame(width: wing) }
+                HStack(spacing: 0) { left().frame(width: wing); Color.clear.frame(width: cutout); Color.clear.frame(width: wing).overlay { right() } }
             } else { HStack(spacing: 10) { left(); middle(); Spacer(minLength: 8); right() }.padding(.horizontal, 26) }
         }
         .frame(width: notch.geometry.width, height: notch.geometry.bodyHeight).contentShape(Rectangle())

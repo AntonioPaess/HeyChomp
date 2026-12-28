@@ -718,6 +718,16 @@ struct EnergyTests {
         #expect(HealthReply.correction(.ada).contains("Rita") && HealthReply.correction(.ada).contains("Ada"))
     }
 
+    @Test("Número de saúde não vai para o modelo na nuvem, com ou sem ferramenta no pedido") func cloud() {
+        #expect(!TeamBrain.mayUseCloud(holdsHealth: true, onDevice: true) && TeamBrain.mayUseCloud(holdsHealth: false, onDevice: true))
+        // Sem o modelo do aparelho, as instruções da Rita já vêm sem os números.
+        #expect(TeamBrain.mayUseCloud(holdsHealth: true, onDevice: false))
+        let plain = ChatMessage(speaker: .agent(.rita), text: "Cuido do foco.", date: .now, withoutHealth: true), usual = ChatMessage(speaker: .agent(.rita), text: "Dormiu 5h.", date: .now)
+        #expect(!plain.mayHoldHealth && usual.mayHoldHealth)
+        let talk = Conversation(kind: .team, messages: [ChatMessage(speaker: .person, text: "oi, equipe", date: .now), plain, ChatMessage(speaker: .agent(.ada), text: "Boa, Rita.", date: .now)])
+        #expect(talk.shareable.count == 3)
+    }
+
     @Test("Saúde respondida aqui, a pergunta dela e o que vem depois não saem do iPhone") func health() async throws {
         let (app, mac) = await room(), kind = Conversation.Kind.agent(.chomp)
         func say(_ speaker: Speaker, _ text: String, helper: Agent? = nil, by: String? = nil) { app.append(ChatMessage(speaker: speaker, text: text, date: .now, helper: helper, by: by), to: kind) }

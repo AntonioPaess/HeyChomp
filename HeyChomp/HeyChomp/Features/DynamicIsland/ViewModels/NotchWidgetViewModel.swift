@@ -32,6 +32,8 @@ final class NotchWidgetViewModel: ObservableObject {
     private var activationObservation: AnyCancellable?
     private var restHost: NSView?
     private var floatingAnchor = CGRect.zero
+    /// Canto de cima do painel aberto junto do cursor: trocar de página não o tira do lugar.
+    private var heldTop: CGPoint?
     private var coversNotch = false
     @Published private(set) var latestCompletion: SessionCompletion?
     private var shownCompletionID: UUID?
@@ -685,6 +687,8 @@ final class NotchWidgetViewModel: ObservableObject {
         hideTask?.cancel()
         hideTask = nil
         isVisible = false; peeking = false
+        // A faixa de repouso volta já para a largura dela; sem isto ficava com a do painel que fechou.
+        positionHoverPanel()
         defer { refreshResting(delayed: true) }
         trackingIslandMenu = false
         revealGraceDeadline = nil
@@ -752,6 +756,7 @@ final class NotchWidgetViewModel: ObservableObject {
         }
         if managesWindows, placement == .cursor, !isVisible || presentation == .island {
             floatingAnchor = CGRect(origin: NSEvent.mouseLocation, size: .zero).insetBy(dx: -18, dy: -18)
+            heldTop = nil
         }
         isVisible = true
         screenDidChange()
@@ -846,7 +851,7 @@ final class NotchWidgetViewModel: ObservableObject {
             return
         }
         panel.hasShadow = false
-        let size = CGSize(width: max(canvas.currentSurface.width, geometry.width), height: max(canvas.currentSurface.height, geometry.height))
+        let size = CGSize(width: (max(canvas.currentSurface.width, geometry.width) / 2).rounded(.up) * 2, height: max(canvas.currentSurface.height, geometry.height).rounded(.up))
         let centerX = notchCenterX(on: screen)
         let frame = NSRect(x: centerX - size.width / 2, y: screen.frame.maxY - size.height + 1 / screen.backingScaleFactor, width: size.width, height: size.height)
         panel.setFrame(frame, display: true)
@@ -1033,6 +1038,7 @@ final class NotchWidgetViewModel: ObservableObject {
             let factor = preferences.widgetSize.scale
             geometry = NotchGeometry(width: min(geometry.width * factor, (notchScreen?.frame.width ?? 1400) - 176), cutoutWidth: geometry.cutoutWidth, cutoutHeight: geometry.cutoutHeight, bodyHeight: min(geometry.bodyHeight * factor, (notchScreen?.visibleFrame.height ?? 900) - 40))
         }
+        if !geometry.floating { geometry = geometry.snapped }
         positionHoverPanel()
         positionPanel()
         if isVisible { orderPanel() }
@@ -1091,7 +1097,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private func restGeometry(_ screen: NSScreen) -> NotchGeometry {
         let measured = NotchGeometry(screen: screen, compact: true)
         return NotchGeometry(width: measured.cutoutWidth > 0 ? measured.cutoutWidth + IslandMetrics.restWing * 2 : 200,
-                             cutoutWidth: measured.cutoutWidth, cutoutHeight: measured.cutoutHeight, compact: true)
+                             cutoutWidth: measured.cutoutWidth, cutoutHeight: measured.cutoutHeight, compact: true).snapped
     }
     /// As telas que a pessoa abre e fica nelas. Avisos, escuta e respostas são cartões curtos.
     static func isPage(_ presentation: NotchPresentation) -> Bool { ![.home, .island, .completion, .celebration].contains(presentation) }
@@ -1101,12 +1107,17 @@ final class NotchWidgetViewModel: ObservableObject {
         let area = screen.visibleFrame, factor = presentation == .island ? 1 : preferences.widgetSize.scale
         // A gaveta ocupa a altura da tela; os outros lugares usam a altura do conteúdo.
         let drawer = isDrawer
+        let room = placement == .cursor && Self.isPage(presentation) ? heldTop.map { FloatingPlacement.room(under: $0, area: area) } ?? .infinity : .infinity
         return NotchGeometry(width: min((drawer ? IslandMetrics.sideWidth : width) * factor, area.width - 24), cutoutWidth: 0, cutoutHeight: 0,
-                             bodyHeight: drawer ? area.height - 16 : min(height * factor, area.height - 24), compact: false, floating: true)
+                             bodyHeight: drawer ? area.height - 16 : min(height * factor, area.height - 24, room), compact: false, floating: true)
     }
     private func floatingFrame(on screen: NSScreen) -> CGRect {
         // O aviso aparece onde o Mac mostra os dele, no alto à direita; o painel abre junto da âncora.
-        FloatingPlacement.frame(size: geometry.size, placement: cardPlacement, area: screen.visibleFrame, anchor: accessory.frame ?? floatingAnchor)
+        let nearCursor = placement == .cursor && cardPlacement == .cursor
+        if nearCursor, let heldTop { return FloatingPlacement.held(top: heldTop, size: geometry.size, area: screen.visibleFrame) }
+        let frame = FloatingPlacement.frame(size: geometry.size, placement: cardPlacement, area: screen.visibleFrame, anchor: accessory.frame ?? floatingAnchor)
+        if nearCursor, isVisible, presentation != .island { heldTop = CGPoint(x: frame.minX, y: frame.maxY) }
+        return frame
     }
     /// Só aviso de verdade (pedido ou falha) vai para o canto. Espiar abre ao lado da âncora.
     var cardPlacement: CompanionPlacement { placement.floats && isNotice ? .menuBar : placement }

@@ -66,6 +66,23 @@ extension LogicTests {
       #expect(runner.turns[1].transcript.map(\.text) == ["Usuário: @Rita @Elinor uma dica", "Rita: Durma às 23h."])
     }
 
+    @Test("G33.220 conversem entre si: o citado começa, todos falam e cada um lê quem veio antes")
+    func round() async {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let team = ["elinor", "sig", "rita", "ada", "gantt", "toni"]
+      runner.script = Dictionary(uniqueKeysWithValues: team.map { ($0, ["Fala de \($0)."]) })
+      let ask = "Galera, conversem entre si, começando por @Elinor"
+      model.send(ask, in: ProjectBook.board)
+      await worker.finish(ProjectBook.board)
+      #expect(runner.turns.map(\.agent.id) == team)
+      #expect(runner.turns.map(\.text) == Array(repeating: ask, count: 6))
+      #expect(runner.turns[0].instructions.contains(TeamRound.rule(after: nil)) && runner.turns[1].instructions.contains(TeamRound.rule(after: "Elinor")))
+      #expect(runner.turns[5].transcript.last?.text == "Gantt: Fala de gantt." && runner.turns[5].transcript.count == 6)
+      #expect(model.messages(ProjectBook.board).count == 7)
+      // Dois citados conversam só entre eles.
+      #expect(TeamRound.order([1, 2, 3], called: [3, 1]) == [3, 1] && TeamRound.order([1, 2, 3], called: [2]) == [2, 1, 3] && TeamRound.order([1, 2], called: []) == [1, 2])
+    }
+
     @Test("G33.106 bot passa trabalho ao colega, com pasta, acesso e modelo do projeto")
     func handsOver() async {
       let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

@@ -78,9 +78,11 @@ struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
     var by: String?
     /// Escrita em outro aparelho: já está no iCloud.
     var remote: Bool?
+    /// A Rita falou sem receber nenhum dado do app Saúde.
+    var withoutHealth: Bool?
 
     /// Pode citar sono e passos, que não vão para a nuvem.
-    var mayHoldHealth: Bool { speaker == .agent(.rita) || helper == .rita }
+    var mayHoldHealth: Bool { (speaker == .agent(.rita) || helper == .rita) && withoutHealth != true }
 }
 
 struct Conversation: Codable, Identifiable, Hashable, Sendable {

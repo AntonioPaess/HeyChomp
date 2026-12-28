@@ -154,9 +154,13 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
     override func drawFocusRingMask() {}
 }
 
+private final class IslandClipView: NSView { override var isFlipped: Bool { true } }
+
 @MainActor final class IslandWindowCanvas<Content: View>: NSView {
     private let host: NSHostingView<Content>
     private let backdrop = NSHostingView(rootView: AnyView(IslandBackdrop(compact: true, stripHeight: 0)))
+    /// Fundo e conteúdo dentro da mesma forma. Só o fundo era recortado, e ao abrir o texto aparecia solto por cima da tela.
+    private let clip = IslandClipView()
     private let outline = CAShapeLayer()
     private let maskLayer = CAShapeLayer()
     private var surface: CGSize = .zero
@@ -171,9 +175,9 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
         host = IslandHostingView(rootView: rootView)
         super.init(frame: .zero)
         wantsLayer = true
-        backdrop.wantsLayer = true; host.wantsLayer = true
-        backdrop.layer?.mask = maskLayer
-        addSubview(backdrop); addSubview(host)
+        clip.wantsLayer = true; backdrop.wantsLayer = true; host.wantsLayer = true
+        clip.layer?.mask = maskLayer
+        addSubview(clip); clip.addSubview(backdrop); clip.addSubview(host)
         host.focusRingType = .none; host.sizingOptions = []
         outline.fillColor = nil; outline.strokeColor = NSColor.white.withAlphaComponent(0.13).cgColor; outline.lineWidth = 1
         layer?.addSublayer(outline)
@@ -213,7 +217,7 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
         let endPath = Self.path(size: target.size, canvasWidth: reserved.width, floating: target.floating)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         setFrameSize(reserved)
-        backdrop.frame = bounds
+        clip.frame = bounds; backdrop.frame = bounds
         host.frame = CGRect(x: (reserved.width - target.width) / 2, y: 0, width: target.width, height: target.height)
         maskLayer.frame = bounds; outline.frame = bounds
         maskLayer.path = endPath; outline.path = endPath

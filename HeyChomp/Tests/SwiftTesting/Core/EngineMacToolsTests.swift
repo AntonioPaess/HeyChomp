@@ -106,6 +106,13 @@ extension LogicTests {
       #expect(TeamField.mistaken(in: "pergunta à Ada se o código está pronto") == nil && TeamField.healthPart(of: "cria um evento às 15h") == nil)
     }
 
+    @Test("G33.219 falar com a equipe inteira é diferente de falar de várias coisas", arguments: [
+      ("Galera quero que vcs conversem entre si falem algu que cada um acha leval sobre sua responsabilidade", true), ("quero que cada um explique sua funcionalidade", true), ("todos vocês, digam oi", true), ("oi pessoal, tudo bem?", true),
+      ("cada um de vocês me dá uma dica", true), ("team, introduce yourselves", true), ("each of you, one tip", true),
+      ("quanto gastei com cada um dos meus cartões", false), ("todos os treinos da semana", false), ("quanto o pessoal da obra cobrou", false), ("tem gente demais na reunião?", false), ("qual o time de hoje", false), ("como está meu dia e quanto posso gastar?", false),
+    ])
+    func everyone(_ text: String, _ all: Bool) { #expect(TeamField.asksEveryone(text) == all) }
+
     @Test("G33.16 keep_awake leva minutos e o pedido original")
     func keepAwake() async {
       let calls = Calls()

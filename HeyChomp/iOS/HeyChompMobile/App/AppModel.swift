@@ -362,23 +362,44 @@ final class AppModel {
 
         if let problem = TeamBrain.problem { return [await quickAnswer(to: text, in: kind) ?? note(problem, in: kind)] }
         var answers: [ChatMessage] = []
+        // Em rodada ninguém precisa da saúde nem de ferramenta, a não ser que a pessoa tenha pedido os números.
+        let round = kind == .team && TeamField.asksEveryone(text), light = round && !TeamField.asksMeasures(text)
         do {
-            for worker in healthOnly ? [.agent(.rita)] : try await speakers(for: text, in: kind) {
+            let workers = healthOnly ? [.agent(.rita)] : try await speakers(for: text, in: kind)
+            for worker in workers {
                 // Numa conversa particular quem fala é sempre o dono dela; o especialista só empresta dados e ferramentas.
                 let speaker = owner(of: kind) ?? worker, helper: Agent? = if case .agent(let agent) = worker { agent } else { nil }
                 try Task.checkCancellation()
                 if case .agent(let agent) = speaker { thinkingAgent = agent }
                 // O treino que acabou agora também conta.
-                if helper == .rita { await health.reload(); await health.readMovement() }
+                if helper == .rita, !light { await health.reload(); await health.readMovement() }
+                let said = answers.filter { $0.speaker != .notice }, before = said.last.map { name(of: $0.speaker) }
                 // O modelo daqui é pequeno: recebe só o trecho de saúde, sem a conversa, para não falar do que o Mac está fazendo.
                 let part = healthOnly ? TeamField.healthPart(of: text) ?? text : text
-                let limits = healthOnly ? tr("\nResponda só sobre saúde, sono e treinos. Outra pessoa cuida do resto: não fale de agenda, lembretes nem eventos, e não cite nomes da equipe.", "\nAnswer only about health, sleep and training. Someone else handles the rest: don't talk about the calendar, reminders or events, and don't mention team names.") : ""
-                var answer = try await TeamBrain.answer(part, instructions: instructions(for: worker, speaking: speaker) + limits, history: healthOnly ? [] : history + answers,
-                                                        names: { [unowned self] in self.name(of: $0.speaker) }, tools: healthOnly ? nil : helper)
+                let limits = healthOnly ? tr("\nResponda só sobre saúde, sono e treinos. Outra pessoa cuida do resto: não fale de agenda, lembretes nem eventos, e não cite nomes da equipe.", "\nAnswer only about health, sleep and training. Someone else handles the rest: don't talk about the calendar, reminders or events, and don't mention team names.")
+                    : round ? "\n" + TeamRound.rule(after: before)
+                    : kind == .team && workers.count > 1 ? "\n" + TeamRound.share(after: before) : ""
+                let earlier = healthOnly ? [] : light ? (history + said).filter { !$0.mayHoldHealth } : history + said
+                func ask(_ earlier: [ChatMessage]) async throws -> TeamBrain.Answer {
+                    try await TeamBrain.answer(part, instructions: instructions(for: worker, speaking: speaker, health: !light) + limits, history: earlier,
+                                               names: { [unowned self] in self.name(of: $0.speaker) }, tools: healthOnly || light ? nil : helper, holdsHealth: helper == .rita && !light)
+                }
+                var answer: TeamBrain.Answer
+                do { answer = try await ask(earlier) } catch let error where round && !(error is CancellationError) {
+                    // O filtro da Apple às vezes recusa uma conversa comum. Tenta com a última fala, depois sem nenhuma; se não der, os outros seguem.
+                    var again = try? await ask(Array(earlier.suffix(1)))
+                    if again == nil, !Task.isCancelled { again = try? await ask([]) }
+                    guard let again else {
+                        try Task.checkCancellation()
+                        answers.append(note(tr("\(name(of: speaker)) não conseguiu falar agora.", "\(name(of: speaker)) couldn't speak right now."), in: kind))
+                        continue
+                    }
+                    answer = again
+                }
                 if healthOnly { answer.text = HealthReply.only(answer.text) }
                 if helper == .rita, speaker != worker, let wrong = TeamField.mistaken(in: text).flatMap(Agent.init(rawValue:)) { answer.text = HealthReply.correction(wrong) + "\n\n" + answer.text }
                 try Task.checkCancellation()
-                let message = ChatMessage(speaker: speaker, text: answer.text, date: .now, actions: answer.actions, helper: speaker == worker ? nil : helper)
+                let message = ChatMessage(speaker: speaker, text: answer.text, date: .now, actions: answer.actions, helper: speaker == worker ? nil : helper, withoutHealth: light && helper == .rita ? true : nil)
                 append(message, to: kind)
                 answers.append(message)
                 for action in answer.actions where !profile.autonomy.asks(for: action.kind) { await run(action) }
@@ -418,11 +439,13 @@ final class AppModel {
     /// Um agente responde na conversa dele. No Chomp e nos grupos, o Chomp escolhe, ou a pessoa com @.
     private func speakers(for text: String, in kind: Conversation.Kind) async throws -> [Speaker] {
         let called = called(in: text, kind)
+        // "Conversem entre si, começando por @Chomp": o citado começa, e não fala pelos outros.
+        if kind == .team, TeamField.asksEveryone(text) { return TeamRound.order(members(of: kind).map(\.speaker), called: called.map(\.speaker)) }
         if !called.isEmpty { return called.map(\.speaker) }
         switch kind {
         case .agent(.chomp), .chat(.chomp, _), .team:
             // A pessoa citou o nome errado: o assunto decide.
-            let picked = TeamField.mistaken(in: text) != nil ? [.rita] : try await TeamBrain.route(text, limit: kind == .team ? 2 : 1)
+            let picked = TeamField.mistaken(in: text) != nil ? [.rita] : try await TeamBrain.route(text, limit: kind == .team ? 3 : 1)
             for agent in picked where agent != .chomp { archive.handoffs.append(Handoff(agent: agent, text: text, date: .now)) }
             return picked.map(Speaker.agent)
         case .agent(let agent), .chat(let agent, _): return [.agent(agent)]
@@ -497,7 +520,7 @@ final class AppModel {
 
     // MARK: O que cada um sabe
 
-    private func instructions(for speaker: Speaker, speaking: Speaker) -> String {
+    private func instructions(for speaker: Speaker, speaking: Speaker, health: Bool = true) -> String {
         let now = Date.now
         let words = AppLanguage.english ? """
         It is \(now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute().locale(AppLanguage.locale))). Today in yyyy-MM-dd: \(FinanceSummary.dayKey(now, .current)).
@@ -518,9 +541,9 @@ final class AppModel {
         switch speaker {
         case .agent(let agent):
             if speaking != speaker {
-                return tr("Você é \(name(of: speaking)), da equipe HeyChomp, e fala com a pessoa numa conversa só de vocês. Responda você mesmo, em seu nome. Neste pedido, use o que \(agent.name) sabe, que cuida de \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))", "You are \(name(of: speaking)), from the HeyChomp team, talking with the person one on one. Answer yourself, in your own name. For this request, use what \(agent.name) knows, who takes care of \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))")
+                return tr("Você é \(name(of: speaking)), da equipe HeyChomp, e fala com a pessoa numa conversa só de vocês. Responda você mesmo, em seu nome. Neste pedido, use o que \(agent.name) sabe, que cuida de \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent, health: health))", "You are \(name(of: speaking)), from the HeyChomp team, talking with the person one on one. Answer yourself, in your own name. For this request, use what \(agent.name) knows, who takes care of \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent, health: health))")
             }
-            return tr("Você é \(agent.name), da equipe HeyChomp. Cuida de \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))", "You are \(agent.name), from the HeyChomp team. You take care of \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent))")
+            return tr("Você é \(agent.name), da equipe HeyChomp. Cuida de \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent, health: health))", "You are \(agent.name), from the HeyChomp team. You take care of \(TeamBrain.job(agent)).\n\(base)\n\(facts(for: agent, health: health))")
         case .bot(let id):
             guard let bot = bot(id) else { return base }
             let project = project(of: id), about = project?.about ?? ""
@@ -531,7 +554,7 @@ final class AppModel {
     }
 
     /// Dados de verdade, em texto curto.
-    private func facts(for agent: Agent) -> String {
+    private func facts(for agent: Agent, health withHealth: Bool = true) -> String {
         let now = Date.now
         switch agent {
         case .gantt:
@@ -542,6 +565,7 @@ final class AppModel {
         case .rita:
             let data = insights
             var lines = [tr("Foco hoje: \(Clock.span(minutes: focus.minutes(on: now, now: now))) de \(Clock.span(minutes: focus.dailyGoal)).", "Focus today: \(Clock.span(minutes: focus.minutes(on: now, now: now))) of \(Clock.span(minutes: focus.dailyGoal)).")]
+            guard withHealth else { return lines.joined() + tr(" Você não recebeu nenhum dado do corpo nesta conversa: não cite sono, passos nem treinos em números.", " You were given no body data in this conversation: don't quote sleep, steps or workouts in numbers.") }
             // Só o modelo do aparelho vê os dados do app Saúde; para a nuvem eles não vão.
             guard TeamBrain.answersOnDevice else {
                 return lines.joined() + tr(" Você não recebeu sono, passos nem prontidão: esses dados não saem do iPhone, e o modelo do aparelho não está disponível agora. Se perguntarem, diga isso. Você não é médica: em sintoma ou dor, sugira procurar um profissional.",

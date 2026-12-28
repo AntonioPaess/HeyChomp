@@ -55,14 +55,20 @@ struct TeamBrain {
                 let picked = try await session.respond(to: request, generating: RoutedAgents.self).content.agents.compactMap(Agent.init)
                 var seen = Set<Agent>()
                 let unique = picked.filter { seen.insert($0).inserted }.prefix(limit)
-                return unique.isEmpty ? [.chomp] : Array(unique)
+                // Com um especialista no assunto, o Chomp não responde por ele.
+                let own = unique.filter { $0 != .chomp }
+                return own.isEmpty ? [.chomp] : Array(own)
             } catch { throw explain(error) }
         }
         #endif
         throw Failure(errorDescription: problem)
     }
 
-    static func answer(_ request: String, instructions: String, history: [ChatMessage], names: (ChatMessage) -> String, tools agent: Agent?) async throws -> Answer {
+    /// Dado de saúde só vai para o modelo deste iPhone. Sem ele, as instruções da Rita já vêm sem os números.
+    static func mayUseCloud(holdsHealth: Bool, onDevice: Bool) -> Bool { !holdsHealth || !onDevice }
+
+    /// `holdsHealth`: as instruções levam sono, passos ou treinos. Não depende das ferramentas: um pedido sem nenhuma também pode levar.
+    static func answer(_ request: String, instructions: String, history: [ChatMessage], names: (ChatMessage) -> String, tools agent: Agent?, holdsHealth: Bool) async throws -> Answer {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             func compose(last: Int, length: Int, cloud: Bool = false) -> String {
@@ -70,8 +76,7 @@ struct TeamBrain {
                 let recent = history.filter { !cloud || !$0.mayHoldHealth }.suffix(last).map { "\(names($0)): \($0.text.prefix(length))" }.joined(separator: "\n")
                 return recent.isEmpty ? request : tr("Conversa até aqui:\n\(recent)\n\nPedido agora: \(request)", "Conversation so far:\n\(recent)\n\nRequest now: \(request)")
             }
-            // Os dados de saúde da Rita ficam no aparelho sempre que ele consegue responder.
-            if #available(iOS 27.0, *), CloudModel.isReady, agent != .rita || deviceProblem != nil {
+            if #available(iOS 27.0, *), CloudModel.isReady, mayUseCloud(holdsHealth: holdsHealth || agent == .rita, onDevice: answersOnDevice) {
                 let tray = ActionTray()
                 do {
                     let session = CloudModel.session(tools: agent.map { AgentTools.all(for: $0, tray: tray) } ?? [], instructions: instructions)
@@ -195,7 +200,7 @@ final class ActionTray: @unchecked Sendable {
 @available(iOS 26.0, *)
 @Generable
 struct RoutedAgents {
-    @Guide(description: "Quem responde, do mais importante para o menos", .count(1...2), .element(.anyOf(["chomp", "rita", "ada", "gantt", "elinor", "toni"])))
+    @Guide(description: "Quem responde, do mais importante para o menos", .count(1...3), .element(.anyOf(["chomp", "rita", "ada", "gantt", "elinor", "toni"])))
     var agents: [String]
 }
 

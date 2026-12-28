@@ -108,12 +108,34 @@ extension MacContractsTests {
 
         @Test("Atalhos · no máximo quatro, sem recurso congelado, e tirar um não traz outro") func shortcuts() throws {
             let (f, _) = try make(), preferences = f.preferences; defer { f.cleanup() }
-            #expect(preferences.visibleRail == [.tools, .timer, .preferences, .audio])
+            #expect(preferences.visibleRail == [.timer, .preferences, .audio, .ai])
             preferences.editRail(.none, at: preferences.railSlots[1])
-            #expect(preferences.visibleRail == [.tools, .preferences, .audio] && preferences.railSlots.count == 4)
+            #expect(preferences.visibleRail == [.timer, .audio, .ai] && preferences.railSlots.count == 4)
             let free = try #require(preferences.railSlots.first { preferences.railActions[$0] == .none })
             preferences.editRail(.calendar, at: free)
             #expect(preferences.visibleRail.count == 4 && preferences.visibleRail.contains(.calendar))
+            // Quem tinha "Todas as ferramentas" salvo não ganha um buraco: o atalho seguinte aparece.
+            preferences.setRail(.tools, at: 0)
+            #expect(!preferences.visibleRail.contains(.tools) && !preferences.visibleRail.isEmpty)
+        }
+
+        @Test("Ilha · cobre a barra de menus inteira e só usa medidas inteiras") func strip() {
+            #expect(NotchGeometry.strip(camera: 32, menuBar: 33) == 33)
+            // Barra escondida, ou área reservada por outro motivo: vale a câmera.
+            #expect(NotchGeometry.strip(camera: 32, menuBar: 0) == 32 && NotchGeometry.strip(camera: 32, menuBar: 80) == 32)
+            let small = NotchGeometry(width: 459, cutoutWidth: 185, cutoutHeight: 33, bodyHeight: 198.4 * 0.85).snapped
+            #expect(small.height == small.height.rounded() && small.width.truncatingRemainder(dividingBy: 2) == 0 && small.height >= 39 + 198.4 * 0.85)
+        }
+
+        @Test("Junto do cursor · trocar de página não tira o painel do lugar") func heldPanel() {
+            let area = CGRect(x: 0, y: 80, width: 1728, height: 1004), cursor = CGRect(x: 1200, y: 560, width: 36, height: 36)
+            let home = FloatingPlacement.frame(size: CGSize(width: 408, height: 300), placement: .cursor, area: area, anchor: cursor)
+            let top = CGPoint(x: home.minX, y: home.maxY), room = FloatingPlacement.room(under: top, area: area)
+            let page = FloatingPlacement.held(top: top, size: CGSize(width: 408, height: min(510, room)), area: area)
+            #expect(page.maxY == home.maxY && page.minX == home.minX && area.contains(page) && page.height > home.height)
+            // Sem espaço embaixo, sobe só o que falta, e nunca sai da tela.
+            let low = FloatingPlacement.held(top: CGPoint(x: 1600, y: 300), size: CGSize(width: 408, height: 360), area: area)
+            #expect(area.contains(low) && low.minY == area.minY + 8)
         }
 
         @Test("Bolha · gruda no ponto mais perto e o painel nunca sai da tela", arguments: BubbleSpot.allCases) func bubble(_ spot: BubbleSpot) {
