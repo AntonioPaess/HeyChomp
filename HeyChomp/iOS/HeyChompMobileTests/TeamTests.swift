@@ -712,6 +712,12 @@ struct EnergyTests {
         try leave(app)
     }
 
+    @Test("A parte de saúde não fala do que o Mac está fazendo, e diz de quem é o assunto") func healthOnly() {
+        #expect(HealthReply.only("Você treinou 5 dias, 6 h 10 no total. O Gantt salvou o lembrete para as 9h. Seu treino mais longo foi na terça.") == "Você treinou 5 dias, 6 h 10 no total. Seu treino mais longo foi na terça.")
+        #expect(HealthReply.only("Criei o evento Aniversário das 15h às 16h.").contains("saúde") || HealthReply.only("Criei o evento Aniversário das 15h às 16h.").contains("health"))
+        #expect(HealthReply.correction(.ada).contains("Rita") && HealthReply.correction(.ada).contains("Ada"))
+    }
+
     @Test("Saúde respondida aqui, a pergunta dela e o que vem depois não saem do iPhone") func health() async throws {
         let (app, mac) = await room(), kind = Conversation.Kind.agent(.chomp)
         func say(_ speaker: Speaker, _ text: String, helper: Agent? = nil, by: String? = nil) { app.append(ChatMessage(speaker: speaker, text: text, date: .now, helper: helper, by: by), to: kind) }

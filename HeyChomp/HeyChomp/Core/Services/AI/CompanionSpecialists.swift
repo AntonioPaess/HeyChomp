@@ -21,7 +21,7 @@ enum CompanionSpecialistInstructions {
     static func requested(in text: String) -> LocalChatPersona? {
         let value = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .init(identifier: "en_US"))
         for persona in LocalChatPersona.allCases where persona != .sig {
-            if value.range(of: "^(?:(?:chame|chama|pergunte (?:para|a)|ask|call|fale com|talk to)\\s+(?:a |o )?)?" + persona.rawValue + "\\b", options: .regularExpression) != nil { return persona }
+            if value.range(of: "^(?:(?:chame|chama|pergunte (?:para|a)|ask|call|fale com|talk to)\\s+(?:a |o )?)?" + persona.rawValue + "\\b", options: .regularExpression) != nil { return TeamField.isRitas(text, askedTo: persona.rawValue) ? .rita : persona }
         }
         return nil
     }

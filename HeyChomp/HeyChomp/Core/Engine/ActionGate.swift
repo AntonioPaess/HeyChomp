@@ -61,7 +61,7 @@ struct SimpleActionPolicy: ActionPolicy {
     }
     if request.kind == .spend { return .ask }
     let data = TeamData.of(request.tool, target: request.target)
-    let reach = data.flatMap { state.reach?[TeamReach.key(request.agent.id, $0)] }
+    let reach = data.flatMap { state.reach?[TeamReach.key(request.agent.id, $0)] ?? TeamReach.standard(request.agent.id, $0) }
     if reach == .no, let data {
       return .deny(tr("A pessoa não liberou \(data.title(false)) para você. Diga isso e aponte a página Cofre, em Quem alcança o quê.", "The person hasn't given you access to \(data.title(true)). Say so and point to the Vault page, under Who reaches what."))
     }

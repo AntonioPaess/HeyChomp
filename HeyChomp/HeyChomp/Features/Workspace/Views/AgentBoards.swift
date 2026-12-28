@@ -190,7 +190,7 @@ struct ToniBoard: View {
     @State private var found: [ReplyProduct] = []
     @Environment(\.openURL) private var openURL
 
-    @State private var asking: ToniAsk?
+    @State var asking: ToniAsk?
     @State private var first = ""
     @State private var second = ""
     @FocusState private var typing: Bool
@@ -214,6 +214,8 @@ struct ToniBoard: View {
                             }.buttonStyle(.plain).accessibilityAddTraits(asking == idea ? .isSelected : [])
                             if asking == idea { form(idea).transition(.opacity) }
                         }.pageLine(first: at == 0)
+                            // As linhas dividem a altura por igual; a aberta precisa da dela inteira.
+                            .fixedSize(horizontal: false, vertical: asking == idea)
                     }
                 }
                 PageCard(title: doing == nil ? (en ? "Latest requests" : "Últimos pedidos") : en ? "In progress" : "Em andamento", spacing: 4) {
@@ -228,6 +230,7 @@ struct ToniBoard: View {
                     if doing == nil, done.isEmpty { QuietNote(en ? "What you ask Toni shows up here, with the time and the cost." : "O que você pedir ao Toni aparece aqui, com a hora e o custo.") }
                     ForEach(Array(done.prefix(doing == nil ? 4 : 3).enumerated()), id: \.element.id) { at, run in
                         Button { if let talk = talks.first { open(talk.id) } } label: { RunLine(run: run, who: .toni, en: en, first: doing == nil && at == 0).contentShape(Rectangle()) }.buttonStyle(.plain)
+                            .fixedSize(horizontal: false, vertical: asking != nil || done.count < 3)
                     }
                 }
             }.cascade(0)
@@ -268,7 +271,7 @@ struct ToniBoard: View {
                 Button(en ? "Ask Toni" : "Pedir ao Toni", action: go).buttonStyle(FinanceButton(primary: true)).disabled(request == nil || busy)
                 if busy { QuietNote(en ? "Someone is answering. Wait for them to finish." : "Alguém da equipe está respondendo. Espere terminar.").font(.system(size: 12)) }
             }
-        }
+        }.textFieldStyle(BoardFieldStyle())
     }
 
     /// Os produtos da resposta mais recente que tem algum.

@@ -254,7 +254,7 @@ struct MessageRow: View {
                 if !products.isEmpty { ReplyProductsView(products: products, en: AppLanguage.english, size: 15, ink: Palette.ink, muted: Palette.muted, line: Palette.track, fill: Palette.card) }
                 if let by = message.by, !app.fresh.contains(message.id) { Text(by).font(.caption).foregroundStyle(Palette.muted) }
                 // Com o Mac ligado, a pessoa precisa saber quando não foi o modelo dele.
-                else if message.by == nil, message.remote != true, message.speaker != .notice, app.cloud.isOn, app.cloud.offer?.asks == true { Text(tr("Modelo da Apple, neste iPhone", "Apple's model, on this iPhone")).font(.caption).foregroundStyle(Palette.muted) }
+                else if message.by == nil, message.remote != true, message.speaker != .notice, app.cloud.isOn, app.cloud.offer?.asks == true { Text((message.helper.map { tr("Dados: ", "Data: ") + $0.name + " · " } ?? "") + tr("Modelo da Apple, neste iPhone", "Apple's model, on this iPhone")).font(.caption).foregroundStyle(Palette.muted) }
                 ForEach(message.actions) { ActionCard(action: $0) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

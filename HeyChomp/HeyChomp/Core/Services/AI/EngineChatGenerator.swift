@@ -99,7 +99,9 @@ struct UnavailableModel: Equatable, Sendable {
       + (persona == .ada
         ? "\nPara ler commits, issues, mudanças de um PR ou arquivos de um repositório, use github_read. Conectar é na página da Ada, botão Conectar GitHub." : "")
       + (persona == .sig
-        ? "\nQuando o pedido for da área de um especialista, passe a ele com ask_agent em vez de responder de cabeça, e junte as respostas numa só. Se o pedido tiver duas áreas, chame os dois; se um depender do outro, leve o resultado do primeiro no pedido do segundo." : "")
+        ? "\nQuando o pedido for da área de um especialista, passe a ele com ask_agent em vez de responder de cabeça, e junte as respostas numa só. Se o pedido tiver duas áreas, chame os dois; se um depender do outro, leve o resultado do primeiro no pedido do segundo. Quem decide o especialista é o assunto, não o nome que o usuário disse: se ele citar a pessoa errada (treino ou sono com a Ada, dinheiro com o Gantt), chame quem cuida daquilo e corrija em uma frase curta, sem sermão." : "")
+      + (![.sig, .rita].contains(persona)
+        ? "\nSaúde, sono e treinos são da Rita, e você não alcança esses dados. Se perguntarem isso a você, diga em uma frase que é com ela." : "")
       // Nome e gostos vêm da apresentação, que avisa que vão para a IA conectada.
       + AboutPerson(.standard).instruction + DisplayUnits(defaults: .standard).instruction
       + "\nDados do app (agenda, tarefas, gastos, saúde) não vêm nesta mensagem. Quando precisar deles,"

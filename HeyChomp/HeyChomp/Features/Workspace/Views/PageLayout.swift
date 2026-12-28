@@ -140,7 +140,7 @@ struct PageToggle: View {
 extension View {
     /// Linha de lista: todas dividem a altura do cartão por igual, com um fio entre elas.
     func pageLine(first: Bool = false) -> some View {
-        padding(.vertical, 6).frame(minHeight: 42, maxHeight: .infinity).overlay(alignment: .top) { if !first { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) } }
+        padding(.vertical, 6).frame(maxHeight: .infinity).frame(minHeight: 42).overlay(alignment: .top) { if !first { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) } }
     }
 }
 

@@ -51,6 +51,23 @@ enum Errand {
     }
 }
 
+/// O que a parte de saúde, respondida aqui, pode dizer enquanto o Mac faz o resto do pedido.
+enum HealthReply {
+    /// Sem ferramenta nenhuma, falar de agenda, de lembrete ou do que um colega disse só pode ser invenção: essas frases saem.
+    static func only(_ raw: String) -> String {
+        var kept = ""
+        raw.enumerateSubstrings(in: raw.startIndex..., options: .bySentences) { _, _, range, _ in
+            let sentence = String(raw[range]), text = sentence.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+            if text.firstMatch(of: /\b(?:ada|gantt|elinor|toni|lembretes?|eventos?|agenda\w*|calendario|compromissos?|reminders?|events?|calendar|schedul\w*|appointments?)\b/) == nil { kept += sentence }
+        }
+        let text = kept.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? tr("Não consegui resumir sua saúde neste pedido. Pergunte só isso, em uma frase.", "I couldn't sum up your health in this request. Ask just that, in one sentence.") : text
+    }
+    static func correction(_ wrong: Agent) -> String {
+        tr("Isso é com a Rita, não com \([.gantt, .toni].contains(wrong) ? "o" : "a") \(wrong.name).", "That's Rita's area, not \(wrong.name)'s.")
+    }
+}
+
 /// As conversas deste iPhone, iguais no Mac.
 extension AppModel {
     static func talks(_ folder: String, _ store: any CloudStore) -> CloudTalks { CloudTalks(store: store, url: JSONFile<CloudBox.Memory>(folder + "conversas").url) }

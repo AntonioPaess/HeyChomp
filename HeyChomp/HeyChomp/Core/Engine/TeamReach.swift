@@ -37,9 +37,15 @@ enum TeamReach: String, Codable, Sendable, CaseIterable {
 
   static func key(_ agent: String, _ data: TeamData) -> String { agent + "|" + data.rawValue }
 
+  /// Sem escolha da pessoa, a saúde é só da Rita, e do Chomp, que pergunta a ela.
+  static func standard(_ agent: String, _ data: TeamData) -> TeamReach? {
+    data == .health && !["rita", "sig"].contains(agent) ? .no : nil
+  }
+
   /// O que vale hoje para este agente. Sem escolha no Cofre, vale o nível de acesso dele.
   static func current(_ agent: String, _ data: TeamData, _ settings: EngineSettings) -> TeamReach {
     if let chosen = settings.reach?[key(agent, data)] { return chosen }
+    if let standard = standard(agent, data) { return standard }
     if data == .github, agent != AgentRole.ada.rawValue { return .no }
     return settings.accessLevels[agent] ?? .askAlways == .askAlways ? .asks : .yes
   }

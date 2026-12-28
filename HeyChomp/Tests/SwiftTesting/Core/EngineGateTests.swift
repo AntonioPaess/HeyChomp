@@ -67,6 +67,9 @@ extension LogicTests {
       #expect(denied(ask("toni", "specialist_context", "elinor", .read, .allowed, noMoney)))
       #expect(denied(ask("toni", "specialist_context", " Elinor ", .read, .allowed, noMoney)))
       #expect(ask("toni", "specialist_context", "gantt", .read, .allowed, noMoney) == .allow && ask("elinor", "specialist_context", "elinor", .read, .allowed, noMoney) == .allow)
+      // Saúde sem escolha: só a Rita e o Chomp chegam a pedir. Com a escolha da pessoa, vale a escolha.
+      #expect(denied(ask("ada", "specialist_context", "rita", .read, .allowed, [:])) && ask("rita", "specialist_context", "rita", .read, .askAlways, [:]) == .ask && ask("sig", "specialist_context", "rita", .read, .askAlways, [:]) == .ask)
+      #expect(ask("ada", "specialist_context", "rita", .read, .askAlways, [TeamReach.key("ada", .health): .yes]) == .allow)
       // Sim lê direto e pede pergunta, qualquer que seja o nível.
       #expect(ask("toni", "specialist_context", "elinor", .read, .askAlways, [TeamReach.key("toni", .money): .yes]) == .allow)
       #expect(ask("elinor", "specialist_context", "elinor", .read, .allowed, [TeamReach.key("elinor", .money): .asks]) == .ask)
@@ -81,6 +84,13 @@ extension LogicTests {
     func reachDefaults() throws {
       var settings = EngineSettings()
       #expect(TeamReach.current("toni", .money, settings) == .asks && TeamReach.current("toni", .github, settings) == .no && TeamReach.current("ada", .github, settings) == .asks)
+      // Saúde é da Rita: os outros só alcançam se a pessoa mudar no Cofre, mesmo liberados.
+      settings.accessLevels["ada"] = .allowed
+      #expect(["ada", "gantt", "elinor", "toni"].allSatisfy { TeamReach.current($0, .health, settings) == .no })
+      #expect(TeamReach.current("rita", .health, settings) == .asks && TeamReach.current("sig", .health, settings) == .asks)
+      settings.reach = [TeamReach.key("ada", .health): .asks]
+      #expect(TeamReach.current("ada", .health, settings) == .asks)
+      settings.reach = nil
       settings.accessLevels["toni"] = .readAllowed
       #expect(TeamReach.current("toni", .money, settings) == .yes)
       settings.reach = [TeamReach.key("toni", .money): .no]

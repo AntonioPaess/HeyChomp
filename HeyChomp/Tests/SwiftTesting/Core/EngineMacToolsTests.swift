@@ -74,6 +74,38 @@ extension LogicTests {
       #expect(unknown.confirmed == false)
     }
 
+    @Test("G33.216 pergunta de saúde levada à pessoa errada não chega a ela, e o Chomp fica sabendo de quem é")
+    func wrongSpecialist() async {
+      let calls = Calls()
+      func ask(_ who: String, _ query: String) async -> ToolOutcome {
+        await catalog(calls).executor.execute("ask_agent", arguments: ["agent": .string(who), "query": .string(query)], agent: Self.agent, userText: "")
+      }
+      let wrong = await ask("ada", "Como foi a semana de treinos, de 21 a 27/12?")
+      #expect(calls.items.isEmpty && wrong.confirmed == false && wrong.text.contains("Rita") && wrong.text.contains("Ada"))
+      #expect(await ask("rita", "Como foi a semana de treinos, de 21 a 27/12?").text == "ok ask_rita")
+      #expect(await ask("ada", "Quais os próximos passos do projeto?").text == "ok ask_ada")
+      #expect(await ask("gantt", "Cria um lembrete para treinar às 9h").text == "ok ask_gantt")
+    }
+
+    @Test("G33.217 o assunto decide quem é chamado, não o nome dito", arguments: [
+      ("ada", "como foi minha semana de treinos", true), ("ada", "qual o melhor horário para treinar se vou dormir às 2h", true), ("gantt", "quanto eu dormi ontem", true),
+      ("elinor", "quantos passos eu dei hoje", true), ("toni", "how was my sleep this week", true), ("ada", "how many steps did I take", true),
+      ("rita", "como foi meu sono", false), ("ada", "como treinar um modelo pequeno", false), ("ada", "quais os próximos passos", false), ("ada", "quantos passos faltam para o app ficar pronto", false),
+      ("ada", "como está a recuperação de senha", false), ("elinor", "como está minha saúde financeira", false), ("elinor", "quanto gastei com treino", false), ("elinor", "quanto deu de corridas de uber", false),
+      ("gantt", "quantas horas livres tenho até dormir", false), ("gantt", "lembra de treinar às 9h, qual horário fica melhor", false), ("toni", "qual o melhor tênis de corrida", false), ("toni", "quanto custa um hotel para dormir", false),
+    ])
+    func field(_ who: String, _ text: String, _ rita: Bool) { #expect(TeamField.isRitas(text, askedTo: who) == rita) }
+
+    @Test("G33.218 um pedido misto: acha o nome errado e separa só o trecho de saúde")
+    func mixed() {
+      let text = "pergunta a ada por favor como foi minha semana referente a treinos. Outra coisa pede pro gantt adicionar dois lembretes:\nO primeiro que é treinar pela manhã entre as 9 e as 12 (pede pra ele perguntar a ada o melhor horario baseado que estou indo dormir umas 2 horas da manhã aí ele adiciona o lembrete) e também pra ele criar o evento que começa às 15hrs, das 15 às 16, chamado Aniversário"
+      #expect(TeamField.mistaken(in: text) == "ada")
+      #expect(TeamField.healthPart(of: text) == "como foi minha semana referente a treinos")
+      #expect(TeamField.healthPart(of: "Pergunte para a Rita, por favor, como foi meu sono e cria um evento às 15h") == "como foi meu sono")
+      #expect(TeamField.mistaken(in: "pergunta à Rita como foi meu treino e pede pro Gantt marcar outro") == nil)
+      #expect(TeamField.mistaken(in: "pergunta à Ada se o código está pronto") == nil && TeamField.healthPart(of: "cria um evento às 15h") == nil)
+    }
+
     @Test("G33.16 keep_awake leva minutos e o pedido original")
     func keepAwake() async {
       let calls = Calls()

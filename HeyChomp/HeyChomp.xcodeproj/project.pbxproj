@@ -823,6 +823,7 @@
 		C97765D9F2A58B1D7954A4CB /* CloudProjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */; };
 		C9469DDE53C0BBCFC3E97236 /* ReplyTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */; };
 		C944D97C09A2B362B497B28B /* ToniAsk.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B332C2A28DB4C55677CCB4 /* ToniAsk.swift */; };
+		C9131E00328DFC4B323BA3AE /* TeamField.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B761F56107616C8417841C /* TeamField.swift */; };
 		C95B74AAB0309549307E3D8F /* WorkPhrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C968730716BA412D31828E79 /* WorkPhrase.swift */; };
 		C9469DDE53C0BBCFC3E9A000 /* ReplyProducts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */; };
 		C94981AC95B8C75465D7C471 /* DeviceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E753F10C2C878E0D94768C /* DeviceLink.swift */; };
@@ -842,6 +843,7 @@
 		C97A35E446B41524E110CE5A /* CloudProjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */; };
 		C9225E27BD79F866001B3B1F /* ReplyTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */; };
 		C988EAE4DF3507A3A78F599C /* ToniAsk.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B332C2A28DB4C55677CCB4 /* ToniAsk.swift */; };
+		C9385DCB099D7DFD6791F37D /* TeamField.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B761F56107616C8417841C /* TeamField.swift */; };
 		C971360345D774C192A16094 /* WorkPhrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C968730716BA412D31828E79 /* WorkPhrase.swift */; };
 		C9225E27BD79F866001BA002 /* ReplyProducts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */; };
 		C94CB9B91F25AE8393AC7152 /* DeviceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E753F10C2C878E0D94768C /* DeviceLink.swift */; };
@@ -1400,6 +1402,7 @@
 		C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudProjects.swift; sourceTree = "<group>"; };
 		C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyTable.swift; sourceTree = "<group>"; };
 		C9B332C2A28DB4C55677CCB4 /* ToniAsk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToniAsk.swift; sourceTree = "<group>"; };
+		C9B761F56107616C8417841C /* TeamField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamField.swift; sourceTree = "<group>"; };
 		C968730716BA412D31828E79 /* WorkPhrase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkPhrase.swift; sourceTree = "<group>"; };
 		C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyProducts.swift; sourceTree = "<group>"; };
 		C9E753F10C2C878E0D94768C /* DeviceLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLink.swift; sourceTree = "<group>"; };
@@ -2911,6 +2914,7 @@
 				C9E55F61BB3A008F14DA7A25 /* CloudProjects.swift */,
 				C9EB1E15F272CE25BD524EBA /* ReplyTable.swift */,
 				C9B332C2A28DB4C55677CCB4 /* ToniAsk.swift */,
+				C9B761F56107616C8417841C /* TeamField.swift */,
 				C968730716BA412D31828E79 /* WorkPhrase.swift */,
 				C9EB1E15F272CE25BD52A001 /* ReplyProducts.swift */,
 			);
@@ -3392,6 +3396,7 @@
 				C97765D9F2A58B1D7954A4CB /* CloudProjects.swift in Sources */,
 				C9469DDE53C0BBCFC3E97236 /* ReplyTable.swift in Sources */,
 				C944D97C09A2B362B497B28B /* ToniAsk.swift in Sources */,
+				C9131E00328DFC4B323BA3AE /* TeamField.swift in Sources */,
 				C95B74AAB0309549307E3D8F /* WorkPhrase.swift in Sources */,
 				C9469DDE53C0BBCFC3E9A000 /* ReplyProducts.swift in Sources */,
 				C94981AC95B8C75465D7C471 /* DeviceLink.swift in Sources */,
@@ -3753,6 +3758,7 @@
 				C97A35E446B41524E110CE5A /* CloudProjects.swift in Sources */,
 				C9225E27BD79F866001B3B1F /* ReplyTable.swift in Sources */,
 				C988EAE4DF3507A3A78F599C /* ToniAsk.swift in Sources */,
+				C9385DCB099D7DFD6791F37D /* TeamField.swift in Sources */,
 				C971360345D774C192A16094 /* WorkPhrase.swift in Sources */,
 				C9225E27BD79F866001BA002 /* ReplyProducts.swift in Sources */,
 				C94CB9B91F25AE8393AC7152 /* DeviceLink.swift in Sources */,

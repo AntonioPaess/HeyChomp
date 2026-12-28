@@ -370,8 +370,13 @@ final class AppModel {
                 if case .agent(let agent) = speaker { thinkingAgent = agent }
                 // O treino que acabou agora também conta.
                 if helper == .rita { await health.reload(); await health.readMovement() }
-                let answer = try await TeamBrain.answer(text, instructions: instructions(for: worker, speaking: speaker) + (healthOnly ? tr("\nResponda só à parte de saúde, sono e treinos. O resto do pedido já está sendo feito no Mac: não comente.", "\nAnswer only the health, sleep and training part. The rest of the request is already being done on the Mac: don't mention it.") : ""), history: history + answers,
+                // O modelo daqui é pequeno: recebe só o trecho de saúde, sem a conversa, para não falar do que o Mac está fazendo.
+                let part = healthOnly ? TeamField.healthPart(of: text) ?? text : text
+                let limits = healthOnly ? tr("\nResponda só sobre saúde, sono e treinos. Outra pessoa cuida do resto: não fale de agenda, lembretes nem eventos, e não cite nomes da equipe.", "\nAnswer only about health, sleep and training. Someone else handles the rest: don't talk about the calendar, reminders or events, and don't mention team names.") : ""
+                var answer = try await TeamBrain.answer(part, instructions: instructions(for: worker, speaking: speaker) + limits, history: healthOnly ? [] : history + answers,
                                                         names: { [unowned self] in self.name(of: $0.speaker) }, tools: healthOnly ? nil : helper)
+                if healthOnly { answer.text = HealthReply.only(answer.text) }
+                if helper == .rita, speaker != worker, let wrong = TeamField.mistaken(in: text).flatMap(Agent.init(rawValue:)) { answer.text = HealthReply.correction(wrong) + "\n\n" + answer.text }
                 try Task.checkCancellation()
                 let message = ChatMessage(speaker: speaker, text: answer.text, date: .now, actions: answer.actions, helper: speaker == worker ? nil : helper)
                 append(message, to: kind)
@@ -416,7 +421,8 @@ final class AppModel {
         if !called.isEmpty { return called.map(\.speaker) }
         switch kind {
         case .agent(.chomp), .chat(.chomp, _), .team:
-            let picked = try await TeamBrain.route(text, limit: kind == .team ? 2 : 1)
+            // A pessoa citou o nome errado: o assunto decide.
+            let picked = TeamField.mistaken(in: text) != nil ? [.rita] : try await TeamBrain.route(text, limit: kind == .team ? 2 : 1)
             for agent in picked where agent != .chomp { archive.handoffs.append(Handoff(agent: agent, text: text, date: .now)) }
             return picked.map(Speaker.agent)
         case .agent(let agent), .chat(let agent, _): return [.agent(agent)]

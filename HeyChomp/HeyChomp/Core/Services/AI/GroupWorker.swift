@@ -345,7 +345,7 @@ enum GroupHandoff {
       turn = GroupTurn(
         agent: AgentRef(role: persona == .sig ? .chomp : AgentRole(rawValue: who) ?? .bot, id: who, project: Self.phone(agent)), text: ask.text, transcript: transcript,
         instructions: await team(persona) + place + (ask.healthHere == true
-          ? " A parte de saúde, sono e treinos deste pedido já está sendo respondida no iPhone, onde esses dados ficam: não comente isso nem chame a Rita. Faça todo o resto."
+          ? " A parte de saúde, sono e treinos deste pedido já está sendo respondida no iPhone, onde esses dados ficam: não comente isso nem peça esses números a ninguém, mesmo que o usuário tenha citado outro nome, como a Ada. Um conselho que dependa do corpo, como a melhor hora de treinar, é da Rita: pergunte a ela com o que o usuário contou e a agenda. Faça todo o resto."
           : " Os números de saúde ficam no iPhone e não existem neste pedido: se precisar deles, diga ao usuário para perguntar só isso, que a resposta sai no próprio iPhone."),
         choice: ask.model?.engine, work: persona == .ada ? .code : nil, delegated: persona != .sig)
     } else { throw LocalChatError.generationFailed(tr("Este Mac não sabe quem responde a isto. Atualize o HeyChomp no Mac.", "This Mac doesn't know who answers this. Update HeyChomp on the Mac.")) }

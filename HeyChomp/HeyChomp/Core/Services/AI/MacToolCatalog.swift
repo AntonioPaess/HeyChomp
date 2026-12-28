@@ -199,6 +199,11 @@ private struct MacToolExecutor: ToolExecutor {
       guard MacToolCatalog.specialists.contains(who) else {
         return ToolOutcome(text: "Agente desconhecido. Use ada, rita, gantt, elinor ou toni.", confirmed: false)
       }
+      if TeamField.isRitas(arguments["query"]?.plainText ?? "", askedTo: who) {
+        return ToolOutcome(
+          text: "Nada foi perguntado: saúde, sono e treinos são da Rita, e \(LocalChatPersona(rawValue: who)?.title ?? who) não alcança esses dados. Pergunte à Rita e diga ao usuário, em uma frase, que quem cuida disso é ela.",
+          confirmed: false)
+      }
       if let consult {
         let request = String((arguments["query"]?.plainText ?? "").prefix(MacToolCatalog.maxDelegated))
         guard !request.isEmpty else { return ToolOutcome(text: "Falta o pedido em query.", confirmed: false) }

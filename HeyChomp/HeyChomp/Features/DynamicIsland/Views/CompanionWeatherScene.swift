@@ -449,7 +449,7 @@ struct WeatherSource: View {
     var body: some View {
         HStack(spacing: 6) {
             Text(verbatim: isApple ? AppleForecast.brand : "Open-Meteo · " + (en ? "Estimate" : "Estimativa"))
-            if isApple { Link(en ? "Data sources" : "Fontes dos dados", destination: AppleForecast.sources).underline().foregroundStyle(.secondary) }
+            if isApple { Link(en ? "Data sources" : "Fontes dos dados", destination: AppleForecast.sources).underline().foregroundStyle(.secondary).focusEffectDisabled() }
         }.font(.system(size: 10))
     }
 }
