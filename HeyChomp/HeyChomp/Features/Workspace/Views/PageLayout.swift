@@ -101,8 +101,8 @@ struct PageChoices<Value: Hashable>: View {
                 let on = selection == value, shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                 Button { selection = value } label: {
                     Text(verbatim: title(value)).font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(on ? CompanionStyle.ink : CompanionStyle.muted)
-                        .frame(maxWidth: .infinity).frame(height: height).background(Color.white.opacity(on ? 0.14 : 0.05), in: shape)
-                        .overlay { shape.strokeBorder(Color.white.opacity(on ? 0.28 : 0.06), lineWidth: 1) }.contentShape(shape)
+                        .frame(maxWidth: .infinity).frame(height: height).background(CompanionStyle.edge.opacity(on ? 0.14 : 0.05), in: shape)
+                        .overlay { shape.strokeBorder(CompanionStyle.edge.opacity(on ? 0.28 : 0.06), lineWidth: 1) }.contentShape(shape)
                 }.buttonStyle(PressScale()).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
@@ -140,7 +140,7 @@ struct PageToggle: View {
 extension View {
     /// Linha de lista: todas dividem a altura do cartão por igual, com um fio entre elas.
     func pageLine(first: Bool = false) -> some View {
-        padding(.vertical, 6).frame(maxHeight: .infinity).frame(minHeight: 42).overlay(alignment: .top) { if !first { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) } }
+        padding(.vertical, 6).frame(maxHeight: .infinity).frame(minHeight: 42).overlay(alignment: .top) { if !first { Rectangle().fill(CompanionStyle.edge.opacity(0.07)).frame(height: 1) } }
     }
 }
 
@@ -154,7 +154,7 @@ struct MiniBars: View {
         GeometryReader { area in
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(values.indices, id: \.self) { index in
-                    RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(values[index] == 0 ? 0.12 : index == values.count - 1 ? 0.95 : 0.3))
+                    RoundedRectangle(cornerRadius: 3).fill(CompanionStyle.edge.opacity(values[index] == 0 ? 0.12 : index == values.count - 1 ? 0.95 : 0.3))
                         .frame(maxWidth: wide ? 60 : 14).frame(height: values[index] == 0 ? 3 : max(5, area.size.height * CGFloat(values[index]) / top))
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -172,7 +172,7 @@ struct DeliveryDots: View {
                 ForEach(values.indices, id: \.self) { index in
                     VStack(spacing: 6) {
                         ForEach(0..<rows, id: \.self) { row in
-                            Circle().fill(Color.white.opacity(rows - row > values[index] ? 0.10 : index == values.count - 1 ? 0.95 : 0.38)).frame(width: 7, height: 7)
+                            Circle().fill(CompanionStyle.edge.opacity(rows - row > values[index] ? 0.10 : index == values.count - 1 ? 0.95 : 0.38)).frame(width: 7, height: 7)
                         }
                     }
                 }
@@ -209,7 +209,7 @@ struct DayFigure<Shape: View>: View {
             }
             .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background { GeometryReader { area in Color.clear.onChange(of: area.size.width, initial: true) { width = area.size.width } } }.dashCard()
-            .overlay { if hovering { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.2), lineWidth: 1) } }.contentShape(Rectangle())
+            .overlay { if hovering { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.2), lineWidth: 1) } }.contentShape(Rectangle())
         }.buttonStyle(PressScale()).focusEffectDisabled().onHover { hovering = $0 }.accessibilityLabel("\(title), \(value), \(detail)")
     }
 }

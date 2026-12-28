@@ -152,6 +152,23 @@ extension LogicTests {
       return project
     }
 
+    @Test("G33.194 o caminho escolhido no bot vale sobre a ordem da sprint, e um revisor próprio entra no meio")
+    func chosenPath() {
+      let (model, _, _, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = team(model) { bots in
+        var reviewer = ProjectBot(id: "Revisor", name: "Revisor"); reviewer.role = "Revisão de código"; reviewer.passesTo = ["QA", "Dev"]; reviewer.differsFrom = "Dev"
+        bots.append(reviewer)
+        for at in bots.indices where bots[at].name == "Dev" { bots[at].passesTo = ["Revisor"] }
+      }
+      func bot(_ name: String) -> ProjectBot { project.bots.first { $0.name == name }! }
+      #expect(project.receivers(of: bot("Dev")).map(\.name) == ["Revisor"])
+      #expect(GroupWorker.sprint(bot("Dev"), in: project).contains("vale sobre a ordem acima: Revisor."))
+      let review = GroupWorker.sprint(bot("Revisor"), in: project)
+      #expect(review.contains("passe adiante") && review.contains("Dev, QA"))
+      #expect(project.rival(of: bot("Revisor"))?.name == "Dev")
+      #expect(!GroupWorker.sprint(bot("QA"), in: project).contains("vale sobre a ordem acima"))
+    }
+
     @Test("G33.170 na sprint, a tarefa só anda pela função: o Dev não manda no PO nem no CTO")
     func flow() {
       let (model, _, _, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

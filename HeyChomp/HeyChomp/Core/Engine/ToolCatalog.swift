@@ -215,6 +215,8 @@ actor ToolSession {
       let canonical = JSONValue.object(name == "run_command" ? arguments : arguments.filter { $0.key != "reason" }).canonical
       let text = ActionRequest.describe(
         SecretRedactor.redact(FolderTools.summary(name, arguments) ?? GitHubTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
+      let begins = ["new_start", "start", "date", "when"].lazy.compactMap { arguments[$0].flatMap { MacToolCatalog.date($0.plainText) } }.first
+      let ends = (arguments["new_end"] ?? arguments["end"]).flatMap { MacToolCatalog.date($0.plainText) }
       let request = ActionRequest(
         agent: agent, tool: name, kind: effect,
         // O Cofre decide pelo dado pedido: um "target" a mais não pode escondê-lo.
@@ -223,7 +225,8 @@ actor ToolSession {
         idempotencyKey: "tool|\(turnID)|\(name)|\(Self.stableHash(canonical))"
           + (changes > 0 && (effect == .read || effect == .screenRead) ? "|\(changes)" : ""),
         userInitiated: userInitiated(spec, userText), background: false, requestedAt: Date(),
-        detail: text.detail, reason: FolderTools.names.contains(name) ? FolderTools.reason(arguments) : nil)
+        detail: text.detail, reason: FolderTools.names.contains(name) ? FolderTools.reason(arguments) : nil,
+        start: begins, minutes: arguments["minutes"].flatMap { Int($0.plainText) } ?? begins.flatMap { from in ends.map { max(0, Int($0.timeIntervalSince(from) / 60)) } })
       // Já feita neste turno (inclusive por outro modelo da mesma sessão): não repete.
       if executedKeys.contains(request.idempotencyKey) {
         return readResults[request.idempotencyKey] ?? Self.alreadyDone

@@ -362,7 +362,7 @@ private struct AgentCardSheet: View {
             Text(agent.name).font(.title2)
             Text(tr("Cuida de \(TeamBrain.job(agent)).", "Takes care of \(TeamBrain.job(agent)).")).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         }
-        .padding(28).presentationDetents([.height(320)]).presentationDragIndicator(.visible).presentationBackground(Color(hex: 0x1C1C1E))
+        .padding(28).presentationDetents([.height(320)]).presentationDragIndicator(.visible).presentationBackground(Palette.sheet)
     }
 }
 

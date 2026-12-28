@@ -98,7 +98,10 @@ struct AppearanceSettingsPage: View {
         // Uma chave só: quem já tinha parado só os personagens continua com ela ligada.
         let still = Binding(get: { preferences.reduceMotion || !preferences.characterMotion }, set: { preferences.reduceMotion = $0; preferences.characterMotion = !$0 })
         PageCard(title: en ? "Appearance" : "Aparência", spacing: 8) { VStack(spacing: 0) {
-            PageToggle(title: en ? "Reduce motion" : "Reduzir movimento", detail: en ? "Still characters, screens without animation" : "Personagens parados e telas sem animação", isOn: still).pageLine(first: true)
+            PageSetting(title: en ? "Light or dark" : "Claro ou escuro") {
+                Picker(en ? "Light or dark" : "Claro ou escuro", selection: $preferences.appearance) { ForEach(AppAppearance.allCases) { Text(verbatim: $0.title(en)).tag($0) } }.labelsHidden().frame(width: 160)
+            }.pageLine(first: true)
+            PageToggle(title: en ? "Reduce motion" : "Reduzir movimento", detail: en ? "Still characters, screens without animation" : "Personagens parados e telas sem animação", isOn: still).pageLine()
             PageToggle(title: en ? "Compact active timer" : "Timer ativo compacto", isOn: $preferences.compactTimer).pageLine()
             PageToggle(title: en ? "Glass in windows and panels" : "Vidro nas janelas e nos painéis", isOn: $preferences.windowGlass).pageLine()
             PageToggle(title: en ? "Glass in the open widget" : "Vidro no widget aberto", isOn: $preferences.islandGlass).pageLine()
@@ -131,7 +134,7 @@ struct AlertsSettingsPage: View {
             }
             // O dia inteiro numa fita: aceso é quando ninguém avisa.
             VStack(spacing: 8) {
-                HStack(spacing: 3) { ForEach(0..<24, id: \.self) { at in RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(asleep.contains(at) ? 0.85 : 0.10)) } }.frame(minHeight: 32, maxHeight: 64)
+                HStack(spacing: 3) { ForEach(0..<24, id: \.self) { at in RoundedRectangle(cornerRadius: 4).fill(CompanionStyle.edge.opacity(asleep.contains(at) ? 0.85 : 0.10)) } }.frame(minHeight: 32, maxHeight: 64)
                 HStack { ForEach([0, 6, 12, 18], id: \.self) { Text(verbatim: "\($0)h").frame(maxWidth: .infinity, alignment: .leading) } }.font(.system(size: 11)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
             }.frame(maxHeight: .infinity).accessibilityHidden(true)
             Text(verbatim: calendar.quietStart == calendar.quietEnd ? (en ? "Same hour on both: alerts at any time." : "Mesma hora nos dois: avisos a qualquer momento.") : (en ? "Reminders wait until the end of the silence." : "Os lembretes esperam o fim do silêncio.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)

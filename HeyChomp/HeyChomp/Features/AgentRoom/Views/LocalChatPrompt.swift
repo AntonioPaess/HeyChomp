@@ -13,6 +13,7 @@ struct LocalChatPrompt: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @State private var followsReply = true
+    @State private var cutAt: Date?
     @State private var notebookMessageID: String?
     private struct NotebookResult: Equatable {
         let conversationID: String
@@ -77,6 +78,12 @@ struct LocalChatPrompt: View {
         }
         .onChange(of: active) { _, visible in if !visible { notebookMessageID = nil } }
         .onDisappear { notebookMessageID = nil }
+        // A resposta começou: ele corta a pergunta e sai de cena. Um pedido de permissão só o faz esperar fora da tela.
+        .onChange(of: waits) { before, now in
+            guard before, !now, let last = conversation.messages.last, last.role == .assistant, !last.text.isEmpty, !reduceMotion else { return }
+            cutAt = .now
+            Task { try? await Task.sleep(for: .seconds(1.2)); withAnimation(.easeOut(duration: 0.2)) { cutAt = nil } }
+        }
         .animation(preview || reduceMotion ? nil : AdaRoomTheme.springAnimation, value: conversation.messages.count)
     }
 
@@ -147,6 +154,15 @@ struct LocalChatPrompt: View {
             followsReply = true; proxy.scrollTo("chat-bottom", anchor: .bottom)
         }
     }
+    /// Só o Chomp, e só enquanto a resposta não começou. Fora da ilha, que não tem altura para a cena.
+    private var waits: Bool { working && conversation.persona == .sig && !compact && !preview && permissions.pending.isEmpty && conversation.messages.last?.text.isEmpty != false }
+    private var question: String { (conversation.messages.last { $0.role == .user }?.text ?? "").replacingOccurrences(of: "\n", with: " ") }
+    @ViewBuilder private var samurai: some View {
+        if waits || cutAt != nil {
+            SamuraiStage(question: question, cutAt: cutAt, ink: .mac, calm: reduceMotion) { SceneActor(agent: AgentRef(role: .chomp, id: LocalChatPersona.sig.rawValue, project: nil), calm: true) }
+                .transition(.opacity)
+        }
+    }
     @ViewBuilder private var rows: some View {
         if conversation.messages.isEmpty {
             if compact {
@@ -184,6 +200,7 @@ struct LocalChatPrompt: View {
                         .padding(.trailing, 8)
                 }
                 if let files = message.attachments, !files.isEmpty { MessageAttachments(items: files).frame(maxWidth: .infinity, alignment: .trailing) }
+                if message.role != .user, message.id == conversation.messages.last?.id { samurai }
                 AgentChatBubble(message: CodingMessage(id: message.id, role: message.role == .user ? .user : .assistant, text: message.text + (message.attachedFiles.map { "\n\n📎 " + $0.joined(separator: " · ") } ?? "")),
                     isStreaming: working && message.id == conversation.messages.last?.id, shops: [.toni, .sig].contains(conversation.persona))
                 if let author = message.answeredBy {

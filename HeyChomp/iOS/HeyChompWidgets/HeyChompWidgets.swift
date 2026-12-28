@@ -11,6 +11,7 @@ struct HeyChompWidgetBundle: WidgetBundle {
         RequestsWidget()
         ChompWidget()
         TeamWidget()
+        ProjectWidget()
         UsageWidget()
         FocusLiveActivity()
     }
@@ -55,7 +56,7 @@ private struct Track: View {
     }
 }
 
-private extension View {
+extension View {
     func dark(_ url: URL) -> some View {
         widgetURL(url).containerBackground(for: .widget) { ZStack { Color.black; Palette.glass } }.foregroundStyle(Palette.ink).environment(\.colorScheme, .dark)
     }

@@ -52,6 +52,8 @@ struct CloudReply: Codable, Equatable, Sendable {
         var detail: String?
         /// Por que ele precisa disto. Ausente nas versões que não explicavam.
         var reason: String?
+        /// O desenho do cartão. Ausente nas versões de antes da 194.
+        var scene: PermitScene?
     }
     var mac: String
     var name: String

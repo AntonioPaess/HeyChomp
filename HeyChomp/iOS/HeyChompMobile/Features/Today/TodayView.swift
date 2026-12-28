@@ -16,10 +16,11 @@ struct TodayView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(AppLanguage.locale)).capitalizedFirst)
-                    .font(.subheadline).foregroundStyle(Palette.muted)
+                    .font(.subheadline).foregroundStyle(Palette.muted).lineLimit(1).minimumScaleFactor(0.75)
                 Text(tr("Hoje", "Today")).font(Typography.title).accessibilityAddTraits(.isHeader)
             }
             Spacer()
+            LookToggle()
             Button { router.push(.account) } label: { PersonBadge(name: app.userName) }
                 .buttonStyle(.hapticPlain).accessibilityLabel(tr("Conta", "Account"))
         }

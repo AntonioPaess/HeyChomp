@@ -7,7 +7,7 @@ private struct ComposerIcon: View {
     let symbol: String
     var body: some View {
         Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.ink)
-            .frame(width: 30, height: 30).background(Color.white.opacity(0.07), in: Circle()).contentShape(Circle())
+            .frame(width: 30, height: 30).background(CompanionStyle.edge.opacity(0.07), in: Circle()).contentShape(Circle())
     }
 }
 
@@ -46,7 +46,7 @@ struct DictationButton: View {
                 .symbolEffect(.variableColor.iterative, isActive: dictation.phase == .listening && on && !reduceMotion)
                 .foregroundStyle(on ? CompanionStyle.accentOnFill : CompanionStyle.ink)
                 .frame(width: 30, height: 30)
-                .background(on ? CompanionStyle.accent : Color.white.opacity(0.07), in: Circle()).contentShape(Circle())
+                .background(on ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.07), in: Circle()).contentShape(Circle())
         }
         .buttonStyle(PressScale()).disabled(disabled || dictation.phase == .finishing).help(title).accessibilityLabel(title)
         .onDisappear { if dictation.isActive(id) { dictation.cancel() } }
@@ -74,12 +74,12 @@ struct AttachmentStrip: View {
                     Button { remove(index) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(CompanionStyle.muted).frame(width: 20, height: 20).contentShape(Rectangle()) }
                         .buttonStyle(PressScale()).disabled(disabled).accessibilityLabel(en ? "Remove \(document.name)" : "Remover \(document.name)")
                 }.font(.system(size: 12)).padding(.leading, document.image == nil ? 10 : 4).padding(.trailing, 5).frame(height: 36)
-                    .background(Color.white.opacity(0.08), in: SoftRect())
+                    .background(CompanionStyle.edge.opacity(0.08), in: SoftRect())
                     .help(document.kind == .audio ? document.plainText : document.name)
             }
             if loading > 0 {
                 HStack(spacing: 7) { ProgressView().controlSize(.small); Text(en ? "Reading…" : "Lendo o arquivo…").foregroundStyle(CompanionStyle.muted) }
-                    .font(.system(size: 12)).padding(.horizontal, 10).frame(height: 36).background(Color.white.opacity(0.08), in: SoftRect())
+                    .font(.system(size: 12)).padding(.horizontal, 10).frame(height: 36).background(CompanionStyle.edge.opacity(0.08), in: SoftRect())
             }
         }.fixedSize(horizontal: true, vertical: false)
     }
@@ -106,7 +106,7 @@ struct MessageAttachments: View {
         HStack(spacing: 7) {
             Image(systemName: item.symbol).foregroundStyle(CompanionStyle.accentInk)
             Text(verbatim: item.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 220)
-        }.fixedSize(horizontal: true, vertical: false).font(.system(size: 12)).padding(.horizontal, 10).frame(height: 32).background(Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect())
+        }.fixedSize(horizontal: true, vertical: false).font(.system(size: 12)).padding(.horizontal, 10).frame(height: 32).background(CompanionStyle.edge.opacity(0.08), in: SoftRect()).contentShape(SoftRect())
     }
 }
 

@@ -157,7 +157,7 @@ struct GroupConversation: View {
                 VStack(alignment: .trailing, spacing: 6) {
                 if let files = message.attachments { MessageAttachments(items: files) }
                 Text(verbatim: message.text).font(.system(size: 14)).lineSpacing(3).textSelection(.enabled).padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).frame(maxWidth: 520, alignment: .trailing)
+                    .background(CompanionStyle.edge.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).frame(maxWidth: 520, alignment: .trailing)
                 }.frame(maxWidth: .infinity, alignment: .trailing)
             } else {
                 HStack(alignment: .top, spacing: 12) {
@@ -225,7 +225,7 @@ struct GroupConversation: View {
                                 Text(verbatim: role(member.author)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                                 Spacer(minLength: 0)
                             }.padding(.horizontal, 10).frame(height: 40)
-                                .background(Color.white.opacity(index == min(marked, found.count - 1) ? 0.12 : 0), in: SoftRect()).contentShape(SoftRect())
+                                .background(CompanionStyle.edge.opacity(index == min(marked, found.count - 1) ? 0.12 : 0), in: SoftRect()).contentShape(SoftRect())
                         }.buttonStyle(PressScale()).onHover { if $0 { marked = index } }.id(index)
                             .accessibilityAddTraits(index == marked ? .isSelected : [])
                     }
@@ -233,7 +233,7 @@ struct GroupConversation: View {
             }.scrollBounceBehavior(.basedOnSize).frame(height: min(6, CGFloat(found.count)) * 42 + 14)
                 .onChange(of: marked) { _, now in reader.scrollTo(now) }
         }.background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75) }
+            .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 0.75) }
     }
     private func attach(_ item: PastedAttachment) {
         guard !busy else { return }
@@ -266,10 +266,10 @@ struct GroupConversation: View {
                     Spacer(minLength: 8)
                     DictationButton(id: "group." + group, en: en, disabled: busy, read: { model.drafts[group] ?? "" }, write: { model.drafts[group] = $0 }, fail: { model.notices[group] = NSLocalizedString($0, comment: "") })
                     if busy {
-                        Button { model.stop(group) } label: { Image(systemName: "stop.fill").font(.system(size: 12)).foregroundStyle(CompanionStyle.ink).frame(width: 32, height: 32).background(Color.white.opacity(0.14), in: SoftRect()).contentShape(SoftRect()) }
+                        Button { model.stop(group) } label: { Image(systemName: "stop.fill").font(.system(size: 12)).foregroundStyle(CompanionStyle.ink).frame(width: 32, height: 32).background(CompanionStyle.edge.opacity(0.14), in: SoftRect()).contentShape(SoftRect()) }
                             .buttonStyle(PressScale()).accessibilityLabel(en ? "Stop" : "Parar").help(en ? "Stop" : "Parar")
                     } else {
-                    Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .medium)).foregroundStyle(canSend ? CompanionStyle.accentOnFill : CompanionStyle.muted).frame(width: 32, height: 32).background(canSend ? CompanionStyle.accent : Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
+                    Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .medium)).foregroundStyle(canSend ? CompanionStyle.accentOnFill : CompanionStyle.muted).frame(width: 32, height: 32).background(canSend ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
                         .buttonStyle(PressScale()).disabled(!canSend).accessibilityLabel(en ? "Send" : "Enviar")
                     }
                 }

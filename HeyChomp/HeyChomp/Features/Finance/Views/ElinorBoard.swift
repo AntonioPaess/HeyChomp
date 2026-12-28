@@ -81,8 +81,8 @@ struct ElinorBoard<Extra: View>: View {
             }.fixedSize().padding(.top, 4)
         }
         .padding(24).frame(maxWidth: .infinity, minHeight: max(340, PageGrid.body(pageHeight) - 170))
-        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [6, 6])) }
+        .background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [6, 6])) }
     }
 
     private func open(_ file: URL) {
@@ -239,7 +239,7 @@ private struct SplitBar: View {
             .font(.system(size: 12)).lineLimit(1)
         }
     }
-    private func shade(_ index: Int) -> Color { .white.opacity([1, 0.62, 0.38, 0.24][min(index, 3)]) }
+    private func shade(_ index: Int) -> Color { CompanionStyle.edge.opacity([1, 0.62, 0.38, 0.24][min(index, 3)]) }
 }
 
 private struct SpendRing: View {
@@ -318,8 +318,8 @@ private struct SummaryTab<Tab: Hashable>: View {
         let points = summary.projection
         return VStack(alignment: .leading, spacing: 8) {
             Chart {
-                ForEach(points) { AreaMark(x: .value("d", $0.date), y: .value("R$", Money.double($0.balance))).interpolationMethod(.stepEnd).foregroundStyle(Color.white.opacity(0.07)) }
-                ForEach(points) { LineMark(x: .value("d", $0.date), y: .value("R$", Money.double($0.balance))).interpolationMethod(.stepEnd).foregroundStyle(Color.white.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1.5)) }
+                ForEach(points) { AreaMark(x: .value("d", $0.date), y: .value("R$", Money.double($0.balance))).interpolationMethod(.stepEnd).foregroundStyle(CompanionStyle.edge.opacity(0.07)) }
+                ForEach(points) { LineMark(x: .value("d", $0.date), y: .value("R$", Money.double($0.balance))).interpolationMethod(.stepEnd).foregroundStyle(CompanionStyle.edge.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1.5)) }
                 if let last = points.last { PointMark(x: .value("d", last.date), y: .value("R$", Money.double(last.balance))).foregroundStyle(CompanionStyle.accent).symbolSize(70) }
             }
             .chartYScale(domain: .automatic(includesZero: true)).chartYAxis(.hidden).chartXAxis(.hidden).padding(.trailing, 6).frame(height: 84)
@@ -368,7 +368,7 @@ private struct SummaryTab<Tab: Hashable>: View {
                         HStack(spacing: 12) {
                             Text(verbatim: item.category.title(en)).foregroundStyle(index == 0 ? CompanionStyle.ink : CompanionStyle.muted).lineLimit(1).frame(width: 92, alignment: .leading)
                             GeometryReader { area in
-                                RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(index == 0 ? 0.92 : 0.26)).frame(width: max(4, area.size.width * Money.double(item.spent) / top)).frame(maxHeight: .infinity)
+                                RoundedRectangle(cornerRadius: 3).fill(CompanionStyle.edge.opacity(index == 0 ? 0.92 : 0.26)).frame(width: max(4, area.size.width * Money.double(item.spent) / top)).frame(maxHeight: .infinity)
                             }.frame(height: 8).opacity(hides ? 0 : 1)
                             Text(verbatim: money(item.spent)).monospacedDigit().frame(width: 72, alignment: .trailing)
                         }.frame(minHeight: 24, maxHeight: .infinity)
@@ -595,7 +595,7 @@ private struct CommitmentsTab: View {
                         Spacer()
                         Text(verbatim: Money.text(item.amount) + (en ? "/mo" : "/mês")).font(.system(size: 13)).monospacedDigit()
                     }
-                    HStack(spacing: 2) { ForEach(0..<item.total, id: \.self) { RoundedRectangle(cornerRadius: 2).fill(.white.opacity($0 < item.current ? 0.95 : 0.18)).frame(height: 4) } }.accessibilityHidden(true)
+                    HStack(spacing: 2) { ForEach(0..<item.total, id: \.self) { RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity($0 < item.current ? 0.95 : 0.18)).frame(height: 4) } }.accessibilityHidden(true)
                 }
             }
         }
@@ -695,7 +695,7 @@ private struct WorthTab<Tab: Hashable>: View {
                         BarMark(x: .value("m", FinanceDay.month(flow.month, en)), y: .value("R$", Money.double(flow.income)), width: 14).foregroundStyle(by: .value("t", names[0])).position(by: .value("t", names[0])).cornerRadius(3)
                         BarMark(x: .value("m", FinanceDay.month(flow.month, en)), y: .value("R$", Money.double(flow.spent)), width: 14).foregroundStyle(by: .value("t", names[1])).position(by: .value("t", names[1])).cornerRadius(3)
                     }
-                    .chartForegroundStyleScale([names[0]: Color.white.opacity(0.95), names[1]: Color.white.opacity(0.4)])
+                    .chartForegroundStyleScale([names[0]: CompanionStyle.edge.opacity(0.95), names[1]: CompanionStyle.edge.opacity(0.4)])
                     .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisGridLine().foregroundStyle(CompanionStyle.edge.opacity(0.08)); AxisValueLabel() } }
                     .chartXAxis { AxisMarks { _ in AxisValueLabel() } }
                     .chartLegend(position: .top, alignment: .leading, spacing: 14).frame(height: 200)
@@ -709,7 +709,7 @@ private struct WorthTab<Tab: Hashable>: View {
                         VStack(alignment: .leading, spacing: 7) {
                             HStack { Text(verbatim: goal.name).font(.system(size: 13)); Spacer(); Text(verbatim: "\(Int(goal.progress * 100))%").font(.system(size: 13)).monospacedDigit() }
                             GeometryReader { area in
-                                RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity(0.14)).overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.95)).frame(width: area.size.width * goal.progress) }
+                                RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity(0.14)).overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity(0.95)).frame(width: area.size.width * goal.progress) }
                             }.frame(height: 5)
                             Text(verbatim: "\(Money.text(goal.saved)) \(en ? "of" : "de") \(Money.text(goal.target))").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
                         }.contentShape(Rectangle())

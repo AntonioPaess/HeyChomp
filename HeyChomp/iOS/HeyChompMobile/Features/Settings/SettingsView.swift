@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var phase
     @State private var alerts = UNAuthorizationStatus.notDetermined
 
+    @AppStorage(Look.key) private var look = Look.dark.rawValue
     @AppStorage(DisplayUnits.currencyKey) private var currency = ""
     @AppStorage(DisplayUnits.measureKey) private var measure = ""
 
@@ -49,6 +50,13 @@ struct SettingsView: View {
                 AccessRows()
             }
             .card()
+
+            HStack {
+                CardTitle(title: tr("Aparência", "Appearance"))
+                Spacer()
+                Picker(tr("Aparência", "Appearance"), selection: $look) { ForEach(Look.allCases) { Text($0.title).tag($0.rawValue) } }.labelsHidden()
+            }
+            .font(.callout).tint(Palette.muted).card()
 
             VStack(alignment: .leading, spacing: 4) {
                 CardTitle(title: tr("Moeda e medidas", "Currency and units"))

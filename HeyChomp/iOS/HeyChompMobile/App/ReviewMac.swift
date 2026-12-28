@@ -108,7 +108,7 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
             return
         }
         reply.step = "esperando você"
-        reply.permits = [.init(id: "k-" + id, bot: bot, title: "Dev quer rodar um comando", place: "no Terminal · ~/Projetos/site", summary: "swift test --filter FormTests", reason: "Quero conferir se a correção do botão Salvar funciona antes de te dizer que terminei.")]
+        reply.permits = [.init(id: "k-" + id, bot: bot, title: "Dev quer rodar um comando", place: "no Terminal · ~/Projetos/site", summary: "swift test --filter FormTests", reason: "Quero conferir se a correção do botão Salvar funciona antes de te dizer que terminei.", scene: PermitScene(.gate, "Terminal"))]
         put("reply-" + id, reply)
         while let now = self.ask(id), now.answers["k-" + id] == nil { try? await Task.sleep(for: .seconds(pace / 8)) }
         guard let now = self.ask(id) else { return }

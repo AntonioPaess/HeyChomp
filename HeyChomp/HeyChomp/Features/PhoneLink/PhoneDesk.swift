@@ -202,7 +202,7 @@ final class PhoneDesk: ObservableObject {
             update(ask.id) {
                 $0.permits = mine.map { request in
                     .init(id: request.idempotencyKey, bot: request.agent.role == .bot ? request.agent.id : nil, agent: request.agent.role == .bot ? nil : TalkCloud.name(request.agent.id),
-                          title: EnginePermissionCard.headline(request, english: ask.english), place: EnginePermissionCard.place(request, english: ask.english), summary: request.summary, detail: request.detail, reason: EnginePermissionCard.why(request, english: ask.english))
+                          title: EnginePermissionCard.headline(request, english: ask.english), place: EnginePermissionCard.place(request, english: ask.english), summary: request.summary, detail: request.detail, reason: EnginePermissionCard.why(request, english: ask.english), scene: request.scene)
                 }
             }
         }

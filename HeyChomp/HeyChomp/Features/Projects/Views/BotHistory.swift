@@ -26,7 +26,7 @@ struct BotHistory: View {
                     if !bot.brief.isEmpty { Text(verbatim: bot.brief).font(.system(size: 13)).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
                 }
                 Spacer(minLength: 12)
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 12)).frame(width: 32, height: 32).background(Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 12)).frame(width: 32, height: 32).background(CompanionStyle.edge.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
                     .buttonStyle(PressScale()).keyboardShortcut(.cancelAction).accessibilityLabel(en ? "Close" : "Fechar").frame(maxHeight: .infinity, alignment: .top)
             }.fixedSize(horizontal: false, vertical: true)
 
@@ -34,7 +34,7 @@ struct BotHistory: View {
                 Text(en ? "Now" : "Agora").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 Text(verbatim: model.doing[bot.id].map { state == .waiting ? (en ? "Waiting for your answer: " : "Esperando a sua resposta: ") + $0 : $0 } ?? (en ? "Free. Call it in the group with @\(bot.name)." : "Livre. Chame no grupo com @\(bot.name)."))
                     .font(.system(size: 14)).lineLimit(3).foregroundStyle(state == .free ? CompanionStyle.ink : CompanionStyle.accent)
-            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
             if !month.lines.isEmpty { spending(month, whole) }
             HStack(alignment: .firstTextBaseline) {
@@ -55,7 +55,7 @@ struct BotHistory: View {
                 Button(en ? "Edit bot" : "Editar bot", action: edit).buttonStyle(IslandActionStyle(primary: true, height: 36))
             }
         }
-        .padding(26).frame(width: 720, height: 700).background(Color(white: 0.055)).foregroundStyle(CompanionStyle.ink)
+        .padding(26).frame(width: 720, height: 700).background(CompanionStyle.background).foregroundStyle(CompanionStyle.ink)
         .confirmationDialog(en ? "Delete \(bot.name)?" : "Apagar \(bot.name)?", isPresented: $confirming) {
             Button(en ? "Delete bot" : "Apagar bot", role: .destructive) { dismiss(); delete() }
         } message: { Text(en ? "It leaves the project and its history can't be opened again. What it already used stays in the month's total." : "Ele sai do projeto e o histórico dele não abre mais. O que já usou continua no total do mês.") }
@@ -87,7 +87,7 @@ struct BotHistory: View {
                 Text(en ? "What weighs" : "O que pesa").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 ForEach(UsageText.causes(month, of: bot.id, in: whole, en), id: \.self) { Text(verbatim: $0).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true) }
             }.frame(maxWidth: .infinity, alignment: .leading)
-        }.padding(14).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }.padding(14).background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func row(_ run: BotRun) -> some View {
@@ -100,7 +100,7 @@ struct BotHistory: View {
             Text(verbatim: Self.detail(run, en)).font(.system(size: 12)).monospacedDigit().foregroundStyle(CompanionStyle.muted).lineLimit(1).truncationMode(.middle)
         }
         .textSelection(.enabled).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1) }
+        .overlay(alignment: .top) { Rectangle().fill(CompanionStyle.edge.opacity(0.08)).frame(height: 1) }
         .accessibilityElement(children: .combine)
     }
 

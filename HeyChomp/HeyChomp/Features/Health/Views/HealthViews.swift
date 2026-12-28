@@ -67,11 +67,11 @@ struct RingCard: View {
     let value: String
     let detail: String
     let part: Double?
-    var tint: Color = .white
+    var tint: Color = CompanionStyle.ink
     var body: some View {
         PageCard(title: title, spacing: 10) {
             ZStack {
-                Circle().stroke(Color.white.opacity(0.1), lineWidth: 9)
+                Circle().stroke(CompanionStyle.edge.opacity(0.1), lineWidth: 9)
                 if let part { Circle().trim(from: 0, to: min(1, max(0.005, part))).stroke(tint, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90)) }
                 Text(verbatim: value).font(.system(size: 26, weight: .light)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 16)
             }.frame(width: 112, height: 112).frame(maxWidth: .infinity)
@@ -178,9 +178,9 @@ struct HealthBoard: View {
                     Text(verbatim: item.name).lineLimit(1).frame(width: 128, alignment: .leading)
                     if let place = item.place, let usual = item.usual {
                         GeometryReader { area in
-                            Capsule().fill(Color.white.opacity(0.1)).frame(height: 5)
+                            Capsule().fill(CompanionStyle.edge.opacity(0.1)).frame(height: 5)
                                 .overlay(alignment: .leading) { Capsule().fill(CompanionStyle.accent.opacity(0.45)).frame(width: area.size.width * (usual.upperBound - usual.lowerBound)).offset(x: area.size.width * usual.lowerBound) }
-                                .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: 3, height: 14).offset(x: (area.size.width - 3) * place) }
+                                .overlay(alignment: .leading) { Capsule().fill(CompanionStyle.ink).frame(width: 3, height: 14).offset(x: (area.size.width - 3) * place) }
                                 .frame(maxHeight: .infinity)
                         }.frame(height: 16).help(en ? "The band is your usual range in the last 28 days" : "A faixa é o seu normal nos últimos 28 dias")
                     } else { Spacer(minLength: 0) }

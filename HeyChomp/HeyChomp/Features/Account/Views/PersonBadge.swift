@@ -17,7 +17,7 @@ struct PersonBadge: View {
       Group {
         if let initials = PersonInitials.text(name) { Text(initials).font(.system(size: size * 0.34, weight: .semibold)) }
         else { Image(systemName: "person.fill").font(.system(size: size * 0.4)) }
-      }.foregroundStyle(.black)
+      }.foregroundStyle(CompanionStyle.accentOnFill)
     }
     .frame(width: size, height: size).accessibilityHidden(true)
   }

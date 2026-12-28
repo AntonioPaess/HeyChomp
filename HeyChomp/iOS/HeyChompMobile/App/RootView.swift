@@ -100,7 +100,7 @@ private struct MainTabs: View {
                     .accessibilityAddTraits(router.tab == tab ? [.isSelected, .isTabBar] : .isTabBar)
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: 0x1A1A1D)))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.bubble))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.hairline))
             .padding(.horizontal, 14).padding(.top, 8)
             .background(Palette.page.ignoresSafeArea())

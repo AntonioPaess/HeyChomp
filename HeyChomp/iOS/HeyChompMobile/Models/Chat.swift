@@ -140,7 +140,7 @@ struct Conversation: Codable, Identifiable, Hashable, Sendable {
 }
 
 struct Bot: Codable, Identifiable, Hashable, Sendable {
-    enum Trait: String, Codable, CaseIterable, Sendable { case glasses, headphones, cap, sprout, tie, pencil }
+    typealias Trait = BotTrait
 
     var id = UUID()
     var name: String

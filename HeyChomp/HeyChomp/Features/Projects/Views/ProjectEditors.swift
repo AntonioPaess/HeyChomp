@@ -10,8 +10,8 @@ struct FormField<Control: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: title).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
             control.font(.system(size: 13)).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1) }
+                .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.10), lineWidth: 1) }
         }
     }
 }
@@ -26,7 +26,7 @@ private struct SheetHeading: View {
                 Text(verbatim: detail).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 16)
-            Button(action: close) { Image(systemName: "xmark").font(.system(size: 12)).frame(width: 32, height: 32).background(Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
+            Button(action: close) { Image(systemName: "xmark").font(.system(size: 12)).frame(width: 32, height: 32).background(CompanionStyle.edge.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
                 .buttonStyle(PressScale()).accessibilityLabel(en ? "Close" : "Fechar")
         }
     }
@@ -91,7 +91,7 @@ struct ProjectEditor: View {
                 }.buttonStyle(IslandActionStyle(primary: true, height: 36)).disabled(name.isEmpty || (!limit.trimmingCharacters(in: .whitespaces).isEmpty && Self.amount(limit) == nil)).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(26).frame(width: 540).background(Color(white: 0.055)).foregroundStyle(CompanionStyle.ink)
+        .padding(26).frame(width: 540).background(CompanionStyle.background).foregroundStyle(CompanionStyle.ink)
         .onAppear {
             limit = project.monthlyLimit.map { value in
                 var exact = DisplayUnits().convert(value, from: .brl, to: currency), cents = Decimal(); NSDecimalRound(&cents, &exact, 2, .plain)
@@ -120,7 +120,7 @@ struct ProjectEditor: View {
                     }
                 }
                 Text(en ? "They work in sprints: plan, your approval, build, test and review." : "Trabalham em sprint: plano, sua aprovação, construção, teste e revisão.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
-            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(bots) { bot in
@@ -132,7 +132,7 @@ struct ProjectEditor: View {
                         }
                     }
                 }
-            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
     /// "1.200,50" e "300" valem; letra, negativo e zero não.
@@ -179,7 +179,7 @@ struct BotEditor: View {
                     .buttonStyle(IslandActionStyle(primary: true, height: 36)).disabled(name.isEmpty || taken || !hasDuty).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(26).frame(width: 860).background(Color(white: 0.055)).foregroundStyle(CompanionStyle.ink)
+        .padding(26).frame(width: 860).background(CompanionStyle.background).foregroundStyle(CompanionStyle.ink)
         .onAppear { if isNew { bot.look.trait = bot.job.trait } }
     }
 
@@ -193,8 +193,8 @@ struct BotEditor: View {
             HStack(spacing: 7) { ForEach([LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni], id: \.self) { AgentRingAvatar(persona: $0, size: 32) } }
             Text(en ? "The family" : "A família").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).padding(.top, 8)
         }
-        .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
+        .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity).background(CompanionStyle.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.08), lineWidth: 1) }
     }
 
     private var fields: some View {
@@ -220,7 +220,7 @@ struct BotEditor: View {
                 ForEach(BotLook.Paint.allCases, id: \.self) { paint in
                     let on = bot.look.paint == paint
                     Button { bot.look.paint = paint } label: {
-                        Circle().fill(paint.light).frame(width: 22, height: 22).padding(4).overlay { Circle().strokeBorder(Color.white.opacity(on ? 0.9 : 0), lineWidth: 1.5) }.contentShape(Circle())
+                        Circle().fill(paint.light).frame(width: 22, height: 22).padding(4).overlay { Circle().strokeBorder(CompanionStyle.edge.opacity(on ? 0.9 : 0), lineWidth: 1.5) }.contentShape(Circle())
                     }.buttonStyle(PressScale()).accessibilityLabel(paint.title(en)).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).help(paint.title(en))
                 }
                 Text(en ? "only on the trait and the ring" : "só no traço e no anel").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
@@ -299,8 +299,8 @@ struct BotEditor: View {
             VStack(spacing: 2) {
                 BotFigure(look: BotLook(trait: trait, paint: bot.look.paint), size: 54, animates: false)
                 Text(verbatim: trait.title(en)).font(.system(size: 11)).foregroundStyle(on ? CompanionStyle.ink : CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.8)
-            }.padding(.vertical, 8).frame(maxWidth: .infinity).background(Color.white.opacity(on ? 0.12 : 0.05), in: shape)
-                .overlay { shape.strokeBorder(Color.white.opacity(on ? 0.6 : 0.06), lineWidth: 1) }.contentShape(shape)
+            }.padding(.vertical, 8).frame(maxWidth: .infinity).background(CompanionStyle.edge.opacity(on ? 0.12 : 0.05), in: shape)
+                .overlay { shape.strokeBorder(CompanionStyle.edge.opacity(on ? 0.6 : 0.06), lineWidth: 1) }.contentShape(shape)
         }.buttonStyle(PressScale()).accessibilityLabel(trait.title(en)).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 }

@@ -22,7 +22,14 @@ final class AppModel {
     /// Falso no simulador e nos testes, onde não há iCloud.
     let usesCloud: Bool
     /// O que está com o Mac agora, por conversa.
-    var macWork: [Conversation.Kind: MacWork] = [:]
+    var macWork: [Conversation.Kind: MacWork] = [:] {
+        didSet {
+            // O widget do projeto acompanha quem foi chamado e em que passo está.
+            let now = teams(.now).map(\.work)
+            if now != toldWork { toldWork = now; publish() }
+        }
+    }
+    @ObservationIgnored private var toldWork: [SnapshotTeam.Work?] = []
     /// Respostas que acabaram de chegar e ainda vão se escrever na tela.
     var fresh: Set<UUID> = []
     /// O idioma em que a Apple já avisa este iPhone, e a última conversa em que o Mac respondeu ou precisou da pessoa.
@@ -630,11 +637,34 @@ final class AppModel {
             value.working = board.running.prefix(4).map(row); value.latest = board.latest.prefix(3).map(row); value.macAt = board.date
         }
         value.projects = archive.projects.prefix(4).map { SnapshotRow(title: $0.name, detail: $0.bots.count == 1 ? "1 bot" : "\($0.bots.count) bots") }
+        value.teams = teams(now)
         if health.days.isEmpty {
             // Ainda não leu a Saúde desde que abriu (iPhone bloqueado): vale o resumo de hoje, se houver.
             if let saved = snapshotFile.load(), Calendar.current.isDate(saved.updatedAt, inSameDayAs: now) { value.vitals = saved.vitals; value.sleepMinutes = saved.sleepMinutes; value.steps = saved.steps }
         } else if health.hasData { value.vitals = vitals(now) }
         return value
+    }
+
+    /// Quem trabalha em cada projeto: primeiro o pedido feito daqui, com o passo de agora, depois o que o Mac contou.
+    private func teams(_ now: Date) -> [SnapshotTeam] {
+        func short(_ text: String?) -> String { String((text ?? "").replacingOccurrences(of: "\n", with: " ").prefix(60)) }
+        return archive.projects.prefix(8).map { project in
+            var team = SnapshotTeam(id: project.id, name: project.name, bots: project.bots.map { .init(id: $0.id, name: $0.name, color: $0.color, trait: $0.trait) })
+            let ids = Set(project.bots.map(\.id))
+            for (kind, work) in macWork {
+                var bot = work.reply?.bot.flatMap(UUID.init(uuidString:))
+                if case .bot(let id) = kind { bot = bot ?? id }
+                guard let bot, ids.contains(bot) else { continue }
+                team.work = .init(bot: bot, steps: [short(work.ask.text), work.permits.isEmpty ? short(work.reply?.step ?? tr("pensando", "thinking")) : tr("precisa de você", "needs you")], date: work.ask.date)
+            }
+            if team.work == nil, let row = board?.running.first(where: { UUID(uuidString: $0.who).map(ids.contains) ?? false }), let id = UUID(uuidString: row.who) {
+                team.work = .init(bot: id, steps: [short(row.text), tr("trabalhando", "working")], date: row.date ?? now)
+            }
+            if team.work == nil, let row = board?.latest.first(where: { UUID(uuidString: $0.who).map(ids.contains) ?? false && $0.failed != true }), let id = UUID(uuidString: row.who), let date = row.date, now.timeIntervalSince(date) < 600 {
+                team.work = .init(bot: id, steps: [short(row.text)], isDone: true, date: date)
+            }
+            return team
+        }
     }
 
     /// Tudo o que a Rita lê, para o Mac da pessoa. Sem leitura desde que abriu, nada vai: o quadro vazio apagaria o de lá.

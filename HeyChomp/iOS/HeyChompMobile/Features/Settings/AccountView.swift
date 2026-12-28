@@ -81,6 +81,8 @@ struct AppleButton: View {
     @Environment(AppModel.self) private var app
     @Environment(AccountViewModel.self) private var account
 
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         SignInWithAppleButton(.continue) { request in
             request.requestedScopes = [.fullName, .email]
@@ -90,7 +92,7 @@ struct AppleButton: View {
             Haptics.success()
             onSignIn()
         }
-        .signInWithAppleButtonStyle(.white)
+        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black).id(scheme)
         .frame(height: 50)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }

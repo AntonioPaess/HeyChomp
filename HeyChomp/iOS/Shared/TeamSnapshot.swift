@@ -46,6 +46,8 @@ struct TeamSnapshot: Codable, Hashable, Sendable {
     var lastHandoffs: [SnapshotRow]?
     var done: [SnapshotRow]?
     var projects: [SnapshotRow]?
+    /// Os projetos com os bots, para o widget que a pessoa aponta para um deles.
+    var teams: [SnapshotTeam]?
     /// Uso de IA do Mac em 7 dias, e quando o Mac leu os registros.
     var aiWeek: String?
     var aiAt: Date?
@@ -64,6 +66,16 @@ struct SnapshotRow: Codable, Hashable, Sendable {
     var title: String
     var detail = ""
     var agent: Agent?
+}
+
+struct SnapshotTeam: Codable, Hashable, Sendable, Identifiable {
+    struct Bot: Codable, Hashable, Sendable, Identifiable { var id: UUID; var name: String; var color: UInt32; var trait: BotTrait }
+    /// O que um bot está fazendo agora, ou acabou de entregar.
+    struct Work: Codable, Hashable, Sendable { var bot: UUID; var steps: [String]; var isDone = false; var date: Date }
+    var id: UUID
+    var name: String
+    var bots: [Bot]
+    var work: Work?
 }
 
 struct SnapshotGauge: Codable, Hashable, Sendable {

@@ -53,6 +53,7 @@ final class AppRouter {
         sheet = nil; voice = nil; path = []; tab = .today
         if url.host() == "agente", let agent = Agent(rawValue: url.lastPathComponent) { path = [.agent(agent)] }
         if url.host() == "conversa", let agent = Agent(rawValue: url.lastPathComponent) { path = [.chat(.agent(agent))] }
+        if url.host() == "projeto", let id = UUID(uuidString: url.lastPathComponent) { path = [.project(id)] }
         if url.host() == "uso" { path = [.usage] }
     }
 }

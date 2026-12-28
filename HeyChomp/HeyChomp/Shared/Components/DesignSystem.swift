@@ -7,33 +7,38 @@ import SwiftUI
 // window: an agent's own colour is a ring around their face, nothing else.
 enum CompanionStyle {
     static let notchBlack = Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1)
-    // A single look (01/12): plain black, glass panels, one mint accent. The light
-    // values only matter if a view forces light; the app itself is always dark.
-    static let background = adaptive(dark: (0, 0, 0), light: (0, 0, 0))
-    static let surface = adaptive(dark: (22, 22, 24), light: (22, 22, 24))
-    static let separator = adaptive(dark: (44, 44, 48), light: (44, 44, 48))
+    // Preto com vidro no escuro; no claro, papel cinza com cartões brancos. A menta é a única cor nos dois.
+    /// O véu dos cartões: claro por cima do preto, branco por cima do cinza.
+    static let veilTop = adaptive(dark: (255, 255, 255), light: (255, 255, 255), alpha: (0.095, 1))
+    static let veilBottom = adaptive(dark: (255, 255, 255), light: (255, 255, 255), alpha: (0.045, 0.88))
+    static let rimTop = adaptive(dark: (255, 255, 255), light: (0, 0, 0), alpha: (0.20, 0.07))
+    static let rimBottom = adaptive(dark: (255, 255, 255), light: (0, 0, 0), alpha: (0.04, 0.12))
+    static let background = adaptive(dark: (0, 0, 0), light: (243, 243, 245))
+    static let surface = adaptive(dark: (22, 22, 24), light: (255, 255, 255))
+    static let separator = adaptive(dark: (44, 44, 48), light: (218, 218, 223))
     /// Chomp's mint, the only accent. Fills, switches, progress, charts and focus.
-    static let accent = adaptive(dark: (62, 220, 154), light: (62, 220, 154), contrastDark: (111, 240, 184), contrastLight: (111, 240, 184))
+    static let accent = adaptive(dark: (62, 220, 154), light: (10, 127, 84), contrastDark: (111, 240, 184), contrastLight: (4, 92, 60))
     /// Label on an accent fill (10.5:1).
-    static let accentOnFill = adaptive(dark: (4, 23, 15), light: (4, 23, 15))
-    static let accentInk = adaptive(dark: (235, 235, 240), light: (235, 235, 240))
+    static let accentOnFill = adaptive(dark: (4, 23, 15), light: (255, 255, 255))
+    static let accentInk = adaptive(dark: (235, 235, 240), light: (40, 40, 45))
     /// Small metadata: 7.4:1 on black.
-    static let muted = adaptive(dark: (142, 142, 150), light: (142, 142, 150), contrastDark: (190, 190, 198), contrastLight: (190, 190, 198))
+    static let muted = adaptive(dark: (142, 142, 150), light: (101, 101, 110), contrastDark: (190, 190, 198), contrastLight: (70, 70, 78))
     /// Losses and overruns: a quiet rose, text only, never a fill.
-    static let negative = adaptive(dark: (236, 160, 168), light: (236, 160, 168))
-    static let sidebar = adaptive(dark: (10, 10, 12), light: (10, 10, 12))
-    static let ink = adaptive(dark: (245, 245, 247), light: (245, 245, 247))
-    static let edge = adaptive(dark: (255, 255, 255), light: (255, 255, 255))
+    static let negative = adaptive(dark: (236, 160, 168), light: (178, 48, 66))
+    static let sidebar = adaptive(dark: (10, 10, 12), light: (250, 250, 251))
+    static let ink = adaptive(dark: (245, 245, 247), light: (24, 24, 27))
+    static let edge = adaptive(dark: (255, 255, 255), light: (0, 0, 0))
     /// Off-state outline and knob of switches (3:1 non-text on every floor).
-    static let controlStroke = adaptive(dark: (120, 120, 128), light: (120, 120, 128), contrastDark: (170, 170, 178), contrastLight: (170, 170, 178))
+    static let controlStroke = adaptive(dark: (120, 120, 128), light: (130, 130, 138), contrastDark: (170, 170, 178), contrastLight: (90, 90, 98))
     /// Light/dark pair, with optional Increase Contrast variants (spec §2.3 and §7).
     private static func adaptive(dark: (Double, Double, Double), light: (Double, Double, Double),
-                                 contrastDark: (Double, Double, Double)? = nil, contrastLight: (Double, Double, Double)? = nil) -> Color {
+                                 contrastDark: (Double, Double, Double)? = nil, contrastLight: (Double, Double, Double)? = nil,
+                                 alpha: (dark: Double, light: Double) = (1, 1)) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]).map { $0 == .darkAqua || $0 == .accessibilityHighContrastDarkAqua } ?? false
             let increased = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
             let rgb = isDark ? (increased ? contrastDark ?? dark : dark) : (increased ? contrastLight ?? light : light)
-            return NSColor(srgbRed: rgb.0 / 255, green: rgb.1 / 255, blue: rgb.2 / 255, alpha: 1)
+            return NSColor(srgbRed: rgb.0 / 255, green: rgb.1 / 255, blue: rgb.2 / 255, alpha: isDark ? alpha.dark : alpha.light)
         })
     }
     /// What a screen owned by an agent is tinted with. In Gelo every wash is ice, so the
@@ -148,10 +153,9 @@ extension EnvironmentValues {
 /// colours, so the glass cards above it have something to refract. Opaque when the
 /// person asks macOS to reduce transparency.
 struct WorkspaceBackdrop: View {
-    // Plain black (01/12). No photo, texture or coloured glows: the glass panels and the
-    // characters are what the eye lands on.
+    // Sem foto, textura nem brilho colorido: o que chama o olho são os cartões e os personagens.
     var body: some View {
-        Color.black.allowsHitTesting(false).accessibilityHidden(true)
+        CompanionStyle.background.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -241,7 +245,7 @@ struct CompanionInteraction<Content: View>: View {
             .focusable()
             .focused($keyboardFocused)
             .focusEffectDisabled()
-            .background(keyboardFocused && !pointerActivated ? .white.opacity(0.045) : .clear, in: RoundedRectangle(cornerRadius: 16))
+            .background(keyboardFocused && !pointerActivated ? CompanionStyle.edge.opacity(0.045) : .clear, in: RoundedRectangle(cornerRadius: 16))
             .onChange(of: keyboardFocused) { _, focused in if !focused { pointerActivated = false } }
             .onKeyPress(keys: [.space, .return]) { _ in pointerActivated = false; action(); return .handled }
             .accessibilityAddTraits(.isButton)
@@ -288,7 +292,7 @@ struct AvatarView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     private var plate: Color { scheme == .dark ? Color(red: 48 / 255, green: 48 / 255, blue: 48 / 255) : Color(red: 237 / 255, green: 237 / 255, blue: 240 / 255) }
-    private var rim: Color { scheme == .dark ? Color.white.opacity(0.45) : Color.black.opacity(0.5) }
+    private var rim: Color { scheme == .dark ? CompanionStyle.edge.opacity(0.45) : Color.black.opacity(0.5) }
     private var ringWidth: CGFloat { contrast == .increased ? 3.5 : 2.5 }
     var body: some View {
         let slot: CGFloat = 6
@@ -380,7 +384,7 @@ struct ChompMark: View {
         }
         .frame(width: size, height: size, alignment: .top)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5) }
+        .overlay { RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 0.5) }
         .accessibilityHidden(true)
     }
 }
@@ -483,14 +487,14 @@ struct HeyCardSurface: View {
                 shape.fill(CompanionStyle.surface.opacity(scheme == .dark ? 0.35 : 0.45)).glassEffect(.regular, in: shape)
             } else {
                 // Static glass: a translucent veil over the black floor (live blur only on chrome).
-                shape.fill(LinearGradient(colors: [Color.white.opacity(0.085), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom))
+                shape.fill(LinearGradient(colors: [CompanionStyle.veilTop, CompanionStyle.veilBottom], startPoint: .top, endPoint: .bottom))
             }
         }
         .overlay {
-            shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
+            shape.strokeBorder(LinearGradient(colors: [CompanionStyle.rimTop, CompanionStyle.rimBottom],
                                               startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
         }
-        .shadow(color: .black.opacity(0.3), radius: 10, y: 5)
+        .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.06), radius: 10, y: 5)
     }
 }
 
@@ -631,11 +635,11 @@ struct GlassPanelModifier: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content.background {
             Group {
-                if reduceTransparency { shape.fill(Color(white: 0.11)) }
-                else if live && !preview, #available(macOS 26, *) { shape.fill(Color.white.opacity(0.03)).glassEffect(.regular, in: shape) }
-                else { shape.fill(LinearGradient(colors: [Color.white.opacity(0.095), Color.white.opacity(0.045)], startPoint: .top, endPoint: .bottom)) }
+                if reduceTransparency { shape.fill(CompanionStyle.surface) }
+                else if live && !preview, #available(macOS 26, *) { shape.fill(CompanionStyle.edge.opacity(0.03)).glassEffect(.regular, in: shape) }
+                else { shape.fill(LinearGradient(colors: [CompanionStyle.veilTop, CompanionStyle.veilBottom], startPoint: .top, endPoint: .bottom)) }
             }
-            .overlay { shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.20), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+            .overlay { shape.strokeBorder(LinearGradient(colors: [CompanionStyle.rimTop, CompanionStyle.rimBottom], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
         }
     }
 }
@@ -697,7 +701,7 @@ struct DashChip: View {
         Text(text).font(.system(size: 12, weight: .medium))
             .foregroundStyle(on ? CompanionStyle.accent : CompanionStyle.muted)
             .padding(.horizontal, 10).frame(height: 24)
-            .background((on ? CompanionStyle.accent : Color.white).opacity(on ? 0.13 : 0.06), in: SoftRect())
+            .background((on ? CompanionStyle.accent : CompanionStyle.edge).opacity(on ? 0.13 : 0.06), in: SoftRect())
     }
 }
 
@@ -712,8 +716,8 @@ struct GlassIconButton: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: size * 0.38, weight: .medium)).foregroundStyle(CompanionStyle.ink.opacity(0.9))
                 .frame(width: size, height: size)
-                .background(Circle().fill(Color.white.opacity(hovered ? 0.14 : 0.08)))
-                .overlay { Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 1) }
+                .background(Circle().fill(CompanionStyle.edge.opacity(hovered ? 0.14 : 0.08)))
+                .overlay { Circle().strokeBorder(CompanionStyle.edge.opacity(0.14), lineWidth: 1) }
         }
         .buttonStyle(PressScale()).focusEffectDisabled()
         .onHover { hovered = $0 }
@@ -747,12 +751,12 @@ struct ArcGauge: View {
     var body: some View {
         ZStack {
             ForEach(0..<41, id: \.self) { tick in
-                Capsule().fill(Color.white.opacity(tick % 5 == 0 ? 0.35 : 0.16))
+                Capsule().fill(CompanionStyle.edge.opacity(tick % 5 == 0 ? 0.35 : 0.16))
                     .frame(width: 1, height: tick % 5 == 0 ? 9 : 5)
                     .offset(y: -size / 2 - 8)
                     .rotationEffect(.degrees(-120 + Double(tick) * 6))
             }
-            Circle().trim(from: 0, to: span).stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+            Circle().trim(from: 0, to: span).stroke(CompanionStyle.edge.opacity(0.08), style: StrokeStyle(lineWidth: 12, lineCap: .round))
                 .rotationEffect(.degrees(150))
             Circle().trim(from: 0, to: span * (preview ? min(max(fraction ?? 0, 0), 1) : drawn)).stroke(CompanionStyle.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                 .rotationEffect(.degrees(150))
@@ -806,7 +810,7 @@ struct KPITile<Chart: View>: View {
                 Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(CompanionStyle.muted)
             }
             if loading {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.07)).frame(width: 110, height: 40).padding(.vertical, 4)
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CompanionStyle.edge.opacity(0.07)).frame(width: 110, height: 40).padding(.vertical, 4)
                 Spacer(minLength: 0)
                 SkeletonLines(lines: 2, height: 8)
             } else {
@@ -848,13 +852,13 @@ struct AreaSpark: View {
             let points = Self.points(values, in: proxy.size)
             ZStack {
                 Self.area(points, height: proxy.size.height)
-                    .fill(LinearGradient(colors: [Color.white.opacity(0.14), Color.white.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [CompanionStyle.edge.opacity(0.14), CompanionStyle.edge.opacity(0)], startPoint: .top, endPoint: .bottom))
                     .mask(alignment: .leading) { Rectangle().frame(width: proxy.size.width * (preview ? 1 : drawn)) }
                 Self.line(points).trim(from: 0, to: preview ? 1 : drawn)
-                    .stroke(Color.white.opacity(values.allSatisfy({ $0 == 0 }) ? 0.18 : 0.7), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                    .stroke(CompanionStyle.edge.opacity(values.allSatisfy({ $0 == 0 }) ? 0.18 : 0.7), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
                 if highlightsLast, let last = points.last, values.contains(where: { $0 > 0 }) {
                     Circle().fill(CompanionStyle.accent).frame(width: 9, height: 9)
-                        .overlay { Circle().stroke(Color.black, lineWidth: 2) }
+                        .overlay { Circle().stroke(CompanionStyle.background, lineWidth: 2) }
                         .shadow(color: CompanionStyle.accent.opacity(0.7), radius: 6)
                         .position(last).opacity(preview || drawn >= 1 ? 1 : 0)
                 }
@@ -907,18 +911,18 @@ struct Lollipops: View {
         VStack(spacing: 4) {
             ZStack(alignment: .topLeading) {
                 Path { path in path.move(to: .zero); path.addLine(to: CGPoint(x: 1000, y: 0)) }
-                    .stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                    .stroke(CompanionStyle.edge.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
                     .frame(height: 1).clipped()
-                Text(verbatim: tr("Máx \(Int(top))", "Max \(Int(top))")).font(.system(size: 10, weight: .medium)).foregroundStyle(.black.opacity(0.8))
-                    .padding(.horizontal, 5).frame(height: 16).background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous)).offset(y: -8)
+                Text(verbatim: tr("Máx \(Int(top))", "Max \(Int(top))")).font(.system(size: 10, weight: .medium)).foregroundStyle(CompanionStyle.background)
+                    .padding(.horizontal, 5).frame(height: 16).background(CompanionStyle.edge.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous)).offset(y: -8)
                 HStack(alignment: .bottom) {
                     ForEach(values.indices, id: \.self) { index in
                         let on = index == highlight
                         let fraction = max(values[index] / top, 0.12)
                         VStack(spacing: 0) {
-                            Circle().fill(on ? CompanionStyle.accent : Color.white.opacity(0.85)).frame(width: on ? 11 : 8, height: on ? 11 : 8)
+                            Circle().fill(on ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.85)).frame(width: on ? 11 : 8, height: on ? 11 : 8)
                                 .shadow(color: on ? CompanionStyle.accent.opacity(0.7) : .clear, radius: 6)
-                            Rectangle().fill(on ? CompanionStyle.accent : Color.white.opacity(0.55)).frame(width: 1.6)
+                            Rectangle().fill(on ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.55)).frame(width: 1.6)
                         }
                         .frame(height: (height - 6) * (grown || preview ? fraction : 0.05), alignment: .top)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -947,13 +951,13 @@ struct DayDots: View {
             ZStack(alignment: .topLeading) {
                 ForEach(0..<15, id: \.self) { column in
                     ForEach(0..<3, id: \.self) { row in
-                        Circle().fill(Color.white.opacity(0.12)).frame(width: 2.5, height: 2.5)
+                        Circle().fill(CompanionStyle.edge.opacity(0.12)).frame(width: 2.5, height: 2.5)
                             .position(x: w * CGFloat(column) / 14, y: mid + CGFloat(row - 1) * 14)
                     }
                 }
-                Capsule().fill(Color.white.opacity(0.5)).frame(width: 1.5, height: proxy.size.height * 0.8).position(x: x(.now), y: mid)
+                Capsule().fill(CompanionStyle.edge.opacity(0.5)).frame(width: 1.5, height: proxy.size.height * 0.8).position(x: x(.now), y: mid)
                 ForEach(events, id: \.self) { date in
-                    Circle().fill(date < .now ? Color.white.opacity(0.4) : CompanionStyle.accent).frame(width: 9, height: 9)
+                    Circle().fill(date < .now ? CompanionStyle.edge.opacity(0.4) : CompanionStyle.accent).frame(width: 9, height: 9)
                         .shadow(color: CompanionStyle.accent.opacity(date < .now ? 0 : 0.6), radius: 5)
                         .position(x: x(date), y: mid)
                 }
@@ -974,7 +978,7 @@ struct SegmentedProgress: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(0..<max(total, 1), id: \.self) { index in
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.07))
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CompanionStyle.edge.opacity(0.07))
                     .overlay(alignment: .leading) {
                         GeometryReader { proxy in
                             RoundedRectangle(cornerRadius: 8, style: .continuous)

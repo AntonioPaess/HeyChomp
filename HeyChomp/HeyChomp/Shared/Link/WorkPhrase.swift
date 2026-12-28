@@ -37,7 +37,7 @@ struct WorkPhraseText: View {
         TimelineView(.periodic(from: since, by: 1)) { context in
             let seconds = max(0, context.date.timeIntervalSince(since))
             let words = Text(verbatim: prefix + WorkPhrase.text(step, after: seconds) + (showsTime ? " · " + Self.span(Int(seconds)) : ""))
-            words.monospacedDigit().foregroundStyle(.white.opacity(0.55))
+            words.monospacedDigit().foregroundStyle(Color.primary.opacity(0.6))
                 .overlay { if !reduceMotion { Shine().mask(words.monospacedDigit()) } }
                 .contentTransition(.opacity).animation(.easeInOut(duration: 0.35), value: WorkPhrase.text(step, after: seconds))
         }
@@ -51,7 +51,7 @@ private struct Shine: View {
     @State private var passed = false
     var body: some View {
         GeometryReader { space in
-            LinearGradient(colors: [.white.opacity(0), .white, .white.opacity(0)], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(colors: [Color.primary.opacity(0), .primary, Color.primary.opacity(0)], startPoint: .leading, endPoint: .trailing)
                 .frame(width: 60).offset(x: passed ? space.size.width : -60)
         }
         .onAppear { withAnimation(.linear(duration: 2.2).repeatForever(autoreverses: false)) { passed = true } }

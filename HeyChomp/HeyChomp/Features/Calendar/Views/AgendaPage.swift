@@ -60,7 +60,7 @@ struct AgendaPage: View {
             HStack(spacing: 2) {
                 choice(en ? "Week" : "Semana", .week)
                 choice(en ? "Month" : "Mês", .month)
-            }.padding(3).background(Color.white.opacity(0.06), in: SoftRect())
+            }.padding(3).background(CompanionStyle.edge.opacity(0.06), in: SoftRect())
             GlassIconButton(symbol: "chevron.left", label: en ? "Previous" : "Anterior", size: 30) { move(-1) }
             Button(en ? "Today" : "Hoje") { select(.now) }.buttonStyle(CompanionButtonStyle(compact: true))
             GlassIconButton(symbol: "chevron.right", label: en ? "Next" : "Próximo", size: 30) { move(1) }
@@ -75,7 +75,7 @@ struct AgendaPage: View {
         Button { model.selectedDate = day; model.span = span } label: {
             Text(title).font(.system(size: 13)).foregroundStyle(model.span == span ? CompanionStyle.ink : CompanionStyle.muted)
                 .padding(.horizontal, 14).frame(height: 26)
-                .background(Color.white.opacity(model.span == span ? 0.14 : 0), in: SoftRect()).contentShape(Rectangle())
+                .background(CompanionStyle.edge.opacity(model.span == span ? 0.14 : 0), in: SoftRect()).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(model.span == span ? .isSelected : [])
     }
 
@@ -128,7 +128,7 @@ struct AgendaPage: View {
                 Spacer(minLength: 0)
             }
             .padding(10).frame(maxWidth: .infinity, alignment: .topLeading).frame(height: 206)
-            .background(Color.white.opacity(date == day ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(CompanionStyle.edge.opacity(date == day ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -172,7 +172,7 @@ struct AgendaPage: View {
                 HStack(spacing: 3) { ForEach(items.prefix(3)) { Circle().fill(color($0)).frame(width: 5, height: 5) } }.frame(height: 5)
             }
             .frame(maxWidth: .infinity, minHeight: 54, maxHeight: .infinity)
-            .background(Color.white.opacity(date == day ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(CompanionStyle.edge.opacity(date == day ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -242,7 +242,7 @@ struct AgendaPage: View {
             }
             if composing {
                 TextField(en ? "Remind me to…" : "Me lembre de…", text: $title).textFieldStyle(.plain).font(.system(size: 13))
-                    .padding(.horizontal, 10).frame(height: 32).background(Color.white.opacity(0.07), in: SoftRect())
+                    .padding(.horizontal, 10).frame(height: 32).background(CompanionStyle.edge.opacity(0.07), in: SoftRect())
                 HStack {
                     DatePicker("", selection: $due, in: Date()..., displayedComponents: [.date, .hourAndMinute]).labelsHidden()
                     Spacer(minLength: 4)

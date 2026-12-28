@@ -29,7 +29,7 @@ struct ThinBar: View {
     var tint = CompanionStyle.accent
     var body: some View {
         GeometryReader { area in
-            Capsule().fill(Color.white.opacity(0.1)).overlay(alignment: .leading) { Capsule().fill(tint).frame(width: area.size.width * min(1, max(0, part))) }
+            Capsule().fill(CompanionStyle.edge.opacity(0.1)).overlay(alignment: .leading) { Capsule().fill(tint).frame(width: area.size.width * min(1, max(0, part))) }
         }.frame(height: 5).accessibilityHidden(true)
     }
 }
@@ -206,7 +206,7 @@ struct ToniBoard: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Button { withAnimation(.snappy(duration: 0.25)) { asking = asking == idea ? nil : idea }; first = ""; second = ""; typing = asking != nil } label: {
                                 HStack(spacing: 12) {
-                                    Image(systemName: idea.icon).font(.system(size: 14)).frame(width: 34, height: 34).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    Image(systemName: idea.icon).font(.system(size: 14)).frame(width: 34, height: 34).background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     VStack(alignment: .leading, spacing: 2) { Text(verbatim: idea.title(en)).font(.system(size: 14)); Text(verbatim: idea.detail(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
                                     Spacer(minLength: 0)
                                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium)).foregroundStyle(CompanionStyle.muted).rotationEffect(.degrees(asking == idea ? 90 : 0))
@@ -236,7 +236,7 @@ struct ToniBoard: View {
             }.cascade(0)
             if !found.isEmpty {
                 PageCard(title: en ? "What Toni found" : "O que o Toni achou") { Text(en ? "you choose and buy in the store" : "você escolhe e compra na loja") } content: {
-                    ReplyProductsView(products: found, en: en, size: 13, ink: CompanionStyle.ink, muted: CompanionStyle.muted, line: CompanionStyle.separator, fill: Color.white.opacity(0.05))
+                    ReplyProductsView(products: found, en: en, size: 13, ink: CompanionStyle.ink, muted: CompanionStyle.muted, line: CompanionStyle.separator, fill: CompanionStyle.edge.opacity(0.05))
                 }.cascade(1)
             }
             PageRow {
@@ -318,7 +318,7 @@ struct PullPanel: View {
             }
             QuietNote(en ? "Ada only reads GitHub. She answers in chat and publishes nothing." : "A Ada só lê o GitHub. Ela responde na conversa e não publica nada.").font(.system(size: 12))
         }
-        .padding(24).frame(width: 640, height: min(700, 420 + CGFloat(pulls.count) * 82)).background(Color.black).preferredColorScheme(.dark)
+        .padding(24).frame(width: 640, height: min(700, 420 + CGFloat(pulls.count) * 82)).background(CompanionStyle.background)
     }
 
     private func card(_ item: AdaGitHubPullRequest, asksMe: Bool) -> some View {
@@ -353,7 +353,7 @@ struct PullPanel: View {
                 }.transition(.opacity)
             }
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func fact(_ title: String, _ value: String, _ tint: Color = CompanionStyle.ink) -> some View {

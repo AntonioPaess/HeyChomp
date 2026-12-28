@@ -74,11 +74,11 @@ struct ModelSheet: View {
                     if app.canAnswerHere(kind) { Text(tr("Com um modelo do Mac escolhido, agenda, lembretes e finanças vão para ele. Saúde é sempre respondida no iPhone, porque esses dados nunca passam pelo iCloud.", "With a Mac model chosen, calendar, reminders and finances go to it. Health is always answered on this iPhone, because that data never goes through iCloud.")) }
                 }
             }
-            .scrollContentBackground(.hidden).background(Color(hex: 0x1C1C1E))
+            .scrollContentBackground(.hidden).background(Palette.sheet)
             .navigationTitle(tr("Quem responde", "Who answers")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Fechar", "Close")) { dismiss() } } }
         }
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Color(hex: 0x1C1C1E))
+        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Palette.sheet)
     }
 
     private var own: String {
@@ -160,9 +160,12 @@ struct MacPermitCard: View {
     let kind: Conversation.Kind
     @Environment(AppModel.self) private var app
     @State private var hasRead = false
+    @State private var reply = PermitReply()
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let scene = permit.scene { PermitStage(scene: scene, reply: reply, ink: .phone, calm: calm) { SceneActor(kind: speaker) } }
             VStack(alignment: .leading, spacing: 3) {
                 Text(permit.title).font(.body)
                 Text(tr("\(permit.place) · no Mac", "\(permit.place) · on the Mac")).font(.footnote).foregroundStyle(Palette.muted)
@@ -179,12 +182,20 @@ struct MacPermitCard: View {
                 Text(permit.summary).font(.subheadline.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.raised))
             }
-            HStack(spacing: 8) {
-                Button(tr("Permitir uma vez", "Allow once")) { app.answerMac(permit.id, in: kind, allow: true) }.buttonStyle(.chompPrimary).disabled(permit.detail != nil && !hasRead)
-                Button(tr("Negar", "Deny")) { app.answerMac(permit.id, in: kind, allow: false) }.buttonStyle(.chompSecondary)
+            if reply.isAnswered { PermitAnswer(allowed: reply.allowed) } else {
+                HStack(spacing: 8) {
+                    Button(tr("Permitir uma vez", "Allow once")) { answer(true) }.buttonStyle(.chompPrimary).disabled(permit.detail != nil && !hasRead)
+                    Button(tr("Negar", "Deny")) { answer(false) }.buttonStyle(.chompSecondary)
+                }
             }
         }
         .card(padding: 14)
+        .onDisappear { reply.deliver() }
+    }
+    private func answer(_ allow: Bool) { reply.answer(allow, calm: calm || permit.scene == nil) { app.answerMac(permit.id, in: kind, allow: allow) } }
+    private var speaker: Conversation.Kind {
+        if let bot = permit.bot.flatMap(UUID.init) { return .bot(bot) }
+        return permit.agent.flatMap(Agent.init).map { .agent($0) } ?? kind
     }
 }
 

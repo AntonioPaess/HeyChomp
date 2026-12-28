@@ -60,7 +60,7 @@ struct LimitNoticeBar: View {
       Button { open.toggle() } label: {
         Text(verbatim: button).font(.system(size: 12.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
           .padding(.horizontal, 12).frame(height: 30)
-          .background(Color.white.opacity(open ? 0.18 : 0.11), in: SoftRect()).contentShape(SoftRect())
+          .background(CompanionStyle.edge.opacity(open ? 0.18 : 0.11), in: SoftRect()).contentShape(SoftRect())
       }
       .buttonStyle(PressScale()).fixedSize()
       .help(en ? "Which AI takes over when this limit runs out" : "Qual IA assume quando este limite acabar")

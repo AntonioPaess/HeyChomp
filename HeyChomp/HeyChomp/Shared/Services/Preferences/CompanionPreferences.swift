@@ -52,7 +52,7 @@ final class CompanionPreferences: ObservableObject {
               railActions[source] != .none else { return }
         setRail(railActions[source], at: destination)
     }
-    @Published var appearance: AppAppearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance.theme") } }
+    @Published var appearance: AppAppearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance.look") } }
     @Published var windowGlass: Bool { didSet { save(windowGlass, "windowGlass") } }
     @Published var islandGlass: Bool { didSet { save(islandGlass, "islandGlass") } }
     @Published var hoverEnabled: Bool { didSet { save(hoverEnabled, "hover") } }
@@ -104,7 +104,7 @@ final class CompanionPreferences: ObservableObject {
         let validTools = migratedTools.count == 10 && Set(migratedTools).count == 10 ? migratedTools : IslandToolAction.defaultSelection
         toolActions = validTools
         defaults.set(validTools.map(\.rawValue), forKey: "island.tools")
-        appearance = defaults.string(forKey: "appearance.theme").flatMap(AppAppearance.init(rawValue:)) ?? .system
+        appearance = defaults.string(forKey: "appearance.look").flatMap(AppAppearance.init(rawValue:)) ?? .dark
         windowGlass = defaults.object(forKey: "appearance.windowGlass") as? Bool ?? false
         islandGlass = defaults.object(forKey: "appearance.islandGlass") as? Bool ?? false
         widgetSize = defaults.string(forKey: "appearance.widgetSize").flatMap(WidgetSize.init(rawValue:)) ?? .medium

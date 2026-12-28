@@ -32,7 +32,7 @@ struct NewTalkPicker: View {
                 Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 TextField(en ? "Name, role or project" : "Nome, função ou projeto", text: $query).textFieldStyle(.plain).font(.system(size: 13)).focused($searching)
                     .onSubmit { if let first = people.first { person(first) } else if let bot = found.first?.bots.first { group(ProjectsViewModel.privately(bot.id)) } }
-            }.padding(.horizontal, 12).frame(height: 32).background(Color.white.opacity(0.06), in: SoftRect())
+            }.padding(.horizontal, 12).frame(height: 32).background(CompanionStyle.edge.opacity(0.06), in: SoftRect())
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if !people.isEmpty {
@@ -82,7 +82,7 @@ struct NewTalkPicker: View {
 
     private func pick(_ id: String, _ action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
         Button(action: action) {
-            label().background(Color.white.opacity(hovered == id ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
+            label().background(CompanionStyle.edge.opacity(hovered == id ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(PressScale()).focusEffectDisabled().onHover { hovered = $0 ? id : hovered == id ? nil : hovered }
     }
 }

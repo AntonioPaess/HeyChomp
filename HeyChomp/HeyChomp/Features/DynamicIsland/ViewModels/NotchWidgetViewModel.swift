@@ -831,7 +831,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private func positionPanel() {
         guard let panel, let canvas else { return }
         guard let screen = notchScreen else { return }
-        panel.appearance = preferences.appearance.nativeAppearance
+        panel.appearance = NSAppearance(named: .darkAqua)
         canvas.updateAppearance(compact: geometry.compact, stripHeight: geometry.cutoutHeight, appearance: preferences.appearance, glassEnabled: preferences.islandGlass)
         // Repeated status/layout notifications must not restart the same morph.
         // Still reanchor a settled or animating panel after a display change.

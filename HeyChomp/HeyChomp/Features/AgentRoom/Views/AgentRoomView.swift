@@ -49,7 +49,7 @@ private struct LocalAgentRoomView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(CompanionStyle.ink.opacity(0.85))
                         .frame(width: 24, height: 24)
-                        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help(en ? "Conversation settings · model and GitHub" : "Configurações das conversas · modelo e GitHub")
@@ -223,7 +223,7 @@ struct WhoToTalkTo: View {
                                 Text(verbatim: CompanionTeamCopy.short(person, en: en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             }.padding(.horizontal, 8)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 190, maxHeight: 340).background(Color.white.opacity(hovered == person ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 24, style: .continuous)).dashCard()
+                        .frame(maxWidth: .infinity, minHeight: 190, maxHeight: 340).background(CompanionStyle.edge.opacity(hovered == person ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 24, style: .continuous)).dashCard()
                         .contentShape(Rectangle())
                     }.buttonStyle(PressScale()).focusEffectDisabled().onHover { hovered = $0 ? person : hovered == person ? nil : hovered }
                     .accessibilityLabel(en ? "Talk to \(person.title)" : "Falar com \(person.title)")
@@ -232,7 +232,7 @@ struct WhoToTalkTo: View {
             Spacer(minLength: 0)
             HStack(spacing: 10) {
                 AgentChatComposer(text: $text, placeholder: en ? "Message Chomp…" : "Mensagem para o Chomp…", submit: send).padding(.vertical, 12)
-                Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .medium)).foregroundStyle(ready ? CompanionStyle.accentOnFill : CompanionStyle.muted).frame(width: 32, height: 32).background(ready ? CompanionStyle.accent : Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
+                Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .medium)).foregroundStyle(ready ? CompanionStyle.accentOnFill : CompanionStyle.muted).frame(width: 32, height: 32).background(ready ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
                     .buttonStyle(PressScale()).disabled(!ready).accessibilityLabel(en ? "Send" : "Enviar")
             }.padding(.leading, 16).padding(.trailing, 10).frame(minHeight: 52).dashCard(radius: 18)
         }.frame(maxWidth: 860).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -328,7 +328,7 @@ struct WorkspaceConversations: View {
                 }
                 Spacer(minLength: 0)
                 if projects.calls.contains(where: { $0.group == group }) { Circle().fill(CompanionStyle.accent).frame(width: 8, height: 8).accessibilityLabel(en ? "Waiting for you" : "Esperando você") }
-            }.padding(.horizontal, 10).frame(height: 54).background(Color.white.opacity(on ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+            }.padding(.horizontal, 10).frame(height: 54).background(CompanionStyle.edge.opacity(on ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(PressScale()).focusEffectDisabled().accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -348,8 +348,8 @@ struct WorkspaceConversations: View {
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(en ? "More" : "Mais")
                 Button { choosing = true } label: {
                     Image(systemName: "square.and.pencil").font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.ink)
-                        .frame(width: 32, height: 32).background(Color.white.opacity(0.08), in: Circle())
-                        .overlay { Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75) }
+                        .frame(width: 32, height: 32).background(CompanionStyle.edge.opacity(0.08), in: Circle())
+                        .overlay { Circle().strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 0.75) }
                 }
                 .buttonStyle(PressScale()).help(en ? "New conversation" : "Nova conversa")
                 .popover(isPresented: $choosing, arrowEdge: .bottom) {
@@ -364,7 +364,7 @@ struct WorkspaceConversations: View {
                 TextField(en ? "Search" : "Buscar", text: $query).textFieldStyle(.plain).font(.system(size: 13))
             }
             .padding(.horizontal, 12).frame(height: 32)
-            .background(Color.white.opacity(0.06), in: SoftRect())
+            .background(CompanionStyle.edge.opacity(0.06), in: SoftRect())
             if picked != nil { selectionBar }
             else if !archived { PageChoices(values: [false, true], selection: $onlyGroups, columns: 2, height: 28) { $0 ? (en ? "Groups" : "Grupos") : (en ? "All" : "Todas") } }
             ScrollView {
@@ -425,7 +425,7 @@ struct WorkspaceConversations: View {
             }
             .padding(.horizontal, 10).frame(height: 54)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isOn ? Color.white.opacity(0.12) : hovered == item.id ? Color.white.opacity(0.05) : .clear,
+            .background(isOn ? CompanionStyle.edge.opacity(0.12) : hovered == item.id ? CompanionStyle.edge.opacity(0.05) : .clear,
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(Rectangle())
         }

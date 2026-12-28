@@ -90,7 +90,7 @@ struct UsageView: View {
                 Chart(points, id: \.date) { item in
                     BarMark(x: .value("", item.date, unit: unit), y: .value("Tokens", item.tokens), width: .ratio(days == 7 ? 0.4 : 0.65))
                         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
-                        .foregroundStyle(item.date == shown?.date ? Palette.accent : Color.white.opacity(0.4))
+                        .foregroundStyle(item.date == shown?.date ? Palette.accent : Palette.ink.opacity(0.4))
                 }
                 .chartYAxis(.hidden).chartXSelection(value: $picked)
                 .chartXAxis {
@@ -110,7 +110,7 @@ struct UsageView: View {
     }
 
     /// Cor presa à IA, nunca à posição: filtrar não repinta ninguém.
-    private func tint(_ index: Int) -> Color { [Palette.accent, .white.opacity(0.8), .white.opacity(0.4)][min(index, 2)] }
+    private func tint(_ index: Int) -> Color { [Palette.accent, Palette.ink.opacity(0.8), Palette.ink.opacity(0.4)][min(index, 2)] }
 
     private func shares(_ pane: MacUsage.Pane) -> some View {
         let sum = Double(max(pane.tokens, 1))
@@ -120,7 +120,7 @@ struct UsageView: View {
                 ZStack {
                     ForEach(Array(pane.shares.enumerated()), id: \.element.id) { index, item in
                         let size = 104 - CGFloat(index) * 28
-                        Circle().stroke(Color.white.opacity(0.06), lineWidth: 10).frame(width: size, height: size)
+                        Circle().stroke(Palette.ink.opacity(0.06), lineWidth: 10).frame(width: size, height: size)
                         Circle().trim(from: 0, to: Double(item.tokens) / sum).stroke(tint(index), style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90)).frame(width: size, height: size)
                             .opacity(item.tokens == 0 ? 0 : provider == nil || provider == item.name ? 1 : 0.25)
                     }
@@ -135,7 +135,7 @@ struct UsageView: View {
                                 Spacer(minLength: 4)
                                 Text((Double(item.tokens) / sum).formatted(.percent.precision(.fractionLength(0)))).font(.subheadline).monospacedDigit().foregroundStyle(Palette.muted)
                             }
-                            .padding(.horizontal, 10).frame(minHeight: 40).background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(provider == item.name ? 0.1 : 0))).contentShape(Rectangle())
+                            .padding(.horizontal, 10).frame(minHeight: 40).background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.ink.opacity(provider == item.name ? 0.1 : 0))).contentShape(Rectangle())
                         }
                         .buttonStyle(.hapticPlain).accessibilityAddTraits(provider == item.name ? .isSelected : [])
                     }
@@ -189,7 +189,7 @@ struct UsageView: View {
             ForEach(first(rows, of: card)) { row in
                 VStack(spacing: 6) {
                     HStack { Text(row.name).lineLimit(1).truncationMode(.middle); Spacer(minLength: 8); Text(UsageWords.compact(row.tokens)).monospacedDigit().foregroundStyle(Palette.muted) }.font(.subheadline)
-                    ProgressTrack(progress: Double(row.tokens) / top, tint: .white.opacity(0.5))
+                    ProgressTrack(progress: Double(row.tokens) / top, tint: Palette.ink.opacity(0.5))
                 }
                 .accessibilityElement(children: .combine)
             }

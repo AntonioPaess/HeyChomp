@@ -208,7 +208,7 @@ enum IslandMetrics {
     /// O cartão inteiro do pedido aberto e, com mais de um, a linha "mais N".
     static func approvals(_ snapshot: IslandSnapshot, open: String? = nil) -> CGFloat {
         let card: CGFloat = switch snapshot.approvals.first(where: { $0.id == open }) ?? snapshot.approvals.first {
-        case .engine(let request): (request.detail == nil ? 214 + CGFloat(min(3, request.summary.count / 62)) * 17 : 344) + (EnginePermissionCard.why(request, english: false).map { 30 + CGFloat($0.count / 48) * 17 } ?? 0)
+        case .engine(let request): EnginePermissionCard.stage + (request.detail == nil ? 214 + CGFloat(min(3, request.summary.count / 62)) * 17 : 344) + (EnginePermissionCard.why(request, english: false).map { 30 + CGFloat($0.count / 48) * 17 } ?? 0)
         case .system: 150
         case nil: 0
         }

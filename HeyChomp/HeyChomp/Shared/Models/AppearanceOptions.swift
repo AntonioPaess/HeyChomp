@@ -4,9 +4,9 @@ import SwiftUI
 enum AppAppearance: String, CaseIterable, Identifiable {
     case system = "System", light = "Light", dark = "Dark"
     var id: String { rawValue }
-    /// HeyChomp has a single look (black with glass), whatever was saved before.
-    var colorScheme: ColorScheme? { .dark }
-    var nativeAppearance: NSAppearance? { NSAppearance(named: .darkAqua) }
+    /// `nil` acompanha o Mac. A ilha não usa isto: ela é preta como o notch, sempre.
+    var colorScheme: ColorScheme? { self == .system ? nil : self == .light ? .light : .dark }
+    func title(_ en: Bool) -> String { self == .system ? (en ? "Same as the Mac" : "Igual ao Mac") : self == .light ? (en ? "Light" : "Claro") : (en ? "Dark" : "Escuro") }
 }
 
 enum WidgetSize: String, CaseIterable, Identifiable {

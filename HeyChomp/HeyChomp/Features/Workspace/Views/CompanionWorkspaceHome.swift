@@ -107,7 +107,7 @@ struct CompanionWorkspaceHome: View {
                         VStack(spacing: 0) {
                             Text(later.startDate.formatted(.dateTime.weekday(.abbreviated).locale(locale)).uppercased()).font(.system(size: 9, weight: .medium)).tracking(1).foregroundStyle(CompanionStyle.accent)
                             Text(later.startDate.formatted(.dateTime.day().locale(locale))).font(.system(size: 20, weight: .light))
-                        }.frame(width: 44, height: 46).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }.frame(width: 44, height: 46).background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(later.title).font(.system(size: 13)).lineLimit(1)
                             Text(later.startDate.formatted(.dateTime.hour().minute().locale(locale))).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
@@ -182,7 +182,7 @@ struct CompanionWorkspaceHome: View {
             let recent = Array(conversations.prefix(3))
             if !prepared && recent.isEmpty {
                 ForEach(0..<3, id: \.self) { _ in
-                    HStack(spacing: 12) { Circle().fill(Color.white.opacity(0.07)).frame(width: 38, height: 38); SkeletonLines(lines: 2, height: 8) }
+                    HStack(spacing: 12) { Circle().fill(CompanionStyle.edge.opacity(0.07)).frame(width: 38, height: 38); SkeletonLines(lines: 2, height: 8) }
                 }
             } else if recent.isEmpty {
                 Text(en ? "No messages yet. Ask Chomp anything below." : "Nenhuma mensagem ainda. Peça qualquer coisa ao Chomp aqui embaixo.")
@@ -579,12 +579,12 @@ struct CompanionTeamPage: View {
             .frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 6)
             .background {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.white.opacity(isOn ? 0.05 : 0))
+                    .fill(CompanionStyle.edge.opacity(isOn ? 0.05 : 0))
                     .background(HeyCardSurface(radius: 16))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(isOn ? Color.white.opacity(0.35) : .clear, lineWidth: 1.5)
+                    .strokeBorder(isOn ? CompanionStyle.edge.opacity(0.35) : .clear, lineWidth: 1.5)
             }
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .scaleEffect(isOn && moving ? 1.02 : 1)
@@ -601,7 +601,7 @@ struct CompanionTeamPage: View {
         return VStack(spacing: 16) {
             VStack(spacing: 10) {
                 ZStack {
-                    Circle().fill(RadialGradient(colors: [Color.white.opacity(0.12), Color.white.opacity(0.03), .clear], center: UnitPoint(x: 0.5, y: 0.6), startRadius: 0, endRadius: 70))
+                    Circle().fill(RadialGradient(colors: [CompanionStyle.edge.opacity(0.12), CompanionStyle.edge.opacity(0.03), .clear], center: UnitPoint(x: 0.5, y: 0.6), startRadius: 0, endRadius: 70))
                         .overlay { Circle().strokeBorder(tint.opacity(0.4), lineWidth: 1) }
                         .frame(width: 118, height: 118)
                     ForEach([selected], id: \.self) { person in
@@ -641,7 +641,7 @@ struct CompanionTeamPage: View {
                     ForEach(Array(profile.abilities.enumerated()), id: \.offset) { index, ability in
                         HStack(spacing: 12) {
                             Image(systemName: ability.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(CompanionStyle.ink)
-                                .frame(width: 30, height: 30).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .frame(width: 30, height: 30).background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             Text(ability.text).font(.system(size: 13))
                             Spacer(minLength: 0)
                         }
@@ -1158,7 +1158,7 @@ struct ChompBoard: View {
                         }
                         Text(verbatim: runs.first { $0.bot == person.rawValue }?.request ?? person.boardRole(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                         GeometryReader { area in
-                            RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.1))
+                            RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity(0.1))
                                 .overlay(alignment: .leading) { if answers > 0 { RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.accent).frame(width: max(4, area.size.width * Double(answers) / Double(top))) } }
                         }.frame(height: 4).accessibilityHidden(true)
                     }
@@ -1303,7 +1303,7 @@ private struct RitaBoard: View {
                     if active { Button(en ? "End" : "Encerrar") { assistant.resetPomodoro() }.buttonStyle(IslandActionStyle(height: 34)) }
                 }.fixedSize()
             }.frame(width: 250, alignment: .leading)
-            WeekBars(days: week, locale: locale, lit: .white, width: 40)
+            WeekBars(days: week, locale: locale, lit: CompanionStyle.ink, width: 40)
         }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).dashCard()
     }
 
@@ -1315,7 +1315,7 @@ private struct RitaBoard: View {
                     HStack(spacing: 4) {
                         ForEach(0..<7, id: \.self) { at in
                             let day = days[week * 7 + at]
-                            RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(day.minutes == 0 ? 0.07 : 0.2 + 0.75 * Double(day.minutes) / top))
+                            RoundedRectangle(cornerRadius: 4).fill(CompanionStyle.edge.opacity(day.minutes == 0 ? 0.07 : 0.2 + 0.75 * Double(day.minutes) / top))
                                 .help(day.date.formatted(.dateTime.day().month(.abbreviated).locale(locale)) + " · " + TodayNumbers.duration(day.minutes))
                         }
                     }

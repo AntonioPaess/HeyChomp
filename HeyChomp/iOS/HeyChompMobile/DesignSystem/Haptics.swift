@@ -84,7 +84,7 @@ struct ChompButtonStyle: PrimitiveButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .font(isLarge ? .body.weight(.semibold) : .subheadline.weight(.semibold))
-                .foregroundStyle(!isEnabled ? Palette.muted : kind == .neutral ? Palette.ink : kind == .light ? .black : Palette.onAccent)
+                .foregroundStyle(!isEnabled ? Palette.muted : kind == .neutral ? Palette.ink : kind == .light ? Palette.page : Palette.onAccent)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 14)
                 .padding(.vertical, isLarge ? 15 : 11)

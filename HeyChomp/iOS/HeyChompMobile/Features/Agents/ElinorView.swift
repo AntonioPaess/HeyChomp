@@ -160,7 +160,7 @@ private struct AccountBar: View {
         }
     }
 
-    private func shade(_ index: Int) -> Color { Color.white.opacity([1, 0.62, 0.38, 0.24][min(index, 3)]) }
+    private func shade(_ index: Int) -> Color { Palette.ink.opacity([1, 0.62, 0.38, 0.24][min(index, 3)]) }
 }
 
 private struct SegmentBar: View {

@@ -448,7 +448,7 @@ private struct ReadinessSheet: View {
             }
             .padding(24)
         }
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Color(hex: 0x1C1C1E))
+        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Palette.sheet)
     }
 }
 
@@ -478,7 +478,7 @@ struct FocusCard: View {
                         ForEach(FocusTimer.choices, id: \.self) { minutes in
                             Button { app.changeFocus { $0.minutes = minutes } } label: {
                                 Text("\(minutes)").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 40)
-                                    .foregroundStyle(focus.minutes == minutes ? .black : Palette.ink)
+                                    .foregroundStyle(focus.minutes == minutes ? Palette.page : Palette.ink)
                                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(focus.minutes == minutes ? Palette.ink : Palette.raised))
                             }
                             .buttonStyle(.hapticPlain)

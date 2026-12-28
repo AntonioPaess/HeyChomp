@@ -155,7 +155,7 @@ struct TodayPage: View {
                 }
             }
             if others.count > shownOthers { Text(verbatim: en ? "\(others.count - shownOthers) more" : "mais \(others.count - shownOthers)").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
-        }.padding(.leading, 20).frame(maxHeight: .infinity).overlay(alignment: .leading) { Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1) }
+        }.padding(.leading, 20).frame(maxHeight: .infinity).overlay(alignment: .leading) { Rectangle().fill(CompanionStyle.edge.opacity(0.08)).frame(width: 1) }
     }
     private func open(_ work: IslandWork) {
         switch work.source {

@@ -149,7 +149,7 @@ struct CalendarView: View {
                     .font(.system(size: 11, weight: today || selected ? .semibold : .regular))
                     .frame(width: 25, height: island ? 22 : 25)
                     .background(selected ? CompanionStyle.accent : today ? CompanionStyle.edge.opacity(0.10) : .clear, in: Circle())
-                    .foregroundStyle(selected ? Color.black : inMonth ? CompanionStyle.ink : CompanionStyle.muted.opacity(0.35))
+                    .foregroundStyle(selected ? CompanionStyle.accentOnFill : inMonth ? CompanionStyle.ink : CompanionStyle.muted.opacity(0.35))
                 HStack(spacing: 2) {
                     ForEach(Array(dots.prefix(3)), id: \.id) { event in
                         Circle().fill(eventColor(event)).frame(width: 3, height: 3)

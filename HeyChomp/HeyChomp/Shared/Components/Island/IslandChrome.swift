@@ -193,7 +193,7 @@ private final class IslandClipView: NSView { override var isFlipped: Bool { true
 
     func updateAppearance(compact: Bool, stripHeight: CGFloat, appearance: AppAppearance, glassEnabled: Bool) {
         backdropIsCompact = compact
-        backdrop.rootView = AnyView(IslandBackdrop(compact: compact, stripHeight: stripHeight, glassEnabled: glassEnabled).preferredColorScheme(appearance.colorScheme))
+        backdrop.rootView = AnyView(IslandBackdrop(compact: compact, stripHeight: stripHeight, glassEnabled: glassEnabled).preferredColorScheme(.dark))
     }
 
     func prepare(target: IslandCanvasGeometry, reserved: CGSize, animated: Bool, closing: Bool, appearance: AppAppearance = .system, glassEnabled: Bool = false, settled: @escaping @MainActor () -> Void) {

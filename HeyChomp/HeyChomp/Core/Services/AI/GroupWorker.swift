@@ -527,7 +527,12 @@ enum GroupHandoff {
     case .quality:
       lines.append("A sua parte: rode os testes de verdade e tente quebrar a tarefa pelo critério de pronto. Falhou: devolva a \(dev) com os passos para repetir. Se a mesma falha voltar duas vezes, pare e conte ao usuário. Passou: passe a \(name(.architecture) ?? po) dizendo o que viu funcionar e o que não deu para testar.")
     case .content, .research, nil:
-      lines.append("Você entra quando um colega ou o usuário chamar, e devolve o resultado a quem pediu.")
+      lines.append(bot.passesTo?.isEmpty == false ? "Você entra quando a tarefa chegar a você: faça a sua parte e passe adiante." : "Você entra quando um colega ou o usuário chamar, e devolve o resultado a quem pediu.")
+    }
+    // O caminho que a pessoa escolheu no bot vale mais que a ordem de fábrica.
+    if bot.passesTo != nil {
+      let next = project.receivers(of: bot).map(\.name)
+      lines.append(next.isEmpty ? "O usuário escolheu que você não passa tarefa: isso vale sobre a ordem acima." : "O usuário escolheu a quem você passa tarefa, e isso vale sobre a ordem acima: \(next.joined(separator: ", ")).")
     }
     lines.append("Commit, push e publicação só quando o usuário pedir.")
     return lines.joined(separator: "\n")

@@ -470,7 +470,7 @@ struct AIUsageOverview: View {
             VStack(spacing: 12) {
                 HStack { Spacer(); Button(en ? "Done" : "Concluído") { details = false }.buttonStyle(CompanionButtonStyle()) }
                 ScrollView { AIUsageView(showsHeader: false, onOpenRoom: onOpenRoom) }
-            }.padding(20).frame(width: 820, height: 640).background(Color.black)
+            }.padding(20).frame(width: 820, height: 640).background(CompanionStyle.background)
         }
     }
 
@@ -581,7 +581,7 @@ struct AIUsageOverview: View {
 
     /// Cor presa à IA, nunca à posição: filtrar não repinta ninguém.
     private func tint(_ item: AIProvider) -> Color {
-        switch item { case .codex: CompanionStyle.accent; case .claude: .white.opacity(0.8); case .antigravity: .white.opacity(0.4) }
+        switch item { case .codex: CompanionStyle.accent; case .claude: CompanionStyle.edge.opacity(0.8); case .antigravity: CompanionStyle.edge.opacity(0.4) }
     }
 
     private var providerRing: some View {
@@ -592,7 +592,7 @@ struct AIUsageOverview: View {
                     ForEach(Array(share.enumerated()), id: \.offset) { index, item in
                         let size = 92 - CGFloat(index) * 26
                         let chosen = provider == nil || provider == item.0
-                        Circle().stroke(Color.white.opacity(0.06), lineWidth: 10).frame(width: size, height: size)
+                        Circle().stroke(CompanionStyle.edge.opacity(0.06), lineWidth: 10).frame(width: size, height: size)
                         Circle().trim(from: 0, to: grown ? CGFloat(Double(item.1) / Double(sum)) : 0)
                             .stroke(tint(item.0), style: StrokeStyle(lineWidth: 10, lineCap: .round))
                             .rotationEffect(.degrees(-90)).frame(width: size, height: size)
@@ -611,7 +611,7 @@ struct AIUsageOverview: View {
                                 Text((Double(item.1) / Double(sum)).formatted(.percent.precision(.fractionLength(0)))).font(.system(size: 20, weight: .light)).monospacedDigit()
                             }
                             .padding(.horizontal, 8).padding(.vertical, 3).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.white.opacity(provider == item.0 ? 0.1 : 0), in: SoftRect()).contentShape(Rectangle())
+                            .background(CompanionStyle.edge.opacity(provider == item.0 ? 0.1 : 0), in: SoftRect()).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain).accessibilityAddTraits(provider == item.0 ? .isSelected : [])
                         .help(en ? "Show only \(item.0.title)" : "Ver só \(item.0.title)")
@@ -633,7 +633,7 @@ struct AIUsageOverview: View {
             Chart(data, id: \.0) { item in
                 BarMark(x: .value("Quando", item.0, unit: unit), y: .value("Tokens", Double(item.1)), width: .ratio(days == 7 ? 0.34 : 0.6))
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
-                    .foregroundStyle(item.0 == shown?.0 ? CompanionStyle.accent : Color.white.opacity(0.4))
+                    .foregroundStyle(item.0 == shown?.0 ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.4))
             }
             .chartYScale(domain: 0...Double(max(data.map(\.1).max() ?? 1, 1)))
             .chartXScale(domain: (data.first?.0 ?? today)...end)
@@ -685,7 +685,7 @@ struct AIUsageOverview: View {
                             Spacer(minLength: 8)
                             Text(compact(row.1)).monospacedDigit().foregroundStyle(CompanionStyle.muted).fixedSize()
                         }.font(.system(size: 13))
-                        meter(Double(row.1) / top, color: .white.opacity(0.5))
+                        meter(Double(row.1) / top, color: CompanionStyle.edge.opacity(0.5))
                     }.help(row.0)
                 }
             }
@@ -694,7 +694,7 @@ struct AIUsageOverview: View {
 
     private func meter(_ value: Double, color: Color) -> some View {
         GeometryReader { space in
-            Capsule().fill(Color.white.opacity(0.08)).overlay(alignment: .leading) {
+            Capsule().fill(CompanionStyle.edge.opacity(0.08)).overlay(alignment: .leading) {
                 Capsule().fill(color).frame(width: value > 0 ? max(4, space.size.width * min(value, 1) * (grown ? 1 : 0)) : 0)
             }
         }.frame(height: 4).accessibilityHidden(true)

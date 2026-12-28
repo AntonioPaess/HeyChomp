@@ -28,7 +28,7 @@ struct VoiceView: View {
             }
             .frame(height: 54).opacity(speech.phase == .listening ? 1 : 0.25).accessibilityHidden(true)
             ScrollView {
-                Text(answer ?? (speech.transcript.isEmpty ? " " : "“\(speech.transcript)”")).font(.title3).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                Text(answer ?? (!speech.transcript.isEmpty ? "“\(speech.transcript)”" : speech.phase == .listening ? tr("Fale e toque em Enviar.", "Speak, then tap Send.") : " ")).font(.title3).multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }
             .frame(maxHeight: 170)
             if case .failed(let reason) = speech.phase { Text(reason).font(.subheadline).foregroundStyle(Palette.destructive).multilineTextAlignment(.center) }
@@ -36,11 +36,12 @@ struct VoiceView: View {
             Spacer()
             HStack(spacing: 34) {
                 if speech.phase == .listening {
-                    control("arrow.up", tr("Enviar", "Send"), Palette.accent, Palette.onAccent, action: send).disabled(speech.transcript.isEmpty)
+                    // Sempre ligado: em português o texto só chega depois que o som fecha, então esperar por ele travava o envio.
+                    control("arrow.up", tr("Enviar", "Send"), Palette.accent, Palette.onAccent, action: send)
                 } else {
                     control("mic", tr("Falar", "Talk"), Palette.raised, Palette.ink) { answer = nil; output.stop(); Task { await speech.start() } }.disabled(isBusy || speech.phase == .opening || speech.phase == .closing)
                 }
-                control("xmark", tr("Encerrar", "End"), Palette.destructive, .black) { dismiss() }
+                control("xmark", tr("Encerrar", "End"), Palette.destructive, Palette.page) { dismiss() }
             }
         }
         .padding(24)

@@ -17,6 +17,11 @@ struct EnginePermissionCard: View {
   let request: ActionRequest
   let onAnswer: (Choice) -> Void
   @Environment(\.locale) private var locale
+  @Environment(\.islandReduceMotion) private var islandCalm
+  @Environment(\.accessibilityReduceMotion) private var systemCalm
+  @State private var reply = PermitReply()
+  /// O que a cena acrescenta à altura do cartão.
+  static let stage: CGFloat = 104 + 12
 
   /// Gasto sempre pergunta: não oferece "Sempre para este bot".
   /// Bot de projeto também não: o acesso dele se escolhe no projeto.
@@ -127,15 +132,14 @@ struct EnginePermissionCard: View {
   @State private var reachedEnd = false
   @State private var linesLeft = 0
   private var english: Bool { locale.language.languageCode?.identifier == "en" }
-  private var persona: LocalChatPersona? { LocalChatPersona(rawValue: request.agent.id) }
   private var toolName: String { Self.toolTitle(request.tool, english: english) }
   private var agentName: String { Self.name(of: request.agent) }
   private var offered: [Choice] { Self.choices(for: request.kind, bot: request.agent.role == .bot) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
+      PermitStage(scene: request.scene, reply: reply, ink: .mac, calm: calm) { SceneActor(agent: request.agent, happy: reply.allowed, calm: calm) }
       HStack(spacing: 12) {
-        if let persona { AgentRingAvatar(persona: persona, size: 32).accessibilityHidden(true) }
         VStack(alignment: .leading, spacing: 2) {
           Text(verbatim: Self.headline(request, english: english))
             .font(.system(size: 14, weight: .medium)).foregroundStyle(CompanionStyle.ink)
@@ -156,13 +160,17 @@ struct EnginePermissionCard: View {
           .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
           .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
       }
-      ViewThatFits(in: .horizontal) {
+      if reply.isAnswered {
+        Label(reply.allowed ? (english ? "Allowed" : "Permitido") : (english ? "Denied" : "Negado"), systemImage: reply.allowed ? "checkmark" : "arrow.uturn.backward")
+          .font(.system(size: 14, weight: .medium)).foregroundStyle(reply.allowed ? CompanionStyle.accentInk : CompanionStyle.muted)
+          .frame(minHeight: 32).transition(.opacity)
+      } else { ViewThatFits(in: .horizontal) {
         HStack(spacing: 8) { buttons }
         VStack(alignment: .leading, spacing: 8) {
           button(.once)
           HStack(spacing: 8) { ForEach(offered.filter { $0 != .once }, id: \.self) { button($0) } }
         }
-      }
+      } }
       if let hint {
         Text(verbatim: hint).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
           .fixedSize(horizontal: false, vertical: true)
@@ -176,7 +184,11 @@ struct EnginePermissionCard: View {
         .allowsHitTesting(false)
     }
     .accessibilityElement(children: .contain)
+    .animation(calm ? nil : .easeOut(duration: 0.2), value: reply.isAnswered)
+    // Fechou no meio da cena: a resposta já dada vale.
+    .onDisappear { reply.deliver() }
   }
+  private var calm: Bool { islandCalm || systemCalm }
 
   /// O pedido inteiro, para ninguém aprovar um comando sem ver o fim dele.
   private func fullText(_ detail: String) -> some View {
@@ -216,8 +228,33 @@ struct EnginePermissionCard: View {
     ForEach(offered, id: \.self) { button($0) }
   }
   private func button(_ choice: Choice) -> some View {
-    Button(choice.title(english: english)) { onAnswer(choice) }
+    Button(choice.title(english: english)) { reply.answer(choice != .deny, calm: calm) { onAnswer(choice) } }
       .buttonStyle(CompanionButtonStyle(primary: choice == .once))
       .disabled(!Self.canAnswer(choice, hasDetail: request.detail != nil, reachedEnd: reachedEnd))
+  }
+}
+
+extension SceneInk {
+  @MainActor static let mac = SceneInk(ink: CompanionStyle.ink, muted: CompanionStyle.muted, card: CompanionStyle.surface, accent: CompanionStyle.accent, onAccent: CompanionStyle.accentOnFill)
+}
+
+/// Quem pediu, de pé na cena: alguém da equipe, com a arte da aula, ou um bot do projeto.
+struct SceneActor: View {
+  let agent: AgentRef
+  var happy = false
+  var calm = false
+  var body: some View {
+    if let persona = LocalChatPersona(rawValue: agent.id) {
+      TimelineView(.animation(minimumInterval: 1 / 15, paused: calm)) { time in
+        Canvas { g, size in
+          MainActor.assumeIsolated {
+            LessonBrush.companion(g, persona, size.width / 2, size.height - 3, 0.74, look: CGPoint(x: 0.9, y: -0.2), now: calm ? 1 : time.date.timeIntervalSinceReferenceDate, happy: happy)
+          }
+        }
+      }
+    } else {
+      let bot = agent.project.flatMap { ProjectsViewModel.shared.project($0) }?.bots.first { $0.id == agent.id }
+      BotFigure(look: bot?.look ?? BotLook(), size: 78, mood: happy ? .happy : .asking, animates: !calm)
+    }
   }
 }

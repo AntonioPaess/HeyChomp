@@ -31,6 +31,8 @@ struct HeyChompMobileApp: App {
         app.start()
     }
 
+    @AppStorage(Look.key) private var look = Look.dark.rawValue
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -41,7 +43,8 @@ struct HeyChompMobileApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
                     Task { await account.refresh() }
                 }
-                .preferredColorScheme(.dark)
+                // A apresentação e a aula são escuras por desenho.
+                .preferredColorScheme(app.profile.finishedOnboarding ? (Look(rawValue: look) ?? .dark).scheme : .dark)
                 .foregroundStyle(Palette.ink)
                 .tint(Palette.accent)
                 .buttonStyle(.haptic)

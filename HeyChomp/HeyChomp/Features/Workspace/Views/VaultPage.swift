@@ -83,7 +83,7 @@ struct VaultPage: View {
 
     private func row(_ item: VaultItem) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: item.kind == .password ? "key" : "doc").font(.system(size: 14)).frame(width: 34, height: 34).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            Image(systemName: item.kind == .password ? "key" : "doc").font(.system(size: 14)).frame(width: 34, height: 34).background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.title).font(.system(size: 14)).lineLimit(1)
                 Text(verbatim: vault.shown == item.id ? item.secret ?? "" : [item.detail, item.size.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · "))
@@ -163,7 +163,7 @@ struct VaultPage: View {
         } label: {
             Text(verbatim: Self.word(value, en)).font(.system(size: 12, weight: value == .yes ? .medium : .regular))
                 .foregroundStyle(value == .yes ? CompanionStyle.accent : value == .asks ? CompanionStyle.ink : CompanionStyle.muted.opacity(0.6))
-                .frame(width: 40, height: 24).background(Color.white.opacity(value == .no ? 0.03 : 0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous)).contentShape(Rectangle())
+                .frame(width: 40, height: 24).background(CompanionStyle.edge.opacity(value == .no ? 0.03 : 0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous)).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).frame(width: 46)
         .accessibilityLabel(person.title + ", " + data.title(en)).accessibilityValue(Self.word(value, en))
@@ -254,6 +254,6 @@ private struct VaultPasswordForm: View {
                 Button(en ? "Keep" : "Guardar") { if save(title, user, secret) { dismiss() } }.buttonStyle(IslandActionStyle(primary: true, height: 34)).keyboardShortcut(.defaultAction)
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || secret.isEmpty)
             }.fixedSize(horizontal: false, vertical: true)
-        }.textFieldStyle(BoardFieldStyle()).padding(24).frame(width: 400).background(Color.black)
+        }.textFieldStyle(BoardFieldStyle()).padding(24).frame(width: 400).background(CompanionStyle.background)
     }
 }

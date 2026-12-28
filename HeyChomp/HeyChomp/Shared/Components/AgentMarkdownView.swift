@@ -61,7 +61,7 @@ struct AgentMarkdownView: View {
             .padding(10)
             .background(scheme == .dark ? AgentChatColor.hex(0x0D0E12) : Color.black.opacity(0.035))
             .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(scheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.08), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(scheme == .dark ? CompanionStyle.edge.opacity(0.08) : Color.black.opacity(0.08), lineWidth: 1))
 
         case .listItem(let prefix, let text, let indent):
             HStack(alignment: .top, spacing: 6) {
@@ -127,7 +127,7 @@ private struct AgentCodeCopyButton: View {
         }
         .buttonStyle(.plain)
         .frame(width: 22, height: 22)
-        .background(Color.white.opacity(0.06))
+        .background(CompanionStyle.edge.opacity(0.06))
         .clipShape(RoundedRectangle(cornerRadius: 4))
     }
 }

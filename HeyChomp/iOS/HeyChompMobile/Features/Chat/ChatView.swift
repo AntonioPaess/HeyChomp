@@ -24,12 +24,20 @@ struct ChatView: View {
                     if index == 0 || !Calendar.current.isDate(message.date, inSameDayAs: messages[index - 1].date) {
                         Text(Self.day(message.date)).font(.footnote).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
                     }
+                    if cutAt != nil, index == messages.count - 1 { samurai }
                     MessageRow(message: message, showsSpeaker: isGroup, names: names)
                 }
+                if waits { samurai }
                 if let work = app.macWork[kind] { MacWorkRow(kind: kind, work: work) } else if app.thinking == kind { typing }
                 Color.clear.frame(height: 1).id("fim")
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
+        }
+        .onChange(of: waits, initial: true) { before, now in
+            if now { asked = messages.last { $0.speaker == .person }?.text ?? "" }
+            guard before, !now, !calm, messages.last?.speaker != .person else { return }
+            cutAt = .now
+            Task { try? await Task.sleep(for: .seconds(1.2)); withAnimation(Motion.page) { cutAt = nil } }
         }
         .scrollDismissesKeyboard(.interactively)
         .defaultScrollAnchor(.bottom).scrollPosition($position)
@@ -109,6 +117,15 @@ struct ChatView: View {
         }
     }
 
+    @State private var cutAt: Date?
+    @Environment(\.accessibilityReduceMotion) private var calm
+    /// Só na conversa do Chomp, enquanto a resposta não chega e nada espera a pessoa.
+    private var waits: Bool { kind.agent == .chomp && (app.thinking == kind || app.macWork[kind].map { $0.permits.isEmpty } ?? false) }
+    private var question: String { app.macWork[kind]?.ask.text ?? asked }
+    @State private var asked = ""
+    private var samurai: some View {
+        SamuraiStage(question: question, cutAt: cutAt, ink: .phone, calm: calm) { Image(decorative: Agent.chomp.figure).resizable().scaledToFit() }.transition(.opacity)
+    }
     @State private var typingSince = Date.now
     private var typing: some View {
         HStack(spacing: 10) {
@@ -141,12 +158,12 @@ struct ChatView: View {
             } else if text.isEmpty {
                 round("mic", Palette.accent, Palette.onAccent, tr("Falar", "Talk")) { isTyping = false; router.voice = kind }.disabled(isBusy)
             } else {
-                round("arrow.up", Palette.ink, .black, tr("Enviar", "Send")) { if app.send(text, to: kind) { draft = "" } }.disabled(isBusy)
+                round("arrow.up", Palette.ink, Palette.page, tr("Enviar", "Send")) { if app.send(text, to: kind) { draft = "" } }.disabled(isBusy)
             }
         }
             if app.canUseMac(kind) { ModelChip(kind: kind).padding(.leading, 6).padding(.bottom, 6) }
         }
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0x1A1A1D)))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.bubble))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.hairline))
         .padding(.horizontal, 12).padding(.vertical, 8)
     }
@@ -211,7 +228,7 @@ struct MessageRow: View {
         switch message.speaker {
         case .person:
             Text(marked).font(.body).padding(.horizontal, 15).padding(.vertical, 11)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: 0x1F1F22)))
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.bubble))
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 50)
                 .textSelection(.enabled)
         case .notice:
@@ -267,9 +284,12 @@ struct ActionCard: View {
     let action: ProposedAction
     @Environment(AppModel.self) private var app
     @State private var isRunning = false
+    @State private var reply = PermitReply()
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if action.state == .waiting { PermitStage(scene: action.scene, reply: reply, ink: .phone, calm: calm) { SceneActor(kind: .agent(action.agent)) } }
             VStack(alignment: .leading, spacing: 3) {
                 Text(action.verb).font(.footnote).foregroundStyle(Palette.muted)
                 Text(action.title).font(.body)
@@ -277,11 +297,13 @@ struct ActionCard: View {
             }
             switch action.state {
             case .waiting:
-                HStack(spacing: 8) {
-                    Button(tr("Permitir", "Allow")) { run { await app.decide(action.id, allow: true) } }.buttonStyle(.chompPrimary)
-                    Button(tr("Negar", "Deny")) { run { await app.decide(action.id, allow: false) } }.buttonStyle(.chompSecondary)
+                if reply.isAnswered { PermitAnswer(allowed: reply.allowed) } else {
+                    HStack(spacing: 8) {
+                        Button(tr("Permitir", "Allow")) { answer(true) }.buttonStyle(.chompPrimary)
+                        Button(tr("Negar", "Deny")) { answer(false) }.buttonStyle(.chompSecondary)
+                    }
+                    .disabled(isRunning)
                 }
-                .disabled(isRunning)
             case .done:
                 HStack {
                     Label(action.doneText, systemImage: "checkmark").foregroundStyle(Palette.accent)
@@ -295,8 +317,11 @@ struct ActionCard: View {
             }
         }
         .card(padding: 14)
+        .animation(calm ? nil : Motion.page, value: action.state)
+        .onDisappear { reply.deliver() }
     }
 
+    private func answer(_ allow: Bool) { reply.answer(allow, calm: calm) { run { await app.decide(action.id, allow: allow) } } }
     private func run(_ work: @escaping () async -> Void) {
         guard !isRunning else { return }
         isRunning = true
@@ -310,12 +335,14 @@ struct RequestSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var isRunning = false
+    @State private var reply = PermitReply()
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let action = app.waiting.first(where: { $0.id == id })?.action {
+                PermitStage(scene: action.scene, reply: reply, ink: .phone, calm: calm) { SceneActor(kind: .agent(action.agent)) }
                 HStack(spacing: 14) {
-                    AgentAvatar(agent: action.agent, size: 48)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(action.verb).font(.title3)
                         Text(tr("\(action.agent.name) · roda neste iPhone", "\(action.agent.name) · runs on this iPhone")).font(.footnote).foregroundStyle(Palette.muted)
@@ -337,12 +364,49 @@ struct RequestSheet: View {
             }
         }
         .disabled(isRunning)
+        .onDisappear { reply.deliver() }
         .padding(20)
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Color(hex: 0x1C1C1E))
+        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Palette.sheet)
     }
 
     private func decide(_ allow: Bool) {
         isRunning = true
-        Task { await app.decide(id, allow: allow); dismiss() }
+        reply.answer(allow, calm: calm) { Task { await app.decide(id, allow: allow); dismiss() } }
+    }
+}
+
+extension SceneInk {
+    static let phone = SceneInk(ink: Palette.ink, muted: Palette.muted, card: Palette.card, accent: Palette.accent, onAccent: Palette.onAccent)
+}
+
+/// Quem pediu, de pé na cena do cartão.
+struct SceneActor: View {
+    let kind: Conversation.Kind
+    var body: some View {
+        if let agent = kind.agent { Image(decorative: agent.figure).resizable().scaledToFit().frame(width: 78, height: 78, alignment: .bottom).padding(.bottom, 3) }
+        else { SpeakerFace(kind: kind, size: 72).padding(.bottom, 6) }
+    }
+}
+
+/// O lugar dos botões depois da resposta.
+struct PermitAnswer: View {
+    let allowed: Bool
+    var body: some View {
+        Label(allowed ? tr("Permitido", "Allowed") : tr("Negado", "Denied"), systemImage: allowed ? "checkmark" : "arrow.uturn.backward")
+            .font(.subheadline.weight(.medium)).foregroundStyle(allowed ? Palette.accent : Palette.muted).padding(.vertical, 10)
+    }
+}
+
+extension ProposedAction {
+    /// Só o que o pedido traz: nome, hora, duração e valor de verdade.
+    var scene: PermitScene {
+        switch kind {
+        case .reminder, .event: date == nil ? PermitScene(.gate, title) : PermitScene(.day, title, start: date, minutes: minutes ?? (kind == .event ? 60 : 30))
+        case .journal: PermitScene(.gate, title)
+        case .focus: PermitScene(.ring, minutes: minutes ?? 25)
+        case .repeating: PermitScene(.ring, minutes: minutes ?? 120)
+        case .bill: PermitScene(.coin, [title, amount.map { Money.shown($0, cents: true) }].compactMap { $0 }.joined(separator: " · "))
+        case .call, .message, .place: PermitScene(.plane, title)
+        }
     }
 }

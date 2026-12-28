@@ -18,6 +18,10 @@ struct ActionRequest: Codable, Sendable, Equatable {
   var detail: String? = nil
   /// Por que ele precisa disto, nas palavras de quem pediu.
   var reason: String? = nil
+  /// Só para a cena do cartão: quando começa e quanto dura o que ele quer criar.
+  var start: Date? = nil
+  var minutes: Int? = nil
+  var scene: PermitScene { PermitScene(tool: tool, kind: kind.rawValue, target: tool == "mail" && target.contains("@") ? String(target.prefix { $0 != "@" }) : target, start: start, minutes: minutes) }
 
   static let maxDetail = 16_000
 

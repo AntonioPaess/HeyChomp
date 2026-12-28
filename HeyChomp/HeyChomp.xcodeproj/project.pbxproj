@@ -815,6 +815,9 @@
 		CE8583DFE21E7D5A1F86413F /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5252299502F22F506D4D121 /* HealthModels.swift */; };
 		C99B89DBECA2628BF98E8DD1 /* MacUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9134EB03FAE495481F52F06 /* MacUsage.swift */; };
 		C92B45AF3AB96588BCC3A380 /* GroupMention.swift in Sources */ = {isa = PBXBuildFile; fileRef = C995F2DC2FD0442C3ADC3214 /* GroupMention.swift */; };
+		C97DB6C2592C1238B8E0F2A0 /* DayNightToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93EE6FEFA0ADB3C63C077CC /* DayNightToggle.swift */; };
+		C956A42B4CFE1F2ADC47FC51 /* PermitStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C6CA9FA887C77ED6705E08 /* PermitStage.swift */; };
+		C965E131F39018909AE53926 /* PermitScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = C964BF776C60B67A238367AF /* PermitScene.swift */; };
 		C979D3B913271D83EAD4A060 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97966521F52AB64C0D3CC3F /* CloudSync.swift */; };
 		C96A99347CAE041ED5994684 /* CloudAsks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C961A57163289D2B154FCDBC /* CloudAsks.swift */; };
 		C9B79DCDC8A0CC191390C380 /* CloudLife.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95820193669CA90A3EB5E53 /* CloudLife.swift */; };
@@ -835,6 +838,9 @@
 		C7A5324C8FE9B8F5707AFDB4 /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5252299502F22F506D4D121 /* HealthModels.swift */; };
 		C9EA37D715123F8E6AAE71E2 /* MacUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9134EB03FAE495481F52F06 /* MacUsage.swift */; };
 		C9B33D7B3AF885AD4AF17168 /* GroupMention.swift in Sources */ = {isa = PBXBuildFile; fileRef = C995F2DC2FD0442C3ADC3214 /* GroupMention.swift */; };
+		C916F6DFE52950BBD5FEBB7B /* DayNightToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93EE6FEFA0ADB3C63C077CC /* DayNightToggle.swift */; };
+		C9F1B64E8C84DF4C122BDA7A /* PermitStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C6CA9FA887C77ED6705E08 /* PermitStage.swift */; };
+		C938890DD5DBA0D21FBA2AA3 /* PermitScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = C964BF776C60B67A238367AF /* PermitScene.swift */; };
 		C9AE2A72D1C80070185B1436 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97966521F52AB64C0D3CC3F /* CloudSync.swift */; };
 		C9659949787FE66121A1B80F /* CloudAsks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C961A57163289D2B154FCDBC /* CloudAsks.swift */; };
 		C9646A21B988251DE22E8D48 /* CloudLife.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95820193669CA90A3EB5E53 /* CloudLife.swift */; };
@@ -1394,6 +1400,9 @@
 		C5252299502F22F506D4D121 /* HealthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModels.swift; sourceTree = "<group>"; };
 		C9134EB03FAE495481F52F06 /* MacUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUsage.swift; sourceTree = "<group>"; };
 		C995F2DC2FD0442C3ADC3214 /* GroupMention.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupMention.swift; sourceTree = "<group>"; };
+		C93EE6FEFA0ADB3C63C077CC /* DayNightToggle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayNightToggle.swift; sourceTree = "<group>"; };
+		C9C6CA9FA887C77ED6705E08 /* PermitStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermitStage.swift; sourceTree = "<group>"; };
+		C964BF776C60B67A238367AF /* PermitScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermitScene.swift; sourceTree = "<group>"; };
 		C97966521F52AB64C0D3CC3F /* CloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSync.swift; sourceTree = "<group>"; };
 		C961A57163289D2B154FCDBC /* CloudAsks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudAsks.swift; sourceTree = "<group>"; };
 		C95820193669CA90A3EB5E53 /* CloudLife.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudLife.swift; sourceTree = "<group>"; };
@@ -2906,6 +2915,9 @@
 				C9E753F10C2C878E0D94768C /* DeviceLink.swift */,
 				C9134EB03FAE495481F52F06 /* MacUsage.swift */,
 				C995F2DC2FD0442C3ADC3214 /* GroupMention.swift */,
+				C93EE6FEFA0ADB3C63C077CC /* DayNightToggle.swift */,
+				C9C6CA9FA887C77ED6705E08 /* PermitStage.swift */,
+				C964BF776C60B67A238367AF /* PermitScene.swift */,
 				C97966521F52AB64C0D3CC3F /* CloudSync.swift */,
 				C961A57163289D2B154FCDBC /* CloudAsks.swift */,
 				C95820193669CA90A3EB5E53 /* CloudLife.swift */,
@@ -3388,6 +3400,9 @@
 				CE8583DFE21E7D5A1F86413F /* HealthModels.swift in Sources */,
 				C99B89DBECA2628BF98E8DD1 /* MacUsage.swift in Sources */,
 				C92B45AF3AB96588BCC3A380 /* GroupMention.swift in Sources */,
+				C97DB6C2592C1238B8E0F2A0 /* DayNightToggle.swift in Sources */,
+				C956A42B4CFE1F2ADC47FC51 /* PermitStage.swift in Sources */,
+				C965E131F39018909AE53926 /* PermitScene.swift in Sources */,
 				C979D3B913271D83EAD4A060 /* CloudSync.swift in Sources */,
 				C96A99347CAE041ED5994684 /* CloudAsks.swift in Sources */,
 				C9B79DCDC8A0CC191390C380 /* CloudLife.swift in Sources */,
@@ -3750,6 +3765,9 @@
 				C7A5324C8FE9B8F5707AFDB4 /* HealthModels.swift in Sources */,
 				C9EA37D715123F8E6AAE71E2 /* MacUsage.swift in Sources */,
 				C9B33D7B3AF885AD4AF17168 /* GroupMention.swift in Sources */,
+				C916F6DFE52950BBD5FEBB7B /* DayNightToggle.swift in Sources */,
+				C9F1B64E8C84DF4C122BDA7A /* PermitStage.swift in Sources */,
+				C938890DD5DBA0D21FBA2AA3 /* PermitScene.swift in Sources */,
 				C9AE2A72D1C80070185B1436 /* CloudSync.swift in Sources */,
 				C9659949787FE66121A1B80F /* CloudAsks.swift in Sources */,
 				C9646A21B988251DE22E8D48 /* CloudLife.swift in Sources */,

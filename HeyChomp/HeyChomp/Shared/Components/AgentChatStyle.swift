@@ -43,10 +43,10 @@ struct AgentChatBubble: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         // Your words: a quiet glass pill on the right (no colour fill).
-                        .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .background(CompanionStyle.edge.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         .overlay {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7)
+                                .strokeBorder(CompanionStyle.edge.opacity(0.10), lineWidth: 0.7)
                         }
                         .frame(maxWidth: 520, alignment: .trailing)
                         
@@ -90,7 +90,7 @@ struct AgentTypingDots: View {
                 Circle()
                     .fill(
                         LinearGradient(
-                            colors: [Color.white.opacity(0.9), Color.white.opacity(0.5)],
+                            colors: [CompanionStyle.edge.opacity(0.9), CompanionStyle.edge.opacity(0.5)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
