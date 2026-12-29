@@ -60,7 +60,6 @@ enum CompanionStyle {
 enum WorkspaceMetrics {
     static let pageInset: CGFloat = 20
     static let sectionGap: CGFloat = 16
-    static let contentWidth: CGFloat = 1180
     /// Coluna da conversa: usa a janela grande sem deixar a linha comprida demais para ler.
     static let chatWidth: CGFloat = 1040
     /// One focused column for tool pages (settings-pane width).

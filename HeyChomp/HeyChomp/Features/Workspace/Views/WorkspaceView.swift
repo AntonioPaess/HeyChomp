@@ -316,11 +316,12 @@ struct ContentView: View {
                 }
             }
         }
-        // Places use the full width; a tool reads as one focused column, like a settings pane.
-        .frame(maxWidth: [.overview, .aiLimits, .agentRoom].contains(viewModel.section) ? .infinity : WorkspaceMetrics.contentWidth, alignment: .leading)
+        // Toda página usa a janela inteira, alinhada com a barra de cima.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(WorkspacePageArrival())
-        .padding(WorkspaceMetrics.pageInset)
-        .frame(maxWidth: .infinity, alignment: .top)
+        .padding(.top, WorkspaceMetrics.pageInset)
+        // Conversas e Projetos têm coluna própria, que termina junto com o menu lateral.
+        .padding(.bottom, [.agentRoom, .projects].contains(viewModel.section) ? 0 : WorkspaceMetrics.pageInset)
     }
 
     private var sidebar: some View {
