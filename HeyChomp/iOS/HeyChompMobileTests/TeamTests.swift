@@ -841,3 +841,12 @@ struct EnergyTests {
         UserDefaults.standard.removeObject(forKey: "cloud.off")
     }
 }
+
+/// O aviso do Mac acorda o app por aqui. Até a 200, um registro de medição gravava nesta hora e o app fechava.
+@Suite("Aviso do Mac") @MainActor struct PushArrivalTests {
+    @Test("Chegar um aviso não fecha o app, com som ou em silêncio") func arrives() async {
+        let app = AppModel(folder: "teste-\(UUID().uuidString)-", store: ReviewMac(pace: 0.01))
+        _ = await app.takePush(rang: false)
+        _ = await app.takePush()
+    }
+}

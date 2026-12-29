@@ -18,7 +18,7 @@ struct MCPLink: Sendable, Equatable {
   static let serverName = "heychomp"
   /// Prazo de cada chamada de ferramenta no Codex. Passa do prazo da permissão: quem desiste
   /// primeiro é o pedido, que avisa, e não o Codex, que só daria erro.
-  static let toolTimeoutSeconds = Int(ActionGate.backgroundTimeout) + 600
+  static let toolTimeoutSeconds = Int(ActionGate.backgroundTimeout + ProjectCommand.longest) + 60
 }
 
 /// Tratador das mensagens MCP (JSON-RPC 2.0) das CLIs, sem transporte: só Foundation, para

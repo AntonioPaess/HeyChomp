@@ -98,7 +98,11 @@ struct TeamTask: Codable, Identifiable, Equatable, Sendable {
       let current = try history.snapshot(), merged = try history.merge(current, then, base: now)
       guard merged.conflicts.isEmpty else { return (.clash(merged.conflicts), nil) }
       try history.hold(current, as: stamp + "-de"); try history.hold(merged.commit, as: stamp + "-para")
-      try history.apply(from: current, to: merged.commit)
+      do { try history.apply(from: current, to: merged.commit) } catch let occupied as FolderHistory.Occupied {
+        // Nada mudou na pasta: as fotos desta tentativa não servem mais.
+        history.release(stamp + "-de"); history.release(stamp + "-para")
+        return (.clash(occupied.files), nil)
+      }
       return (.done, .init(from: current, to: merged.commit))
     }
     if let swap = result.1 { change(id) { $0.undone = task.undone == nil ? swap : nil; if task.undone != nil { $0.before = swap.from; $0.after = swap.to } } }

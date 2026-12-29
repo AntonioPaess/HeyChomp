@@ -12,8 +12,8 @@ enum TeamWord: Sendable, Equatable {
 /// não pedem permissão.
 struct TeamTools: ToolProvider {
   /// Falas por turno: sem teto, um bot em laço enche a conversa.
-  static let maxWords = 6
-  static let maxText = 1_200
+  static let maxWords = 60
+  static let maxText = 4_000
   static let messageName = "team_message", noteName = "work_note"
 
   let base: (any ToolProvider)?

@@ -11,7 +11,11 @@ struct ConversationsView: View {
     /// Conversas começadas no Mac que aparecem antes de "Ver mais".
     private static let few = 5
     private var others: [Conversation] {
-        app.archive.conversations.filter { if case .chat = $0.kind { true } else { false } }.sorted { ($0.messages.last?.date ?? .distantPast) > ($1.messages.last?.date ?? .distantPast) }
+        var seen = Set<Conversation.Kind>()
+        return app.archive.conversations.filter {
+            if case .chat = $0.kind { return seen.insert($0.kind).inserted }
+            return false
+        }.sorted { ($0.messages.last?.date ?? .distantPast) > ($1.messages.last?.date ?? .distantPast) }
     }
 
     /// Todos da equipe aparecem sempre; quem conversou por último vem primeiro.
@@ -19,6 +23,8 @@ struct ConversationsView: View {
         var all: [Conversation.Kind] = [.team] + Agent.allCases.map { .agent($0) }
         all += app.archive.projects.filter { !$0.bots.isEmpty }.map { .project($0.id) } + app.archive.projects.flatMap(\.bots).map { .bot($0.id) }
         all += others.prefix(showsAll || isSearching ? .max : Self.few).map(\.kind)
+        var seen = Set<Conversation.Kind>()
+        all = all.filter { seen.insert($0).inserted }
         let term = query.trimmingCharacters(in: .whitespaces)
         if !term.isEmpty {
             all = all.filter { kind in app.title(of: kind).localizedStandardContains(term) || app.conversation(kind).messages.contains { $0.text.localizedStandardContains(term) } }

@@ -37,7 +37,7 @@ actor TurnRunner {
   static let shortRetryDelay: Duration = .seconds(3)
   static var expiredReason: String { tr("O pedido expirou: ninguém respondeu ao cartão em 30 min.", "The request expired: nobody answered the card in 30 min.") }
   static var abandonedReason: String { tr("O pedido foi abandonado antes da resposta.", "The request was abandoned before an answer.") }
-  static let defaultIdleTimeout: Duration = .seconds(90)
+  static let defaultIdleTimeout: Duration = .seconds(300)
 
   private let drivers: [ProviderID: any ProviderDriver]
   private let gate: ActionGate

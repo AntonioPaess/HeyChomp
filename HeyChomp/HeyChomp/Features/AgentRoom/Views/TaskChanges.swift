@@ -46,6 +46,47 @@ struct TaskCard: View {
     }
 }
 
+/// Por que o Desfazer parou: os arquivos que mudaram ou voltaram a existir depois da tarefa, e que ficaram como estão.
+struct ClashNote: View {
+    let files: [String]
+    /// Era para trazer a tarefa de volta, e não para tirar.
+    let redo: Bool
+    let en: Bool
+    let close: () -> Void
+    /// Até aqui a lista aparece inteira; com mais, ela rola.
+    static let most = 3
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: Self.title(redo, en)).font(.system(size: 14))
+                    Text(verbatim: Self.reason(files.count, en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+                }
+                if files.count > Self.most { ScrollView { list }.frame(height: 132) } else { list }
+                Text(en ? "Say in the chat which version stays." : "Diga na conversa qual versão fica.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            }
+            Button(action: close) { Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle()) }.buttonStyle(PressScale()).foregroundStyle(CompanionStyle.muted).accessibilityLabel(en ? "Close notice" : "Fechar aviso")
+        }.padding(.horizontal, 20).padding(.vertical, 14)
+    }
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(files, id: \.self) { path in
+                let folder = (path as NSString).deletingLastPathComponent
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: (path as NSString).lastPathComponent).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                    if !folder.isEmpty { Text(verbatim: folder).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).lineLimit(1).truncationMode(.middle) }
+                }.frame(maxWidth: .infinity, alignment: .leading).help(path).accessibilityElement(children: .ignore).accessibilityLabel(path)
+            }
+        }.textSelection(.enabled)
+    }
+    static func title(_ redo: Bool, _ en: Bool) -> String { redo ? (en ? "Nothing was redone" : "Nada foi refeito") : (en ? "Nothing was undone" : "Nada foi desfeito") }
+    static func reason(_ count: Int, _ en: Bool) -> String {
+        count == 1 ? (en ? "This file was changed or created again after the task. It was kept as it is, and no other file was touched." : "Este arquivo foi mudado ou criado de novo depois da tarefa. Ele ficou como está, e nenhum outro foi tocado.")
+            : (en ? "These \(count) files were changed or created again after the task. They were kept as they are, and no other file was touched." : "Estes \(count) arquivos foram mudados ou criados de novo depois da tarefa. Eles ficaram como estão, e nenhum outro foi tocado.")
+    }
+}
+
 /// As mudanças de uma tarefa: ler, comentar na linha, entender, desfazer e entregar.
 struct ChangesSheet: View {
     @ObservedObject var ledger = WorkLedger.shared
@@ -59,14 +100,16 @@ struct ChangesSheet: View {
     @State private var writing: FileChange.Line?
     @State private var words = ""
     @State private var notice: String?
+    /// Os arquivos que impediram o último Desfazer ou Refazer.
+    @State private var clash: [String]
     @State private var working = false
     @State private var undoing = false
     @State private var delivering = false
     @State private var showsNote = false
 
-    /// `changes` já lidas servem às provas de tela; no uso, a folha lê sozinha.
-    init(id: String, en: Bool, ledger: WorkLedger = .shared, model: ProjectsViewModel = .shared, changes: [FileChange] = []) {
-        _id = State(initialValue: id); self.en = en; _ledger = ObservedObject(wrappedValue: ledger); _model = ObservedObject(wrappedValue: model)
+    /// `changes` e `clash` já prontos servem às provas de tela; no uso, a folha descobre sozinha.
+    init(id: String, en: Bool, ledger: WorkLedger = .shared, model: ProjectsViewModel = .shared, changes: [FileChange] = [], clash: [String] = []) {
+        _id = State(initialValue: id); self.en = en; _clash = State(initialValue: clash); _ledger = ObservedObject(wrappedValue: ledger); _model = ObservedObject(wrappedValue: model)
         _changes = State(initialValue: changes); _file = State(initialValue: changes.first?.path)
     }
     private var task: TeamTask? { ledger.task(id) }
@@ -78,6 +121,7 @@ struct ChangesSheet: View {
                 top(task).padding(.horizontal, 20).padding(.vertical, 14)
                 line
                 if let notice { Text(verbatim: notice).font(.system(size: 12.5)).foregroundStyle(CompanionStyle.negative).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 10) }
+                if !clash.isEmpty { ClashNote(files: clash, redo: task.undone != nil, en: en) { clash = [] }; line }
                 HStack(spacing: 0) {
                     files(task).frame(width: 250)
                     CompanionStyle.separator.frame(width: 1)
@@ -99,7 +143,7 @@ struct ChangesSheet: View {
                 Text(en ? "What changed" : "O que mudou").font(.system(size: 20, weight: .light))
                 let all = ledger.list(task.project)
                 Menu {
-                    ForEach(all) { item in Button { id = item.id; writing = nil; notice = nil; showsNote = false } label: { Text(verbatim: "\(item.title) · \(item.began.formatted(date: .abbreviated, time: .shortened))") } }
+                    ForEach(all) { item in Button { id = item.id; writing = nil; notice = nil; clash = []; showsNote = false } label: { Text(verbatim: "\(item.title) · \(item.began.formatted(date: .abbreviated, time: .shortened))") } }
                 } label: { Text(verbatim: task.title + " · " + task.began.formatted(date: .abbreviated, time: .shortened)).font(.system(size: 12)).lineLimit(1) }
                     .menuStyle(.borderlessButton).fixedSize(horizontal: false, vertical: true).foregroundStyle(CompanionStyle.muted).disabled(all.count < 2)
             }
@@ -233,14 +277,13 @@ struct ChangesSheet: View {
         } catch { if !Task.isCancelled { changes = []; notice = error.localizedDescription } }
     }
     private func toggle(_ task: TeamTask) {
-        working = true; notice = nil
+        working = true; notice = nil; clash = []
         Task {
             defer { working = false }
             do {
-                if case .clash(let files) = try await ledger.toggle(task.id) {
-                    notice = (en ? "Nothing changed. The same place was changed later in: " : "Nada mudou. O mesmo lugar foi mudado depois em: ") + files.joined(separator: ", ") + (en ? ". Tell me in the chat which version stays." : ". Diga na conversa qual versão fica.")
-                }
-            } catch { notice = error.localizedDescription }
+                // Quem trocou de tarefa enquanto o Git trabalhava não vê o aviso da outra.
+                if case .clash(let files) = try await ledger.toggle(task.id), id == task.id { clash = files }
+            } catch { if id == task.id { notice = error.localizedDescription } }
         }
     }
     private func explain(_ task: TeamTask) {

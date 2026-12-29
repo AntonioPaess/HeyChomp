@@ -4,14 +4,19 @@ import AppKit
 /// turno em que a pasta foi liberada; gravar e abrir passam pela permissão do app como as demais.
 struct FolderTools: ToolProvider {
   static let maxFile = 2_000_000
-  static let maxText = 200_000
+  static let maxText = 2_000_000
   let base: (any ToolProvider)?
   let root: URL
   var open: @MainActor @Sendable (URL) -> Bool = { NSWorkspace.shared.open($0) }
   /// Onde fica a cópia do arquivo antes de cada edição; `nil` não guarda.
   var before: URL?
+  /// Quanto de um arquivo vai em cada leitura; o resto se pede a partir da linha.
+  static let page = 24_000
   static let maxBefore = 300
   var trash: @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+
+  /// Quem escreve o código, quando este bot só coordena. Vazio: ele mesmo escreve.
+  var makers: [String] = []
 
   var executor: any ToolExecutor { Runner(base: base?.executor, tools: self) }
   func executor(for request: RouteRequest) -> any ToolExecutor {
@@ -89,6 +94,14 @@ struct FolderTools: ToolProvider {
   }
 
   struct Refusal: Error { let text: String }
+
+  /// Quem coordena cuida do quadro e dos documentos; o código é de quem recebe a tarefa.
+  func handsOff(_ name: String, _ arguments: [String: JSONValue]) -> String? {
+    guard !makers.isEmpty, ["write_file", "edit_file", "move_file", "delete_file"].contains(name) else { return nil }
+    let path = arguments["path"]?.plainText ?? ""
+    guard !["md", "txt"].contains((path as NSString).pathExtension.lowercased()) else { return nil }
+    return "Nada mudou: escrever o código é de \(makers.joined(separator: " ou ")), e não seu. Termine a resposta agora com uma linha @\(makers[0]): e o pedido completo, com o que você já descobriu."
+  }
 
   /// O caminho real, com os atalhos resolvidos: nada fora da pasta, nem por "..", nem por link.
   func resolve(_ path: String, writing: Bool = false) throws -> URL {
@@ -177,20 +190,20 @@ struct FolderTools: ToolProvider {
       let url = try resolve(path)
       let items = try files.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey])
         .sorted { $0.lastPathComponent < $1.lastPathComponent }
-      let lines = items.prefix(200).map {
+      let lines = items.prefix(1_000).map {
         $0.lastPathComponent + ((try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true ? "/" : "")
       }
-      return done(lines.isEmpty ? "Pasta vazia." : lines.joined(separator: "\n") + (items.count > 200 ? "\n… mais \(items.count - 200)" : ""))
+      return done(lines.isEmpty ? "Pasta vazia." : lines.joined(separator: "\n") + (items.count > 1_000 ? "\n… mais \(items.count - 1_000)" : ""))
     case "read_project_file":
       let lines = try Self.plain(load(resolve(path))).split(separator: "\n", omittingEmptySubsequences: false)
       var first = 1
       if case .number(let value)? = arguments["from"], value.isFinite { first = Int(min(max(value, 1), 1_000_000)) }
       var out = "", at = first
       for line in lines.dropFirst(first - 1) {
-        guard out.count + line.count < 4_500 else { break }
+        guard out.count + line.count < Self.page else { break }
         out += line + "\n"; at += 1
       }
-      if at == first, at <= lines.count { out = String(lines[at - 1].prefix(4_500)); at += 1 }
+      if at == first, at <= lines.count { out = String(lines[at - 1].prefix(Self.page)); at += 1 }
       return done(out + (at <= lines.count ? "[Continua: peça from \(at), de \(lines.count) linhas.]" : ""))
     case "write_file":
       guard let content = arguments["content"]?.plainText else { throw Refusal(text: "Falta o texto em content.") }
@@ -277,6 +290,7 @@ struct FolderTools: ToolProvider {
         return await base?.execute(name, arguments: arguments, agent: agent, userText: userText)
           ?? ToolOutcome(text: "Ferramenta desconhecida: \(name).", confirmed: false)
       }
+      if let refusal = tools.handsOff(name, arguments) { return ToolOutcome(text: refusal, confirmed: false) }
       do { return try await tools.run(name, arguments) }
       catch let refusal as Refusal { return ToolOutcome(text: refusal.text, confirmed: false) }
       catch { return ToolOutcome(text: "Não deu certo: \(error.localizedDescription)", confirmed: false) }

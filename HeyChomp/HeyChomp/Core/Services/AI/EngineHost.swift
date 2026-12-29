@@ -764,9 +764,14 @@ extension EngineHost {
     var router = ModelRouter(table: .default, triage: KeywordTriage(), overrides: [:], settings: settings)
     router.guide = guide
     if needsModelList { router.models = await models() }
-    let usable = Self.able(providers, for: request).filter { !avoidsBilled || !ModelRouter.needsChosenModel.contains($0.id) }
+    var usable = Self.able(providers, for: request).filter { !avoidsBilled || !ModelRouter.needsChosenModel.contains($0.id) }
     if let choice = request.userChoice, avoidsBilled, ModelRouter.needsChosenModel.contains(choice.provider) {
       return AsyncStream { $0.yield(.failed(Self.billedMessage)); $0.finish() }
+    }
+    // Trabalho na pasta de um projeto não cai num modelo pequeno do aparelho, que não dá conta: espera a IA voltar.
+    if folder != nil, !(request.userChoice.map { ModelRouter.privateProviders.contains($0.provider) } ?? false) {
+      let strong = usable.filter { !ModelRouter.privateProviders.contains($0.id) }
+      if strong.contains(where: { $0.availability == .ready }) { usable = strong }
     }
     if Self.isBlind(request, usable) { return Self.failing(TurnAttachments.blindMessage) }
     // A IA de quem fez fica de fora. Sem outra pronta, vale a mesma, e o grupo avisa.
@@ -828,7 +833,7 @@ extension EngineHost: GroupTurnRunning {
     if folder != nil { folder = turn.desk ?? folder }
     try Task.checkCancellation()
     let base = turn.delegated ? delegatedTools : tools ?? delegatedTools
-    let working: (any ToolProvider)? = folder.map { FolderTools(base: base, root: URL(fileURLWithPath: $0, isDirectory: true), before: PersonalData.directory.appendingPathComponent("Antes de editar", isDirectory: true)) } ?? base
+    let working: (any ToolProvider)? = folder.map { FolderTools(base: base, root: URL(fileURLWithPath: $0, isDirectory: true), before: PersonalData.directory.appendingPathComponent("Antes de editar", isDirectory: true), makers: turn.makers) } ?? base
     let (drivers, runner) = await makeDelegatedRunner(
       tools: TeamTools(base: working, colleagues: turn.colleagues, canGoPrivate: turn.agent.role == .bot, hear: turn.hear) { watch(.told($0)) })
     let id = UUID()
@@ -910,6 +915,7 @@ extension EngineHost: GroupTurnRunning {
         for await event in events {
           switch event {
           case .permission: watch(.waiting(true))
+          case .waiting(let reason, _): watch(.told(.group(reason)))
           case .started(let model): use.model = model
           case .spent(let model, let spend): use.spent.append(.init(model: model, spend: spend))
           case .finished, .failed:

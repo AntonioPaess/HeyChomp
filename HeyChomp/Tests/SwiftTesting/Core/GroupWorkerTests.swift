@@ -133,11 +133,26 @@ extension LogicTests {
       #expect(model.states["dev"] == .free)
     }
 
+    @Test("G33.253 quem coordena recebe a regra de passar e fica sem editar código; quem faz edita")
+    func coordinatorsDelegate() async {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = Project(name: "App", folder: "/tmp/x", bots: [
+        ProjectBot(id: "cto", name: "CTO", job: .architecture, brief: "Decide"), ProjectBot(id: "dev", name: "Dev", job: .developer, brief: "Faz"),
+      ])
+      model.save(project)
+      runner.script = ["cto": ["Combinado.\n@Dev: arrume o crash"], "dev": ["Feito."]]
+      model.send("@CTO arruma o crash", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.map(\.agent.id) == ["cto", "dev"] && runner.turns.map(\.makers) == [["Dev"], []])
+      #expect(runner.turns[0].instructions.contains("Você coordena") && !runner.turns[1].instructions.contains("Você coordena"))
+      // Sozinho, quem decide também faz.
+      #expect(GroupWorker.makers(for: project.bots[0], in: Project(name: "Só", bots: [project.bots[0]])).isEmpty)
+    }
+
     @Test("G33.107 bots que se chamam sem parar param no teto")
     func loopStops() async {
       let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
       let project = project(model)
-      runner.script = ["dev": Array(repeating: "@QA: de novo", count: 20), "qa": Array(repeating: "@Dev Bot: de novo", count: 20)]
+      runner.script = ["dev": Array(repeating: "@QA: de novo", count: 60), "qa": Array(repeating: "@Dev Bot: de novo", count: 60)]
       model.send("vai", in: project.id)
       await worker.finish(project.id)
       #expect(runner.turns.count == GroupWorker.maxPasses + 1)
@@ -369,7 +384,7 @@ extension LogicTests {
     func blocked() async {
       let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
       let project = team(model)
-      runner.script = ["Dev": Array(repeating: "@PO: faça você", count: 9), "PO": Array(repeating: "É sua.", count: 9)]
+      runner.script = ["Dev": Array(repeating: "@PO: faça você", count: 40), "PO": Array(repeating: "É sua.", count: 40)]
       model.send("@Dev faça o login", in: project.id); await worker.finish(project.id)
       let messages = model.messages(project.id)
       #expect(!messages.contains { if case .passed = $0.kind { true } else { false } })
@@ -465,7 +480,7 @@ extension LogicTests {
       #expect(await say("@qa", "vi") == true); #expect(await say("Usuário", "e aí?") == true); #expect(await say("particular", "só nós") == true)
       #expect(await say("Fulano", "oi") == false); #expect(await say("grupo", " ") == false)
       #expect(heard.words == [.colleague("QA", "vi"), .user("e aí?"), .privately("só nós")])
-      for _ in 0..<3 { #expect(await say("grupo", "x") == true) }
+      for _ in 3..<TeamTools.maxWords { #expect(await say("grupo", "x") == true) }
       #expect(await say("grupo", "x") == false)
       #expect(await tools.workNote() == nil)
       _ = await tools.executor.execute("work_note", arguments: ["done": .string("a.swift"), "next": .string("testar"), "decisions": .string("")], agent: agent, userText: "")

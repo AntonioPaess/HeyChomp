@@ -77,7 +77,9 @@ extension LogicTests {
     @Test("G33.77 a resposta diz quem escreveu e explica a troca")
     func answeredBy() async throws {
       let host = EventHost([
-        .started(cloud), .switched(from: cloud, to: codex, cause: .notReady), .started(codex),
+        // Duas trocas no mesmo pedido: a conversa mostra uma linha só.
+        .started(cloud), .switched(from: cloud, to: ModelRef(provider: .claudeCode, model: "opus", account: nil), cause: .notReady),
+        .switched(from: ModelRef(provider: .claudeCode, model: "opus", account: nil), to: codex, cause: .usageLimit), .started(codex),
         .finished("Oi", .done),
       ])
       let chat = LocalChatViewModel(

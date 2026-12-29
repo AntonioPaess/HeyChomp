@@ -104,6 +104,115 @@ extension LogicTests {
       #expect(FolderHistory.find(room.home.path) == nil)
     }
 
+    /// Uma tarefa pronta: a foto de antes, o que ela fez e a foto de depois.
+    @MainActor private func done(_ room: GitRoom, _ work: () throws -> Void) throws -> (ledger: WorkLedger, id: String) {
+      let ledger = WorkLedger(url: room.home.appendingPathComponent("tasks-\(UUID()).json")), before = try room.history.snapshot()
+      try work()
+      let task = TeamTask(project: "p", group: "p", title: "t", began: .now, folder: room.folder.path, before: before, after: try room.history.snapshot(), files: 1)
+      ledger.save(task)
+      return (ledger, task.id)
+    }
+
+    @Test("G33.244 desfazer e refazer recusam tudo quando um arquivo ignorado pelo Git reapareceu, e o da pessoa fica como está")
+    @MainActor func keepsWhatCameBack() async throws {
+      let files = FileManager.default, ignored = "notas.md\nmarketing/\nbuild/\n"
+      // Apagou, pôs no .gitignore, e a pessoa criou outro com o mesmo nome.
+      do {
+        let room = try GitRoom(); defer { room.clean() }
+        let draft = room.folder.appendingPathComponent("rascunho.txt")
+        try room.write("rascunho.txt", "de antes\n")
+        let (ledger, id) = try done(room) { try files.removeItem(at: draft); try room.write(".gitignore", ignored + "rascunho.txt\n"); try room.write("a.txt", "da tarefa\n") }
+        try room.write("rascunho.txt", "da pessoa\n")
+        #expect(try await ledger.toggle(id) == .clash(["rascunho.txt"]))
+        #expect(room.read("rascunho.txt") == "da pessoa\n" && room.read("a.txt") == "da tarefa\n" && room.read(".gitignore") == ignored + "rascunho.txt\n" && ledger.task(id)?.undone == nil)
+        #expect(try room.git("for-each-ref", "refs/heychomp/").isEmpty)
+        // A pessoa tira o dela do caminho: agora pode.
+        try files.moveItem(at: draft, to: room.home.appendingPathComponent("guardado.txt"))
+        #expect(try await ledger.toggle(id) == .done)
+        #expect(room.read("rascunho.txt") == "de antes\n" && room.read(".gitignore") == ignored && room.read("a.txt")?.hasPrefix("um\n") == true)
+      }
+      // Moveu, com os dois nomes ignorados: o nome de origem voltou.
+      do {
+        let room = try GitRoom(); defer { room.clean() }
+        let old = room.folder.appendingPathComponent("velho.txt"), new = room.folder.appendingPathComponent("novo.txt")
+        try room.write("velho.txt", "de antes\n")
+        let (ledger, id) = try done(room) { try files.moveItem(at: old, to: new); try room.write(".gitignore", ignored + "velho.txt\nnovo.txt\n") }
+        try room.write("velho.txt", "da pessoa\n")
+        #expect(try await ledger.toggle(id) == .clash(["velho.txt"]))
+        #expect(room.read("velho.txt") == "da pessoa\n" && room.read("novo.txt") == "de antes\n" && room.read(".gitignore")?.contains("novo.txt") == true)
+      }
+      // Refazer o mesmo movimento: o nome de destino foi ocupado e ignorado depois de desfazer.
+      do {
+        let room = try GitRoom(); defer { room.clean() }
+        let old = room.folder.appendingPathComponent("b.txt"), new = room.folder.appendingPathComponent("novo.txt")
+        let (ledger, id) = try done(room) { try files.moveItem(at: old, to: new) }
+        #expect(try await ledger.toggle(id) == .done)
+        #expect(room.read("b.txt") == "b\n" && room.read("novo.txt") == nil)
+        try room.write(".gitignore", ignored + "novo.txt\n"); try room.write("novo.txt", "da pessoa\n")
+        #expect(try await ledger.toggle(id) == .clash(["novo.txt"]))
+        #expect(room.read("novo.txt") == "da pessoa\n" && room.read("b.txt") == "b\n" && ledger.task(id)?.undone != nil)
+      }
+    }
+
+    @Test("G33.245 levar a pasta de uma foto a outra preserva arquivos e atalhos reaparecidos, mesmo idênticos")
+    func neverCovers() throws {
+      let files = FileManager.default
+      /// Tira `path` da pasta, ignora `name`, deixa a pessoa agir e tenta voltar à foto de antes.
+      func back(_ path: String, ignoring name: String, linkTo: String? = nil, person: (GitRoom) throws -> Void) throws -> (room: GitRoom, error: FolderHistory.Occupied?) {
+        let room = try GitRoom()
+        if let linkTo {
+          try files.createSymbolicLink(atPath: room.folder.appendingPathComponent(path).path, withDestinationPath: linkTo)
+        } else {
+          try room.write(path, "de antes\n")
+        }
+        let before = try room.history.snapshot()
+        try files.removeItem(at: room.folder.appendingPathComponent(String(path.split(separator: "/")[0])))
+        try room.write(".gitignore", name + "\n")
+        try room.write("a.txt", "da tarefa\n")
+        try person(room)
+        do { try room.history.apply(from: room.history.snapshot(), to: before); return (room, nil) }
+        catch let error as FolderHistory.Occupied { return (room, error) }
+      }
+      // Onde havia uma pasta, a pessoa pôs um arquivo; e o contrário.
+      let file = try back("x/y.txt", ignoring: "x") { try $0.write("x", "da pessoa\n") }; defer { file.room.clean() }
+      #expect(file.error != nil && file.room.read("x") == "da pessoa\n" && file.room.read(".gitignore") == "x\n")
+      let folder = try back("x", ignoring: "x") { try $0.write("x/meu.txt", "da pessoa\n") }; defer { folder.room.clean() }
+      #expect(folder.error != nil && folder.room.read("x/meu.txt") == "da pessoa\n" && folder.room.read(".gitignore") == "x\n")
+      // Um atalho, mesmo quebrado, é da pessoa.
+      let link = try back("x.txt", ignoring: "x.txt") { try files.createSymbolicLink(atPath: $0.folder.appendingPathComponent("x.txt").path, withDestinationPath: "nao-existe") }; defer { link.room.clean() }
+      #expect(link.error != nil)
+      #expect(try files.destinationOfSymbolicLink(atPath: link.room.folder.appendingPathComponent("x.txt").path) == "nao-existe")
+      // Mesmo conteúdo ou destino não muda quem criou o arquivo.
+      let name = "- \"x\" é.txt"
+      let same = try back(name, ignoring: "*é.txt") { try $0.write(name, "de antes\n") }; defer { same.room.clean() }
+      #expect(same.error?.files == [name])
+      #expect(same.room.read(name) == "de antes\n")
+      #expect(same.room.read(".gitignore") == "*é.txt\n" && same.room.read("a.txt") == "da tarefa\n")
+
+      let target = "nao-existe"
+      let sameLink = try back("atalho", ignoring: "atalho", linkTo: target) {
+        try files.createSymbolicLink(atPath: $0.folder.appendingPathComponent("atalho").path, withDestinationPath: target)
+      }; defer { sameLink.room.clean() }
+      #expect(sameLink.error?.files == ["atalho"])
+      #expect(try files.destinationOfSymbolicLink(atPath: sameLink.room.folder.appendingPathComponent("atalho").path) == target)
+      #expect(sameLink.room.read(".gitignore") == "atalho\n" && sameLink.room.read("a.txt") == "da tarefa\n")
+
+      // Só mudou de maiúscula: é o próprio arquivo da tarefa, não um estranho.
+      let room = try GitRoom(files: ["Nota.txt": "n\n"]); defer { room.clean() }
+      let before = try room.history.snapshot()
+      try room.git("mv", "Nota.txt", "nota.txt")
+      try room.history.apply(from: room.history.snapshot(), to: before)
+      #expect(try files.contentsOfDirectory(atPath: room.folder.path).contains("Nota.txt") && room.read("Nota.txt") == "n\n")
+
+      // Dois bots: a pessoa criou e ignorou um arquivo com o nome que o Dev usou.
+      let team = try GitRoom(); defer { team.clean() }
+      let desks = try TeamDesks.open(team.history, project: "p", bots: [("dev", "Dev"), ("des", "Designer")], in: team.home.appendingPathComponent("mesas"))
+      try GitDesk(#require(desks.desk("dev"))).write("novo.txt", "do dev\n")
+      try team.write(".gitignore", "novo.txt\n"); try team.write("novo.txt", "da pessoa\n")
+      let kept = try #require(try desks.finish().kept)
+      #expect(try team.read("novo.txt") == "da pessoa\n" && team.git("show", kept + ":novo.txt") == "do dev")
+    }
+
     @Test("G33.243 projeto que já é uma cópia de outro repositório: duas mesas abrem, juntam e só elas somem")
     func linkedFolder() throws {
       let room = try GitRoom(); defer { room.clean() }

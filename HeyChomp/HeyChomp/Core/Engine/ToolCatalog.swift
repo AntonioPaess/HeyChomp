@@ -103,17 +103,15 @@ extension ToolProvider {
   func workNote() async -> String? { nil }
 }
 
-/// Ferramentas de um turno: limite de chamadas, permissão, redação de segredos e registro
+/// Ferramentas de um turno: permissão, redação de segredos e registro
 /// dos passos. A mesma sessão serve a todas as tentativas e trocas de modelo do turno.
 actor ToolSession {
-  static let maxCalls = 40
-  static let limitReached = "Limite de ferramentas deste turno atingido."
   static let denied = "Negado pelo usuário."
   static let alreadyDone = "Ação já executada."
   static let alreadyAnswered = "O especialista já respondeu isto neste pedido; nada foi repetido.\n"
   static let inProgress = "Ação igual já em andamento."
   static let cancelled = "Cancelado: nada foi executado."
-  private static let maxOutput = 5_000
+  private static let maxOutput = 30_000
 
   nonisolated let specs: [EngineToolSpec]
   nonisolated let turnID: String
@@ -192,7 +190,6 @@ actor ToolSession {
   func call(_ name: String, argumentsJSON: String) async -> String {
     guard !closed, !Task.isCancelled else { return Self.cancelled }
     calls += 1
-    if calls > Self.maxCalls { return Self.limitReached }
     guard let spec = specs.first(where: { $0.name == name }) else {
       return "Ferramenta desconhecida: \(name)."
     }

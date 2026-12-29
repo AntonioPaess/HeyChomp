@@ -168,6 +168,17 @@ extension LogicTests {
       #expect(!failure.message.contains("|"))
     }
 
+    @Test("G32.18c o limite de sessão do Claude é limite, com a hora em que volta, e não falha desconhecida")
+    func sessionLimit() async {
+      let ended = #"{"type":"result","subtype":"success","is_error":true,"result":"You've hit your session limit · resets 8:10pm"}"#
+      let warned = #"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1798603800}}"#
+      for (lines, reset) in [([ended], nil), ([warned, ended], Date(timeIntervalSince1970: 1_798_603_800))] as [([String], Date?)] {
+        let events = await collect(ClaudeCodeDriver(executable: "claude", process: RecordingProcess(lines: lines)), input())
+        guard case .failed(let failure)? = events.last else { Issue.record("esperava uma falha"); return }
+        #expect(failure.cause == .usageLimit && failure.resetsAt == reset)
+      }
+    }
+
     @Test("G32.18b erro de autenticação e outros erros são classificados pelo texto")
     func otherErrors() async {
       let auth = RecordingProcess(lines: [

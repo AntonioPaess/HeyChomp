@@ -324,7 +324,7 @@ extension LogicTests {
       #expect(Array(args.prefix(3)) == ["app-server", "--listen", "stdio://"])
       #expect(args.contains(#"mcp_servers.heychomp.url="http://127.0.0.1:4242/mcp""#))
       #expect(args.contains(#"mcp_servers.heychomp.bearer_token_env_var="HEYCHOMP_MCP_TOKEN""#))
-      #expect(args.contains("mcp_servers.heychomp.tool_timeout_sec=43800"))
+      #expect(args.contains("mcp_servers.heychomp.tool_timeout_sec=46860"))
       #expect(args.filter { $0 == "-c" }.count == 3 + CodexDriver.noScreen.count / 2)
       // Nada que mexa na tela ou no navegador por fora do cartão de permissão.
       for name in ["cua_repl", "node_repl", "computer-use", "computer_use"] { #expect(args.contains("mcp_servers.\(name).enabled=false")) }
@@ -510,7 +510,7 @@ extension LogicTests {
       #expect(executor.calls.isEmpty)
     }
 
-    @Test("G33.29b HTTP mínimo: só POST /mcp, token do Bearer e corpo até 1 MiB")
+    @Test("G33.29b HTTP mínimo: só POST /mcp, token do Bearer e corpo até 8 MiB")
     func httpParsing() {
       func request(_ head: String, body: String = "") -> Data { Data((head + "\r\n\r\n" + body).utf8) }
 
@@ -525,7 +525,7 @@ extension LogicTests {
       #expect(LocalMCPServer.parse(noToken) == .request(token: nil, body: Data()))
       #expect(LocalMCPServer.parse(request("GET /mcp HTTP/1.1")) == .reject(405))
       #expect(LocalMCPServer.parse(request("POST /outro HTTP/1.1\r\nContent-Length: 0")) == .reject(404))
-      let huge = request("POST /mcp HTTP/1.1\r\nContent-Length: \(1_048_577)")
+      let huge = request("POST /mcp HTTP/1.1\r\nContent-Length: \(LocalMCPServer.maxBody + 1)")
       #expect(LocalMCPServer.parse(huge) == .reject(413))
       #expect(LocalMCPServer.parse(request("POST /mcp HTTP/1.1")) == .reject(411))
       let browser = request("POST /mcp HTTP/1.1\r\nOrigin: http://exemplo.com\r\nContent-Length: 0")

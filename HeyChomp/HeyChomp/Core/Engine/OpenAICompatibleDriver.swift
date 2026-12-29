@@ -49,9 +49,6 @@ struct OpenAICompatibleDriver: ProviderDriver {
     return stream
   }
 
-  /// Rodadas de ferramenta por turno. A seguinte vai sem `tools` e força a resposta final.
-  static let maxToolRounds = 8
-
   private struct PendingCall {
     var id = ""
     var name = ""
@@ -71,7 +68,7 @@ struct OpenAICompatibleDriver: ProviderDriver {
     var full = ""
     var round = 0
     while true {
-      let session = round < Self.maxToolRounds ? input.tools : nil
+      let session = input.tools
       let request = makeRequest(input, messages: messages, tools: session?.specs, key: key)
       if Task.isCancelled { return .failed(Self.failure("Cancelado.", status: nil)) }
       var roundText = ""

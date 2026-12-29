@@ -347,14 +347,17 @@ extension LogicTests {
       #expect(body(http.requests[0])["tools"] == nil)
     }
 
-    @Test("G33.20 nona rodada vai sem tools")
-    func ninthRoundHasNoTools() async {
-      let http = ScriptedEngineHTTP([toolCallStream])
+    @Test("G33.20 nona rodada mantem tools e conclui na resposta final")
+    func ninthRoundKeepsTools() async {
+      let scripts = Array(repeating: toolCallStream, count: 9) + [[chunk("ok"), "data: [DONE]"]]
+      let http = ScriptedEngineHTTP(scripts)
+      let executor = RecordingExecutor()
       let driver = OpenAICompatibleDriver(provider: .openAI, baseURL: base, http: http, secrets: FakeSecrets())
-      let events = await collect(driver, toolTurn(toolSession(RecordingExecutor())))
-      #expect(http.requests.count == 9)
-      for index in 0..<8 { #expect(body(http.requests[index])["tools"] != nil) }
-      #expect(body(http.requests[8])["tools"] == nil)
+      let events = await collect(driver, toolTurn(toolSession(executor)))
+      #expect(http.requests.count == 10)
+      for index in 0..<10 { #expect(body(http.requests[index])["tools"] != nil) }
+      #expect(executor.calls.count == 9)
+      #expect(events.last == .finished("ok"))
       #expect(events.filter { if case .finished = $0 { true } else if case .failed = $0 { true } else { false } }.count == 1)
     }
 

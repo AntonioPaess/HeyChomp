@@ -119,15 +119,78 @@ struct FolderHistory: Sendable {
   }
 
   /// Leva a pasta de uma foto a outra, mudando só os arquivos diferentes. Se a pasta já não está como
-  /// na primeira, o Git recusa e nada muda.
+  /// na primeira, o Git recusa e nada muda. O que o Git ignora não aparece na foto e ele gravaria por
+  /// cima sem avisar: por isso o app olha o disco antes, e com `Occupied` nada muda também.
   func apply(from: String, to: String) throws {
     guard try !same(from, to) else { return }
     let top = URL(fileURLWithPath: try run(["rev-parse", "--show-toplevel"]), isDirectory: true)
     try borrowed(in: top) { index in
       try run(["read-tree", from], in: top, index: index)
       _ = try call(["update-index", "-q", "--refresh"], in: top, index: index)
+      let taken = try occupied(from: from, to: to, in: top)
+      guard taken.isEmpty else { throw Occupied(files: taken) }
       try run(["read-tree", "-m", "-u", from, to], in: top, index: index)
     }
+  }
+
+  /// Arquivos que estão no disco, fora da foto, no lugar de outros que voltariam.
+  struct Occupied: Error, LocalizedError {
+    let files: [String]
+    var errorDescription: String? { tr("Já existe outro arquivo no lugar: ", "Another file is already there: ") + files.joined(separator: ", ") }
+  }
+  /// Os caminhos que só existem em `to` e que o disco já ocupa com algo que `from` não conhece.
+  /// Mesmo com o mesmo conteúdo ou destino, um arquivo ou atalho reaparecido pertence à pessoa.
+  private func occupied(from: String, to: String, in top: URL) throws -> [String] {
+    func list(_ arguments: [String]) throws -> Output {
+      let result = try call(arguments, in: top, seconds: 300)
+      guard result.code == 0 else { throw Failure(text: String(result.error.suffix(600))) }
+      return result
+    }
+    func full(_ path: String) -> String { top.path + "/" + path }
+    // Sem seguir atalhos: um atalho quebrado também é da pessoa.
+    func look(_ path: String) throws -> stat? {
+      var info = stat()
+      if lstat(full(path), &info) == 0 { return info }
+      let code = errno
+      guard code == ENOENT || code == ENOTDIR else { throw Failure(text: path + ": " + String(cString: strerror(code))) }
+      return nil
+    }
+    func kind(_ info: stat) -> mode_t { info.st_mode & S_IFMT }
+    var tracked: [String: [String]]?
+    /// O próprio arquivo da foto, mesmo que só a maiúscula do nome seja outra: desse o Git cuida.
+    func known(_ path: String, _ info: stat) throws -> Bool {
+      if tracked == nil { tracked = Dictionary(grouping: try list(["ls-tree", "-r", "-z", "--name-only", from]).items) { $0.lowercased() } }
+      return try (tracked?[path.lowercased()] ?? []).contains { try look($0).map { $0.st_ino == info.st_ino && $0.st_dev == info.st_dev } == true }
+    }
+    func holdsStranger(_ path: String) throws -> Bool {
+      guard let items = FileManager.default.enumerator(atPath: full(path)) else { return true }
+      for case let item as String in items {
+        let inside = path + "/" + item
+        if let info = try look(inside), kind(info) != S_IFDIR, try !known(inside, info) { return true }
+      }
+      return false
+    }
+
+    var taken: Set<String> = []
+    // ":modo modo hash hash letra", e o caminho no item seguinte.
+    let parts = try list(["diff-tree", "-r", "-z", "--no-renames", from, to]).items
+    for at in stride(from: 0, to: parts.count - 1, by: 2) {
+      let about = parts[at].split(separator: " ").map(String.init), path = parts[at + 1]
+      guard about.count == 5, about[4] == "A" else { continue }
+      let steps = path.split(separator: "/"), isModule = about[1] == "160000"
+      for count in 1...max(steps.count, 1) {
+        let place = steps.prefix(count).joined(separator: "/"), isLast = count == steps.count
+        guard let info = try look(place) else { break }
+        if kind(info) == S_IFDIR {
+          if isLast, !isModule, try holdsStranger(place) { taken.insert(place) }
+          continue
+        }
+        if try known(place, info) { break }
+        taken.insert(place)
+        break
+      }
+    }
+    return taken.sorted()
   }
 
   static let names = "refs/heychomp/"

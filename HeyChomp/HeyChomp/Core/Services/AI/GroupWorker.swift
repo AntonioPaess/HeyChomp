@@ -25,6 +25,8 @@ struct GroupTurn: Sendable {
   var attached = TurnAttachments.none
   /// Quem mais está na conversa; vazio em particular.
   var colleagues: [String] = []
+  /// Quem escreve o código, quando este bot só coordena: ele não edita, passa.
+  var makers: [String] = []
   /// O que o usuário escreveu depois que o turno começou.
   var hear: @MainActor @Sendable () -> String? = { nil }
 }
@@ -107,13 +109,13 @@ enum GroupHandoff {
 /// Faz os grupos responderem: a Diretoria (equipe fixa) e os bots de cada projeto.
 @MainActor final class GroupWorker: ProjectEngine {
   /// Passagens entre bots por pedido: sem teto, dois bots poderiam se chamar sem fim.
-  static let maxPasses = 4
+  static let maxPasses = 40
   /// Uma sprint passa por mais mãos: plano, telas, código, teste, conserto, novo teste e revisão.
-  static let maxSprintPasses = 12
+  static let maxSprintPasses = 60
   /// Perguntas entre bots por pedido, fora as passagens.
-  static let maxQuestions = 4
+  static let maxQuestions = 20
   /// Revisões da Ada no mesmo pedido: a do PR novo e a de uma correção.
-  static let maxReviews = 2
+  static let maxReviews = 6
   static let maxHistory = 40
 
   private let model: ProjectsViewModel
@@ -705,8 +707,14 @@ enum GroupHandoff {
         instructions: Self.instructions(bot, in: project, from: job.from?.name, asked: { if case .question = job.kind { true } else { false } }(), desk: desk) + groupNews(bot, in: group), folder: project.folder, desk: desk?.path,
         choice: choices[group] ?? bot.model, work: bot.duty?.work, access: bot.access, delegated: true,
         avoidsBilled: project.monthlyLimit != nil, avoids: Self.provider(of: project.rival(of: bot), in: project), attached: attached,
-        colleagues: project.bots.filter { $0.id != bot.id }.map(\.name))
+        colleagues: project.bots.filter { $0.id != bot.id }.map(\.name), makers: Self.makers(for: bot, in: project))
     }
+  }
+
+  /// Arquitetura e produto coordenam: havendo a quem passar o código, eles não escrevem.
+  static func makers(for bot: ProjectBot, in project: Project) -> [String] {
+    guard bot.duty == .architecture || bot.duty == .product else { return [] }
+    return project.receivers(of: bot).filter { $0.duty == .developer || $0.duty == .design }.map(\.name)
   }
 
   static func instructions(_ bot: ProjectBot, in project: Project, from: String?, asked: Bool = false, desk: (path: String, with: [String])? = nil) -> String {
@@ -716,7 +724,7 @@ enum GroupHandoff {
       "O que você faz, nas palavras do usuário: \(bot.brief.isEmpty ? "não descrito; siga a sua função" : bot.brief)",
     ]
     if !project.about.isEmpty { lines.append("Sobre o projeto: \(project.about)") }
-    lines.append((desk?.path ?? project.folder).map { "Pasta do projeto: \($0). Trabalhe só nela. Para criar, editar, abrir, mover ou apagar arquivos use write_file, edit_file, open_file, move_file, make_folder e delete_file, com o caminho dentro da pasta: o app mostra o pedido e a pessoa permite. Para testar, compilar, usar git ou instalar algo, use run_command. Antes de cada comando que pede permissão, diga o porquê em uma frase simples, para quem não programa: o que você quer descobrir ou mudar, e se altera algo. O mesmo vale para o campo de justificativa do pedido. Junte leituras parecidas em um comando só. Faça em vez de mandar colar comandos no Terminal, mesmo que antes na conversa alguém tenha dito que não dava. Só diga que não conseguiu depois de tentar." }
+    lines.append((desk?.path ?? project.folder).map { "Pasta do projeto: \($0). Trabalhe só nela. Para criar, editar, abrir, mover ou apagar arquivos use write_file, edit_file, open_file, move_file, make_folder e delete_file, com o caminho dentro da pasta: o app mostra o pedido e a pessoa permite. Para testar, compilar, usar git ou instalar algo, use run_command. Antes de cada comando que pede permissão, diga o porquê em uma frase simples, para quem não programa: o que você quer descobrir ou mudar, e se altera algo. O mesmo vale para o campo de justificativa do pedido. Junte leituras parecidas em um comando só. Compilação e outros arquivos grandes vão sempre para a mesma pasta temporária, reaproveitada; apague o que criou nela ao terminar. Faça em vez de mandar colar comandos no Terminal, mesmo que antes na conversa alguém tenha dito que não dava. Só diga que não conseguiu depois de tentar." }
       ?? "O projeto não tem pasta escolhida: você não enxerga arquivos. Se precisar, peça ao usuário para escolher uma em Projetos.")
     if let desk {
       lines.append("Você está trabalhando ao mesmo tempo que \(desk.with.joined(separator: " e ")). A pasta acima é uma cópia só sua; o app junta as partes na pasta do projeto quando todos terminarem. Use caminhos relativos e ignore os caminhos da pasta original que aparecerem na conversa ou nos arquivos. Não faça commit, não troque de branch e não crie worktree. Fique nos arquivos da sua parte. Rode só os testes da sua parte: o teste completo vem depois de juntar. Dependências instaladas não vieram na cópia. Arquivo que o Git ignora só volta se for texto (.md, .txt, .csv, .srt).")
@@ -731,6 +739,10 @@ enum GroupHandoff {
         if project.folder != nil, desk == nil, receivers.count > 1 {
           lines.append("Para dois colegas trabalharem ao mesmo tempo, escreva uma linha @Nome: para cada um na mesma resposta: cada um recebe uma cópia da pasta e o app junta tudo no fim. Faça isso só quando as partes não dependem uma da outra nem mudam os mesmos arquivos, e diga no pedido quais arquivos são de cada um e o que uma parte entrega à outra. Se uma depende da outra, passe só a primeira.")
         }
+      }
+      let makers = Self.makers(for: bot, in: project)
+      if !makers.isEmpty {
+        lines.append("Você coordena; quem investiga a causa, muda o código e roda os testes é \(makers.joined(separator: " ou ")). Leia só o bastante para escrever um bom pedido e passe já nesta resposta, com a linha @Nome:. Dizer que alguém vai fazer não passa nada: só a linha passa. O app não deixa você editar código, só .md e .txt. Não faça por eles porque é mais rápido.")
       }
       lines.append("Dúvida você tira com qualquer colega, com uma linha só: @Nome? pergunta. Pare aí: a resposta volta para você e a tarefa continua sua. Não faça o trabalho que é de outro.")
       lines.append(talking)

@@ -530,7 +530,9 @@
 		C34E44CCB07336C6CD1703F3 /* ModelRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DDF9C210798018DB21782B /* ModelRouter.swift */; };
 		C1469B3C5D87549BAA2EAE2F /* EngineGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C58588523F5127A3FE3B6D59 /* EngineGateTests.swift */; };
 		C81AFB156CE433AF6B51F497 /* ActionGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */; };
+		CFF9D164DBDB2380622A21A3 /* CommandGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF7DA3F236438DFD1963E568 /* CommandGuard.swift */; };
 		CCAA544C3B192CBABE7EFA73 /* ActionGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */; };
+		CF7AD087590C55AB29DA7CB4 /* CommandGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF7DA3F236438DFD1963E568 /* CommandGuard.swift */; };
 		C70815563FAFF08589320138 /* EngineFinishCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C978569C5B98549AB4DE45BF /* EngineFinishCheckTests.swift */; };
 		CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E16D6E0221A336E40096E5 /* FinishCheck.swift */; };
 		C195B60436366D3914CED242 /* FinishCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E16D6E0221A336E40096E5 /* FinishCheck.swift */; };
@@ -1260,6 +1262,7 @@
 		C5DDF9C210798018DB21782B /* ModelRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelRouter.swift; sourceTree = "<group>"; };
 		C58588523F5127A3FE3B6D59 /* EngineGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineGateTests.swift; sourceTree = "<group>"; };
 		C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionGate.swift; sourceTree = "<group>"; };
+		CF7DA3F236438DFD1963E568 /* CommandGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandGuard.swift; sourceTree = "<group>"; };
 		C978569C5B98549AB4DE45BF /* EngineFinishCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineFinishCheckTests.swift; sourceTree = "<group>"; };
 		C0E16D6E0221A336E40096E5 /* FinishCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinishCheck.swift; sourceTree = "<group>"; };
 		C5AF01C720C974C1DE50ED4B /* EngineTurnRunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTurnRunnerTests.swift; sourceTree = "<group>"; };
@@ -2778,6 +2781,7 @@
 			sourceTree = "<group>";
 			children = (
 				C5907916AB7D8B64D4D2EF19 /* ActionGate.swift */,
+				CF7DA3F236438DFD1963E568 /* CommandGuard.swift */,
 				C882A4B19260CD964538D5D9 /* AntigravityDriver.swift */,
 				C9421BA19EE5F00DB6486108 /* CLIModelList.swift */,
 				C34BE1B8959C412150C647AF /* CalendarTools.swift */,
@@ -3161,6 +3165,7 @@
 				B68545C9A2840F9920432C94 /* HeyChompApp.swift in Sources */,
 				BC7BA7E6E5AB19E606D24FCF /* ResidentAppDelegate.swift in Sources */,
 				C81AFB156CE433AF6B51F497 /* ActionGate.swift in Sources */,
+				CFF9D164DBDB2380622A21A3 /* CommandGuard.swift in Sources */,
 				C18974C7F834947079ED0AB5 /* AntigravityDriver.swift in Sources */,
 				C97C2495AE7EE36550441E4C /* CLIModelList.swift in Sources */,
 				C5B0AA1FD401AED0DD298446 /* CalendarTools.swift in Sources */,
@@ -3540,6 +3545,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CCAA544C3B192CBABE7EFA73 /* ActionGate.swift in Sources */,
+				CF7AD087590C55AB29DA7CB4 /* CommandGuard.swift in Sources */,
 				CED752A21B2287EC83EBC0E2 /* AntigravityDriver.swift in Sources */,
 				CE36189BA500F560ABB73533 /* CLIModelList.swift in Sources */,
 				CFC1EA9C0A45C34989EFBFE6 /* CalendarTools.swift in Sources */,
