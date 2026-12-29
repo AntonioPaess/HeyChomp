@@ -60,6 +60,7 @@ struct CalendarTools: ToolProvider {
       let value = key == "new_start" || key == "new_end" ? moment(key) : text(key)
       if let value { lines.append("\(label): \(value)") }
     }
+    if name != "delete_event", let minutes = minutes(arguments) { lines.append((english ? "Alert: " : "Aviso: ") + ahead(minutes, english)) }
     if name != "delete_event", arguments["all_day"] == .bool(true) { lines.append(english ? "All day" : "Dia inteiro") }
     if name == "update_event", arguments["all_day"] == .bool(false) { lines.append(english ? "No longer all day" : "Deixa de ser dia inteiro") }
     if arguments["following"] == .bool(true) { lines.append(english ? "This and all the next ones in the series" : "Este e todos os próximos da série") }
@@ -89,19 +90,21 @@ struct CalendarTools: ToolProvider {
     ("notify_guests", "boolean", "Obrigatório como true quando o evento tem convidados, que podem ser avisados."),
   ]
 
+  private static let alert = ("alert_minutes", "number", "Aviso do Calendário, em minutos antes do início (120 = 2 horas antes). Toca também no iPhone.")
+
   static let all: [EngineToolSpec] = [
     tool("list_events", "Eventos do calendário do usuário num período, com o id de cada um.", .read,
       [("from", "string", "Começo do período. \(when)"), ("to", "string", "Fim do período. \(when)")],
       required: ["from", "to"]),
-    tool("create_event", "Cria um evento no calendário do usuário. Para um simples aviso, use add_reminder.", .write,
+    tool("create_event", "Cria um evento no calendário do usuário. Aviso antes do evento vai aqui, em alert_minutes; para um lembrete sem evento, use add_reminder.", .write,
       [("title", "string", "Nome do evento."), ("start", "string", "Início. \(when)"),
        ("end", "string", "Fim. \(when) Sem isso, dura uma hora."), ("all_day", "boolean", "Dia inteiro."),
        ("location", "string", "Local."), ("notes", "string", "Notas."),
-       ("calendar", "string", "Nome do calendário; sem isso, o padrão do usuário.")],
+       alert, ("calendar", "string", "Nome do calendário; sem isso, o padrão do usuário.")],
       required: ["title", "start"]),
     tool("update_event", "Muda um evento do calendário. Chame list_events antes. Mande só o que muda.", .write,
       current + [("new_title", "string", "Novo nome."), ("new_start", "string", "Novo início; sem new_end, a duração fica igual."),
-       ("new_end", "string", "Novo fim."), ("all_day", "boolean", "true vira dia inteiro; false passa a ter hora, dada em new_start e new_end."), ("location", "string", "Novo local."), ("notes", "string", "Novas notas.")],
+       ("new_end", "string", "Novo fim."), ("all_day", "boolean", "true vira dia inteiro; false passa a ter hora, dada em new_start e new_end."), ("location", "string", "Novo local."), ("notes", "string", "Novas notas."), alert],
       required: ["id", "title", "start"]),
     tool("delete_event", "Apaga um evento do calendário. Chame list_events antes.", .delete,
       current, required: ["id", "title", "start"]),
@@ -122,6 +125,19 @@ struct CalendarTools: ToolProvider {
         catch { return ToolOutcome(text: "Nada mudou na agenda: \(error.localizedDescription)", confirmed: false) }
       }
     }
+  }
+
+  /// Minutos do aviso, de zero a quatro semanas; fora disso é erro de quem chamou.
+  static func minutes(_ arguments: [String: JSONValue]) -> Int? {
+    guard let raw = arguments["alert_minutes"]?.plainText, let value = Double(raw), (0...40_320).contains(value) else { return nil }
+    return Int(value.rounded())
+  }
+
+  static func ahead(_ minutes: Int, _ english: Bool) -> String {
+    if minutes == 0 { return english ? "at the start" : "na hora" }
+    let (days, hours, rest) = (minutes / 1_440, minutes % 1_440 / 60, minutes % 60)
+    let parts = [days > 0 ? "\(days) d" : nil, hours > 0 ? "\(hours) h" : nil, rest > 0 ? "\(rest) min" : nil].compactMap { $0 }
+    return parts.joined(separator: " ") + (english ? " before" : " antes")
   }
 
   @MainActor private static func run(
@@ -147,7 +163,7 @@ struct CalendarTools: ToolProvider {
       let whole = arguments["all_day"] == .bool(true)
       let draft = CalendarDraft(
         title: String(title.prefix(300)), start: start, end: try date("end") ?? (whole ? start : start.addingTimeInterval(3_600)),
-        isAllDay: whole, location: text("location"), notes: text("notes"))
+        isAllDay: whole, location: text("location"), notes: text("notes"), alert: minutes(arguments))
       return "Evento criado e conferido na agenda: " + calendar.line(try calendar.create(draft, in: text("calendar")))
     }
     let target = CalendarTarget(
@@ -159,7 +175,7 @@ struct CalendarTools: ToolProvider {
     let change = CalendarChange(
       title: text("new_title").flatMap { $0.isEmpty ? nil : String($0.prefix(300)) }, start: try date("new_start"),
       end: try date("new_end"), location: text("location"), notes: text("notes"),
-      isAllDay: { if case .bool(let value)? = arguments["all_day"] { return value } else { return nil } }(),
+      isAllDay: { if case .bool(let value)? = arguments["all_day"] { return value } else { return nil } }(), alert: minutes(arguments),
       startIsDay: text("new_start")?.count == 10)
     return "Evento mudado e conferido na agenda: " + calendar.line(try calendar.edit(target, change))
   }

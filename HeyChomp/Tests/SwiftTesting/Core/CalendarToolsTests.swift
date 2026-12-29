@@ -27,6 +27,19 @@ extension MacContractsTests {
       #expect(other.confirmed == false && f.reader.events.count == 2)
     }
 
+    @Test("Pedido com aviso: o evento já nasce com ele, dá para trocar, e o cartão mostra")
+    func alert() async throws {
+      let f = try CoreCalendarFixture(); defer { f.cleanup() }
+      let model = f.model(), start = f.now.addingTimeInterval(86_400)
+      let asked: [String: JSONValue] = ["title": .string("Massagem"), "start": stamp(start), "alert_minutes": .number(120)]
+      #expect(CalendarTools.summary("create_event", asked, locale: Locale(identifier: "pt_BR"))?.contains("Aviso: 2 h antes") == true)
+      let made = await run(model, "create_event", asked)
+      #expect(made.confirmed == true && made.text.contains("alert 120 min before"))
+      let id = try #require(f.reader.events.last?.id)
+      #expect(await run(model, "update_event", ["id": .string(id), "title": .string("Massagem"), "start": stamp(start), "alert_minutes": .number(30)]).confirmed == true)
+      #expect(f.reader.events.last?.alerts == [30])
+    }
+
     @Test("G15.32 cria, muda de horário mantendo a duração, e apaga")
     func cycle() async throws {
       let f = try CoreCalendarFixture(); defer { f.cleanup() }

@@ -333,10 +333,11 @@ import Foundation
     }
 
     /// Só manda quando existe motor para responder; sem ele, nada fica guardado como se tivesse ido.
+    /// Com alguém trabalhando, a mensagem entra na conversa e ele a lê no próximo passo.
     @discardableResult func send(_ text: String, in group: String) -> Bool {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty, attachments[group]?.isEmpty == false { text = CompanionDocument.bareRequest }
-        guard let engine, !text.isEmpty, writing[group] == nil else { return false }
+        guard let engine, !text.isEmpty else { return false }
         let members = members(of: group)
         guard !members.isEmpty else { return false }
         guard attaching[group] == nil else { return false }

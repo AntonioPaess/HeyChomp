@@ -24,20 +24,20 @@ struct ChatView: View {
                     if index == 0 || !Calendar.current.isDate(message.date, inSameDayAs: messages[index - 1].date) {
                         Text(Self.day(message.date)).font(.footnote).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
                     }
-                    if cutAt != nil, index == messages.count - 1 { samurai }
                     MessageRow(message: message, showsSpeaker: isGroup, names: names)
                 }
-                if waits { samurai }
-                if let work = app.macWork[kind] { MacWorkRow(kind: kind, work: work) } else if app.thinking == kind { typing }
+                if let work = app.macWork[kind] { MacWorkRow(kind: kind, work: work) } else if app.thinking == kind { typing } else { MacNowRow(kind: kind) }
+                ForEach(Array((app.waitingTexts[kind] ?? []).enumerated()), id: \.offset) { index, text in
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(text).font(.body).foregroundStyle(Palette.muted).padding(.horizontal, 14).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.glass))
+                        Button(tr("Vai quando esta resposta acabar · tirar", "Goes when this reply ends · take back")) { if let text = app.takeBack(index, in: kind) { draft = [draft, text].filter { !$0.isEmpty }.joined(separator: "\n") } }
+                            .font(.footnote).foregroundStyle(Palette.muted).frame(minHeight: 44).buttonStyle(.hapticPlain)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                }
                 Color.clear.frame(height: 1).id("fim")
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
-        }
-        .onChange(of: waits, initial: true) { before, now in
-            if now { asked = messages.last { $0.speaker == .person }?.text ?? "" }
-            guard before, !now, !calm, messages.last?.speaker != .person else { return }
-            cutAt = .now
-            Task { try? await Task.sleep(for: .seconds(1.2)); withAnimation(Motion.page) { cutAt = nil } }
         }
         .scrollDismissesKeyboard(.interactively)
         .defaultScrollAnchor(.bottom).scrollPosition($position)
@@ -117,21 +117,12 @@ struct ChatView: View {
         }
     }
 
-    @State private var cutAt: Date?
-    @Environment(\.accessibilityReduceMotion) private var calm
-    /// Só na conversa do Chomp, enquanto a resposta não chega e nada espera a pessoa.
-    private var waits: Bool { kind.agent == .chomp && (app.thinking == kind || app.macWork[kind].map { $0.permits.isEmpty } ?? false) }
-    private var question: String { app.macWork[kind]?.ask.text ?? asked }
-    @State private var asked = ""
-    private var samurai: some View {
-        SamuraiStage(question: question, cutAt: cutAt, ink: .phone, calm: calm) { Image(decorative: Agent.chomp.figure).resizable().scaledToFit() }.transition(.opacity)
-    }
     @State private var typingSince = Date.now
     private var typing: some View {
-        HStack(spacing: 10) {
+        ChompWait(plays: kind.agent == .chomp && app.thinkingAgent == nil, since: typingSince, word: tr("pensando", "thinking")) { HStack(spacing: 10) {
             SpeakerFace(kind: app.thinkingAgent.map { .agent($0) } ?? kind, size: 30)
             WorkPhraseText(step: app.thinkingAgent == nil && (isGroup || kind.agent == .chomp) ? tr("escolhendo quem responde", "choosing who answers") : tr("pensando", "thinking"), since: typingSince, prefix: app.thinkingAgent.map { $0.name + " · " } ?? "").font(.footnote)
-        }
+        } }
         .accessibilityElement(children: .combine).onAppear { typingSince = .now }
     }
 
@@ -155,6 +146,7 @@ struct ChatView: View {
                 .padding(.leading, isGroup && !names.isEmpty ? 0 : 16).padding(.vertical, 14)
             if app.thinking == kind || app.macWork[kind] != nil {
                 round("stop.fill", Palette.raised, Palette.ink, tr("Parar", "Stop")) { app.stop(kind) }
+                if !text.isEmpty { round("arrow.up", Palette.ink, Palette.page, tr("Enviar", "Send")) { if app.send(text, to: kind) { draft = "" } } }
             } else if text.isEmpty {
                 round("mic", Palette.accent, Palette.onAccent, tr("Falar", "Talk")) { isTyping = false; router.voice = kind }.disabled(isBusy)
             } else {

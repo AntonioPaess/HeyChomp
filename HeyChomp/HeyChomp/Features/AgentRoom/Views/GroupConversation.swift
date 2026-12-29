@@ -33,22 +33,30 @@ struct GroupConversation: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 18) {
                             ForEach(messages) { message($0).id($0.id) }
-                            if let author = model.writing[group] { writing(author) }
-                        }.padding(.vertical, 14).frame(maxWidth: 760).frame(maxWidth: .infinity)
+                            if let author = model.writing[group], pending == nil { writing(author) }
+                            // O pedido é a última fala: rola junto com a conversa e nunca toma o lugar da leitura.
+                            if let pending { permission(pending).id("pedido") }
+                        }.padding(.vertical, 14).frame(maxWidth: WorkspaceMetrics.chatWidth).frame(maxWidth: .infinity)
                     }.scrollIndicators(.hidden)
                         .onChange(of: messages.count, initial: true) { if let last = messages.last { withAnimation(animates ? .easeOut(duration: 0.25) : nil) { reader.scrollTo(last.id, anchor: .bottom) } } }
+                        .onChange(of: pending?.idempotencyKey, initial: true) { _, now in if now != nil { Task { withAnimation(animates ? .easeOut(duration: 0.25) : nil) { reader.scrollTo("pedido", anchor: .bottom) } } } }
                 }
             }
-            if let request = permissions.pending.first(where: { $0.agent.project == group }) {
-                EnginePermissionCard(request: request) { choice in
-                    permissions.answer(request.idempotencyKey, allow: choice != .deny, always: choice == .always)
-                }.id(request.idempotencyKey).frame(maxWidth: 760).padding(.top, 12)
-            }
+            if messages.isEmpty, let pending { permission(pending).frame(maxWidth: WorkspaceMetrics.chatWidth).padding(.top, 12) }
             // A lista flutua sobre a conversa: nada muda de lugar enquanto a pessoa escreve.
             composer.overlay(alignment: .top) { Color.clear.frame(height: 0).overlay(alignment: .bottom) { if let token { mentions(token).padding(.bottom, 8) } } }
-                .padding(.top, 12).frame(maxWidth: 760).zIndex(1)
+                .padding(.top, 12).frame(maxWidth: WorkspaceMetrics.chatWidth).zIndex(1)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: group, initial: true) { before, now in permissions.onScreen.remove(before); permissions.onScreen.insert(now) }
+            .onDisappear { permissions.onScreen.remove(group) }
             .dropDestination(for: URL.self) { urls, _ in urls.forEach { attach(.file($0)) }; return !urls.isEmpty }
+    }
+
+    private var pending: ActionRequest? { permissions.pending.first { $0.agent.project == group } }
+    private func permission(_ request: ActionRequest) -> some View {
+        EnginePermissionCard(request: request) { choice in
+            permissions.answer(request.idempotencyKey, allow: choice != .deny, always: choice == .always)
+        }.id(request.idempotencyKey)
     }
 
     private var header: some View {
@@ -251,7 +259,7 @@ struct GroupConversation: View {
             }
             VStack(alignment: .leading, spacing: 10) {
                 if !files.isEmpty || reading > 0 {
-                    ScrollView(.horizontal) { AttachmentStrip(documents: files, loading: reading, en: en, disabled: busy) { model.removeAttachment(at: $0, from: group) } }.scrollIndicators(.hidden).frame(height: 36)
+                    ScrollView(.horizontal) { AttachmentStrip(documents: files, loading: reading, en: en, disabled: false) { model.removeAttachment(at: $0, from: group) } }.scrollIndicators(.hidden).frame(height: 36)
                 }
                 AgentChatComposer(text: Binding(get: { model.drafts[group] ?? "" }, set: { model.drafts[group] = $0 }), focusID: group,
                                   placeholder: en ? "Message \(name), @ to call someone" : "Mensagem para \(name), @ para chamar alguém",
@@ -261,14 +269,15 @@ struct GroupConversation: View {
                         if now == nil, closed != nil, GroupMention.token(in: draft, caret: caret, among: members.map(\.name)) == nil { closed = nil }
                     }
                 HStack(spacing: 10) {
-                    AttachButton(types: CompanionDocument.attachable, en: en) { attach(.file($0)) }.disabled(busy)
-                    Text(verbatim: model.ready ? (isBoard ? (en ? "Chomp hands it out" : "O Chomp distribui") : (en ? "With @, answers who you call" : "Com @, responde quem você chamar")) : (en ? "Turn on the agent engine in Settings, AI models, for groups to answer." : "Para os grupos responderem, ligue o motor de agentes em Ajustes, Modelos de IA.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    AttachButton(types: CompanionDocument.attachable, en: en) { attach(.file($0)) }
+                    Text(verbatim: model.ready ? busy ? (en ? "You can write while they work" : "Pode escrever enquanto trabalham") : (isBoard ? (en ? "Chomp hands it out" : "O Chomp distribui") : (en ? "With @, answers who you call" : "Com @, responde quem você chamar")) : (en ? "Turn on the agent engine in Settings, AI models, for groups to answer." : "Para os grupos responderem, ligue o motor de agentes em Ajustes, Modelos de IA.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    DictationButton(id: "group." + group, en: en, disabled: busy, read: { model.drafts[group] ?? "" }, write: { model.drafts[group] = $0 }, fail: { model.notices[group] = NSLocalizedString($0, comment: "") })
+                    DictationButton(id: "group." + group, en: en, disabled: false, read: { model.drafts[group] ?? "" }, write: { model.drafts[group] = $0 }, fail: { model.notices[group] = NSLocalizedString($0, comment: "") })
                     if busy {
                         Button { model.stop(group) } label: { Image(systemName: "stop.fill").font(.system(size: 12)).foregroundStyle(CompanionStyle.ink).frame(width: 32, height: 32).background(CompanionStyle.edge.opacity(0.14), in: SoftRect()).contentShape(SoftRect()) }
                             .buttonStyle(PressScale()).accessibilityLabel(en ? "Stop" : "Parar").help(en ? "Stop" : "Parar")
-                    } else {
+                    }
+                    if !busy || canSend {
                     Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .medium)).foregroundStyle(canSend ? CompanionStyle.accentOnFill : CompanionStyle.muted).frame(width: 32, height: 32).background(canSend ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
                         .buttonStyle(PressScale()).disabled(!canSend).accessibilityLabel(en ? "Send" : "Enviar")
                     }
@@ -277,7 +286,7 @@ struct GroupConversation: View {
         }
     }
     private var canSend: Bool {
-        model.ready && !busy && !members.isEmpty && model.attaching[group] == nil
+        model.ready && !members.isEmpty && model.attaching[group] == nil
             && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.attachments[group]?.isEmpty == false)
     }
     private func send() { if model.send(draft, in: group) { model.drafts[group] = "" } }

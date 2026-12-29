@@ -23,6 +23,8 @@ struct GroupTurn: Sendable {
   var attached = TurnAttachments.none
   /// Quem mais está na conversa; vazio em particular.
   var colleagues: [String] = []
+  /// O que o usuário escreveu depois que o turno começou.
+  var hear: @MainActor @Sendable () -> String? = { nil }
 }
 
 /// O que acontece no meio do turno, para a conversa mostrar.
@@ -119,6 +121,9 @@ enum GroupHandoff {
   private var tasks: [String: Task<Void, Never>] = [:]
   private var choices: [String: ModelRef] = [:]
   private var began: [String: Date] = [:]
+  /// O que a pessoa escreveu com alguém trabalhando.
+  private struct Mail { var text: String; var to: [AgentRef]; var hasFiles = false; var readBy: Set<String> = [] }
+  private var mail: [String: [Mail]] = [:]
   /// Grupos respondendo ao iPhone: o que teve saúde antes não entra no que eles leem.
   private var phoned: Set<String> = []
 
@@ -146,7 +151,10 @@ enum GroupHandoff {
 
   /// `model` vale só para este pedido, no lugar do modelo de cada bot.
   func send(_ text: String, group: String, to called: [AgentRef], model choice: ModelRef?, fromPhone: Bool = false) {
-    guard tasks[group] == nil else { return }
+    guard tasks[group] == nil else {
+      mail[group, default: []].append(Mail(text: text, to: called, hasFiles: model.messages(group).last?.attachments?.isEmpty == false))
+      return
+    }
     let members = model.members(of: group)
     let named = members.filter { called.contains($0.ref) }
     // "Conversem entre si, começando por @Chomp": cada um fala na sua vez, sem o Chomp responder por todos.
@@ -164,6 +172,31 @@ enum GroupHandoff {
       self?.choices[group] = nil
       self?.phoned.remove(group)
       self?.tasks[group] = nil
+      self?.mail[group] = nil
+    }
+  }
+
+  /// Entrega no meio do turno. O que é para quem está trabalhando fica resolvido aqui; o que é para um colega, ele só fica sabendo.
+  private func hear(_ member: ProjectsViewModel.Member, in group: String) -> String? {
+    guard tasks[group]?.isCancelled == false, var list = mail[group], !list.isEmpty else { return nil }
+    var lines: [String] = []
+    for at in list.indices where !list[at].hasFiles && list[at].readBy.insert(member.id).inserted {
+      let others = list[at].to.filter { $0 != member.ref }
+      let names = model.members(of: group).filter { others.contains($0.ref) }.map(\.name)
+      lines.append((names.isEmpty ? "Mensagem nova do usuário: " : "O usuário escreveu para \(names.joined(separator: " e ")), que responde depois de você: ") + list[at].text)
+    }
+    guard !lines.isEmpty else { return nil }
+    list.removeAll { $0.readBy.contains(member.id) && ($0.to.isEmpty || $0.to == [member.ref]) }
+    mail[group] = list
+    return "O app avisa: o usuário escreveu na conversa enquanto você trabalha.\n" + lines.joined(separator: "\n") + "\nLeve isso em conta agora. Se for pergunta ou correção para você, responda já com team_message e siga, a menos que ele peça para parar."
+  }
+  /// O que ninguém leu no meio do trabalho vira o próximo turno, na frente do resto.
+  private func takeMail(_ group: String, last: ProjectsViewModel.Member?) -> [Job] {
+    let list = mail.removeValue(forKey: group) ?? [], members = model.members(of: group)
+    return list.flatMap { item in
+      let called = members.filter { member in item.to.contains(member.ref) && !(item.to.count > 1 && item.readBy.contains(member.id)) }
+      let who = !called.isEmpty ? called : last.flatMap { last in members.first { $0.id == last.id } }.map { [$0] } ?? fallback(group, members)
+      return who.map { Job(member: $0, text: item.text, from: nil) }
     }
   }
 
@@ -199,14 +232,21 @@ enum GroupHandoff {
     var opened: [String: String] = [:], reviews = 0
     let known = Set(model.messages(group).flatMap { PullRequestLink.all(in: $0.text) }.map(\.url))
     let most = model.project(group)?.sprints == true ? Self.maxSprintPasses : Self.maxPasses
-    while !queue.isEmpty, !Task.isCancelled {
+    var last: ProjectsViewModel.Member?
+    while !Task.isCancelled {
+      // O primeiro pedido vai antes do que chegou logo atrás dele.
+      let written = last == nil && !queue.isEmpty ? [] : takeMail(group, last: last)
+      if !written.isEmpty { queue.insert(contentsOf: written, at: 0); passes = 0; questions = 0 }
+      guard !queue.isEmpty else { break }
       let job = queue.removeFirst()
+      last = job.member
       if let notice = model.limitNotice(group) {
         say(notice, by: job.member.author, .failed, in: group)
         break
       }
       // Projeto ou bot apagado no meio: não responde por quem não existe mais.
-      guard let turn = await turn(job, group: group) else { continue }
+      guard var turn = await turn(job, group: group) else { continue }
+      turn.hear = { [weak self] in self?.hear(job.member, in: group) }
       let author = job.member.author
       model.setWriting(author, in: group)
       model.setState(.working(""), for: job.member.ref.id)
@@ -467,7 +507,7 @@ enum GroupHandoff {
       "O que você faz, nas palavras do usuário: \(bot.brief.isEmpty ? "não descrito; siga a sua função" : bot.brief)",
     ]
     if !project.about.isEmpty { lines.append("Sobre o projeto: \(project.about)") }
-    lines.append(project.folder.map { "Pasta do projeto: \($0). Trabalhe só nela. Para criar, editar, abrir, mover ou apagar arquivos use write_file, edit_file, open_file, move_file, make_folder e delete_file, com o caminho dentro da pasta: o app mostra o pedido e a pessoa permite. Para testar, compilar, usar git ou instalar algo, use run_command. Faça em vez de mandar colar comandos no Terminal, mesmo que antes na conversa alguém tenha dito que não dava. Só diga que não conseguiu depois de tentar." }
+    lines.append(project.folder.map { "Pasta do projeto: \($0). Trabalhe só nela. Para criar, editar, abrir, mover ou apagar arquivos use write_file, edit_file, open_file, move_file, make_folder e delete_file, com o caminho dentro da pasta: o app mostra o pedido e a pessoa permite. Para testar, compilar, usar git ou instalar algo, use run_command. Antes de cada comando que pede permissão, diga o porquê em uma frase simples, para quem não programa: o que você quer descobrir ou mudar, e se altera algo. O mesmo vale para o campo de justificativa do pedido. Junte leituras parecidas em um comando só. Faça em vez de mandar colar comandos no Terminal, mesmo que antes na conversa alguém tenha dito que não dava. Só diga que não conseguiu depois de tentar." }
       ?? "O projeto não tem pasta escolhida: você não enxerga arquivos. Se precisar, peça ao usuário para escolher uma em Projetos.")
     if !others.isEmpty {
       lines.append("Colegas no grupo: " + others.map { "\($0.name) (\($0.title(false))\($0.brief.isEmpty ? "" : ": \($0.brief)"))" }.joined(separator: "; ") + ".")
@@ -549,6 +589,7 @@ enum GroupHandoff {
     if phoned.contains(group) { messages = TalkCloud.shareable(messages, in: group) }
     // O pedido que abre o turno vai separado; aqui só entra se alguém já respondeu a ele.
     if let last = messages.last, last.text == job.text { messages.removeLast() }
+    else if job.from == nil, let at = messages.lastIndex(where: { $0.author == .you && $0.text == job.text }), messages[at...].allSatisfy({ $0.author == .you || $0.author == job.member.author }) { messages.remove(at: at) }
     let names = Dictionary(model.members(of: group).map { ($0.author, $0.name) }, uniquingKeysWith: { first, _ in first })
     return messages.suffix(Self.maxHistory).map { message in
       let own = message.author == job.member.author

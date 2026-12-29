@@ -22,11 +22,16 @@ enum ProjectScript {
             return [ProjectEntry(date: now, team: team, stage: .work(0)), ProjectEntry(date: now.addingTimeInterval(2), team: team, stage: .done, beat: 1), ProjectEntry(date: now.addingTimeInterval(60), team: quiet, stage: .team, beat: 2)]
         }
         // Sem notícia do Mac por 45 minutos, ninguém aparece como trabalhando.
-        let last = work.date.addingTimeInterval(45 * 60)
+        let last = (work.seen ?? work.date).addingTimeInterval((work.seen == nil ? 45 : 12) * 60)
         guard last > now else { return [ProjectEntry(date: now, team: quiet, stage: .team)] }
-        var list = [ProjectEntry(date: now, team: team, stage: .team)], at = 2.0
-        list.append(ProjectEntry(date: now.addingTimeInterval(at), team: team, stage: .names, beat: 1)); at += 3
-        for step in work.steps.indices { list.append(ProjectEntry(date: now.addingTimeInterval(at), team: team, stage: .work(step), beat: list.count)); at += 4 }
+        var list: [ProjectEntry] = [], at = 0.0
+        if now.timeIntervalSince(work.date) < 12 {
+            list = [ProjectEntry(date: now, team: team, stage: .team), ProjectEntry(date: now.addingTimeInterval(1), team: team, stage: .names, beat: 1)]; at = 2.5
+            for step in work.steps.indices { list.append(ProjectEntry(date: now.addingTimeInterval(at), team: team, stage: .work(step), beat: list.count)); at += 2 }
+        } else {
+            // A entrada é só para quem acabou de ser chamado: notícia nova no meio do trabalho mostra logo o passo de agora.
+            list = [ProjectEntry(date: now, team: team, stage: .work(work.steps.count - 1), beat: 3)]; at = 10
+        }
         // Depois da entrada, ele só olha para os lados: a cada 10 segundos no começo, a cada minuto depois.
         for turn in 0..<40 { list.append(ProjectEntry(date: now.addingTimeInterval(at), team: team, stage: .work(work.steps.count - 1), beat: list.count)); at += turn < 18 ? 10 : 60 }
         return list.filter { $0.date < last } + [ProjectEntry(date: last, team: quiet, stage: .team)]

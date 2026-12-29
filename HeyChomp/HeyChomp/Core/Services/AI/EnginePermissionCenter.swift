@@ -7,6 +7,8 @@ import Foundation
   static let shared = EnginePermissionCenter()
 
   @Published private(set) var pending: [ActionRequest] = []
+  /// As conversas abertas na janela, onde o cartão já aparece: o projeto do grupo, ou vazio para a equipe em particular.
+  var onScreen: Set<String> = []
   private var waiters: [String: [CheckedContinuation<(allow: Bool, always: Bool), Never>]] = [:]
 
   /// Mostra o cartão e espera a resposta. O mesmo pedido feito duas vezes usa um cartão só.

@@ -26,6 +26,7 @@
 		B63EAE812A5766456A8DA25A /* MacAwakeBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3889FCE25EF5E9F1FD42352 /* MacAwakeBackend.swift */; };
 		B1A4FAF2A6F987257E876F03 /* MacSystemSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1FB89135621B4D9AB9A57BB /* MacSystemSampler.swift */; };
 		B07686326118CB194C2E3701 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE130EAAD130593EAA1EC3C4 /* VoiceCapture.swift */; };
+		C912D62030127F3046827DDB /* LiveCallAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9BF59215EBF9C03DB5F6E95 /* LiveCallAudio.swift */; };
 		2CDE19204D06FBD846B05392 /* VoiceAppTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBA86A7BB18A57109E10AE10 /* VoiceAppTools.swift */; };
 		D19ACE140C5832ED20463F0A /* VoiceAppTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBA86A7BB18A57109E10AE10 /* VoiceAppTools.swift */; };
 		7C4F91E82CD1DC4BB3576E46 /* VoiceWeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC9774F32606C698CE8F507 /* VoiceWeatherService.swift */; };
@@ -132,7 +133,9 @@
 		B78A9A960D4EDD9135726315 /* AppleLocalChatEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCCFF3B39E93266E82E7C727 /* AppleLocalChatEngine.swift */; };
 		B1148C0945F231503DAD00C3 /* LocalChatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BECB6D4A8B3E7B57E6C41308 /* LocalChatStore.swift */; };
 		B65CFBA566990876EC0314E6 /* LocalChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3BE4060A54A7731BD1D3268 /* LocalChatViewModel.swift */; };
+		C975352F7F253BCA65E8D87A /* LiveCall.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C6413CD30833C2E1413EA7 /* LiveCall.swift */; };
 		BA905D26E45549CEC1A59433 /* LocalChatPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B72D90FBF273503FB47EBBE0 /* LocalChatPrompt.swift */; };
+		C9974EBCF215288F04E1692A /* LiveCallBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9866DCDFF43B494902C0028 /* LiveCallBar.swift */; };
 		B71FDDBB7C3CC0C12B16A060 /* LocalChatItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C30B8585BAFD476E09D205 /* LocalChatItems.swift */; };
 		B0BCC9C9BF5C64FC3EE82966 /* AdaAgentInstructions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4805D20CDD128CF436EEF0F /* AdaAgentInstructions.swift */; };
 		BDC1C8D7B82DEEA5C4E5E2AD /* AdaGitHubContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0F0B408E9E7A13F1B46885 /* AdaGitHubContext.swift */; };
@@ -184,6 +187,7 @@
 		C9A1347B4371E79822AF25B2 /* MacAwakeBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3889FCE25EF5E9F1FD42352 /* MacAwakeBackend.swift */; };
 		CFD11D77BEF11FB071E56541 /* MacSystemSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1FB89135621B4D9AB9A57BB /* MacSystemSampler.swift */; };
 		CD0161F8F234A99E53983EE6 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE130EAAD130593EAA1EC3C4 /* VoiceCapture.swift */; };
+		C997A2F9069BC464E9B84A10 /* LiveCallAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9BF59215EBF9C03DB5F6E95 /* LiveCallAudio.swift */; };
 		CD38D5B8D789B5634B3FA62B /* IslandPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A3316E74620375091C3FC6 /* IslandPanels.swift */; };
 		CBE6C2B53759C2BEEDCBFDBF /* AIUsageViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE5A0C8FF6FBC14CFFBED433 /* AIUsageViewModel.swift */; };
 		C83CFA7C3908CDA5D88368CF /* CodexUsageViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA40D74BE5384EDB6A6CEC39 /* CodexUsageViewModel.swift */; };
@@ -193,12 +197,14 @@
 		C026809481631DC2264DB420 /* AdaGitHubViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B728296A6059CD851F43FD5E /* AdaGitHubViewModel.swift */; };
 		C23ADE7EB3AD0C68B052999F /* AgentRoomViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2356003C4A4D7B39EEFB5E5 /* AgentRoomViewModel.swift */; };
 		C0A691020B76C0DEA4FB6E60 /* LocalChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3BE4060A54A7731BD1D3268 /* LocalChatViewModel.swift */; };
+		C9A2E95A1DD6972FE69D6CA7 /* LiveCall.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C6413CD30833C2E1413EA7 /* LiveCall.swift */; };
 		CC6C985C4FC3D5564D52F7D0 /* AdaChatSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B13E4AA9436A88B4E01E566E /* AdaChatSettingsView.swift */; };
 		CF1CBF51A12A1454DAF840C4 /* AdaGitHubConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0250D6DCC0B5A3D2DBE5CE9 /* AdaGitHubConnectionView.swift */; };
 		CC716FEAE76BD06C3D6A20D8 /* AgentChatCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7272FA20858073064C775E2 /* AgentChatCompanion.swift */; };
 		C5071A6E539BC03328772D4C /* AgentRoomView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAB20190A4D9C9932B8DD87D /* AgentRoomView.swift */; };
 		C6F3B4A988DACF9460DA57B5 /* AgentWorkroomView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A0DBACCCDAC465700EF84A /* AgentWorkroomView.swift */; };
 		CF4366E22E007C8F4370B0D4 /* LocalChatPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B72D90FBF273503FB47EBBE0 /* LocalChatPrompt.swift */; };
+		C95401FAF8AF218D9A49D3E4 /* LiveCallBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9866DCDFF43B494902C0028 /* LiveCallBar.swift */; };
 		CCC88DE7477AE2580DA178E4 /* AudioViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD694E941C92BC152BA28F8F /* AudioViewModel.swift */; };
 		C39ABF82063F390118DD9689 /* AudioControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCD13711E0D298CD4D3268AD /* AudioControlsView.swift */; };
 		C77B4027A1D6D22C1E3B1AA5 /* CalendarViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF4A33DC0972DB6D4CF81EC7 /* CalendarViewModel.swift */; };
@@ -546,7 +552,9 @@
 		CFC1DF896D3F3991DD412BDB /* EngineSecretsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CFCA1D63C78BB3FEB32180 /* EngineSecretsTests.swift */; };
 		C6638FAC802F08A9EEE0E7C2 /* EngineCodexDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6A927B8B9FC9BAADDD03067 /* EngineCodexDriverTests.swift */; };
 		C5768CEC487D273F1F7ED24D /* CodexDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBBF4EEC92382CBB8E209266 /* CodexDriver.swift */; };
+		C94BE261B3DDD70BAC64D3C4 /* CodexVoiceLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A50C586F2044EE6E050A8D /* CodexVoiceLine.swift */; };
 		CE1615EF2ECCE70E0D354EAC /* CodexDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBBF4EEC92382CBB8E209266 /* CodexDriver.swift */; };
+		C9FF7B5F27953D83C5042E7E /* CodexVoiceLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A50C586F2044EE6E050A8D /* CodexVoiceLine.swift */; };
 		C2496F89AC68667492FE1C08 /* ChildEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD651833321A79DFFFDA3324 /* ChildEnvironment.swift */; };
 		CF047A5266A6D3F61B597728 /* ClaudeCodeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C76A5D779EDCADE229DDD535 /* ClaudeCodeDriver.swift */; };
 		C9F71B581EA54B30E4A7B941 /* ChildEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD651833321A79DFFFDA3324 /* ChildEnvironment.swift */; };
@@ -929,6 +937,7 @@
 		B3889FCE25EF5E9F1FD42352 /* MacAwakeBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAwakeBackend.swift; sourceTree = "<group>"; };
 		B1FB89135621B4D9AB9A57BB /* MacSystemSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSystemSampler.swift; sourceTree = "<group>"; };
 		BE130EAAD130593EAA1EC3C4 /* VoiceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCapture.swift; sourceTree = "<group>"; };
+		C9BF59215EBF9C03DB5F6E95 /* LiveCallAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCallAudio.swift; sourceTree = "<group>"; };
 		EBA86A7BB18A57109E10AE10 /* VoiceAppTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceAppTools.swift; sourceTree = "<group>"; };
 		4BC9774F32606C698CE8F507 /* VoiceWeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceWeatherService.swift; sourceTree = "<group>"; };
 		B8A3316E74620375091C3FC6 /* IslandPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandPanels.swift; sourceTree = "<group>"; };
@@ -1034,7 +1043,9 @@
 		BCCFF3B39E93266E82E7C727 /* AppleLocalChatEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleLocalChatEngine.swift; sourceTree = "<group>"; };
 		BECB6D4A8B3E7B57E6C41308 /* LocalChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalChatStore.swift; sourceTree = "<group>"; };
 		B3BE4060A54A7731BD1D3268 /* LocalChatViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalChatViewModel.swift; sourceTree = "<group>"; };
+		C9C6413CD30833C2E1413EA7 /* LiveCall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCall.swift; sourceTree = "<group>"; };
 		B72D90FBF273503FB47EBBE0 /* LocalChatPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalChatPrompt.swift; sourceTree = "<group>"; };
+		C9866DCDFF43B494902C0028 /* LiveCallBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCallBar.swift; sourceTree = "<group>"; };
 		B5C30B8585BAFD476E09D205 /* LocalChatItems.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalChatItems.swift; sourceTree = "<group>"; };
 		B4805D20CDD128CF436EEF0F /* AdaAgentInstructions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaAgentInstructions.swift; sourceTree = "<group>"; };
 		BB0F0B408E9E7A13F1B46885 /* AdaGitHubContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaGitHubContext.swift; sourceTree = "<group>"; };
@@ -1241,6 +1252,7 @@
 		C3CFCA1D63C78BB3FEB32180 /* EngineSecretsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineSecretsTests.swift; sourceTree = "<group>"; };
 		C6A927B8B9FC9BAADDD03067 /* EngineCodexDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineCodexDriverTests.swift; sourceTree = "<group>"; };
 		CBBF4EEC92382CBB8E209266 /* CodexDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexDriver.swift; sourceTree = "<group>"; };
+		C9A50C586F2044EE6E050A8D /* CodexVoiceLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexVoiceLine.swift; sourceTree = "<group>"; };
 		CD651833321A79DFFFDA3324 /* ChildEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildEnvironment.swift; sourceTree = "<group>"; };
 		C76A5D779EDCADE229DDD535 /* ClaudeCodeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeDriver.swift; sourceTree = "<group>"; };
 		C8F60BC7283601B11A7C4F90 /* EngineClaudeDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineClaudeDriverTests.swift; sourceTree = "<group>"; };
@@ -1700,6 +1712,7 @@
 				CF194579D41597AFAA5BE55F /* VoiceAddressNormalization.swift */,
 				EBA86A7BB18A57109E10AE10 /* VoiceAppTools.swift */,
 				BE130EAAD130593EAA1EC3C4 /* VoiceCapture.swift */,
+				C9BF59215EBF9C03DB5F6E95 /* LiveCallAudio.swift */,
 				CE5D7D9750ED521B7D20E0E4 /* VoiceConversationController.swift */,
 				C7639431C28D4AEB5B047701 /* VoiceLesson.swift */,
 				CEA2F5F4BFB1241D42E9C952 /* VoiceLevelMeter.swift */,
@@ -1797,6 +1810,7 @@
 				B728296A6059CD851F43FD5E /* AdaGitHubViewModel.swift */,
 				B2356003C4A4D7B39EEFB5E5 /* AgentRoomViewModel.swift */,
 				B3BE4060A54A7731BD1D3268 /* LocalChatViewModel.swift */,
+				C9C6413CD30833C2E1413EA7 /* LiveCall.swift */,
 			);
 			path = ViewModels;
 			sourceTree = "<group>";
@@ -1819,6 +1833,7 @@
 				C08525C9E15DB5E325EBCCCF /* KeepAwakeInlineCard.swift */,
 				CADB17E94F3AE90C050FA23F /* LimitNotice.swift */,
 				B72D90FBF273503FB47EBBE0 /* LocalChatPrompt.swift */,
+				C9866DCDFF43B494902C0028 /* LiveCallBar.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -2729,6 +2744,7 @@
 				CD651833321A79DFFFDA3324 /* ChildEnvironment.swift */,
 				C76A5D779EDCADE229DDD535 /* ClaudeCodeDriver.swift */,
 				CBBF4EEC92382CBB8E209266 /* CodexDriver.swift */,
+				C9A50C586F2044EE6E050A8D /* CodexVoiceLine.swift */,
 				C1DE508FC812C6AF3B7298E2 /* ConversationWindow.swift */,
 				CB2D7E2D84CAAB87EFD62D07 /* EngineIO.swift */,
 				C90687DE34AFCB1F86148DDC /* EngineSettings.swift */,
@@ -3105,6 +3121,7 @@
 				C2496F89AC68667492FE1C08 /* ChildEnvironment.swift in Sources */,
 				CF047A5266A6D3F61B597728 /* ClaudeCodeDriver.swift in Sources */,
 				C5768CEC487D273F1F7ED24D /* CodexDriver.swift in Sources */,
+				C94BE261B3DDD70BAC64D3C4 /* CodexVoiceLine.swift in Sources */,
 				CBE997B02096BECACEA25912 /* ConversationWindow.swift in Sources */,
 				CB0F9A22265896E135D3B1C2 /* EngineIO.swift in Sources */,
 				C1F0008E0FAE129990E4BFBD /* EngineSettings.swift in Sources */,
@@ -3221,6 +3238,7 @@
 				C50207A4023D7FE22D6ADAE4 /* VoiceAddressNormalization.swift in Sources */,
 				2CDE19204D06FBD846B05392 /* VoiceAppTools.swift in Sources */,
 				B07686326118CB194C2E3701 /* VoiceCapture.swift in Sources */,
+				C912D62030127F3046827DDB /* LiveCallAudio.swift in Sources */,
 				C70C0A7F28F3DA2EF24D4ABC /* VoiceConversationController.swift in Sources */,
 				C3A7D6A1834D4F790D6C99B0 /* VoiceLesson.swift in Sources */,
 				CF79DC342DE026432834F511 /* VoiceLevelMeter.swift in Sources */,
@@ -3244,6 +3262,7 @@
 				B59CFD0CD61A9E90FF80018C /* AdaGitHubViewModel.swift in Sources */,
 				BC45224A1BB192F51763ACBA /* AgentRoomViewModel.swift in Sources */,
 				B65CFBA566990876EC0314E6 /* LocalChatViewModel.swift in Sources */,
+				C975352F7F253BCA65E8D87A /* LiveCall.swift in Sources */,
 				B91AA307F8CAA30C72076E28 /* AdaChatSettingsView.swift in Sources */,
 				C1909399B14E18D36279D8B6 /* AdaGitHubCard.swift in Sources */,
 				B04EACB14DE62F971B5AF90B /* AdaGitHubConnectionView.swift in Sources */,
@@ -3258,6 +3277,7 @@
 				C5E1FFEC47015462D809F6C7 /* KeepAwakeInlineCard.swift in Sources */,
 				C4B2BC7C5470E0A28AB9443D /* LimitNotice.swift in Sources */,
 				BA905D26E45549CEC1A59433 /* LocalChatPrompt.swift in Sources */,
+				C9974EBCF215288F04E1692A /* LiveCallBar.swift in Sources */,
 				B292879B7DCF83172A593694 /* AudioViewModel.swift in Sources */,
 				BD25A8FA7997DA9E2E7706F4 /* AudioControlsView.swift in Sources */,
 				B34788CF9DC2F098FD22A23A /* CalendarViewModel.swift in Sources */,
@@ -3470,6 +3490,7 @@
 				C9F71B581EA54B30E4A7B941 /* ChildEnvironment.swift in Sources */,
 				CCAA6D7A3752835FD40159B4 /* ClaudeCodeDriver.swift in Sources */,
 				CE1615EF2ECCE70E0D354EAC /* CodexDriver.swift in Sources */,
+				C9FF7B5F27953D83C5042E7E /* CodexVoiceLine.swift in Sources */,
 				C79B19BCC7B7872E5D78691C /* ConversationWindow.swift in Sources */,
 				CF5D440D55FF747AD0749425 /* EngineIO.swift in Sources */,
 				CA8BA7479F919B1EF53B048B /* EngineSettings.swift in Sources */,
@@ -3586,6 +3607,7 @@
 				C514664B91630B25BEAFC644 /* VoiceAddressNormalization.swift in Sources */,
 				D19ACE140C5832ED20463F0A /* VoiceAppTools.swift in Sources */,
 				CD0161F8F234A99E53983EE6 /* VoiceCapture.swift in Sources */,
+				C997A2F9069BC464E9B84A10 /* LiveCallAudio.swift in Sources */,
 				C24CBE9799DCA27239B2A79A /* VoiceConversationController.swift in Sources */,
 				CE0658ED58D133708FCE7B51 /* VoiceLesson.swift in Sources */,
 				CC6F2D01266195B9EF37E19D /* VoiceLevelMeter.swift in Sources */,
@@ -3609,6 +3631,7 @@
 				C026809481631DC2264DB420 /* AdaGitHubViewModel.swift in Sources */,
 				C23ADE7EB3AD0C68B052999F /* AgentRoomViewModel.swift in Sources */,
 				C0A691020B76C0DEA4FB6E60 /* LocalChatViewModel.swift in Sources */,
+				C9A2E95A1DD6972FE69D6CA7 /* LiveCall.swift in Sources */,
 				CC6C985C4FC3D5564D52F7D0 /* AdaChatSettingsView.swift in Sources */,
 				CF9067141D9BD2D711DBFF3F /* AdaGitHubCard.swift in Sources */,
 				CF1CBF51A12A1454DAF840C4 /* AdaGitHubConnectionView.swift in Sources */,
@@ -3623,6 +3646,7 @@
 				C60C68E2833D82DA5D7367E2 /* KeepAwakeInlineCard.swift in Sources */,
 				CBBE17869404459522959BFC /* LimitNotice.swift in Sources */,
 				CF4366E22E007C8F4370B0D4 /* LocalChatPrompt.swift in Sources */,
+				C95401FAF8AF218D9A49D3E4 /* LiveCallBar.swift in Sources */,
 				CCC88DE7477AE2580DA178E4 /* AudioViewModel.swift in Sources */,
 				C39ABF82063F390118DD9689 /* AudioControlsView.swift in Sources */,
 				C77B4027A1D6D22C1E3B1AA5 /* CalendarViewModel.swift in Sources */,

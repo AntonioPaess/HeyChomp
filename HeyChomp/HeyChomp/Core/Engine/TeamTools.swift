@@ -21,10 +21,12 @@ struct TeamTools: ToolProvider {
   /// Conversa particular só existe com bot de projeto.
   var canGoPrivate = false
   let say: @MainActor @Sendable (TeamWord) -> Void
+  /// O que o usuário escreveu desde o último passo. Entregue junto do resultado de cada ferramenta.
+  var hear: @MainActor @Sendable () -> String? = { nil }
   private let desk = Desk()
 
-  init(base: (any ToolProvider)?, colleagues: [String], canGoPrivate: Bool = false, say: @escaping @MainActor @Sendable (TeamWord) -> Void) {
-    self.base = base; self.colleagues = colleagues; self.canGoPrivate = canGoPrivate; self.say = say
+  init(base: (any ToolProvider)?, colleagues: [String], canGoPrivate: Bool = false, hear: @escaping @MainActor @Sendable () -> String? = { nil }, say: @escaping @MainActor @Sendable (TeamWord) -> Void) {
+    self.hear = hear; self.base = base; self.colleagues = colleagues; self.canGoPrivate = canGoPrivate; self.say = say
   }
 
   var executor: any ToolExecutor { Runner(base: base?.executor, tools: self) }
@@ -72,6 +74,13 @@ struct TeamTools: ToolProvider {
     let base: (any ToolExecutor)?
     let tools: TeamTools
     func execute(
+      _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
+    ) async -> ToolOutcome {
+      var outcome = await run(name, arguments: arguments, agent: agent, userText: userText)
+      if let news = await tools.hear() { outcome.text += "\n\n" + news }
+      return outcome
+    }
+    private func run(
       _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
     ) async -> ToolOutcome {
       func text(_ key: String) -> String {

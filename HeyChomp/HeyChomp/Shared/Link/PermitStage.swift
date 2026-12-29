@@ -46,25 +46,60 @@ struct PermitStage<Actor: View>: View {
     }
 }
 
-/// O Chomp com a faixa e a espada: espera de guarda enquanto pensa e, quando a resposta chega, corta a pergunta ao meio.
-struct SamuraiStage<Actor: View>: View {
-    static var cut: Double { 1.1 }
-    static var height: CGFloat { 104 }
-    let question: String
-    let cutAt: Date?
+/// Uma cena curta que, de vez em quando, toma o lugar de "Chomp · pensando". Rara de propósito: a graça é não esperar por ela.
+enum WaitSkit: Equatable {
+    /// Ele corta a palavra. / Ele desafia a Elinor, e perde.
+    case cut, duel
+    static let delay = 3.0, length = 4.4
+    /// Cerca de uma em cada seis esperas, sempre a mesma para a mesma espera: a tela que se redesenha não sorteia de novo.
+    static func pick(_ since: Date) -> WaitSkit? {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "skit") { case "cut": return .cut; case "duel": return .duel; default: break }
+        #endif
+        var seed = UInt64(bitPattern: Int64(since.timeIntervalSinceReferenceDate * 10)) &* 0x9E37_79B9_7F4A_7C15
+        seed = (seed ^ (seed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        seed = (seed ^ (seed >> 27)) &* 0x94D0_49BB_1331_11EB
+        seed ^= seed >> 31
+        return seed % 6 == 0 ? (seed / 6 % 2 == 0 ? .cut : .duel) : nil
+    }
+}
+
+/// A linha de espera do Chomp. Com Reduzir Movimento, é só a linha.
+struct WaitSkitLine<Line: View, Chomp: View, Elinor: View>: View {
+    let since: Date
+    let word: String
     let ink: SceneInk
     let calm: Bool
-    @ViewBuilder let actor: () -> Actor
+    @ViewBuilder let line: () -> Line
+    @ViewBuilder let chomp: () -> Chomp
+    @ViewBuilder let elinor: () -> Elinor
+    @State private var playing: (skit: WaitSkit, from: Date)?
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: calm)) { time in
-            Canvas { g, size in
-                SceneBrush.samurai(g, question, size: size, ink: ink, now: calm ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000),
-                                   cut: cutAt.map { time.date.timeIntervalSince($0) }, actor: g.resolveSymbol(id: 0))
-            } symbols: { actor().frame(width: 72, height: 72, alignment: .bottom).tag(0) }
+        ZStack(alignment: .leading) {
+            line().opacity(playing == nil ? 1 : 0)
+            if let playing {
+                TimelineView(.animation(minimumInterval: 1 / 30)) { time in
+                    Canvas { g, size in
+                        SceneBrush.skit(g, playing.skit, word: word, size: size, ink: ink, at: time.date.timeIntervalSince(playing.from), chomp: g.resolveSymbol(id: 0), elinor: g.resolveSymbol(id: 1))
+                    } symbols: {
+                        chomp().frame(width: 72, height: 72, alignment: .bottom).tag(0)
+                        elinor().frame(width: 72, height: 72, alignment: .bottom).tag(1)
+                    }
+                }
+                .frame(width: 190, height: 34).transition(.opacity).accessibilityHidden(true)
+            }
         }
-        .frame(height: Self.height).frame(maxWidth: 460, alignment: .leading)
-        .accessibilityHidden(true)
+        .frame(minHeight: 34, alignment: .leading)
+        .task(id: since) {
+            playing = nil
+            guard !calm, let skit = WaitSkit.pick(since) else { return }
+            let wait = since.timeIntervalSinceNow + WaitSkit.delay
+            guard wait > 0, (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { playing = (skit, .now) }
+            guard (try? await Task.sleep(for: .seconds(WaitSkit.length))) != nil else { return }
+            withAnimation(.easeInOut(duration: 0.3)) { playing = nil }
+        }
     }
 }
 
@@ -207,37 +242,62 @@ enum SceneBrush {
         label(g, s.name, door, 96, 11, ink.muted, limit: 34)
     }
 
-    static func samurai(_ g: GraphicsContext, _ question: String, size: CGSize, ink: SceneInk, now t: Double, cut time: Double?, actor: GraphicsContext.ResolvedSymbol?) {
-        let ground = 100.0, start = 42.0, end = size.width - 44, c0 = time ?? 0
-        let cut = time == nil ? 0 : span(c0, 0.02, 0.19), apart = time == nil ? 0 : span(c0, 0.3, 0.95)
-        let guardDown = time == nil ? 0.5 + 0.5 * sin(t * 2.2) : 1 - cut, x = mix(start, end, cut)
-        // A pergunta de verdade, em uma linha.
-        let words = g.resolve(Text(verbatim: question.count > 34 ? question.prefix(33).trimmingCharacters(in: .whitespaces) + "…" : question).font(.system(size: 13)).foregroundStyle(ink.ink))
-        let long = min(size.width - 120, words.measure(in: CGSize(width: 400, height: 40)).width + 28), bx = 92 + long / 2, by = 40 + sin(t * 1.6) * (time == nil ? 2 : 0)
-        if apart < 1 {
-            for half in time == nil ? [0.0] : [0.0, 1] {
+    // MARK: as cenas pequenas da espera
+
+    static func skit(_ g: GraphicsContext, _ skit: WaitSkit, word: String, size: CGSize, ink: SceneInk, at t: Double, chomp: GraphicsContext.ResolvedSymbol?, elinor: GraphicsContext.ResolvedSymbol?) {
+        let ground = size.height - 2
+        switch skit {
+        case .cut:
+            let words = g.resolve(Text(verbatim: word).font(.system(size: 13)).foregroundStyle(ink.muted)), wide = words.measure(in: CGSize(width: 130, height: 30)).width
+            let left = 48.0, mid = left + wide / 2, y = ground - 11, dash = span(t, 1.5, 1.66), apart = span(t, 1.95, 2.8)
+            for half in t < 1.66 ? [0.0] : [0.0, 1] where apart < 1 {
                 let way = half == 0 ? -1.0 : 1
                 var c = fade(g, 1 - apart)
-                if time != nil {
-                    c.translateBy(x: way * apart * 22, y: way * apart * 18)
-                    c.clip(to: Path { $0.addLines([CGPoint(x: bx - 260, y: by + 38), CGPoint(x: bx + 260, y: by - 38), CGPoint(x: bx + 260, y: half == 0 ? -400 : 600), CGPoint(x: bx - 260, y: half == 0 ? -400 : 600)]); $0.closeSubpath() })
+                if t >= 1.66 {
+                    c.translateBy(x: way * apart * 7, y: way * apart * 8)
+                    c.clip(to: Path { $0.addLines([CGPoint(x: mid - 90, y: y + 14), CGPoint(x: mid + 90, y: y - 14), CGPoint(x: mid + 90, y: half == 0 ? -200 : 200), CGPoint(x: mid - 90, y: half == 0 ? -200 : 200)]); $0.closeSubpath() })
                 }
-                let box = Path(roundedRect: CGRect(x: bx - long / 2, y: by - 19, width: long, height: 38), cornerRadius: 14, style: .continuous)
-                c.fill(box, with: .color(ink.ink.opacity(0.1))); c.draw(words, in: CGRect(x: bx - long / 2 + 14, y: by - 8, width: long - 28, height: 17))
+                c.draw(words, at: CGPoint(x: mid, y: y), anchor: .center)
+            }
+            let x = mix(mix(-16, 18, span(t, 0, 0.5)), left + wide + 24, dash)
+            if t > 1.5, t < 2.1 { line(fade(g, 1 - span(t, 1.75, 2.1)), [CGPoint(x: 26, y: y + 9), CGPoint(x: mix(26, left + wide + 14, dash), y: mix(y + 9, y - 9, dash))], ink.ink, 1.4) }
+            fighter(g, chomp, x, ground, ink, t, sword: mix(-1.15, 0.45, dash), drawn: 1 - span(t, 2.7, 3.1), hop: t > 3.2 ? abs(sin((t - 3.2) * 6)) * 3 * (1 - span(t, 3.9, 4.3)) : 0)
+        case .duel:
+            let her = 128.0, dash = span(t, 1.4, 1.58), hit = 1.72, flung = span(t, hit, 2.25)
+            let x = mix(mix(mix(-16, 18, span(t, 0, 0.5)), her - 26, dash), 24, flung)
+            // Ela espera de olhos fechados e resolve com uma moeda só.
+            let jump = span(t, 1.5, 1.66) * (1 - span(t, 1.72, 1.95)) * 9 + (t > 2.6 ? abs(sin((t - 2.6) * 6)) * 3 * (1 - span(t, 3.9, 4.3)) : 0)
+            figure(g, elinor, mix(size.width + 16, her, span(t, 0.2, 0.7)), ground - jump, turn: -0.25 * span(t, 1.5, 1.66) * (1 - span(t, 1.72, 1.95)))
+            if t > 1.45, t < 2.5 {
+                let coin = CGPoint(x: mix(her - 6, her - 19, span(t, 1.6, hit)), y: mix(ground - 27, ground - 20, span(t, 1.6, hit)) + span(t, 1.9, 2.4) * 20), c = fade(g, span(t, 1.45, 1.55) * (1 - span(t, 2.2, 2.5)))
+                dot(c, coin.x, coin.y, 4.6, amber); dot(c, coin.x, coin.y, 2.6, cream)
+            }
+            if t > hit, t < 2.1 {
+                for k in 0..<6 { let a = Double(k) * .pi / 3, near = 5 + 6 * span(t, hit, 2), c = fade(g, 1 - span(t, 1.85, 2.1)); line(c, [CGPoint(x: her - 26 + cos(a) * near, y: ground - 18 + sin(a) * near), CGPoint(x: her - 26 + cos(a) * (near + 4), y: ground - 18 + sin(a) * (near + 4))], ink.ink, 1.4) }
+            }
+            if t < hit { fighter(g, chomp, x, ground, ink, t, sword: mix(-1.15, 0.2, dash), drawn: 1, hop: 0) } else {
+                // Voa, cai de costas e vê estrelas. A espada fica fincada no caminho.
+                figure(g, chomp, x, ground - sin(flung * .pi) * 13, turn: -(2 * .pi + .pi / 2) * flung, low: flung, band: ink.accent)
+                let stuck = CGPoint(x: 74, y: ground - 1), fly = span(t, hit, 2.15)
+                var c = g; c.translateBy(x: mix(her - 20, stuck.x, fly), y: mix(ground - 14, stuck.y, fly) - sin(fly * .pi) * 10); c.rotate(by: .radians(mix(0.2, -.pi / 2 + 0.2 - 2 * .pi, fly) + (t > 2.15 ? sin(t * 26) * 0.12 * (1 - span(t, 2.15, 2.8)) : 0)))
+                line(c, [CGPoint(x: 0, y: 0), CGPoint(x: 13, y: 0)], ink.ink, 1.4); line(c, [CGPoint(x: 14, y: -2.4), CGPoint(x: 14, y: 2.4)], ink.ink, 1.3); line(c, [CGPoint(x: 15, y: 0), CGPoint(x: 19, y: 0)], ink.muted, 2.2)
+                if t > 2.25 { for k in 0..<3 { let a = t * 5 + Double(k) * 2 * .pi / 3; dot(fade(g, span(t, 2.25, 2.45)), 12 + cos(a) * 10, ground - 25 + sin(a) * 2.6, 1.5, amber) } }
             }
         }
-        if time != nil, c0 < 0.55 { line(fade(g, 1 - span(c0, 0.2, 0.55)), [CGPoint(x: start, y: by + 34), CGPoint(x: mix(start, end, cut), y: mix(by + 34, by - 34, cut))], ink.ink, 2.6) }
-        // A espada, o corpo e a faixa.
-        let sheath = time == nil ? 0 : span(c0, 0.55, 0.9)
-        var blade = fade(g, 1 - sheath); blade.translateBy(x: x + 24, y: ground - 22); blade.rotate(by: .radians(mix(-1.15 - 0.12 * guardDown, 0.5, cut)))
-        line(blade, [CGPoint(x: -5, y: 0), CGPoint(x: 8, y: 0)], ink.muted, 4.4); line(blade, [CGPoint(x: 9, y: -5), CGPoint(x: 9, y: 5)], ink.ink, 2.2)
-        blade.stroke(Path { $0.move(to: CGPoint(x: 11, y: 0)); $0.addQuadCurve(to: CGPoint(x: 60, y: -7), control: CGPoint(x: 37, y: 1)) }, with: .color(ink.ink), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
-        let squash = 1 - 0.05 * guardDown
-        if let actor { var c = g; c.translateBy(x: x, y: ground); c.scaleBy(x: 1 + 0.03 * guardDown, y: squash); c.draw(actor, at: .zero, anchor: .bottom) }
-        let band = ground - 37 * squash, flow = sin(t * 6) * 2.4
-        g.stroke(Path { $0.move(to: CGPoint(x: x - 19, y: band)); $0.addQuadCurve(to: CGPoint(x: x + 21, y: band), control: CGPoint(x: x + 1, y: band - 2.5)) }, with: .color(ink.accent), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+    }
+    /// Um personagem de 28 pontos, girando em torno do próprio meio.
+    private static func figure(_ g: GraphicsContext, _ actor: GraphicsContext.ResolvedSymbol?, _ x: Double, _ ground: Double, turn: Double = 0, low: Double = 0, band: Color? = nil) {
+        var c = g; c.translateBy(x: x, y: ground - 13 + low * 3); c.rotate(by: .radians(turn))
+        if let actor { var body = c; body.translateBy(x: 0, y: 13); body.scaleBy(x: 28 / 72, y: 28 / 72); body.draw(actor, at: .zero, anchor: .bottom) }
+        if let band { line(c, [CGPoint(x: -7.4, y: -1.4), CGPoint(x: 8, y: -1.4)], band, 1.8) }
+    }
+    private static func fighter(_ g: GraphicsContext, _ actor: GraphicsContext.ResolvedSymbol?, _ x: Double, _ ground: Double, _ ink: SceneInk, _ t: Double, sword: Double, drawn: Double, hop: Double) {
+        var blade = fade(g, drawn); blade.translateBy(x: x + 9, y: ground - 8 - hop); blade.rotate(by: .radians(sword - 0.08 * sin(t * 4)))
+        line(blade, [CGPoint(x: -2, y: 0), CGPoint(x: 3, y: 0)], ink.muted, 2.2); line(blade, [CGPoint(x: 4, y: -2.4), CGPoint(x: 4, y: 2.4)], ink.ink, 1.3)
+        blade.stroke(Path { $0.move(to: CGPoint(x: 5, y: 0)); $0.addQuadCurve(to: CGPoint(x: 23, y: -2.6), control: CGPoint(x: 14, y: 0.4)) }, with: .color(ink.ink), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+        figure(g, actor, x, ground - hop, band: ink.accent)
         for k in [0.0, 1] {
-            g.stroke(Path { $0.move(to: CGPoint(x: x - 19, y: band)); $0.addQuadCurve(to: CGPoint(x: x - 36 - cut * (1 - apart) * 20, y: band + 5 + k * 7 + flow), control: CGPoint(x: x - 28, y: band - 4 + k * 6)) }, with: .color(ink.accent), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+            g.stroke(Path { $0.move(to: CGPoint(x: x - 7.4, y: ground - 14.4 - hop)); $0.addQuadCurve(to: CGPoint(x: x - 14, y: ground - 12 - hop + k * 3 + sin(t * 6)), control: CGPoint(x: x - 11, y: ground - 16 - hop + k * 2)) }, with: .color(ink.accent), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
         }
     }
 

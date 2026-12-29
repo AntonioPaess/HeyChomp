@@ -16,7 +16,8 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
     var names: [String] { lock.withLock { items.keys.sorted() } }
 
     init(pace: Double = 1.6) {
-        self.pace = pace
+        let slow = UserDefaults.standard.double(forKey: "pace")
+        self.pace = slow > 0 ? slow : pace
         func model(_ provider: String, _ model: String, _ title: String) -> CloudOffer.Choice { .init(ref: BotModelRef(provider: provider, model: model), title: title) }
         put("models", CloudOffer(mac: "MacBook", models: [
             model("codex", "default", "Codex"), model("codex", "gpt-6.3-astra", "Codex · gpt-6.3-astra"), model("claudeCode", "default", "Claude Code"), model("claudeCode", "opus", "Claude Code · opus"),
@@ -27,7 +28,16 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
             CloudBot(id: Self.ana, name: "Ana", job: "quality", trait: "sprout", paint: "coral", brief: "Testa tudo"),
         ]))
         if Self.isOn { startChat(); showBoard() }
+        if Self.isOn, UserDefaults.standard.bool(forKey: "macNeeds") { startWork() }
     }
+
+    /// A pessoa pediu no Mac e saiu: um bot trabalha e espera por ela.
+    func startWork(sealed: Bool = false) {
+        let permit = CloudReply.Permit(id: "mac-1", bot: sealed ? nil : Self.dev, agent: sealed ? "rita" : nil, title: sealed ? "Rita quer ler sua saúde" : "Dev quer apagar um arquivo", place: "no projeto Site", summary: sealed ? "" : "teste-194.txt", reason: sealed ? nil : "Você pediu para limpar os testes. Este arquivo não é usado por mais nada.")
+        put("now-ensaio", MacNow(mac: "ensaio", name: "MacBook", date: .now, needs: [.init(permit: permit, talk: sealed ? nil : "project/" + Self.project, date: .now, sealed: sealed ? true : nil)],
+            works: [.init(who: Self.dev, name: "Dev", talk: "project/" + Self.project, text: "Apaga os arquivos de teste", step: "mexendo em arquivos", since: .now.addingTimeInterval(-90))]))
+    }
+    func says() -> [MacSay] { lock.withLock { items.filter { $0.key.hasPrefix("say-") }.values.compactMap { try? JSONDecoder().decode(MacSay.self, from: $0.body) } } }
 
     /// Uma conversa com a Elinor que a pessoa começou no Mac.
     static let chat = "44444444-4444-4444-4444-444444444444"

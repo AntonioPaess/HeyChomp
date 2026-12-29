@@ -14,6 +14,8 @@ import Testing
         let working = ProjectScript.entries(team(2), from: now).map(\.stage)
         #expect(Array(working.prefix(4)) == [.team, .names, .work(0), .work(1)])
         #expect(working.last == .team)
+        // Trabalho que já vinha andando aparece na hora, no passo de agora.
+        #expect(ProjectScript.entries(team(2, at: now.addingTimeInterval(-60)), from: now).first?.stage == .work(1))
         let entries = ProjectScript.entries(team(2), from: now)
         #expect(zip(entries, entries.dropFirst()).allSatisfy { $0.date < $1.date })
         #expect(ProjectScript.entries(team(2, done: true), from: now).map(\.stage) == [.work(0), .done, .team])

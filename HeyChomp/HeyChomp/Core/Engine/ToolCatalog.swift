@@ -203,6 +203,10 @@ actor ToolSession {
     if let missing = Self.required(spec).first(where: { arguments[$0] == nil || arguments[$0] == .null }) {
       return "Falta o campo \(missing) em \(name). Nada foi feito."
     }
+    // O cartão precisa dizer o porquê a quem não programa: sem motivo, nem chega à pessoa.
+    if name == "run_command", FolderTools.reason(arguments) == nil {
+      return "Falta explicar o motivo em reason, em uma frase simples para quem não programa. Nada foi feito."
+    }
     // Outro modelo assumiu e repete o mesmo pedido: o especialista já agiu.
     let asked = name == "ask_agent" ? "\(arguments["agent"]?.plainText ?? "")|\(arguments["query"]?.plainText ?? "")" : nil
     let asker = asked == nil ? nil : await currentProvider()

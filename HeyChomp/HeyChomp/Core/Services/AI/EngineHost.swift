@@ -247,6 +247,13 @@ import Foundation
     return result
   }
 
+  /// O Codex com login, ligado nos ajustes: é por ele que a chamada ao vivo ouve e fala.
+  func voiceExecutable() async -> String? {
+    if providers.isEmpty { await refresh() }
+    guard !settings.disabledProviders.contains(.codex) else { return nil }
+    return providers.first { $0.id == .codex }?.executable
+  }
+
   /// Opções do seletor da conversa: provedores ligados e prontos, com os modelos de cada um.
   func modelOptions() async -> [ModelRef] {
     if providers.isEmpty { await refresh() }
@@ -821,7 +828,7 @@ extension EngineHost: GroupTurnRunning {
     let base = turn.delegated ? delegatedTools : tools ?? delegatedTools
     let working: (any ToolProvider)? = folder.map { FolderTools(base: base, root: URL(fileURLWithPath: $0, isDirectory: true)) } ?? base
     let (drivers, runner) = await makeDelegatedRunner(
-      tools: TeamTools(base: working, colleagues: turn.colleagues, canGoPrivate: turn.agent.role == .bot) { watch(.told($0)) })
+      tools: TeamTools(base: working, colleagues: turn.colleagues, canGoPrivate: turn.agent.role == .bot, hear: turn.hear) { watch(.told($0)) })
     let id = UUID()
     delegatedRunners[id] = runner
     sideDrivers[id] = drivers

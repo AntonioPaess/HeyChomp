@@ -15,7 +15,11 @@ struct LocalChatMessageFocus: Equatable {
     @Published private(set) var modelName: String
     let github: AdaGitHubViewModel
     @Published private(set) var loading = false
-    @Published private(set) var generatingID: String?
+    @Published private(set) var generatingID: String? {
+        didSet { if generatingID == nil, let done = oldValue, !waiting.isEmpty { Task { [weak self] in self?.sendWaiting(after: done) } } }
+    }
+    /// O que a pessoa escreveu com uma resposta em andamento: vai na ordem, assim que ela termina.
+    @Published private(set) var waiting: [String: [String]] = [:]
     @Published private(set) var generationStartedAt: Date?
     /// O que o agente da resposta em andamento está fazendo.
     @Published private(set) var gesture = WorkGesture.thinking
@@ -246,11 +250,18 @@ struct LocalChatMessageFocus: Equatable {
 
     /// A pessoa apagou estas conversas aqui; ligado ao iCloud.
     var onDelete: (@MainActor ([LocalChatConversation]) -> Void)?
+    /// A pergunta a quem pode usar a saúde só sai daqui depois da resposta, quando dá para saber se usou.
+    private func mayUseHealth(_ persona: LocalChatPersona) -> Bool { persona == .rita || (persona == .sig && HealthViewModel.shared.teamUses) }
+    /// O pedido que está sendo respondido agora em uma conversa particular com alguém da equipe.
+    var workNow: MacNow.Work? {
+        guard let id = generatingID, let talk = conversations.first(where: { $0.id == id }) else { return nil }
+        return MacNow.Work(who: talk.persona.rawValue, name: talk.persona.title, talk: "agent/\(TalkCloud.name(talk.persona.rawValue))/\(id)", text: talk.messages.last { $0.role == .user }?.text, step: nil, since: .now)
+    }
     /// As conversas sem a resposta que ainda está sendo escrita. `nil` enquanto o histórico não abriu.
     var settled: [LocalChatConversation]? { loaded && canPersist ? conversations.map(finished) : nil }
     private func finished(_ chat: LocalChatConversation) -> LocalChatConversation {
         var value = chat
-        if states[chat.id] == .working, value.messages.last?.role == .assistant { value.messages.removeLast(); if value.messages.last?.role == .user { value.messages.removeLast() } }
+        if states[chat.id] == .working, value.messages.last?.role == .assistant { value.messages.removeLast(); if mayUseHealth(chat.persona), value.messages.last?.role == .user { value.messages.removeLast() } }
         return value
     }
     /// Falas que chegaram de outro aparelho, no lugar delas pela hora. Devolve as que ficaram guardadas aqui.
@@ -350,12 +361,34 @@ struct LocalChatMessageFocus: Equatable {
         guard screenRetryHandler != nil else { notice = "Screen reading could not be resumed. Ask again."; return }
         send(to: id, screenRetry: question)
     }
-    func send(to id: String) { send(to: id, screenRetry: nil) }
+    func send(to id: String) { if generatingID == nil { send(to: id, screenRetry: nil) } else { wait(to: id) } }
+    var canWait: Bool { generatingID != nil && selectedID.map { !(drafts[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attaching[$0] == nil } ?? false }
+    private func wait(to id: String) {
+        let text = (drafts[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard id == selectedID, !text.isEmpty else { return }
+        guard text.utf8.count <= LocalChatContext.maximumPromptBytes else { notice = LocalChatError.inputTooLong.localizedDescription; return }
+        waiting[id, default: []].append(text); drafts[id] = ""; submitted[id] = UUID()
+    }
+    /// Volta para o campo o que ainda não foi.
+    func takeBack(_ index: Int, in id: String) {
+        guard waiting[id]?.indices.contains(index) == true, let text = waiting[id]?.remove(at: index) else { return }
+        if waiting[id]?.isEmpty == true { waiting[id] = nil }
+        drafts[id] = [drafts[id] ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+    private func sendWaiting(after done: String) {
+        guard generatingID == nil else { return }
+        // Parada ou com erro: a próxima não parte sozinha em cima de uma resposta que não veio.
+        if states[done] != .completed { while waiting[done] != nil { takeBack(0, in: done) } }
+        guard let id = waiting[done] == nil ? waiting.keys.sorted().first : done, let text = waiting[id]?.first else { return }
+        waiting[id]?.removeFirst()
+        if waiting[id]?.isEmpty == true { waiting[id] = nil }
+        if !send(to: id, screenRetry: nil, forwarded: (text, [])) { drafts[id] = [drafts[id] ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n") }
+    }
     /// `forwarded`: pedido que veio de outra conversa. Não passa pelo rascunho nem pelos anexos daqui.
     @discardableResult
     private func send(to id: String, screenRetry: String?, forwarded: (text: String, documents: [CompanionDocument])? = nil) -> Bool {
         followEnginePreference()
-        guard screenRetry != nil || id == selectedID, let index = conversations.firstIndex(where: { $0.id == id }) else { return false }
+        guard screenRetry != nil || forwarded != nil || id == selectedID, let index = conversations.firstIndex(where: { $0.id == id }) else { return false }
         readiness = generator.readiness
         guard readiness.available || screenRetry != nil else { notice = readiness.reason; return false }
         guard generatingID == nil else { notice = LocalChatError.busy.localizedDescription; return false }
@@ -469,7 +502,21 @@ struct LocalChatMessageFocus: Equatable {
         }
         return true
     }
-    private func keepsPrivate(_ id: String) -> Bool { engineChoice[id].map { ModelRouter.privateProviders.contains($0.provider) } ?? false }
+    /// Um pedido falado na chamada: entra na conversa como mensagem, vai para o especialista do
+    /// assunto e devolve a resposta e a conversa onde ela ficou. Sem resposta, o motivo fica na tela.
+    func ask(_ text: String, in id: String) async -> (chat: String, text: String?) {
+        while generatingID != nil { try? await Task.sleep(for: .milliseconds(150)); if Task.isCancelled { return (id, nil) } }
+        guard let chat = conversations.first(where: { $0.id == id }) else { return (id, nil) }
+        let person = CompanionConversationRouting.destination(for: text, current: chat.persona, history: chat.messages)
+        var target = id
+        if person != chat.persona { route(text, from: id, to: person); target = selectedID ?? id }
+        else if !send(to: id, screenRetry: nil, forwarded: (text, [])) { return (id, nil) }
+        guard generatingID == target, let run = runID else { return (target, nil) }
+        while runID == run { try? await Task.sleep(for: .milliseconds(100)); if Task.isCancelled { return (target, nil) } }
+        guard states[target] == .completed, let last = conversations.first(where: { $0.id == target })?.messages.last, last.role == .assistant else { return (target, nil) }
+        return (target, AdaThoughtDisclosure.parse(last.text).visibleReply)
+    }
+    func keepsPrivate(_ id: String) -> Bool { engineChoice[id].map { ModelRouter.privateProviders.contains($0.provider) } ?? false }
     private func route(_ text: String, from sourceID: String, to persona: LocalChatPersona) {
         guard let source = conversations.firstIndex(where: { $0.id == sourceID }) else { return }
         var destination = conversations.first { $0.persona == persona && $0.sourceConversationID == sourceID && $0.archived != true }

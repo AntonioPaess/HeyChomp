@@ -38,6 +38,8 @@ Você fala ou escreve para o Chomp. Ele responde, usa as ferramentas do Mac ou p
 
 **Conversar.** Por texto ou voz, com um agente ou com a equipe toda. Pedido digitado recebe resposta no chat, sem áudio. Pedido por voz recebe resposta na tela e falada.
 
+**Ligar para a equipe (experimental, no Mac).** Uma chamada ao vivo pelo login do ChatGPT no Codex: ele ouve e fala, e a equipe do HeyChomp responde. As permissões continuam na tela.
+
 **Explicar desenhando.** Uma pergunta por voz pode virar uma aula curta na tela, com cartões, esquemas e narração. O Chomp desenha enquanto explica.
 
 ![O fim da aula sobre buracos negros, quando o buraco engole a tela](docs/imagens/buraco-negro.gif)
@@ -54,7 +56,7 @@ O app inteiro funciona em português e em inglês.
 
 ## iPhone e Apple Watch
 
-Os dois apps estão neste repositório, com telas da equipe, foco, agenda, finanças e widgets. Até agora foram vistos só no simulador e ainda não conversam com o Mac. Veja o [README do iPhone e do Watch](HeyChomp/iOS/README.md).
+Os dois apps estão neste repositório, com telas da equipe, foco, agenda, finanças e widgets. Com o iCloud ligado, as conversas com a equipe são as mesmas no Mac e no iPhone, o iPhone pede trabalho ao Mac ligado, e os pedidos de permissão do Mac podem ser respondidos no iPhone e no Watch. Os apps ainda estão em teste. Veja o [README do iPhone e do Watch](HeyChomp/iOS/README.md).
 
 ![Telas do app para iPhone](docs/imagens/iphone.png)
 
@@ -62,6 +64,7 @@ Os dois apps estão neste repositório, com telas da equipe, foco, agenda, finan
 
 - **Suas mensagens** vão para a IA que você escolheu. O HeyChomp não tem servidor próprio no meio do caminho.
 - **A voz da equipe** é gerada por um serviço on-line da Microsoft, que recebe o texto a ser falado. O clima vem da Apple (WeatherKit); o Open-Meteo encontra a cidade e cobre quando a Apple não responde.
+- **Chamada ao vivo**: sua voz e as respostas faladas passam pelo ChatGPT, na sua conta. O app explica isso antes da primeira ligação.
 - **Extratos**: o arquivo não sai do aparelho. Com o iCloud ligado, os lançamentos ficam no seu iCloud para aparecer no Mac e no iPhone. Quando você pergunta à Elinor, os números necessários para responder vão para a IA escolhida. Ela só lê: não paga, não faz Pix e não pede senha de banco.
 - **Dados do Apple Saúde** não passam pelo iCloud. No iPhone, só o modelo do aparelho os lê. No Mac, a Rita só os usa na conversa se você permitir na página dela; aí os números necessários vão para a IA escolhida.
 - **Senhas e chaves** ficam no Keychain do macOS e são retiradas do resultado das ferramentas antes de ele chegar à IA.

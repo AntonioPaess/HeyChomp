@@ -24,6 +24,11 @@ struct VoiceWeatherQuery: Equatable, Sendable {
         guard followup || text.range(of: weatherWords, options: .regularExpression) != nil,
               text.range(of: #"\b(?:mac|pc|computador|cpu|gpu|processador|bateria|pomodoro|timer|duracao|cozimento|viagem)\b"#, options: .regularExpression) == nil,
               text.range(of: #"^(?:o que e|como funciona|explique|explica|what is a|how does)\b"#, options: .regularExpression) == nil else { return nil }
+        // "Tempo" também é duração: "desse tempo, quanto foi treino?" não é pergunta de clima.
+        let clear = weatherWords.replacingOccurrences(of: "|tempo", with: "")
+        if !followup, text.range(of: clear, options: .regularExpression) == nil,
+           text.range(of: #"\b(?:quanto|quantas?|desse|deste|nesse|neste|esse|este|todo|muito|pouco|mais|menos|mesmo|meu|ao|a|perd\w*|gast\w*|falta\w*|lev\w*)\s+(?:o\s+)?tempo\b|\btempo\s+(?:de|que|para|pra|livre|total|medio|gasto|todo|suficiente)\b|\d\s*(?:h|hr|hrs|horas?|min|minutos?)\b|\b(?:treino\w*|exercicio\w*|sono|dorm\w*|foco|reuni\w*)\b"#, options: .regularExpression) != nil,
+           text.range(of: #"\b(?:previsao|como (?:esta|ta|vai estar|fica)|vai estar)\b"#, options: .regularExpression) == nil { return nil }
         var city: String?
         let patterns = [
             #"\b(?:temperatura|temperature|tempo|clima|weather)\s+(?:atual\s+)?(?:d[aeo]|of|for)\s+(.+)$"#,

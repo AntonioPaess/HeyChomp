@@ -13,7 +13,6 @@ struct LocalChatPrompt: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @State private var followsReply = true
-    @State private var cutAt: Date?
     @State private var notebookMessageID: String?
     private struct NotebookResult: Equatable {
         let conversationID: String
@@ -54,11 +53,6 @@ struct LocalChatPrompt: View {
                 }
                 if !preview, chat.usesEngine { EngineScreenNotice(host: .shared) }
                 if !preview, !compact, chat.usesEngine { LimitNotice(chat: chat, host: .shared, conversation: conversation, en: en) }
-                if !preview, let request = permissions.pending.first {
-                    EnginePermissionCard(request: request) { choice in
-                        permissions.answer(request.idempotencyKey, allow: choice != .deny, always: choice == .always)
-                    }.id(request.idempotencyKey)
-                }
                 composer
             }
             .padding(.horizontal, 14)
@@ -77,13 +71,8 @@ struct LocalChatPrompt: View {
             notebookMessageID = active && previous.conversationID == current.conversationID ? current.messageID : nil
         }
         .onChange(of: active) { _, visible in if !visible { notebookMessageID = nil } }
-        .onDisappear { notebookMessageID = nil }
-        // A resposta começou: ele corta a pergunta e sai de cena. Um pedido de permissão só o faz esperar fora da tela.
-        .onChange(of: waits) { before, now in
-            guard before, !now, let last = conversation.messages.last, last.role == .assistant, !last.text.isEmpty, !reduceMotion else { return }
-            cutAt = .now
-            Task { try? await Task.sleep(for: .seconds(1.2)); withAnimation(.easeOut(duration: 0.2)) { cutAt = nil } }
-        }
+        .onDisappear { notebookMessageID = nil; if !compact, !preview { permissions.onScreen.remove("") } }
+        .onChange(of: working && !compact && !preview, initial: true) { _, shows in if shows { permissions.onScreen.insert("") } else if !compact, !preview { permissions.onScreen.remove("") } }
         .animation(preview || reduceMotion ? nil : AdaRoomTheme.springAnimation, value: conversation.messages.count)
     }
 
@@ -135,10 +124,11 @@ struct LocalChatPrompt: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         LazyVStack(alignment: .leading, spacing: 14) { rows }.padding(.vertical, 8)
-                            .frame(maxWidth: 760).frame(maxWidth: .infinity)
+                            .frame(maxWidth: WorkspaceMetrics.chatWidth).frame(maxWidth: .infinity)
                     }
                     .onChange(of: conversation.messages) { _, _ in if followsReply { proxy.scrollTo("chat-bottom", anchor: .bottom) } }
                     .onChange(of: conversation.id) { _, _ in scrollToSelection(proxy) }
+                    .onChange(of: pending?.idempotencyKey) { _, now in if now != nil { Task { proxy.scrollTo("chat-bottom", anchor: .bottom) } } }
                     .onChange(of: chat.messageFocus) { _, _ in scrollToSelection(proxy) }
                     .onChange(of: chat.notice) { _, _ in if compact && followsReply { proxy.scrollTo("chat-bottom", anchor: .bottom) } }
                     .onChange(of: chat.readiness) { _, _ in if compact && followsReply { proxy.scrollTo("chat-bottom", anchor: .bottom) } }
@@ -154,15 +144,8 @@ struct LocalChatPrompt: View {
             followsReply = true; proxy.scrollTo("chat-bottom", anchor: .bottom)
         }
     }
-    /// Só o Chomp, e só enquanto a resposta não começou. Fora da ilha, que não tem altura para a cena.
-    private var waits: Bool { working && conversation.persona == .sig && !compact && !preview && permissions.pending.isEmpty && conversation.messages.last?.text.isEmpty != false }
-    private var question: String { (conversation.messages.last { $0.role == .user }?.text ?? "").replacingOccurrences(of: "\n", with: " ") }
-    @ViewBuilder private var samurai: some View {
-        if waits || cutAt != nil {
-            SamuraiStage(question: question, cutAt: cutAt, ink: .mac, calm: reduceMotion) { SceneActor(agent: AgentRef(role: .chomp, id: LocalChatPersona.sig.rawValue, project: nil), calm: true) }
-                .transition(.opacity)
-        }
-    }
+    /// O pedido de um bot fica na conversa dele, não na de quem estiver aberta.
+    private var pending: ActionRequest? { preview || !working ? nil : permissions.pending.first { $0.agent.project == nil } }
     @ViewBuilder private var rows: some View {
         if conversation.messages.isEmpty {
             if compact {
@@ -200,7 +183,6 @@ struct LocalChatPrompt: View {
                         .padding(.trailing, 8)
                 }
                 if let files = message.attachments, !files.isEmpty { MessageAttachments(items: files).frame(maxWidth: .infinity, alignment: .trailing) }
-                if message.role != .user, message.id == conversation.messages.last?.id { samurai }
                 AgentChatBubble(message: CodingMessage(id: message.id, role: message.role == .user ? .user : .assistant, text: message.text + (message.attachedFiles.map { "\n\n📎 " + $0.joined(separator: " · ") } ?? "")),
                     isStreaming: working && message.id == conversation.messages.last?.id, shops: [.toni, .sig].contains(conversation.persona))
                 if let author = message.answeredBy {
@@ -239,14 +221,31 @@ struct LocalChatPrompt: View {
         }
         if working && conversation.messages.last?.text.isEmpty == true {
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    if active { AgentTypingDots() }
-                    WorkPhraseText(step: chat.gesture.title(en), since: chat.generationStartedAt ?? .now, prefix: conversation.persona.title + " · ", showsTime: true)
-                        .font(AdaRoomTheme.badgeFont(size: 11))
-                    Spacer(minLength: 32)
-                }
+                let since = chat.generationStartedAt ?? .now, chomp = conversation.persona == .sig && !compact && !preview
+                WaitSkitLine(since: since, word: chat.gesture.title(en), ink: .mac, calm: reduceMotion || !chomp || pending != nil) {
+                    HStack {
+                        if active { AgentTypingDots() }
+                        WorkPhraseText(step: chat.gesture.title(en), since: since, prefix: conversation.persona.title + " · ", showsTime: true)
+                            .font(AdaRoomTheme.badgeFont(size: 11))
+                        Spacer(minLength: 32)
+                    }
+                } chomp: { SceneActor(agent: AgentRef(role: .chomp, id: LocalChatPersona.sig.rawValue, project: nil), calm: true) } elinor: { SceneActor(agent: AgentRef(role: .elinor, id: LocalChatPersona.elinor.rawValue, project: nil), happy: true, calm: true) }
             }
             .transition(.opacity.combined(with: .scale(scale: 0.97)))
+        }
+        // O pedido é a última fala: rola junto com a conversa e nunca toma o lugar da leitura.
+        if let pending {
+            EnginePermissionCard(request: pending) { choice in
+                permissions.answer(pending.idempotencyKey, allow: choice != .deny, always: choice == .always)
+            }.id(pending.idempotencyKey)
+        }
+        ForEach(Array((chat.waiting[conversation.id] ?? []).enumerated()), id: \.offset) { index, text in
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(verbatim: text).font(.system(size: compact ? 12.5 : 14)).foregroundStyle(CompanionStyle.muted).padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                Button(en ? "Goes when this reply ends · take back" : "Vai quando esta resposta acabar · tirar") { chat.takeBack(index, in: conversation.id) }
+                    .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+            }.frame(maxWidth: .infinity, alignment: .trailing)
         }
         if compact { recoverySections }
         Color.clear.frame(height: 1).id("chat-bottom")
@@ -324,22 +323,25 @@ struct LocalChatPrompt: View {
                 }
                 if !preview {
                     let id = conversation.id
-                    DictationButton(id: id, en: en, disabled: working, read: { chat.drafts[id] ?? "" }, write: { chat.drafts[id] = $0 }, fail: { chat.notice = $0 })
+                    if !compact, chat.usesEngine { LiveCallButton(conversation: conversation, chat: chat, en: en) }
+                    DictationButton(id: id, en: en, disabled: false, read: { chat.drafts[id] ?? "" }, write: { chat.drafts[id] = $0 }, fail: { chat.notice = $0 })
                 }
                 if working {
                     Button { chat.stop() } label: { Image(systemName: "stop.fill").font(.system(size: 11)) }
                         .buttonStyle(AgentChatSendStyle()).help(en ? "Stop reply" : "Interromper resposta").accessibilityLabel(en ? "Stop reply" : "Interromper resposta")
-                } else {
+                }
+                if !working || chat.canWait {
+                    let sends = chat.canSend || chat.canWait
                     Button { chat.send(to: conversation.id) } label: { Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)) }
-                        .buttonStyle(AgentChatSendStyle()).disabled(!chat.canSend).opacity(chat.canSend ? 1 : 0.4)
-                        .help(chat.generatingID == nil ? (en ? "Send message  ↩" : "Enviar mensagem  ↩") : (en ? "Another conversation is replying. Wait or stop that reply." : "Outra conversa está respondendo. Aguarde ou interrompa a resposta."))
+                        .buttonStyle(AgentChatSendStyle()).disabled(!sends).opacity(sends ? 1 : 0.4)
+                        .help(chat.generatingID == nil ? (en ? "Send message  ↩" : "Enviar mensagem  ↩") : (en ? "It goes as soon as the current reply ends." : "Vai assim que a resposta de agora terminar."))
                         .accessibilityLabel(en ? "Send message to \(conversation.persona.title)" : "Enviar mensagem para \(conversation.persona.title)")
                 }
             }
         }
         .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
         .glassPanel(radius: 22, live: !compact)
-        .frame(maxWidth: compact ? .infinity : 760).frame(maxWidth: .infinity)
+        .frame(maxWidth: compact ? .infinity : WorkspaceMetrics.chatWidth).frame(maxWidth: .infinity)
             // While a reply is prepared, the specialist climbs onto the composer and works there.
             .perched(conversation.persona, animates: active && !reduceMotion, size: 40, enabled: working && !compact && !preview)
             .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.3), value: working)

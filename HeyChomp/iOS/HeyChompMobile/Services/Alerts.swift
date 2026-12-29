@@ -11,8 +11,41 @@ enum Alerts {
 
     @discardableResult
     static func request() async -> Bool {
-        center.setNotificationCategories([UNNotificationCategory(identifier: standCategory, actions: [UNNotificationAction(identifier: stoodAction, title: tr("Levantei", "I stood up"))], intentIdentifiers: [])])
+        register()
         return (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+    }
+
+    nonisolated static let permitCategory = "permissao", denyCategory = "permissao-negar", allowAction = "permitir", denyAction = "negar", permitKey = "permissao"
+    /// Os botões dos avisos. Precisa valer desde a abertura, também quando o aviso abre o app fechado.
+    static func register() {
+        let deny = UNNotificationAction(identifier: denyAction, title: tr("Negar", "Deny"), options: .destructive)
+        // Com o iPhone bloqueado, permitir pede o desbloqueio.
+        let allow = UNNotificationAction(identifier: allowAction, title: tr("Permitir uma vez", "Allow once"), options: .authenticationRequired)
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: standCategory, actions: [UNNotificationAction(identifier: stoodAction, title: tr("Levantei", "I stood up"))], intentIdentifiers: []),
+            UNNotificationCategory(identifier: permitCategory, actions: [allow, deny], intentIdentifiers: []),
+            UNNotificationCategory(identifier: denyCategory, actions: [deny], intentIdentifiers: []),
+        ])
+    }
+    /// Texto que não cabe inteiro no aviso só se permite depois de aberto e lido.
+    nonisolated static func canAllow(_ permit: CloudReply.Permit) -> Bool { (permit.detail ?? permit.summary).count + (permit.reason?.count ?? 0) <= 500 }
+
+    static func permit(_ permit: CloudReply.Permit, talk: String, sealed: Bool) {
+        let content = UNMutableNotificationContent(), whole = canAllow(permit), text = permit.detail ?? permit.summary
+        content.title = permit.title; content.subtitle = permit.place
+        content.body = sealed ? AppModel.sealedText : [permit.reason, whole ? text : text.prefix(220) + "… " + tr("Abra para ler inteiro.", "Open to read all of it.")].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+        content.sound = .default; content.interruptionLevel = .active; content.threadIdentifier = "permissao"
+        content.categoryIdentifier = sealed ? "" : whole ? permitCategory : denyCategory
+        content.userInfo = [permitKey: permit.id, "conversa": talk]
+        center.add(UNNotificationRequest(identifier: "mac-permit-" + permit.id, content: content, trigger: nil))
+    }
+    static func dropPermits(except open: Set<String>) async {
+        let gone = await center.deliveredNotifications().compactMap { note in (note.request.content.userInfo[permitKey] as? String).flatMap { open.contains($0) ? nil : note.request.identifier } }
+        if !gone.isEmpty { center.removeDeliveredNotifications(withIdentifiers: gone) }
+    }
+    /// A pessoa respondeu um aviso que já não valia: outra tela respondeu antes, ou o trabalho parou.
+    static func late() {
+        center.add(make("mac-tarde", title: tr("Este pedido já foi encerrado", "This request is already closed"), body: tr("Ele foi respondido em outro lugar, ou o trabalho parou.", "It was answered elsewhere, or the work stopped."), trigger: UNTimeIntervalNotificationTrigger(timeInterval: 0.5, repeats: false)))
     }
 
     static func focusEnds(at date: Date?) {

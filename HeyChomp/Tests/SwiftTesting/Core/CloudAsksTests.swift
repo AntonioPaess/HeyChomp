@@ -29,6 +29,9 @@ extension LogicTests {
       private(set) var defaults: UserDefaults
       @MainActor final class Bell { var rings: [CloudRing] = [] }
       let bell = Bell()
+      /// Segundos sem ninguém mexer no Mac.
+      @MainActor final class Away { var seconds = 0.0; var nudges = 0 }
+      let away = Away()
       init() {
         projects = ProjectsViewModel(url: folder.appendingPathComponent("projects.json"))
         runner = PhoneGroup(center)
@@ -38,7 +41,7 @@ extension LogicTests {
         projects.save(project)
         phone = CloudDesk(store: cloud, url: folder.appendingPathComponent("iphone.json"))
         defaults = Self.fresh()
-        mac = PhoneDesk(desk: CloudDesk(store: cloud, url: folder.appendingPathComponent("mac.json")), projects: projects, center: center, defaults: defaults, ring: { [bell] in bell.rings.append($0) })
+        mac = PhoneDesk(desk: CloudDesk(store: cloud, url: folder.appendingPathComponent("mac.json")), projects: projects, center: center, defaults: defaults, ring: { [bell] in bell.rings.append($0) }, nudge: { [away] in away.nudges += 1 }, idle: { [away] in away.seconds })
       }
       static func fresh() -> UserDefaults { let name = "pedidos-\(UUID())"; return UserDefaults(suiteName: name)! }
       func anotherMac() -> PhoneDesk { PhoneDesk(desk: CloudDesk(store: cloud, url: folder.appendingPathComponent("mac-\(UUID()).json")), projects: projects, center: center, defaults: Self.fresh()) }
@@ -93,6 +96,45 @@ extension LogicTests {
       room.phone.put(ask)
       await room.settle { room.phone.replies[ask.id]?.isOver == true }
       #expect(room.runner.allowed == allow && room.center.pending.isEmpty && room.phone.replies[ask.id]?.permits.isEmpty == true)
+    }
+
+    @Test("Pedido feito no Mac: a permissão chega ao iPhone, toca só com a pessoa longe, e a resposta dele vale", arguments: [true, false])
+    func macOrigin(allow: Bool) async throws {
+      let room = Room(), group = room.project.id
+      room.runner.request = ActionRequest(agent: AgentRef(role: .bot, id: "dev", project: group), tool: "delete_file", kind: .delete, target: "teste.txt", summary: "teste.txt", idempotencyKey: "k9", userInitiated: false, background: false, requestedAt: .now)
+      room.projects.send("@Dev apaga o teste", in: group)
+      await room.settle { room.phone.nows.values.first?.needs.isEmpty == false }
+      let now = try #require(room.phone.nows.values.first), need = try #require(now.needs.first)
+      #expect(need.permit.id == "k9" && need.permit.bot == "dev" && need.permit.summary == "teste.txt" && need.talk == "project/" + group && need.sealed == nil)
+      #expect(now.works.map(\.who) == ["dev"] && now.works.first?.text?.contains("apaga o teste") == true && room.bell.rings.isEmpty)
+      room.away.seconds = 40
+      await room.settle { !room.bell.rings.isEmpty }
+      for _ in 0..<5 { await room.mac.desk.round() }
+      #expect(room.bell.rings == [CloudRing(who: .bot, needs: true)])
+      room.phone.put(MacSay(mac: now.mac, permit: "k9", allow: allow))
+      await room.settle { room.runner.allowed != nil }
+      #expect(room.runner.allowed == allow && room.center.pending.isEmpty)
+      await room.settle { room.phone.nows.values.first?.done != nil && room.phone.says.isEmpty }
+      let end = try #require(room.phone.nows.values.first)
+      #expect(end.needs.isEmpty && end.works.isEmpty && end.done?.text == "Pronto." && end.done?.talk == "project/" + group && room.phone.says.isEmpty)
+      // Longe do Mac, ela também sabe que terminou, uma vez.
+      room.away.seconds = 4000
+      await room.settle { room.bell.rings.count > 1 }
+      for _ in 0..<5 { await room.mac.desk.round() }
+      #expect(room.bell.rings.count == 2)
+    }
+
+    @Test("Pedido da Rita vai ao iPhone sem conteúdo, e a resposta de lá não vale")
+    func sealed() async throws {
+      let room = Room()
+      Task { _ = await room.center.ask(ActionRequest(agent: AgentRef(role: .bot, id: "rita", project: nil), tool: "health", kind: .read, target: "sono", summary: "Ler o sono de ontem", idempotencyKey: "h1", userInitiated: false, background: false, requestedAt: .now, reason: "Você dormiu mal")) }
+      await room.settle { room.phone.nows.values.first?.needs.isEmpty == false }
+      let now = try #require(room.phone.nows.values.first), need = try #require(now.needs.first)
+      #expect(need.sealed == true && need.permit.summary.isEmpty && need.permit.reason == nil && need.permit.detail == nil)
+      room.phone.put(MacSay(mac: now.mac, permit: "h1", allow: true))
+      await room.settle { room.phone.says.isEmpty }
+      #expect(room.center.pending.count == 1)
+      room.center.expire("h1")
     }
 
     @Test("O iPhone fechado é avisado uma vez da permissão e uma vez da resposta, já no iCloud")

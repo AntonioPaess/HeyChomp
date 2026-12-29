@@ -1199,6 +1199,8 @@ final class NotchWidgetViewModel: ObservableObject {
         guard next != previous || previousForm.map({ $0 != lastForm! }) ?? true else { return }
         snapshot = next
         snoozedApprovals.formIntersection(next.approvals.map(\.id))
+        // O cartão já está na conversa aberta à frente da pessoa: a ilha não aparece por cima dela.
+        if managesWindows, NSApp.isActive { snoozedApprovals.formUnion(next.approvals.filter { if case .engine(let ask) = $0 { permissions.onScreen.contains(ask.agent.project ?? "") } else { false } }.map(\.id)) }
         lastForm = (islandForm, homeForm)
         surface(next, after: previous)
         if relayout, isVisible, presentation == .home || presentation == .island { screenDidChange() }
@@ -1208,7 +1210,7 @@ final class NotchWidgetViewModel: ObservableObject {
     /// Aparece sozinha só para um pedido novo, para alguém que terminou ou para trabalho que começou.
     private func surface(_ next: IslandSnapshot, after previous: IslandSnapshot) {
         guard surfacesActivity, sessionIsActive, !isQuiet else { return }
-        let asks = next.approvals.contains { approval in !previous.approvals.contains { $0.id == approval.id } }
+        let asks = next.approvals.contains { approval in !snoozedApprovals.contains(approval.id) && !previous.approvals.contains { $0.id == approval.id } }
         if preferences.surfacesEvents, asks || next.finish.map({ $0 != previous.finish && !staysInBubble($0) }) == true, !isVisible || presentation == .island {
             presentation = .island; reveal(approachGrace: false)
             if asks { snoozeApprovals(after: .seconds(25)) }

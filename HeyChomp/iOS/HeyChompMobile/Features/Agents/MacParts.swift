@@ -9,12 +9,21 @@ extension CloudBoard {
 
 extension AppModel {
     /// De quem é uma linha que veio do Mac.
-    func kind(who: String) -> Conversation.Kind? { Agent(rawValue: who).map { .agent($0) } ?? UUID(uuidString: who).flatMap { bot($0) == nil ? nil : .bot($0) } }
+    func kind(who: String) -> Conversation.Kind? { Agent(rawValue: who).map { latest($0) } ?? UUID(uuidString: who).flatMap { bot($0) == nil ? nil : .bot($0) } }
     /// O que o Mac faz sem ter sido pedido por este iPhone: o que saiu daqui já tem a linha dele.
     var macRunning: [CloudBoard.Row] {
-        let mine = Set(macWork.keys)
-        return (board?.working ?? []).filter { row in kind(who: row.who).map { !mine.contains($0) } ?? true }
+        let mine = Set(macWork.keys), works = macWorks, busy = Set(works.map(\.who))
+        // O recado de agora vale mais que o resumo de minutos atrás: quem ele não cita já parou.
+        let isOld = (macNow?.date ?? .distantPast) >= (board?.date ?? .distantPast)
+        let rest = (board?.working ?? []).filter { !busy.contains($0.who) && !(isOld && (UUID(uuidString: $0.who) != nil || $0.who == macNow?.done?.who)) }
+        return (works.map { CloudBoard.Row(id: Self.talkRow + $0.talk, who: $0.who, name: $0.name, text: $0.text ?? $0.step, date: $0.since) } + rest).filter { row in kind(who: row.who).map { !mine.contains($0) } ?? true }
     }
+}
+
+extension AppModel {
+    static let talkRow = "conversa:"
+    /// A conversa exata, quando o Mac disse qual é.
+    func kind(_ row: CloudBoard.Row) -> Conversation.Kind? { (row.id.hasPrefix(Self.talkRow) ? kind(talk: String(row.id.dropFirst(Self.talkRow.count))) : nil) ?? kind(who: row.who) }
 }
 
 /// O rosto de quem fez uma linha do Mac.
@@ -58,10 +67,10 @@ struct MacRow: View {
     @Environment(AppRouter.self) private var router
 
     var body: some View {
-        Button { if let kind = app.kind(who: row.who) { router.push(.chat(kind)) } } label: {
+        Button { if let kind = app.kind(row) { router.push(.chat(kind)) } } label: {
             FaceRow(title: row.name, detail: row.text ?? tr("pedido guardado só no Mac", "request kept on the Mac only"), value: row.failed == true ? tr("falhou", "failed") : value, tint: row.failed == true ? Palette.destructive : Palette.muted) { WhoFace(who: row.who) }
         }
-        .buttonStyle(.hapticPlain).disabled(app.kind(who: row.who) == nil)
+        .buttonStyle(.hapticPlain).disabled(app.kind(row) == nil)
     }
 }
 

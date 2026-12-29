@@ -79,7 +79,7 @@ struct LimitNoticeBar: View {
     .padding(.leading, 14).padding(.trailing, 6).frame(height: 44)
     .background(CompanionStyle.surface, in: shape)
     .overlay { shape.strokeBorder(CompanionStyle.separator, lineWidth: 1) }
-    .frame(maxWidth: 760).frame(maxWidth: .infinity)
+    .frame(maxWidth: WorkspaceMetrics.chatWidth).frame(maxWidth: .infinity)
   }
 
   private var title: some View { Text(verbatim: warning.title(en)).font(.system(size: 13)).lineLimit(1).fixedSize() }

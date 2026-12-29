@@ -68,6 +68,58 @@ struct CloudReply: Codable, Equatable, Sendable {
     var isOver: Bool { state == .done || state == .failed }
 }
 
+/// O que o Mac faz agora sem que o iPhone tenha pedido, e as permissões que isso espera. Só ele escreve.
+struct MacNow: Codable, Equatable, Sendable {
+    struct Need: Codable, Equatable, Sendable, Identifiable {
+        var permit: CloudReply.Permit
+        /// A conversa de onde o pedido saiu, com o endereço de `CloudLine`.
+        var talk: String?
+        var date: Date
+        /// Pode falar de saúde: o conteúdo não vai, e a resposta só vale no Mac.
+        var sealed: Bool?
+        var id: String { permit.id }
+    }
+    struct Work: Codable, Equatable, Sendable, Identifiable {
+        /// "ada" ou o id do bot.
+        var who: String
+        var name: String
+        var talk: String
+        var text: String?
+        var step: String?
+        var since: Date
+        var id: String { talk }
+    }
+    /// O último trabalho que terminou.
+    struct Done: Codable, Equatable, Sendable, Identifiable {
+        var id: String
+        var who: String
+        var name: String
+        var talk: String
+        var text: String?
+        var failed: Bool
+        var date: Date
+    }
+    var mac: String
+    var name: String
+    var date = Date.now
+    var needs: [Need] = []
+    var works: [Work] = []
+    var done: Done?
+
+    /// Enquanto trabalha, o Mac confirma a cada dois minutos. Depois de dez sem notícia, ele pode ter sido desligado.
+    func isFresh(_ now: Date = .now) -> Bool { now.timeIntervalSince(date) < 600 }
+    func says(sameAs other: MacNow?) -> Bool { guard var other else { return false }; other.date = date; return self == other }
+}
+
+/// A resposta do iPhone ou do Watch a uma permissão de `MacNow`. O Mac apaga depois de usar.
+struct MacSay: Codable, Equatable, Sendable, Identifiable {
+    var id = UUID().uuidString
+    var mac: String
+    var permit: String
+    var allow: Bool
+    var date = Date.now
+}
+
 /// O correio entre os aparelhos: guarda o que falta mandar e confere o que chegou.
 @MainActor
 class CloudBox: ObservableObject {
@@ -221,13 +273,21 @@ class CloudBox: ObservableObject {
 final class CloudDesk: CloudBox {
     @Published private(set) var asks: [String: CloudAsk] = [:]
     @Published private(set) var replies: [String: CloudReply] = [:]
+    @Published private(set) var nows: [String: MacNow] = [:]
+    @Published private(set) var says: [String: MacSay] = [:]
     var onNews: @MainActor () -> Void = {}
-    static let ask = "ask-", reply = "reply-"
+    static let ask = "ask-", reply = "reply-", now = "now-", say = "say-"
 
     override func news() { onNews() }
 
     func put(_ ask: CloudAsk) { set(Self.ask + ask.id, try? JSONEncoder().encode(ask)) }
     func put(_ reply: CloudReply, for id: String) { set(Self.reply + id, try? JSONEncoder().encode(reply)) }
+
+    func put(_ now: MacNow) { set(Self.now + now.mac, try? JSONEncoder().encode(now)) }
+    func put(_ say: MacSay) { set(Self.say + say.id, try? JSONEncoder().encode(say)) }
+    func dropNow(_ mac: String) { drop([Self.now + mac]) }
+    func dropSays(_ ids: [String]) { drop(ids.map { Self.say + $0 }) }
+    func sentNow(_ mac: String) -> MacNow? { memory.items[Self.now + mac].flatMap { try? JSONDecoder().decode(MacNow.self, from: $0.body) } }
 
     /// Tira do iCloud o pedido e a resposta.
     func drop(_ id: String) { drop([Self.ask + id, Self.reply + id]) }
@@ -239,12 +299,18 @@ final class CloudDesk: CloudBox {
     func giveUpReply(_ id: String) { if memory.outbox.removeValue(forKey: Self.reply + id) != nil { keep(); read() } }
 
     override func read() {
-        var asks: [String: CloudAsk] = [:], replies: [String: CloudReply] = [:]
+        var asks: [String: CloudAsk] = [:], replies: [String: CloudReply] = [:], nows: [String: MacNow] = [:], says: [String: MacSay] = [:]
         let bodies = memory.items.mapValues(\.body).merging(memory.outbox) { $1 }.filter { !memory.removing.contains($0.key) }
         for (name, body) in bodies {
             if name.hasPrefix(Self.ask) { asks[String(name.dropFirst(Self.ask.count))] = try? JSONDecoder().decode(CloudAsk.self, from: body) }
             if name.hasPrefix(Self.reply) { replies[String(name.dropFirst(Self.reply.count))] = try? JSONDecoder().decode(CloudReply.self, from: body) }
         }
+        for (name, body) in bodies {
+            if name.hasPrefix(Self.now) { nows[String(name.dropFirst(Self.now.count))] = try? JSONDecoder().decode(MacNow.self, from: body) }
+            if name.hasPrefix(Self.say) { says[String(name.dropFirst(Self.say.count))] = try? JSONDecoder().decode(MacSay.self, from: body) }
+        }
+        if nows != self.nows { self.nows = nows }
+        if says != self.says { self.says = says }
         if asks != self.asks { self.asks = asks }
         if replies != self.replies { self.replies = replies }
     }
@@ -289,11 +355,10 @@ final class CloudTalks: CloudBox {
     override func looksErased(_ items: [String: CloudItem]) -> Bool { !(memory.known ?? []).subtracting(memory.outbox.keys).isEmpty && !items.keys.contains { $0.hasPrefix(Self.line) } }
 
     func sync() async { if isOn() { await round() } }
-    /// Uma conversa mudou neste aparelho.
+    /// Uma conversa mudou neste aparelho. Mudanças seguidas vão juntas, mas nenhuma adia o envio.
     func touch() {
-        guard isOn(), !isApplying else { return }
-        waiting?.cancel()
-        waiting = Task { try? await Task.sleep(for: .seconds(1)); if !Task.isCancelled { await sync() } }
+        guard isOn(), !isApplying, waiting == nil else { return }
+        waiting = Task { try? await Task.sleep(for: .seconds(1)); waiting = nil; await sync() }
     }
 
     /// A pessoa apagou esta conversa aqui: sai do iCloud, e dali dos outros aparelhos.

@@ -77,22 +77,102 @@ extension AppModel {
         desk.put(work.ask); desk.kick()
     }
 
+    // MARK: O que começou no Mac
+
+    /// O que ele faz agora. Sem notícia por dez minutos, pode ter sido desligado.
+    var macWorks: [MacNow.Work] { macNow.map { $0.isFresh() ? $0.works : [] } ?? [] }
+    /// O que espera a pessoa e ela ainda não respondeu aqui.
+    var macNeeds: [MacNow.Need] { (macNow?.needs ?? []).filter { need in saidHere[need.id] == nil && Date.now.timeIntervalSince(macNow?.date ?? .now) < 12 * 3600 } }
+    func macNeeds(_ kind: Conversation.Kind) -> [MacNow.Need] { macNeeds.filter { self.kind(of: $0) == kind } }
+    func macWork(at kind: Conversation.Kind) -> MacNow.Work? { macWork[kind] == nil ? macWorks.first { self.kind(talk: $0.talk) == kind } : nil }
+    func kind(of need: MacNow.Need) -> Conversation.Kind? { need.talk.flatMap { kind(talk: $0) } ?? (need.permit.bot ?? need.permit.agent).flatMap { kind(who: $0) } }
+
+    /// Uma permissão respondida em qualquer tela.
+    func answerPermit(_ id: String, allow: Bool) {
+        if let kind = macWork.first(where: { $0.value.permits.contains { $0.id == id } })?.key { answerMac(id, in: kind, allow: allow); return }
+        guard let now = macNow, let need = now.needs.first(where: { $0.id == id }), need.sealed != true, saidHere[id] == nil else { return }
+        saidHere[id] = .now
+        desk.put(MacSay(mac: now.mac, permit: id, allow: allow)); desk.kick()
+    }
+    /// Do aviso ou do Watch, com o app fechado: só termina depois de a resposta sair daqui.
+    func answerNotice(_ id: String, allow: Bool) async {
+        func isOpen() -> Bool { macWork.values.contains { $0.permits.contains { $0.id == id } } || macNeeds.contains { $0.id == id } }
+        if !isOpen() { await desk.round() }
+        guard isOpen() else { return Alerts.late() }
+        answerPermit(id, allow: allow)
+        await desk.round()
+    }
+    /// As permissões abertas, das duas origens, para o Watch.
+    func permits() -> [SnapshotPermit]? {
+        func made(_ permit: CloudReply.Permit, sealed: Bool = false) -> SnapshotPermit {
+            let bot = permit.bot.flatMap(UUID.init(uuidString:)).flatMap { self.bot($0) }
+            return SnapshotPermit(id: permit.id, title: permit.title, place: permit.place, text: sealed ? Self.sealedText : [permit.reason, permit.detail ?? permit.summary].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n").prefix(3000).description,
+                                  agent: permit.agent.flatMap(Agent.init(rawValue:)), bot: bot.map { .init(id: $0.id, name: $0.name, color: $0.color, trait: $0.trait) }, isSealed: sealed)
+        }
+        let all = macWork.values.sorted { $0.ask.date < $1.ask.date }.flatMap(\.permits).map { made($0) } + macNeeds.map { made($0.permit, sealed: $0.sealed == true) }
+        return all.isEmpty ? nil : Array(all.prefix(5))
+    }
+    static var sealedText: String { tr("Este pedido pode falar de saúde, e saúde não passa pelo iCloud. Responda no Mac.", "This request may mention health, and health never goes through iCloud. Answer on your Mac.") }
+
+    func takeNow() {
+        let news = desk.nows.values.max { $0.date < $1.date }
+        // Este iPhone também recebe de volta o que ele mesmo pediu: a resposta já dada não reabre o cartão.
+        let open = Set(news?.needs.map(\.id) ?? []), kept = saidHere.filter { open.contains($0.key) && Date.now.timeIntervalSince($0.value) < 300 }
+        if kept != saidHere { saidHere = kept }
+        guard news != macNow else { return }
+        let old = macNow
+        macNow = news
+        let known = Set(old?.needs.map(\.id) ?? [])
+        if UIApplication.shared.applicationState == .active, !open.subtracting(known).isEmpty { Haptics.warning() }
+        closeNotices()
+        // Quem começou ou terminou tem fala nova na conversa.
+        if old?.works.map(\.id) != news?.works.map(\.id) || old?.done != news?.done { Task { await talks.sync() } }
+    }
+
+    private static let noticedKey = "permissoes.avisadas"
+    private var openPermits: [(permit: CloudReply.Permit, kind: Conversation.Kind?, sealed: Bool)] {
+        macWork.flatMap { kind, work in work.permits.map { ($0, kind, false) } } + macNeeds.map { ($0.permit, kind(of: $0), $0.sealed == true) }
+    }
+    /// Um aviso por permissão, com a resposta nele mesmo. Vale no iPhone e no Watch.
+    func noticePermits() {
+        guard UIApplication.shared.applicationState != .active else { return }
+        let told = Set(UserDefaults.standard.stringArray(forKey: Self.noticedKey) ?? []), open = openPermits
+        for item in open where !told.contains(item.permit.id) { Alerts.permit(item.permit, talk: item.kind.map(Self.address) ?? "", sealed: item.sealed) }
+        UserDefaults.standard.set(open.map(\.permit.id), forKey: Self.noticedKey)
+    }
+    /// Respondida em outro lugar: o aviso sai da tela.
+    private func closeNotices() { let open = Set(openPermits.map(\.permit.id)); Task { await Alerts.dropPermits(except: open) } }
+
+    /// Com o app aberto, a conversa do Mac chega em segundos.
+    func keepTalks() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(macWorks.isEmpty && macWork.isEmpty ? 8 : 4))
+            guard !Task.isCancelled else { return }
+            if usesCloud, cloud.isOn { await talks.sync() }
+        }
+    }
+    /// A conversa mais recente com alguém da equipe, tenha começado aqui ou no Mac.
+    func latest(_ agent: Agent) -> Conversation.Kind {
+        archive.conversations.filter { $0.kind.agent == agent && !$0.messages.isEmpty }.max { ($0.messages.last?.date ?? .distantPast) < ($1.messages.last?.date ?? .distantPast) }?.kind ?? .agent(agent)
+    }
+
     /// Tirar o pedido do iCloud é o que faz o Mac parar.
     func stopMac(_ kind: Conversation.Kind, saying: Bool = true) {
         guard let work = macWork.removeValue(forKey: kind) else { return }
         desk.drop(work.ask.id); desk.kick()
+        Task { sendWaiting() }
         if saying { append(ChatMessage(speaker: .notice, text: tr("Você parou a resposta.", "You stopped the reply."), date: .now), to: kind) }
     }
 
     func serveDesk() {
-        desk.onNews = { [weak self] in self?.takeReplies() }
-        takeReplies()
+        desk.onNews = { [weak self] in self?.takeNow(); self?.takeReplies() }
+        takeNow(); takeReplies()
     }
 
     /// Com o app aberto: rápido enquanto o Mac trabalha, quase parado no resto do tempo.
     func keepDesk() async {
         guard usesCloud else { return }
-        await desk.run { [weak self] in .seconds(self?.macWork.isEmpty == false ? 1.5 : 60) }
+        await desk.run { [weak self] in .seconds(self.map { $0.macWork.isEmpty && $0.macWorks.isEmpty && $0.macNeeds.isEmpty } == false ? 1.5 : 8) }
     }
 
     /// O iOS dá uns segundos depois que a pessoa sai: dá para o pedido partir e uma resposta curta voltar.
@@ -134,13 +214,13 @@ extension AppModel {
                 let work = MacWork(ask: ask, reply: reply)
                 if let permit = work.permits.first, !(macWork[kind]?.permits.contains(permit) ?? false) {
                     lastFromMac = kind
-                    tell(CloudRing.words(kind.agent?.name ?? title(of: kind), needs: true, AppLanguage.english).title, permit.title, kind)
                     Haptics.warning()
                 }
                 works[kind] = work
             }
         }
-        if works != macWork { macWork = works }
+        if works != macWork { macWork = works; closeNotices(); sendWaiting() }
+        if works.values.contains(where: { !$0.permits.isEmpty }) { noticePermits() }
     }
 
     // MARK: Avisos com o app fechado
@@ -159,11 +239,21 @@ extension AppModel {
     }
 
     /// O aviso acordou o app: busca a resposta e troca o texto fixo pelo nome de quem respondeu.
-    func takePush() async -> Bool {
+    /// `rang`: o aviso tocou para a pessoa. O silencioso só traz a conversa e o widget.
+    func takePush(rang: Bool = true) async -> Bool {
         guard usesCloud, cloud.isOn else { return false }
         // O app pode ter sido aberto só para isto, e então já havia assinatura.
         if listening == nil { listening = AppLanguage.english }
+        let before = macNow
         await desk.round()
+        await talks.sync()
+        if rang {
+            noticePermits()
+            if let done = macNow?.done, done.id != UserDefaults.standard.string(forKey: "pronto.avisado"), Date.now.timeIntervalSince(done.date) < 900, macWorks.isEmpty, let kind = kind(talk: done.talk) {
+                UserDefaults.standard.set(done.id, forKey: "pronto.avisado"); lastFromMac = kind
+                tell(CloudRing.words(done.name, needs: false, AppLanguage.english).title, done.text ?? tr("Abra a conversa para ler.", "Open the chat to read it."), kind)
+            }
+        } else { return macNow != before }
         // Outra conferência pode ter trazido a resposta antes; o aviso daqui leva meio segundo para aparecer.
         try? await Task.sleep(for: .seconds(1.5))
         return await Alerts.dropPushes()
@@ -173,7 +263,7 @@ extension AppModel {
     func openPush() async -> Conversation.Kind? {
         if let waiting = macWork.first(where: { !$0.value.permits.isEmpty })?.key { return waiting }
         await desk.round()
-        return macWork.first { !$0.value.permits.isEmpty }?.key ?? lastFromMac
+        return macWork.first { !$0.value.permits.isEmpty }?.key ?? macNeeds.first.flatMap { kind(of: $0) } ?? lastFromMac
     }
 
     /// Só avisa com o app fora da tela. Em silêncio quando o aviso da Apple já faz o som.

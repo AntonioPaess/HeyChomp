@@ -658,6 +658,38 @@ struct EnergyTests {
     }
     private func leave(_ app: AppModel) throws { try app.eraseEverything(); UserDefaults.standard.removeObject(forKey: "cloud.off") }
 
+    @Test("O que o Mac começou aparece aqui, e a permissão respondida no iPhone ou no Watch volta para ele") func macOrigin() async throws {
+        let (app, mac) = await room(), group = Conversation.Kind.project(UUID(uuidString: ReviewMac.project)!)
+        mac.startWork(); await app.syncCloud(); await app.desk.round()
+        #expect(app.macNeeds(group).map(\.id) == ["mac-1"] && app.macWork(at: group)?.text == "Apaga os arquivos de teste")
+        #expect(app.permits()?.map(\.id) == ["mac-1"] && app.permits()?.first?.text.contains("limpar os testes") == true)
+        await app.answerNotice("mac-1", allow: true)
+        #expect(mac.says().map(\.permit) == ["mac-1"] && mac.says().first?.allow == true && app.macNeeds.isEmpty)
+        // Responder de novo não manda uma segunda resposta.
+        app.answerPermit("mac-1", allow: false); await app.desk.round()
+        #expect(mac.says().count == 1 && mac.says().first?.allow == true)
+        try leave(app)
+    }
+
+    @Test("Permissão que envolve saúde chega sem conteúdo e só pode ser respondida no Mac") func sealedNeed() async throws {
+        let (app, mac) = await room()
+        mac.startWork(sealed: true); await app.syncCloud(); await app.desk.round()
+        #expect(app.permits()?.first?.isSealed == true)
+        app.answerPermit("mac-1", allow: true); await app.desk.round()
+        #expect(mac.says().isEmpty && app.macNeeds.count == 1)
+        try leave(app)
+    }
+
+    @Test("Mensagem escrita durante a resposta espera a vez, na ordem, e dá para tirar") func waits() async throws {
+        let (app, mac) = await room(), kind = Conversation.Kind.agent(.rita)
+        #expect(app.send("pesquisa artigos sobre sono", to: kind) && app.send("pesquisa também sobre café", to: kind) && app.send("deixa para lá", to: kind))
+        #expect(app.waitingTexts[kind] == ["pesquisa também sobre café", "deixa para lá"] && app.conversation(kind).messages.count == 1)
+        #expect(app.takeBack(1, in: kind) == "deixa para lá")
+        for _ in 0..<500 where app.conversation(kind).messages.count < 4 { await app.desk.round(); try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(app.conversation(kind).messages.filter { $0.speaker == .person }.map(\.text) == ["pesquisa artigos sobre sono", "pesquisa também sobre café"] && app.waitingTexts.isEmpty)
+        _ = mac; try leave(app)
+    }
+
     @Test("A Rita pesquisa pelo Mac, e a pergunta e a resposta ficam com o mesmo nome nos dois") func research() async throws {
         let (app, mac) = await room(), kind = Conversation.Kind.agent(.rita)
         #expect(app.send("pesquisa o que os estudos dizem sobre sono", to: kind))

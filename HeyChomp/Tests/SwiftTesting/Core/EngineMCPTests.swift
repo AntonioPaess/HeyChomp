@@ -325,7 +325,10 @@ extension LogicTests {
       #expect(args.contains(#"mcp_servers.heychomp.url="http://127.0.0.1:4242/mcp""#))
       #expect(args.contains(#"mcp_servers.heychomp.bearer_token_env_var="HEYCHOMP_MCP_TOKEN""#))
       #expect(args.contains("mcp_servers.heychomp.tool_timeout_sec=43800"))
-      #expect(args.filter { $0 == "-c" }.count == 3)
+      #expect(args.filter { $0 == "-c" }.count == 3 + CodexDriver.noScreen.count / 2)
+      // Nada que mexa na tela ou no navegador por fora do cartão de permissão.
+      for name in ["cua_repl", "node_repl", "computer-use", "computer_use"] { #expect(args.contains("mcp_servers.\(name).enabled=false")) }
+      #expect(args.contains("features.plugins=false") && args.contains("features.computer_use=false"))
       #expect(!args.contains { $0.contains(token) })
       let environment = try #require(process.environments.first)
       #expect(environment["HEYCHOMP_MCP_TOKEN"] == token)
@@ -342,7 +345,7 @@ extension LogicTests {
       for _ in 0..<5000 where (plain.handles.first?.written.count ?? 0) < 5 { await Task.yield() }
       try #require(plain.handles.first).emit(codexCompleted)
       _ = await plainTurn.value
-      #expect(plain.started.first?.1 == ["app-server", "--listen", "stdio://"])
+      #expect(plain.started.first?.1 == ["app-server", "--listen", "stdio://"] + CodexDriver.noScreen)
       #expect(plain.environments.first?["HEYCHOMP_MCP_TOKEN"] == nil)
     }
 

@@ -27,7 +27,8 @@ struct HeyChompMobileApp: App {
         _app = State(initialValue: app)
         _router = State(initialValue: router)
         _account = State(initialValue: account)
-        PushDelegate.onPush = { [weak app] in await app?.takePush() ?? false }
+        Alerts.register()
+        PushDelegate.onPush = { [weak app] rang in await app?.takePush(rang: rang) ?? false }
         app.start()
     }
 
@@ -55,9 +56,9 @@ struct HeyChompMobileApp: App {
 /// Recebe da Apple o aviso de que o Mac respondeu ou precisa da pessoa.
 @MainActor
 final class PushDelegate: NSObject, UIApplicationDelegate {
-    static var onPush: () async -> Bool = { false }
+    static var onPush: (_ rang: Bool) async -> Bool = { _ in false }
     func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
-        await Self.onPush() ? .newData : .noData
+        await Self.onPush((info["aps"] as? [String: Any])?["alert"] != nil) ? .newData : .noData
     }
 }
 
@@ -77,7 +78,18 @@ final class NotificationHandler: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let action = response.actionIdentifier, id = response.notification.request.identifier
         if response.notification.request.trigger is UNPushNotificationTrigger { return await openPush() }
+        if let permit = response.notification.request.content.userInfo[Alerts.permitKey] as? String {
+            let talk = response.notification.request.content.userInfo["conversa"] as? String ?? ""
+            return await permitTapped(permit, talk, action)
+        }
         await handle(action: action, id: id)
+    }
+
+    private func permitTapped(_ id: String, _ talk: String, _ action: String) async {
+        if action == Alerts.allowAction || action == Alerts.denyAction { return await app.answerNotice(id, allow: action == Alerts.allowAction) }
+        guard action == UNNotificationDefaultActionIdentifier else { return }
+        router.popToRoot(); router.tab = .today
+        if let kind = AppModel.kind(at: talk) { router.push(.chat(kind)) }
     }
 
     private func openPush() async {

@@ -48,6 +48,8 @@ struct TeamSnapshot: Codable, Hashable, Sendable {
     var projects: [SnapshotRow]?
     /// Os projetos com os bots, para o widget que a pessoa aponta para um deles.
     var teams: [SnapshotTeam]?
+    /// O que os bots e a equipe pedem no Mac e espera a pessoa.
+    var permits: [SnapshotPermit]?
     /// Uso de IA do Mac em 7 dias, e quando o Mac leu os registros.
     var aiWeek: String?
     var aiAt: Date?
@@ -71,11 +73,26 @@ struct SnapshotRow: Codable, Hashable, Sendable {
 struct SnapshotTeam: Codable, Hashable, Sendable, Identifiable {
     struct Bot: Codable, Hashable, Sendable, Identifiable { var id: UUID; var name: String; var color: UInt32; var trait: BotTrait }
     /// O que um bot está fazendo agora, ou acabou de entregar.
-    struct Work: Codable, Hashable, Sendable { var bot: UUID; var steps: [String]; var isDone = false; var date: Date }
+    struct Work: Codable, Hashable, Sendable { var bot: UUID; var steps: [String]; var isDone = false; var date: Date
+        /// A última notícia de que ele continua trabalhando.
+        var seen: Date?
+    }
     var id: UUID
     var name: String
     var bots: [Bot]
     var work: Work?
+}
+
+struct SnapshotPermit: Codable, Hashable, Sendable, Identifiable {
+    var id: String
+    var title: String
+    var place: String
+    /// O motivo e o pedido inteiro, para ler antes de permitir.
+    var text: String
+    var agent: Agent?
+    var bot: SnapshotTeam.Bot?
+    /// Pode falar de saúde: só se responde no Mac.
+    var isSealed = false
 }
 
 struct SnapshotGauge: Codable, Hashable, Sendable {
@@ -114,6 +131,7 @@ enum WatchCommand: Codable, Sendable {
     case stopFocus
     case answer(request: UUID, allow: Bool)
     case ask(agent: Agent, text: String)
+    case permit(id: String, allow: Bool)
     case hear(WatchSound)
 
     /// Sem escapar "/": o som em base64 tem muitas, e a mensagem passaria do limite do sistema.

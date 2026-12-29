@@ -62,17 +62,22 @@ struct TodayView: View {
 
     /// Permissões do Mac primeiro: tem trabalho parado esperando.
     @ViewBuilder private var needs: some View {
-        let permits = app.macWork.sorted { $0.value.ask.date < $1.value.ask.date }.flatMap { kind, work in work.permits.map { (kind: kind, permit: $0) } }
+        let permits = app.macWork.sorted { $0.value.ask.date < $1.value.ask.date }.flatMap { kind, work in work.permits.map { (kind: Optional(kind), permit: $0, sealed: false) } }
+            + app.macNeeds.map { (kind: app.kind(of: $0), permit: $0.permit, sealed: $0.sealed == true) }
         if !permits.isEmpty || !app.waiting.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 CardTitle(title: tr("Precisa de você", "Needs you"), trailing: "\(permits.count + app.waiting.count)")
                 ForEach(permits.prefix(3), id: \.permit.id) { item in
                     VStack(alignment: .leading, spacing: 10) {
-                        Button { router.push(.chat(item.kind)) } label: { FaceRow(title: item.permit.title, detail: item.permit.place, value: tr("Ver", "View"), tint: Palette.accent) { SpeakerFace(kind: item.kind, size: 36) } }.buttonStyle(.hapticPlain)
-                        Text(item.permit.summary).font(.footnote.monospaced()).foregroundStyle(Palette.muted).lineLimit(3)
-                        HStack(spacing: 8) {
-                            Button(tr("Permitir uma vez", "Allow once")) { app.answerMac(item.permit.id, in: item.kind, allow: true) }.buttonStyle(.chompPrimary)
-                            Button(tr("Negar", "Deny")) { app.answerMac(item.permit.id, in: item.kind, allow: false) }.buttonStyle(.chompSecondary)
+                        Button { if let kind = item.kind { router.push(.chat(kind)) } } label: { FaceRow(title: item.permit.title, detail: item.permit.place, value: tr("Ver", "View"), tint: Palette.accent) { if let bot = item.permit.bot.flatMap(UUID.init(uuidString:)), app.bot(bot) != nil { SpeakerFace(kind: .bot(bot), size: 36) } else if let kind = item.kind { SpeakerFace(kind: kind, size: 36) } } }.buttonStyle(.hapticPlain)
+                        Text(item.sealed ? AppModel.sealedText : item.permit.detail ?? item.permit.summary).font(item.sealed ? .footnote : .footnote.monospaced()).foregroundStyle(Palette.muted).lineLimit(3)
+                        if !item.sealed {
+                            HStack(spacing: 8) {
+                                // Texto longo só se permite depois de lido, e ele está inteiro na conversa.
+                                if item.permit.detail != nil, let kind = item.kind { Button(tr("Ler e decidir", "Read and decide")) { router.push(.chat(kind)) }.buttonStyle(.chompPrimary) }
+                                else { Button(tr("Permitir uma vez", "Allow once")) { app.answerPermit(item.permit.id, allow: true) }.buttonStyle(.chompPrimary) }
+                                Button(tr("Negar", "Deny")) { app.answerPermit(item.permit.id, allow: false) }.buttonStyle(.chompSecondary)
+                            }
                         }
                     }
                     .padding(.bottom, 4)

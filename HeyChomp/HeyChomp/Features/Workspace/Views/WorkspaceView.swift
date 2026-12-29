@@ -93,7 +93,7 @@ struct ContentView: View {
         .font(WorkspaceTypography.body)
         .buttonStyle(.bordered)
         .onAppear { installTypeToChat() }
-        .onDisappear { if let typeToChatMonitor { NSEvent.removeMonitor(typeToChatMonitor) }; typeToChatMonitor = nil }
+        .onDisappear { if !preview { LiveCall.shared.hangUp() }; if let typeToChatMonitor { NSEvent.removeMonitor(typeToChatMonitor) }; typeToChatMonitor = nil }
         .onReceive(NotificationCenter.default.publisher(for: .openWorkspaceChats)) { _ in viewModel.section = .agentRoom }
         .onReceive(NotificationCenter.default.publisher(for: .openWorkspaceSettings)) { _ in
             toolsExpanded = true; viewModel.section = .settings
@@ -113,6 +113,7 @@ struct ContentView: View {
             } else { page }
         }
         .id(viewModel.section)
+        .safeAreaInset(edge: .top, spacing: 0) { if !preview { LiveCallBar(en: en, animates: !reducesMotion).padding(.bottom, 10) } }
         // Só a chegada se move. Animar a janela inteira refazia o layout das duas páginas a cada quadro.
         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: reducesMotion ? 0 : 6)).animation(pageMotion), removal: .identity))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -316,7 +317,7 @@ struct ContentView: View {
             }
         }
         // Places use the full width; a tool reads as one focused column, like a settings pane.
-        .frame(maxWidth: [.overview, .aiLimits].contains(viewModel.section) ? .infinity : WorkspaceMetrics.contentWidth, alignment: .leading)
+        .frame(maxWidth: [.overview, .aiLimits, .agentRoom].contains(viewModel.section) ? .infinity : WorkspaceMetrics.contentWidth, alignment: .leading)
         .modifier(WorkspacePageArrival())
         .padding(WorkspaceMetrics.pageInset)
         .frame(maxWidth: .infinity, alignment: .top)

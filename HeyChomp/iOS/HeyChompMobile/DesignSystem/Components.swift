@@ -170,11 +170,12 @@ struct AgentHeader: View {
 /// Barra "Pergunte ao..." que abre a conversa.
 struct AskBar: View {
     let agent: Agent
+    @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
 
     var body: some View {
         HStack(spacing: 0) {
-            Button { router.push(.chat(.agent(agent))) } label: {
+            Button { router.push(.chat(app.latest(agent))) } label: {
                 Text(agent.askPrompt).font(.body).foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 16).padding(.vertical, 15).contentShape(Rectangle())
             }

@@ -112,7 +112,7 @@ struct MacWorkRow: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(work.permits) { MacPermitCard(permit: $0, kind: kind) }
             if work.permits.isEmpty {
-                TimelineView(.periodic(from: work.ask.date, by: 1)) { context in
+                ChompWait(plays: face.agent == .chomp && working != nil, since: work.ask.date, word: working ?? "") { TimelineView(.periodic(from: work.ask.date, by: 1)) { context in
                     HStack(spacing: 10) {
                         SpeakerFace(kind: face, size: 30)
                         if let step = working { WorkPhraseText(step: step, since: work.ask.date, prefix: app.title(of: face) + " · ", showsTime: true).font(.footnote) }
@@ -121,7 +121,7 @@ struct MacWorkRow: View {
                             Text(status(context.date)).font(.footnote).foregroundStyle(Palette.muted).contentTransition(.opacity)
                         }
                     }
-                }
+                } }
                 .accessibilityElement(children: .combine)
                 if work.reply == nil, app.canAnswerHere(kind) {
                     TimelineView(.periodic(from: work.ask.date, by: 5)) { context in
@@ -154,12 +154,46 @@ struct MacWorkRow: View {
     }
 }
 
+/// Na espera do Chomp, de vez em quando, uma cena pequena no lugar da frase.
+struct ChompWait<Line: View>: View {
+    let plays: Bool, since: Date, word: String
+    @ViewBuilder let line: () -> Line
+    @Environment(\.accessibilityReduceMotion) private var calm
+    var body: some View {
+        if plays {
+            WaitSkitLine(since: since, word: word, ink: .phone, calm: calm, line: line) { Image(decorative: Agent.chomp.figure).resizable().scaledToFit() } elinor: { Image(decorative: Agent.elinor.figure).resizable().scaledToFit() }
+        } else { line() }
+    }
+}
+
+/// O que o Mac faz nesta conversa por um pedido feito lá.
+struct MacNowRow: View {
+    let kind: Conversation.Kind
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let needs = app.macNeeds(kind)
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(needs) { MacPermitCard(permit: $0.permit, kind: kind, isSealed: $0.sealed == true) }
+            if needs.isEmpty, let work = app.macWork(at: kind) {
+                ChompWait(plays: work.who == Agent.chomp.rawValue, since: work.since, word: work.step ?? tr("pensando", "thinking")) { HStack(spacing: 10) {
+                    WhoFace(who: work.who, size: 30)
+                    WorkPhraseText(step: work.step ?? tr("trabalhando no Mac", "working on the Mac"), since: work.since, prefix: work.name + " · ", showsTime: true).font(.footnote)
+                } }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
 /// Uma permissão pedida no Mac. Vale a mesma regra de lá: texto longo só se permite depois de lido.
 struct MacPermitCard: View {
     let permit: CloudReply.Permit
     let kind: Conversation.Kind
+    var isSealed = false
     @Environment(AppModel.self) private var app
     @State private var hasRead = false
+    @State private var textHeight: CGFloat = 200
     @State private var reply = PermitReply()
     @Environment(\.accessibilityReduceMotion) private var calm
 
@@ -175,14 +209,17 @@ struct MacPermitCard: View {
                 ScrollView {
                     Text(detail).font(.footnote.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 }
-                .frame(height: 200).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.raised))
+                .frame(height: min(200, textHeight)).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.raised))
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { _, now in textHeight = now }
+                .scrollBounceBehavior(.basedOnSize)
                 .onScrollGeometryChange(for: Bool.self) { $0.visibleRect.maxY >= $0.contentSize.height - 8 } action: { _, atEnd in if atEnd { hasRead = true } }
                 if !hasRead { Text(tr("Role até o fim para poder permitir.", "Scroll to the end to be able to allow it.")).font(.footnote).foregroundStyle(Palette.muted) }
             } else if !permit.summary.isEmpty {
                 Text(permit.summary).font(.subheadline.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.raised))
             }
-            if reply.isAnswered { PermitAnswer(allowed: reply.allowed) } else {
+            if isSealed { Text(AppModel.sealedText).font(.footnote).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true) }
+            else if reply.isAnswered { PermitAnswer(allowed: reply.allowed) } else {
                 HStack(spacing: 8) {
                     Button(tr("Permitir uma vez", "Allow once")) { answer(true) }.buttonStyle(.chompPrimary).disabled(permit.detail != nil && !hasRead)
                     Button(tr("Negar", "Deny")) { answer(false) }.buttonStyle(.chompSecondary)
@@ -192,7 +229,7 @@ struct MacPermitCard: View {
         .card(padding: 14)
         .onDisappear { reply.deliver() }
     }
-    private func answer(_ allow: Bool) { reply.answer(allow, calm: calm || permit.scene == nil) { app.answerMac(permit.id, in: kind, allow: allow) } }
+    private func answer(_ allow: Bool) { reply.answer(allow, calm: calm || permit.scene == nil) { app.answerPermit(permit.id, allow: allow) } }
     private var speaker: Conversation.Kind {
         if let bot = permit.bot.flatMap(UUID.init) { return .bot(bot) }
         return permit.agent.flatMap(Agent.init).map { .agent($0) } ?? kind

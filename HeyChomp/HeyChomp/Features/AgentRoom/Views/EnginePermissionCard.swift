@@ -131,6 +131,8 @@ struct EnginePermissionCard: View {
   static func linesLeft(bottom: CGFloat) -> Int { max(0, Int(((bottom - 12 - detailHeight) / detailLine).rounded())) }
   @State private var reachedEnd = false
   @State private var linesLeft = 0
+  /// Texto curto ocupa só a altura dele.
+  @State private var textHeight = Self.detailHeight
   private var english: Bool { locale.language.languageCode?.identifier == "en" }
   private var toolName: String { Self.toolTitle(request.tool, english: english) }
   private var agentName: String { Self.name(of: request.agent) }
@@ -199,13 +201,15 @@ struct EnginePermissionCard: View {
           GeometryReader { text in
             let atEnd = text.frame(in: .named("permission-detail")).maxY <= Self.detailHeight + 8
             let left = Self.linesLeft(bottom: text.frame(in: .named("permission-detail")).maxY)
-            Color.clear.onChange(of: atEnd, initial: true) { _, now in if now { reachedEnd = true } }
+            Color.clear.onChange(of: text.size.height, initial: true) { _, now in textHeight = now }
+              .onChange(of: atEnd, initial: true) { _, now in if now { reachedEnd = true } }
               .onChange(of: left, initial: true) { _, now in linesLeft = now }
           }
         }
     }
     .coordinateSpace(name: "permission-detail")
-    .frame(height: Self.detailHeight)
+    .frame(height: min(Self.detailHeight, textHeight))
+    .scrollBounceBehavior(.basedOnSize)
     .background(CompanionStyle.sidebar, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     .overlay {
       RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.1), lineWidth: 1)

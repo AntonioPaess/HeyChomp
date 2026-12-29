@@ -38,7 +38,7 @@ final class TalkCloud {
             projects.$book.map(\.messages).removeDuplicates().dropFirst().sink { [weak talks] _ in talks?.touch() },
             chat.$conversations.dropFirst().sink { [weak talks] _ in talks?.touch() },
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).sink { [weak talks] _ in talks?.touch() },
-            Timer.publish(every: 15, tolerance: 5, on: .main, in: .common).autoconnect().sink { [weak talks] _ in talks?.touch() },
+            Timer.publish(every: 8, tolerance: 2, on: .main, in: .common).autoconnect().sink { [weak talks] _ in talks?.touch() },
             cloud.$isOn.removeDuplicates().sink { [weak talks] on in if !on { talks?.reset() } },
         ]
         Task { await chat.prepare(); talks.touch() }
@@ -47,7 +47,7 @@ final class TalkCloud {
     // MARK: Endereços
 
     static func name(_ persona: String) -> String { persona == LocalChatPersona.sig.rawValue ? "chomp" : persona }
-    private static func talk(_ group: String) -> String { group == ProjectBook.board ? CloudLine.team : ProjectsViewModel.bot(in: group) == nil ? "project/" + group : group }
+    static func talk(_ group: String) -> String { group == ProjectBook.board ? CloudLine.team : ProjectsViewModel.bot(in: group) == nil ? "project/" + group : group }
     private static func talk(_ chat: LocalChatConversation) -> String { "agent/\(name(chat.persona.rawValue))/\(chat.id)" }
     private static func who(_ author: GroupMessage.Author) -> String {
         switch author { case .you: CloudLine.you; case .bot(let id): "bot/" + id; case .team(let person): "agent/" + name(person.rawValue) }

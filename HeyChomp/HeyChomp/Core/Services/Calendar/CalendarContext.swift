@@ -38,6 +38,8 @@ struct CalendarEventSummary: Identifiable, Equatable {
     var repeats = false
     /// Assinaturas, aniversários e calendários só de leitura não mudam.
     var canChange = true
+    /// Avisos do evento, em minutos antes do início.
+    var alerts: [Int] = []
     var hasLink: Bool { url != nil }
     var relativeStart: String {
         let minutes = Int(ceil(startDate.timeIntervalSinceNow / 60))
@@ -62,6 +64,8 @@ struct CalendarDraft: Equatable {
     var isAllDay = false
     var location: String?
     var notes: String?
+    /// Minutos antes do início em que o Calendário avisa, em todos os aparelhos.
+    var alert: Int?
 }
 /// Só o que muda; o resto do evento fica como está.
 struct CalendarChange: Equatable {
@@ -71,6 +75,8 @@ struct CalendarChange: Equatable {
     var location: String?
     var notes: String?
     var isAllDay: Bool?
+    /// Troca os avisos do evento por um só, tantos minutos antes.
+    var alert: Int?
     /// `start` veio só com o dia: num evento com hora, a hora fica.
     var startIsDay = false
     var isEmpty: Bool { self == CalendarChange() }
@@ -151,7 +157,8 @@ final class EventKitCalendarReader: CalendarReading {
                     title: event.title?.isEmpty == false ? event.title! : "Untitled event", startDate: event.startDate,
                     endDate: event.endDate, calendarID: event.calendar.calendarIdentifier, calendarTitle: event.calendar.title,
                     isAllDay: event.isAllDay, url: Self.webURL(event.url) ?? Self.firstURL(event.location) ?? Self.firstURL(event.notes),
-                    hasGuests: event.hasAttendees, repeats: event.hasRecurrenceRules || event.isDetached, canChange: event.calendar.allowsContentModifications)
+                    hasGuests: event.hasAttendees, repeats: event.hasRecurrenceRules || event.isDetached, canChange: event.calendar.allowsContentModifications,
+                    alerts: (event.alarms ?? []).filter { $0.absoluteDate == nil }.map { Int(-$0.relativeOffset / 60) })
             }
         return CalendarSnapshot(events: events, calendars: sources.map { CalendarSource(id: $0.calendarIdentifier, title: $0.title, color: $0.color, account: $0.source?.title ?? "") }, fetchedAt: Date())
     }
@@ -162,6 +169,7 @@ final class EventKitCalendarReader: CalendarReading {
         let event = EKEvent(eventStore: store)
         event.calendar = calendar; event.title = draft.title; event.isAllDay = draft.isAllDay
         event.startDate = draft.start; event.endDate = draft.end; event.location = draft.location; event.notes = draft.notes
+        if let alert = draft.alert { event.alarms = [EKAlarm(relativeOffset: TimeInterval(-60 * alert))] }
         try commit { try store.save(event, span: .thisEvent, commit: true) }
         guard let id = event.eventIdentifier else { throw CalendarProblem.unconfirmed }
         return id
@@ -174,6 +182,7 @@ final class EventKitCalendarReader: CalendarReading {
         if let end = change.end { found.endDate = end }
         if let location = change.location { found.location = location }
         if let notes = change.notes { found.notes = notes }
+        if let alert = change.alert { found.alarms = [EKAlarm(relativeOffset: TimeInterval(-60 * alert))] }
         try commit { try store.save(found, span: following ? .futureEvents : .thisEvent, commit: true) }
     }
     func delete(_ event: CalendarEventSummary, following: Bool) throws {

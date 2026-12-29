@@ -81,7 +81,7 @@ struct ProjectsView: View {
 
 extension AppModel {
     func isWorking(_ bot: UUID) -> Bool {
-        macWork[.bot(bot)] != nil || macWork.values.contains { $0.reply?.bot == bot.uuidString } || (board?.working ?? []).contains { $0.who == bot.uuidString }
+        macWork[.bot(bot)] != nil || macWork.values.contains { $0.reply?.bot == bot.uuidString } || macRunning.contains { $0.who == bot.uuidString }
     }
     /// Respostas na semana: as do Mac, ou as daqui quando não há Mac.
     func weekAnswers(_ bot: UUID) -> Int { board?.bot(bot)?.week.answers ?? answers(of: bot) }
@@ -371,6 +371,7 @@ struct BotView: View {
                 }
                 .frame(maxWidth: .infinity).padding(.bottom, 6)
                 Button(tr("Conversar", "Chat")) { router.push(.chat(.bot(id))) }.buttonStyle(.chompLarge)
+                ForEach(app.macNeeds.filter { $0.permit.bot == id.uuidString }) { MacPermitCard(permit: $0.permit, kind: .bot(id), isSealed: $0.sealed == true) }
                 if let work = app.macWork[.bot(id)] { MacWorkCard(kind: .bot(id), work: work) }
                 else if let row = running.first {
                     VStack(alignment: .leading, spacing: 6) { CardTitle(title: tr("Fazendo agora", "Doing now"), trailing: tr("no Mac", "on the Mac")); Text(row.text ?? "").font(.subheadline).foregroundStyle(Palette.muted) }.card()

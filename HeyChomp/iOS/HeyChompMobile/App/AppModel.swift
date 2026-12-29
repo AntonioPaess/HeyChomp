@@ -30,6 +30,10 @@ final class AppModel {
         }
     }
     @ObservationIgnored private var toldWork: [SnapshotTeam.Work?] = []
+    /// O que o Mac faz por conta de pedidos feitos lá, e o que espera a pessoa.
+    var macNow: MacNow? { didSet { if let macNow, !macNow.says(sameAs: oldValue) || macNow.date.timeIntervalSince(oldValue?.date ?? .distantPast) > 100 { publish() } else if macNow == nil, oldValue != nil { publish() } } }
+    /// As permissões do Mac já respondidas aqui, até ele confirmar.
+    var saidHere: [String: Date] = [:] { didSet { publish() } }
     /// Respostas que acabaram de chegar e ainda vão se escrever na tela.
     var fresh: Set<UUID> = []
     /// O idioma em que a Apple já avisa este iPhone, e a última conversa em que o Mac respondeu ou precisou da pessoa.
@@ -40,7 +44,23 @@ final class AppModel {
     var canReadFocus: Bool { !unread.contains(focusFile.url) }
 
     /// Quem está pensando agora. Só uma resposta por vez.
-    private(set) var thinking: Conversation.Kind?
+    private(set) var thinking: Conversation.Kind? { didSet { if thinking == nil, oldValue != nil { Task { sendWaiting() } } } }
+    /// O que a pessoa escreveu com uma resposta em andamento: vai na ordem, assim que ela termina.
+    private(set) var waitingTexts: [Conversation.Kind: [String]] = [:]
+    func isAnswering(_ kind: Conversation.Kind) -> Bool { macWork[kind] != nil || thinking == kind }
+    func takeBack(_ index: Int, in kind: Conversation.Kind) -> String? {
+        guard waitingTexts[kind]?.indices.contains(index) == true else { return nil }
+        let text = waitingTexts[kind]?.remove(at: index)
+        if waitingTexts[kind]?.isEmpty == true { waitingTexts[kind] = nil }
+        return text
+    }
+    func sendWaiting() {
+        for (kind, texts) in waitingTexts where !isBusy(kind) {
+            guard let text = texts.first else { continue }
+            _ = takeBack(0, in: kind)
+            if !send(text, to: kind) { waitingTexts[kind, default: []].insert(text, at: 0) }
+        }
+    }
     private(set) var thinkingAgent: Agent?
     var saveProblem: String?
 
@@ -163,7 +183,7 @@ final class AppModel {
         await cloud.sync()
         await keepListening()
         // Desligado, aqui ou em outro aparelho: o que esperava o Mac não espera mais.
-        if !cloud.isOn, !macWork.isEmpty || !desk.asks.isEmpty { for kind in macWork.keys { stopMac(kind) }; desk.reset() }
+        if !cloud.isOn, !macWork.isEmpty || !desk.asks.isEmpty || macNow != nil { for kind in macWork.keys { stopMac(kind) }; desk.reset(); macNow = nil }
         if cloud.isOn { await talks.sync() } else if talks.memory.known != nil { talks.reset() }
         if cloud.isOn { await life.sync() } else if !life.memory.items.isEmpty || !life.memory.outbox.isEmpty { life.reset() }
     }
@@ -315,6 +335,7 @@ final class AppModel {
 
     /// Falso quando não dá para mandar agora: o texto continua no campo.
     @discardableResult func send(_ text: String, to kind: Conversation.Kind) -> Bool {
+        if isAnswering(kind) { waitingTexts[kind, default: []].append(text); return true }
         let place = place(text, kind)
         if place != .here {
             guard macWork[kind] == nil else { return false }
@@ -636,6 +657,7 @@ final class AppModel {
             func row(_ item: CloudBoard.Row) -> SnapshotRow { SnapshotRow(title: item.name, detail: (item.text ?? "").replacingOccurrences(of: "\n", with: " ").prefix(90).description, agent: Agent(rawValue: item.who)) }
             value.working = board.running.prefix(4).map(row); value.latest = board.latest.prefix(3).map(row); value.macAt = board.date
         }
+        value.permits = permits()
         value.projects = archive.projects.prefix(4).map { SnapshotRow(title: $0.name, detail: $0.bots.count == 1 ? "1 bot" : "\($0.bots.count) bots") }
         value.teams = teams(now)
         if health.days.isEmpty {
@@ -657,7 +679,14 @@ final class AppModel {
                 guard let bot, ids.contains(bot) else { continue }
                 team.work = .init(bot: bot, steps: [short(work.ask.text), work.permits.isEmpty ? short(work.reply?.step ?? tr("pensando", "thinking")) : tr("precisa de você", "needs you")], date: work.ask.date)
             }
-            if team.work == nil, let row = board?.running.first(where: { UUID(uuidString: $0.who).map(ids.contains) ?? false }), let id = UUID(uuidString: row.who) {
+            if team.work == nil, let work = macWorks.first(where: { UUID(uuidString: $0.who).map(ids.contains) ?? false }), let id = UUID(uuidString: work.who) {
+                let asks = macNeeds.contains { $0.permit.bot == work.who }
+                team.work = .init(bot: id, steps: [work.text.map(short) ?? tr("trabalhando no Mac", "working on the Mac"), asks ? tr("precisa de você", "needs you") : work.step.map(short) ?? tr("trabalhando", "working")], date: work.since, seen: macNow?.date)
+            }
+            if team.work == nil, let done = macNow?.done, !done.failed, let id = UUID(uuidString: done.who), ids.contains(id), now.timeIntervalSince(done.date) < 600 {
+                team.work = .init(bot: id, steps: [short(done.text ?? tr("terminou no Mac", "finished on the Mac"))], isDone: true, date: done.date)
+            }
+            if team.work == nil, (board?.date ?? .distantPast) > (macNow?.date ?? .distantPast), let row = board?.running.first(where: { UUID(uuidString: $0.who).map(ids.contains) ?? false }), let id = UUID(uuidString: row.who) {
                 team.work = .init(bot: id, steps: [short(row.text), tr("trabalhando", "working")], date: row.date ?? now)
             }
             if team.work == nil, let row = board?.latest.first(where: { UUID(uuidString: $0.who).map(ids.contains) ?? false && $0.failed != true }), let id = UUID(uuidString: row.who), let date = row.date, now.timeIntervalSince(date) < 600 {
@@ -714,6 +743,7 @@ final class AppModel {
             if allow, let action = waiting.first(where: { $0.id == id })?.action, action.kind.leavesTheApp, UIApplication.shared.applicationState != .active {
                 reply.failure = tr("Este pedido abre outro app. Conclua no iPhone.", "This request opens another app. Finish it on your iPhone.")
             } else { await decide(id, allow: allow) }
+        case .permit(let id, let allow): await answerNotice(id, allow: allow)
         case .ask(let agent, let text):
             if thinking != nil { reply.failure = tr("A equipe ainda está respondendo no iPhone.", "The team is still answering on your iPhone.") }
             else if let answer = await respond(to: text, in: .agent(agent), here: true).last {
@@ -733,7 +763,7 @@ final class AppModel {
         erased = true
         // Desliga antes de esvaziar: apagar daqui não pode virar "apagar no Mac".
         cloud.stop()
-        macWork = [:]; fresh = []; desk.reset(); talks.reset(); life.reset()
+        waitingTexts = [:]; macWork = [:]; macNow = nil; saidHere = [:]; fresh = []; desk.reset(); talks.reset(); life.reset()
         if usesCloud { Task { await cloud.turnOff(erasing: true) } }
         unread = []
         // A tela de confirmação ainda está aberta: a apresentação só volta em `restartOnboarding`.

@@ -93,11 +93,20 @@ actor CodexDriver: ProviderDriver {
       adding: mcp.map { [MCPLink.tokenEnvironmentKey: $0.token] } ?? [:])
   }
 
+  /// O Codex herda os plugins de quem usa o Mac, e alguns mexem na tela e no navegador sem
+  /// passar pelo cartão do HeyChomp. Aqui eles saem, só neste processo: o arquivo de
+  /// configuração da pessoa não muda. O `command` deixa valer também onde o servidor não existe.
+  static let noScreen: [String] =
+    (["plugins", "computer_use", "browser_use", "browser_use_external", "in_app_browser"].map { "features.\($0)=false" }
+      + ["cua_repl", "node_repl", "computer-use", "computer_use"].flatMap {
+        ["mcp_servers.\($0).command=\"true\"", "mcp_servers.\($0).enabled=false"]
+      }).flatMap { ["-c", $0] }
+
   /// Argumentos do app-server. Com MCP, o servidor local entra por `-c` (valores TOML); o
   /// token fica fora dos argumentos: o Codex o lê da variável de ambiente.
   /// Conferido com o codex-cli 0.179 do ChatGPT.app em 24/12/2026.
   static func arguments(mcp: MCPLink?) -> [String] {
-    var args = ["app-server", "--listen", "stdio://"]
+    var args = ["app-server", "--listen", "stdio://"] + noScreen
     if let mcp {
       args += [
         "-c", "mcp_servers.\(MCPLink.serverName).url=\"\(mcp.url.absoluteString)\"",
@@ -272,7 +281,7 @@ actor CodexDriver: ProviderDriver {
     let method = packet["method"].string ?? ""
     let params = packet["params"]
     if packet["id"] != .null {
-      approval(packet, method: method, threadID: threadID, agent: input.agent, emit: emit)
+      approval(packet, method: method, threadID: threadID, agent: input.agent, said: text.final, emit: emit)
       return nil
     }
     switch method {
@@ -331,7 +340,7 @@ actor CodexDriver: ProviderDriver {
   }
 
   private func approval(
-    _ packet: AgentJSON, method: String, threadID: String, agent: AgentRef,
+    _ packet: AgentJSON, method: String, threadID: String, agent: AgentRef, said: String = "",
     emit: (DriverEvent) -> Void
   ) {
     let wireID = packet["id"]
@@ -350,7 +359,8 @@ actor CodexDriver: ProviderDriver {
       wireID: wireID, method: method, threadID: threadID, permissions: params["permissions"])
     let command = Self.command(params["command"])
     let cwd = params["cwd"].string
-    let reason = params["reason"].string
+    // Sem motivo no pedido, vale o que ele acabou de dizer na conversa.
+    let reason = params["reason"].string ?? (params["command"] == .null || said.isEmpty ? nil : said)
     let target: String
     let summary: String
     switch spec.kind {

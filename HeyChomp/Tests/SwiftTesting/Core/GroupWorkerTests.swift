@@ -6,6 +6,9 @@ import Testing
   var script: [String: [String]] = [:]
   var steps: [GroupStep] = []
   var hangs = false
+  /// O que acontece no meio do primeiro turno, e o que quem trabalha lê no passo seguinte.
+  var midway: (() -> Void)?
+  private(set) var heard: [String?] = []
   private(set) var turns: [GroupTurn] = []
   var allows = true
   private(set) var confirmed: [ActionRequest] = []
@@ -13,6 +16,7 @@ import Testing
   func groupTurn(_ turn: GroupTurn, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String {
     turns.append(turn)
     steps.forEach(watch)
+    if let act = midway { midway = nil; act(); heard.append(turn.hear()); heard.append(turn.hear()) }
     if hangs { try await Task.sleep(for: .seconds(30)) }
     guard var lines = script[turn.agent.id], !lines.isEmpty else { throw LocalChatError.generationFailed("sem conexão") }
     let answer = lines.removeFirst()
@@ -46,13 +50,41 @@ extension LogicTests {
       runner.script = ["sig": ["Dentista às 15h."]]
       runner.steps = [.passed(to: .gantt, question: "Agenda"), .answered(.gantt, text: "15h", failed: false)]
       #expect(model.send("Como está meu dia?", in: ProjectBook.board))
-      // Um pedido por vez: o segundo não entra como se tivesse ido.
-      #expect(!model.send("E depois?", in: ProjectBook.board))
       await worker.finish(ProjectBook.board)
       let messages = model.messages(ProjectBook.board)
       #expect(messages.map(\.kind) == [.said, .passed(to: .team(.gantt)), .said, .summary])
       #expect(messages.map(\.author) == [.you, .team(.sig), .team(.gantt), .team(.sig)])
       #expect(runner.turns.map(\.delegated) == [false] && model.writing.isEmpty)
+    }
+
+    @Test("Mensagem no meio do trabalho: quem trabalha lê no próximo passo, uma vez, e o colega chamado responde depois")
+    func interactive() async {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = project(model)
+      runner.script = ["dev": ["Feito."], "qa": ["Vou falar com ele."]]
+      runner.midway = { #expect(model.send("Não mexe no README", in: project.id)); #expect(model.send("@QA por que tanto comando?", in: project.id)) }
+      model.send("@Dev Bot arruma", in: project.id)
+      await worker.finish(project.id)
+      #expect(runner.heard.count == 2 && runner.heard[0]?.contains("Não mexe no README") == true && runner.heard[0]?.contains("para QA") == true && runner.heard[1] == nil)
+      #expect(runner.turns.map(\.agent.id) == ["dev", "qa"] && runner.turns.last?.text == "@QA por que tanto comando?")
+      #expect(model.messages(project.id).map(\.author) == [.you, .you, .you, .bot("dev"), .bot("qa")] && model.writing.isEmpty)
+    }
+
+    @Test("Mensagem que ninguém leu a tempo vira o próximo turno de quem trabalhava; parar descarta a fila")
+    func unread() async {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = project(model)
+      runner.script = ["dev": ["Um.", "Dois."]]
+      model.send("@Dev Bot arruma", in: project.id)
+      #expect(model.send("e o rodapé?", in: project.id))
+      await worker.finish(project.id)
+      #expect(runner.turns.map(\.text) == ["@Dev Bot arruma", "e o rodapé?"] && runner.turns.map(\.agent.id) == ["dev", "dev"])
+      runner.hangs = true
+      model.send("@Dev Bot de novo", in: project.id)
+      while runner.turns.count < 3 { await Task.yield() }
+      model.send("mais uma", in: project.id); model.stop(project.id)
+      await worker.finish(project.id)
+      #expect(runner.turns.count == 3 && model.writing.isEmpty)
     }
 
     @Test("G33.105 com @ respondem só os chamados, e o segundo lê o que o primeiro disse")

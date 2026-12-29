@@ -29,6 +29,8 @@ struct AttachButton: View {
 /// Fala vira texto no campo, neste Mac. Quem manda é a pessoa.
 struct DictationButton: View {
     @ObservedObject private var dictation = DictationController.shared
+    /// Na chamada, o microfone já está em uso.
+    @ObservedObject private var call = LiveCall.shared
     let id: String
     let en: Bool
     var disabled = false
@@ -48,9 +50,9 @@ struct DictationButton: View {
                 .frame(width: 30, height: 30)
                 .background(on ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.07), in: Circle()).contentShape(Circle())
         }
-        .buttonStyle(PressScale()).disabled(disabled || dictation.phase == .finishing).help(title).accessibilityLabel(title)
+        .buttonStyle(PressScale()).disabled(disabled || call.isOn || dictation.phase == .finishing).help(title).accessibilityLabel(title)
         .onDisappear { if dictation.isActive(id) { dictation.cancel() } }
-        .onChange(of: disabled) { _, now in if now, dictation.isActive(id) { dictation.cancel() } }
+        .onChange(of: disabled || call.isOn) { _, now in if now, dictation.isActive(id) { dictation.cancel() } }
         .onChange(of: id) { old, _ in if dictation.isActive(old) { dictation.cancel() } }
     }
 }

@@ -20,6 +20,7 @@ struct TeamView: View {
             TimelineView(.everyMinute) { context in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
+                        ForEach(model.snapshot.permits ?? []) { PermitCard(permit: $0) }
                         ForEach(model.snapshot.requests) { RequestCard(request: $0) }
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 8) {
                             ForEach(Agent.allCases) { agent in
@@ -65,6 +66,34 @@ struct RequestCard: View {
     }
 
     private func answer(_ allow: Bool) { Task { await model.send(.answer(request: request.id, allow: allow)) } }
+}
+
+/// O que um bot ou alguém da equipe quer fazer no Mac. Os botões vêm depois do texto inteiro.
+struct PermitCard: View {
+    let permit: SnapshotPermit
+    @Environment(WatchModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                if let bot = permit.bot { BotFace(color: bot.color, trait: bot.trait, size: 34) } else { AgentAvatar(agent: permit.agent ?? .chomp, size: 34) }
+                Text(permit.title).font(.headline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            Text(permit.place).font(.caption2).foregroundStyle(Palette.muted)
+            Text(permit.text).font(.footnote).fixedSize(horizontal: false, vertical: true)
+            if !permit.isSealed {
+                HStack(spacing: 6) {
+                    Button(tr("Permitir", "Allow")) { answer(true) }.buttonStyle(WatchButton(isPrimary: true))
+                    Button(tr("Negar", "Deny")) { answer(false) }.buttonStyle(WatchButton())
+                }
+                .disabled(model.isBusy)
+            }
+        }
+        .padding(10).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.inset))
+    }
+
+    private func answer(_ allow: Bool) { Task { await model.send(.permit(id: permit.id, allow: allow)) } }
 }
 
 struct WatchButton: ButtonStyle {

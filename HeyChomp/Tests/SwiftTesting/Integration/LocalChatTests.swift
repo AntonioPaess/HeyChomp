@@ -127,13 +127,53 @@ extension MacContractsTests {
             try await IntegrationWait.until { model.selected?.messages.last?.text == "A small step" }
             #expect(model.selected?.messages.last?.text == "A small step")
             model.select(b); model.draft = "A different draft"; model.send(to: b)
-            #expect(engine.calls == 1 && model.draft == "A different draft")
+            // Escrita com outra resposta em andamento: espera a vez, e dá para tirar da fila.
+            #expect(engine.calls == 1 && model.draft.isEmpty && model.waiting[b] == ["A different draft"])
+            model.takeBack(0, in: b)
+            #expect(model.waiting.isEmpty && model.draft == "A different draft")
             gate.release(); try await IntegrationWait.until { model.generatingID == nil }
-            #expect(model.selectedID == b && model.selected?.messages.isEmpty == true)
+            #expect(engine.calls == 1 && model.selectedID == b && model.selected?.messages.isEmpty == true)
+            model.draft = ""
             let saved = await store.load()
             #expect(saved.first { $0.id == a }?.messages.map(\.text) == ["Explain this excerpt", "A small step, together."])
             model.select(a)
             #expect(model.draft.isEmpty && model.states[a] == .completed)
+            }
+        }
+        @Test("Pedido falado na chamada vira mensagem, vai ao especialista e devolve a resposta")
+        func spoken() async throws {
+            let isolated = try TestDefaults(); defer { isolated.cleanup() }
+            let model = LocalChatViewModel(generator: IntegrationLocalEngine(), store: MemoryLocalChatStore(), defaults: isolated.value)
+            try await withLocalChatResources([model], gates: []) {
+                let chomp = try #require(await model.create()), other = try #require(await model.create())
+                model.select(other); model.drafts[chomp] = "rascunho"
+                let first = await model.ask("me conta uma novidade", in: chomp)
+                #expect(first.chat == chomp && first.text?.isEmpty == false)
+                #expect(model.drafts[chomp] == "rascunho" && model.selectedID == other)
+                #expect(model.conversations.first { $0.id == chomp }?.messages.first?.text == "me conta uma novidade")
+                let second = await model.ask("revisa o código dessa função", in: chomp)
+                #expect(second.chat != chomp && second.text?.isEmpty == false)
+                #expect(model.conversations.first { $0.id == second.chat }?.persona == .ada)
+            }
+        }
+
+        @Test("Mensagem escrita durante a resposta vai sozinha quando ela termina")
+        func waitsItsTurn() async throws {
+            let isolated = try TestDefaults(); defer { isolated.cleanup() }
+            let engine = IntegrationLocalEngine(), store = MemoryLocalChatStore(), gate = IntegrationGate()
+            engine.gate = gate
+            let model = LocalChatViewModel(generator: engine, store: store, defaults: isolated.value)
+            try await withLocalChatResources([model], gates: [gate]) {
+            let a = try #require(await model.create())
+            model.select(a); model.draft = "Primeira"; model.send(to: a)
+            try await IntegrationWait.until { gate.entered }
+            model.draft = "Segunda"
+            #expect(model.canWait)
+            model.send(to: a)
+            #expect(engine.calls == 1 && model.waiting[a] == ["Segunda"] && model.draft.isEmpty)
+            gate.release()
+            try await IntegrationWait.until { engine.calls == 2 && model.generatingID == nil }
+            #expect(model.waiting.isEmpty && model.selected?.messages.filter { $0.role == .user }.map(\.text) == ["Primeira", "Segunda"])
             }
         }
         @Test("G18.05 — restauração e falha/retry preservam o draft")

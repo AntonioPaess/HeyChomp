@@ -75,6 +75,7 @@ struct HeyChompApp: App {
             if let cloud = CloudSync.mac {
                 TalkCloud.serve(cloud, projects: .shared, chat: notch.agentRoom.localChat)
                 LifeCloud.serve(cloud, focus: assistant, github: notch.agentRoom.localChat.github) { .now(notch, projects: .shared, usage: MacUsage.now(projects: .shared, ai: aiUsage, codex: codexUsage)) }
+                PhoneDesk.shared?.talking = { notch.agentRoom.localChat.workNow }
                 cloud.serve(.shared) { notch.agentRoom.localChat.engineModels }
             }
         }
@@ -84,6 +85,7 @@ struct HeyChompApp: App {
     var body: some Scene {
         WindowGroup("HeyChomp", id: "main") {
             ContentView()
+                .modifier(FullScreenWindow())
                 .environmentObject(sensor)
                 .environmentObject(assistant)
                 .environmentObject(notch)
@@ -123,5 +125,12 @@ struct HeyChompApp: App {
             MenuBarIcon(notch: notch, avatar: preferences.avatar)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// O app vive na barra de menus, e nesse modo o macOS só deixa o botão verde aumentar a janela.
+private struct FullScreenWindow: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) { content.windowFullScreenBehavior(.enabled) } else { content }
     }
 }
