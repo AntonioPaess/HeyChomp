@@ -818,6 +818,7 @@
 		C25298B7AFE13C69686F4ED3 /* HealthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D8BC56999578198920AE60 /* HealthViewModel.swift */; };
 		C91E856D3F4E978F8DAF51EB /* PhoneLinkViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E1851D738D6BE08C6CA41E /* PhoneLinkViewModel.swift */; };
 		C9A7ED1EBDC9E7D79618DE68 /* PhoneDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = C94868487A05BD92E8D30C7F /* PhoneDesk.swift */; };
+		C97BFDDEF70A40530421F1FE /* PhoneCalls.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E268FCCA1C3576329F95A2 /* PhoneCalls.swift */; };
 		C782392D33415D9938A336C4 /* HealthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF527DFB9C8F2F0B832E744 /* HealthViews.swift */; };
 		C0B1909E0289AB25D5888F7D /* HealthInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DF9A26766624FEAC913145 /* HealthInsights.swift */; };
 		CE8583DFE21E7D5A1F86413F /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5252299502F22F506D4D121 /* HealthModels.swift */; };
@@ -841,6 +842,7 @@
 		C4A78F9421366D87E97360C5 /* HealthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D8BC56999578198920AE60 /* HealthViewModel.swift */; };
 		C9E0DC74A78045472CC134F9 /* PhoneLinkViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E1851D738D6BE08C6CA41E /* PhoneLinkViewModel.swift */; };
 		C9528C866DB22284640733ED /* PhoneDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = C94868487A05BD92E8D30C7F /* PhoneDesk.swift */; };
+		C9174ECFB87248651A53EC8A /* PhoneCalls.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E268FCCA1C3576329F95A2 /* PhoneCalls.swift */; };
 		CEC3C65BBAD260E1FB5C0403 /* HealthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF527DFB9C8F2F0B832E744 /* HealthViews.swift */; };
 		C82045F45C4C8170F1F21390 /* HealthInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DF9A26766624FEAC913145 /* HealthInsights.swift */; };
 		C7A5324C8FE9B8F5707AFDB4 /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5252299502F22F506D4D121 /* HealthModels.swift */; };
@@ -1407,6 +1409,7 @@
 		C1D8BC56999578198920AE60 /* HealthViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthViewModel.swift; sourceTree = "<group>"; };
 		C9E1851D738D6BE08C6CA41E /* PhoneLinkViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLinkViewModel.swift; sourceTree = "<group>"; };
 		C94868487A05BD92E8D30C7F /* PhoneDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneDesk.swift; sourceTree = "<group>"; };
+		C9E268FCCA1C3576329F95A2 /* PhoneCalls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneCalls.swift; sourceTree = "<group>"; };
 		CDF527DFB9C8F2F0B832E744 /* HealthViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthViews.swift; sourceTree = "<group>"; };
 		C0DF9A26766624FEAC913145 /* HealthInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthInsights.swift; sourceTree = "<group>"; };
 		C5252299502F22F506D4D121 /* HealthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModels.swift; sourceTree = "<group>"; };
@@ -2954,6 +2957,7 @@
 			children = (
 				C9E1851D738D6BE08C6CA41E /* PhoneLinkViewModel.swift */,
 				C94868487A05BD92E8D30C7F /* PhoneDesk.swift */,
+				C9E268FCCA1C3576329F95A2 /* PhoneCalls.swift */,
 			);
 		};
 		C126D4A10620EB6E9C2E64D3 /* Health */ = {
@@ -3324,6 +3328,7 @@
 				C25298B7AFE13C69686F4ED3 /* HealthViewModel.swift in Sources */,
 				C91E856D3F4E978F8DAF51EB /* PhoneLinkViewModel.swift in Sources */,
 				C9A7ED1EBDC9E7D79618DE68 /* PhoneDesk.swift in Sources */,
+				C97BFDDEF70A40530421F1FE /* PhoneCalls.swift in Sources */,
 				C782392D33415D9938A336C4 /* HealthViews.swift in Sources */,
 				BB50ECCB06E49DC5C982CEBC /* SensorViewModel.swift in Sources */,
 				BC4B9CF3BB9A2BFA690F8B1C /* IslandLayoutEditorViewModel.swift in Sources */,
@@ -3693,6 +3698,7 @@
 				C4A78F9421366D87E97360C5 /* HealthViewModel.swift in Sources */,
 				C9E0DC74A78045472CC134F9 /* PhoneLinkViewModel.swift in Sources */,
 				C9528C866DB22284640733ED /* PhoneDesk.swift in Sources */,
+				C9174ECFB87248651A53EC8A /* PhoneCalls.swift in Sources */,
 				CEC3C65BBAD260E1FB5C0403 /* HealthViews.swift in Sources */,
 				C811E2E186DFA3F69572DF3D /* SensorViewModel.swift in Sources */,
 				C1F8E640AFD68EEF3A765BDC /* IslandLayoutEditorViewModel.swift in Sources */,

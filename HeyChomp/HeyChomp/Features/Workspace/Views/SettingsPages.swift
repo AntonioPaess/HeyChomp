@@ -57,6 +57,7 @@ struct VoiceSettingsPage: View {
         PageSetting(title: en ? "One request" : "Um pedido", detail: en ? "“Open Safari”, “search for recipes” or any question." : "“Abre o Safari”, “pesquise receitas” ou uma pergunta.") {
             Button(activation.isVoiceBusy ? (en ? "Cancel" : "Cancelar") : (en ? "Speak" : "Falar")) { if activation.isVoiceBusy { activation.cancelVoiceCommand() } else { activation.toggleListening() } }.buttonStyle(IslandActionStyle())
         }
+        CallShortcutSetting(shortcut: activation.voiceShortcut?.label ?? "", en: en)
         PageSetting(title: en ? "Conversation" : "Conversa", detail: en ? "The microphone stays on until you stop. You can interrupt him." : "O microfone fica ligado até você parar. Dá para interromper.") {
             Button(activation.isConversing ? (en ? "Stop" : "Parar") : (en ? "Start" : "Iniciar")) { activation.toggleConversation() }.buttonStyle(IslandActionStyle(primary: activation.isConversing))
         }
@@ -68,7 +69,7 @@ struct VoiceSettingsPage: View {
     }
     @ViewBuilder private var shortcuts: some View {
         shortcut(en ? "Show Chomp" : "Mostrar o Chomp", en ? "From any app." : "De qualquer app.", .companion, activation.shortcutStatus)
-        shortcut(en ? "Hold to speak" : "Segurar para falar", en ? "Release to send." : "Solte para enviar.", .voice, activation.voiceShortcutStatus)
+        shortcut(en ? "Talk to Chomp" : "Falar com o Chomp", en ? "Calls him, and hangs up. Without ChatGPT, hold to speak." : "Liga para ele, e desliga. Sem o ChatGPT, segure para falar.", .voice, activation.voiceShortcutStatus)
         if ParkedFeatures.visible || activation.shortcut(for: .clipboard) != nil { shortcut(en ? "Clipboard" : "Área de transferência", "", .clipboard, activation.clipboardShortcutStatus) }
         if activation.voiceShortcut?.isModifierOnly == true {
             PageSetting(title: en ? "A shortcut with a letter works in every app without keyboard access." : "Um atalho com letra funciona em todos os apps sem acesso ao teclado.") {
@@ -169,5 +170,24 @@ struct AlertsSettingsPage: View {
                 }
             }
         }
+    }
+}
+
+/// O atalho de voz abre a chamada do ChatGPT, quando ela existe neste Mac.
+private struct CallShortcutSetting: View {
+    let shortcut: String
+    let en: Bool
+    @ObservedObject private var call = LiveCall.shared
+    @AppStorage(LiveCall.shortcutKey) private var off = false
+    @AppStorage(LiveCall.understoodKey) private var understood = false
+    var body: some View {
+        PageSetting(title: en ? "Live call on the shortcut" : "Chamada ao vivo no atalho", detail: detail) {
+            Toggle("", isOn: Binding(get: { call.isReady && understood && !off }, set: { off = !$0; if $0 { understood = true } })).labelsHidden().toggleStyle(.checkbox).disabled(!call.isReady)
+                .accessibilityLabel(en ? "Live call on the shortcut" : "Chamada ao vivo no atalho")
+        }.task { await call.check() }
+    }
+    private var detail: String {
+        if !call.isReady { return en ? "Needs your ChatGPT login in Codex. Until then the shortcut uses this Mac's voice." : "Precisa do seu login do ChatGPT no Codex. Até lá o atalho usa a voz deste Mac." }
+        return en ? "\(shortcut) calls Chomp and hangs up. Your voice and the spoken answers go through ChatGPT, on your plan." : "\(shortcut) liga para o Chomp e desliga. Sua voz e as respostas faladas passam pelo ChatGPT, no seu plano."
     }
 }

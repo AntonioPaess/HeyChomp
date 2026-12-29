@@ -30,6 +30,10 @@ final class PhoneDesk: ObservableObject {
     private var told: MacNow?, since: [String: Date] = [:], called: Set<String> = [], finished: MacNow.Done?, nudged = Date.distantPast, stirring: Task<Void, Never>?, awake: (any NSObjectProtocol)?
     /// A conversa particular com alguém da equipe que está respondendo aqui; ligada pelo app.
     var talking: @MainActor () -> MacNow.Work? = { nil }
+    /// Essa conversa já recebeu saúde em alguma resposta.
+    var talkHoldsHealth: @MainActor () -> Bool = { false }
+    /// Quem atende as ligações do iPhone; ligado pelo app.
+    var calls: PhoneCalls?
     private var isOn: @MainActor () -> Bool = { true }
     /// Há quantos segundos ninguém mexe neste Mac.
     private let idle: @MainActor () -> TimeInterval
@@ -60,19 +64,20 @@ final class PhoneDesk: ObservableObject {
             defer { ProcessInfo.processInfo.endActivity(awake) }
             while !Task.isCancelled, let self {
                 if isOn(), self.accepts { self.showNow(); await self.desk.round() }
-                let pause = self.jobs.isEmpty && Date.now > self.busyUntil && !self.isBusyHere ? 6.0 : 1.5
+                let pause = self.jobs.isEmpty && Date.now > self.busyUntil && !self.isBusyHere && self.calls?.isBusy != true ? 4.0 : self.calls?.isBusy == true ? 1 : 1.5
                 try? await Task.sleep(for: .seconds(pause))
             }
         }
     }
 
     /// Com a sincronização desligada, nada do que estava em andamento continua.
-    func stop() { for job in jobs.values { job.cancel() }; rung = [:]; told = nil; finished = nil; keepAwake(false); desk.reset() }
+    func stop() { for job in jobs.values { job.cancel() }; rung = [:]; told = nil; finished = nil; calls?.stop(); keepAwake(false); desk.reset() }
 
     // MARK: Pedidos
 
     private func look() {
         takeSays()
+        if accepts { calls?.look(desk, me) }
         for (id, reply) in desk.replies where reply.mac == me {
             // O iPhone tirou o pedido: a pessoa parou, apagou a conversa ou já recebeu.
             if desk.asks[id] == nil { jobs[id]?.cancel(); desk.dropReply(id) }
@@ -229,8 +234,18 @@ final class PhoneDesk: ObservableObject {
     // MARK: O que começou neste Mac
 
     private var isBusyHere: Bool { told.map { !$0.needs.isEmpty || !$0.works.isEmpty } ?? false }
-    /// O pedido à Rita fica no Mac; com a saúde liberada, o do Chomp também, porque ele pode tê-la usado.
-    private static func mayHoldHealth(_ who: String) -> Bool { who == LocalChatPersona.rita.rawValue || (who == LocalChatPersona.sig.rawValue && HealthViewModel.shared.teamUses) }
+    /// O pedido da Rita fica no Mac. O do Chomp, só quando a saúde entrou mesmo neste trabalho: se ela veio de uma
+    /// fala antiga da conversa, um comando que não toca no assunto pode ser respondido de longe.
+    static func holdsHealth(_ who: String, readNow: Bool, readBefore: Bool, text: String = "", long: Bool = false) -> Bool {
+        guard who != LocalChatPersona.rita.rawValue else { return true }
+        guard who == LocalChatPersona.sig.rawValue else { return false }
+        return readNow || (readBefore && (long || CompanionConversationRouting.isHealthTopic(text)))
+    }
+    private func holdsHealth(_ who: String, in group: String?, since: Date, _ text: String = "", long: Bool = false) -> Bool {
+        // O começo do trabalho é visto alguns segundos depois de acontecer.
+        Self.holdsHealth(who, readNow: HealthViewModel.wasShared(since: since.addingTimeInterval(-10)),
+                         readBefore: group.map { projects.messages($0).contains { $0.stays == true } } ?? talkHoldsHealth(), text: text, long: long)
+    }
     private static func short(_ text: String, _ limit: Int) -> String { String(SecretRedactor.redact(text).split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(limit)) }
 
     private func works() -> [MacNow.Work] {
@@ -241,11 +256,11 @@ final class PhoneDesk: ObservableObject {
             let who = switch author { case .bot(let id): id; case .team(let person): person.rawValue; case .you: "" }
             guard !who.isEmpty else { return nil }
             let name = projects.members(of: group).first { $0.author == author }?.name ?? LocalChatPersona(rawValue: who)?.title ?? "Bot"
-            return MacNow.Work(who: TalkCloud.name(who), name: name, talk: TalkCloud.talk(group), text: Self.mayHoldHealth(who) ? nil : projects.doing[who].map { Self.short($0, 120) }, step: projects.gestures[group]?.title(en), since: .now)
+            return MacNow.Work(who: TalkCloud.name(who), name: name, talk: TalkCloud.talk(group), text: holdsHealth(who, in: group, since: since[TalkCloud.talk(group)] ?? .now, projects.doing[who] ?? "") ? nil : projects.doing[who].map { Self.short($0, 120) }, step: projects.gestures[group]?.title(en), since: .now)
         }
         if var one = talking() {
             let who = one.who
-            one.who = TalkCloud.name(who); one.text = Self.mayHoldHealth(who) ? nil : one.text.map { Self.short($0, 120) }
+            one.who = TalkCloud.name(who); one.text = holdsHealth(who, in: nil, since: since[one.talk] ?? .now, one.text ?? "") ? nil : one.text.map { Self.short($0, 120) }
             list.append(one)
         }
         for at in list.indices { since[list[at].talk] = since[list[at].talk] ?? .now; list[at].since = since[list[at].talk]! }
@@ -259,7 +274,8 @@ final class PhoneDesk: ObservableObject {
         let en = AppLanguage.english, working = works()
         let needs = center.pending.filter { request in !desk.asks.values.contains { jobs[$0.id] != nil && Self.isFrom($0, request) } }.map { request in
             var permit = Self.permit(request, en), sealed: Bool?
-            if Self.mayHoldHealth(request.agent.id) { permit.summary = ""; permit.detail = nil; permit.reason = nil; permit.scene = nil; sealed = true }
+            let start = working.first { $0.who == TalkCloud.name(request.agent.id) }?.since ?? request.requestedAt
+            if holdsHealth(request.agent.id, in: request.agent.project, since: start, [permit.title, permit.summary, permit.reason ?? "", permit.detail ?? ""].joined(separator: " "), long: permit.detail != nil) { permit.summary = ""; permit.detail = nil; permit.reason = nil; permit.scene = nil; sealed = true }
             permit.summary = SecretRedactor.redact(permit.summary); permit.detail = permit.detail.map { SecretRedactor.redact($0) }; permit.reason = permit.reason.map { SecretRedactor.redact($0) }
             let talk = request.agent.project.map(TalkCloud.talk) ?? working.first { $0.who == TalkCloud.name(request.agent.id) }?.talk
             return MacNow.Need(permit: permit, talk: talk, date: request.requestedAt, sealed: sealed)
@@ -269,7 +285,7 @@ final class PhoneDesk: ObservableObject {
         var now = MacNow(mac: me, name: PhoneLinkViewModel.macName, needs: needs, works: working, done: old?.done)
         // Só o fim do trabalho todo conta: no meio, um bot passa para o outro. O que o app deixou aberto ao fechar não terminou.
         if let last = told?.works.last, working.isEmpty, let run = lastRun(of: last) {
-            now.done = .init(id: run.id, who: last.who, name: last.name, talk: last.talk, text: Self.mayHoldHealth(run.bot) ? nil : Self.short(run.answer, 180), failed: run.failed, date: .now)
+            now.done = .init(id: run.id, who: last.who, name: last.name, talk: last.talk, text: holdsHealth(run.bot, in: last.talk == CloudLine.team ? ProjectBook.board : nil, since: last.since, run.answer) ? nil : Self.short(run.answer, 180), failed: run.failed, date: .now)
             finished = now.done
         }
         keepAwake(!working.isEmpty || needs.contains { Date.now.timeIntervalSince($0.date) < 3 * 3600 })
@@ -309,12 +325,12 @@ final class PhoneDesk: ObservableObject {
         if !mine.isEmpty { desk.dropSays(mine.map(\.id)) }
     }
 
-    /// Chama a pessoa quando ela saiu de perto do Mac, ou quando o cartão ficou um minuto sem resposta aqui.
+    /// Chama a pessoa quando ela não está mexendo no Mac, ou quando o cartão ficou uns segundos sem resposta aqui.
     private func ringNow() {
         guard let sent = desk.sentNow(me) else { return }
         let away = idle(), open = Set(sent.needs.map(\.id))
         called.formIntersection(open)
-        for need in sent.needs where !called.contains(need.id) && (away >= 15 || Date.now.timeIntervalSince(need.date) >= 60) {
+        for need in sent.needs where !called.contains(need.id) && (away >= 4 || Date.now.timeIntervalSince(need.date) >= 12) {
             called.insert(need.id)
             let bell = CloudRing(bot: need.permit.bot, agent: need.permit.agent, needs: true)
             Task { await ring?(bell) }

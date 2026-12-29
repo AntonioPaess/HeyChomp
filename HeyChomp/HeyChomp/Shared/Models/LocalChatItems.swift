@@ -55,6 +55,8 @@ struct LocalChatMessage: Identifiable, Codable, Equatable, Sendable {
     var answeredBy: String? = nil
     /// Usou dados de saúde: fica só neste Mac.
     var stays: Bool? = nil
+    /// Dita numa chamada, e não escrita.
+    var byCall: Bool? = nil
 
     init(id: String = UUID().uuidString, role: Role, text: String, date: Date = Date()) {
         self.id = id

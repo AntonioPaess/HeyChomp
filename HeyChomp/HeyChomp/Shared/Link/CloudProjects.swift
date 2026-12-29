@@ -35,6 +35,8 @@ struct CloudOffer: Codable, Equatable, Sendable {
     var asks: Bool?
     /// Faz também os da equipe fixa, e não só os dos bots e da Ada.
     var team: Bool?
+    /// Atende ligações do iPhone: tem o Codex com o login do ChatGPT. Ausente nas versões de antes da 196.
+    var calls: Bool?
 }
 
 /// Junta três versões: a última em que os dois aparelhos concordaram, a daqui e a do iCloud.

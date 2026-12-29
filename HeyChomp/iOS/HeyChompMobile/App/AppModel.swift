@@ -16,6 +16,7 @@ final class AppModel {
     let desk: CloudDesk
     let talks: CloudTalks
     let life: CloudLife
+    let call = PhoneCall()
     /// O que o Mac contou de si, e o foco que está rodando nele.
     var board: CloudBoard? { didSet { if board != oldValue { publish() } } }
     var macFocus: CloudFocus?
@@ -718,11 +719,16 @@ final class AppModel {
     /// Lendo os arquivos: um resumo sem agenda nem saúde apagaria o dos widgets.
     @ObservationIgnored private var isOpening = true
 
+    /// O que os widgets receberam por último.
+    @ObservationIgnored private var shown: TeamSnapshot?
+
     private func publish() {
         guard publishes else { return }
         let value = snapshot
         try? snapshotFile.save(value)
-        WidgetCenter.shared.reloadAllTimelines()
+        // O iOS dá uma cota de atualizações por dia: redesenhar o mesmo conteúdo a gastaria à toa.
+        var same = value; same.updatedAt = shown?.updatedAt ?? value.updatedAt
+        if same != shown { shown = value; WidgetCenter.shared.reloadAllTimelines() }
         watch?.push(value)
     }
 

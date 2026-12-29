@@ -77,6 +77,8 @@ final class ActivationController: ObservableObject {
     private let searchBrowser: @MainActor (String) async throws -> String
     private let assistant: AssistantViewModel
     private let notch: NotchWidgetViewModel
+    /// O atalho liga para o Chomp quando o ChatGPT está pronto. Falso segue com o ditado; ligado pelo app.
+    var call: @MainActor () -> Bool = { false }
     private var hotkeys: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
     private var globalMonitor: Any?
@@ -474,6 +476,12 @@ final class ActivationController: ObservableObject {
         guard nextGesture.press(at: eventTime) else { return }
         if isConversing { conversation.stop() }
         if isVoiceBusy { cancelVoiceCommand() }
+        if call() {
+            voiceGesture = nextGesture; heldVoiceCapture = false
+            startHeldShortcutWatch(pressedAt: eventTime)
+            notch.showVoice(resetCollapse: true)
+            return
+        }
         voiceGesture = nextGesture
         heldVoiceCapture = true
         startHeldShortcutWatch(pressedAt: eventTime)

@@ -37,6 +37,12 @@ struct ConversationsView: View {
                     query = ""; searchFocused = isSearching
                 } label: { Image(systemName: isSearching ? "xmark" : "magnifyingglass").frame(width: 40, height: 40).background(Circle().fill(Palette.card)) }
                     .buttonStyle(.hapticPlain).accessibilityLabel(isSearching ? tr("Fechar busca", "Close search") : tr("Buscar", "Search"))
+                Menu {
+                    Section(tr("Nova conversa com", "New chat with")) {
+                        ForEach(Agent.allCases, id: \.self) { agent in Button { router.push(.chat(.chat(agent, UUID()))) } label: { Text(agent.name); Text(agent.role.capitalizedFirst) } }
+                    }
+                } label: { Image(systemName: "square.and.pencil").foregroundStyle(Palette.onAccent).frame(width: 40, height: 40).background(Circle().fill(Palette.accent)) }
+                    .simultaneousGesture(TapGesture().onEnded { Haptics.tap() }).accessibilityLabel(tr("Nova conversa", "New chat"))
             }
             if isSearching {
                 TextField(tr("Buscar nas conversas", "Search chats"), text: $query).focused($searchFocused).submitLabel(.search)

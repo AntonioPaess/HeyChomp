@@ -40,7 +40,9 @@ final class AppRouter {
     var path: [Route] = []
     var sheet: Sheet?
     /// Conversa por voz em tela cheia.
-    var voice: Conversation.Kind?
+    var voice: Conversation.Kind? { didSet { if voice == nil { dictates = false } } }
+    /// A pessoa preferiu falar sem ligação desta vez.
+    var dictates = false
     /// Um texto para a próxima conversa abrir já escrito. A pessoa ainda revisa e envia.
     @ObservationIgnored var draft: String?
 

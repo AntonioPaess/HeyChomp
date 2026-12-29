@@ -272,6 +272,7 @@ struct GroupConversation: View {
                     AttachButton(types: CompanionDocument.attachable, en: en) { attach(.file($0)) }
                     Text(verbatim: model.ready ? busy ? (en ? "You can write while they work" : "Pode escrever enquanto trabalham") : (isBoard ? (en ? "Chomp hands it out" : "O Chomp distribui") : (en ? "With @, answers who you call" : "Com @, responde quem você chamar")) : (en ? "Turn on the agent engine in Settings, AI models, for groups to answer." : "Para os grupos responderem, ligue o motor de agentes em Ajustes, Modelos de IA.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
+                    if model.ready, !members.isEmpty { LiveCallButton(name: name, en: en, isHere: { $0.isIn(group: group) }, press: { $0.press(group: group) }) }
                     DictationButton(id: "group." + group, en: en, disabled: false, read: { model.drafts[group] ?? "" }, write: { model.drafts[group] = $0 }, fail: { model.notices[group] = NSLocalizedString($0, comment: "") })
                     if busy {
                         Button { model.stop(group) } label: { Image(systemName: "stop.fill").font(.system(size: 12)).foregroundStyle(CompanionStyle.ink).frame(width: 32, height: 32).background(CompanionStyle.edge.opacity(0.14), in: SoftRect()).contentShape(SoftRect()) }

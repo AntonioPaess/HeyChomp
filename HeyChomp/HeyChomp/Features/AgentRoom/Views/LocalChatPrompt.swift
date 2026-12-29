@@ -185,6 +185,10 @@ struct LocalChatPrompt: View {
                 if let files = message.attachments, !files.isEmpty { MessageAttachments(items: files).frame(maxWidth: .infinity, alignment: .trailing) }
                 AgentChatBubble(message: CodingMessage(id: message.id, role: message.role == .user ? .user : .assistant, text: message.text + (message.attachedFiles.map { "\n\n📎 " + $0.joined(separator: " · ") } ?? "")),
                     isStreaming: working && message.id == conversation.messages.last?.id, shops: [.toni, .sig].contains(conversation.persona))
+                if message.byCall == true {
+                    Label(en ? "Said on the call" : "Dito na chamada", systemImage: "phone").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+                        .padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .trailing)
+                }
                 if let author = message.answeredBy {
                     Text(en ? "Answered by \(author)" : "Respondido por \(author)")
                         .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
@@ -323,7 +327,7 @@ struct LocalChatPrompt: View {
                 }
                 if !preview {
                     let id = conversation.id
-                    if !compact, chat.usesEngine { LiveCallButton(conversation: conversation, chat: chat, en: en) }
+                    if !compact, chat.usesEngine { LiveCallButton(name: conversation.persona.title, en: en, isHere: { $0.isIn(conversation.id) }, press: { $0.press(conversation, chat) }) }
                     DictationButton(id: id, en: en, disabled: false, read: { chat.drafts[id] ?? "" }, write: { chat.drafts[id] = $0 }, fail: { chat.notice = $0 })
                 }
                 if working {

@@ -46,7 +46,7 @@ extension CloudSync {
             return CloudOffer(mac: PhoneLinkViewModel.macName, models: found.compactMap { model in
                 let ref = BotModelRef(provider: model.provider.rawValue, model: model.model)
                 return seen.insert(ref).inserted ? .init(ref: ref, title: BotEditor.title(model)) : nil
-            }, asks: PhoneDesk.shared?.accepts, team: true)
+            }, asks: PhoneDesk.shared?.accepts, team: true, calls: LiveCall.shared.isReady)
         }
         projects.onDelete = { [weak self] in self?.deleted($0) }
         watching = [
@@ -55,6 +55,7 @@ extension CloudSync {
             Timer.publish(every: 60, tolerance: 15, on: .main, in: .common).autoconnect().sink { [weak self] _ in self?.touch() },
         ]
         if let desk = PhoneDesk.shared {
+            watching.append(LiveCall.shared.$isReady.removeDuplicates().dropFirst().sink { [weak self] _ in self?.touch() })
             watching.append(desk.$accepts.removeDuplicates().dropFirst().sink { [weak self] _ in self?.touch() })
             watching.append($isOn.removeDuplicates().sink { on in if !on { desk.stop() } })
             desk.serve(isOn: { [weak self] in self?.isOn == true }, projects: { [weak self] in await self?.sync() })

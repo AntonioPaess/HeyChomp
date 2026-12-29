@@ -50,6 +50,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private let assistant: AssistantViewModel
     var activation: ActivationController? {
         didSet {
+            callObservation = LiveCall.shared.$stage.removeDuplicates().dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in self?.updateSnapshot() }
             activationObservation = activation?.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateSnapshot() }
         }
     }
@@ -113,6 +114,9 @@ final class NotchWidgetViewModel: ObservableObject {
     private var cameraClickMonitor: Any?
     private var hideTask: Task<Void, Never>?
     private var voiceCollapsed = false
+    private var callObservation: AnyCancellable?
+    /// A chamada aberta pelo atalho mora na ilha; as outras só aparecem na faixa dela.
+    var callIsHere: Bool { let call = LiveCall.shared; return call.isLoose && call.phone == nil && call.stage != .idle }
     private var pomodoroObservation: AnyCancellable?
     private var clockObservation: AnyCancellable?
     private var preferencesObservation: AnyCancellable?
@@ -1060,10 +1064,10 @@ final class NotchWidgetViewModel: ObservableObject {
     }
     private var heldForTyping = false
     var isQuiet: Bool { quietUntil.map { $0 > Date() } ?? false }
-    var hasIslandActivity: Bool { assistant.hasTimerActivity || !(aiUsage?.analytics.work.isEmpty ?? true) || activation?.voicePresented == true || snapshot.isBusy || snapshot.nudge }
+    var hasIslandActivity: Bool { assistant.hasTimerActivity || !(aiUsage?.analytics.work.isEmpty ?? true) || activation?.voicePresented == true || LiveCall.shared.isOn || snapshot.isBusy || snapshot.nudge }
 
     var islandForm: IslandForm {
-        if activation?.voicePresented == true { return .working }
+        if activation?.voicePresented == true || callIsHere { return .working }
         if let first = snapshot.approvals.first, !snoozedApprovals.contains(first.id) { return .approval }
         if let finish = snapshot.finish, !staysInBubble(finish) { return .finished }
         if peeking && snapshot.previews { return .peek }
@@ -1074,6 +1078,7 @@ final class NotchWidgetViewModel: ObservableObject {
     var movesCharacters: Bool { preferences.characterMotion && !preferences.usesReducedMotion }
     var homeForm: IslandHomeForm {
         if fileReceptionPhase != .idle { return .files }
+        if callIsHere { return .listening }
         if spatialAssistant.weatherObservation != nil { return .weather }
         if activation?.isVoiceBusy == true { return .listening }
         if spatialAssistant.response != nil { return .answer }
@@ -1193,7 +1198,7 @@ final class NotchWidgetViewModel: ObservableObject {
         next.awake = keepAwake.enabled
         next.nextEvent = calendar.nextEvent.map { "\($0.startDate.formatted(date: .omitted, time: .shortened)) · \($0.title)" }
         next.response = spatialAssistant.response != nil
-        next.listening = activation?.voicePresented == true
+        next.listening = activation?.voicePresented == true || LiveCall.shared.isOn
         let previous = snapshot, previousForm = lastForm
         lastForm = (islandForm, homeForm)
         guard next != previous || previousForm.map({ $0 != lastForm! }) ?? true else { return }

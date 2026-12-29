@@ -257,6 +257,7 @@ struct LocalChatMessageFocus: Equatable {
         guard let id = generatingID, let talk = conversations.first(where: { $0.id == id }) else { return nil }
         return MacNow.Work(who: talk.persona.rawValue, name: talk.persona.title, talk: "agent/\(TalkCloud.name(talk.persona.rawValue))/\(id)", text: talk.messages.last { $0.role == .user }?.text, step: nil, since: .now)
     }
+    var workHoldsHealth: Bool { conversations.first { $0.id == generatingID }?.messages.contains { $0.stays == true } == true }
     /// As conversas sem a resposta que ainda está sendo escrita. `nil` enquanto o histórico não abriu.
     var settled: [LocalChatConversation]? { loaded && canPersist ? conversations.map(finished) : nil }
     private func finished(_ chat: LocalChatConversation) -> LocalChatConversation {
@@ -504,17 +505,38 @@ struct LocalChatMessageFocus: Equatable {
     }
     /// Um pedido falado na chamada: entra na conversa como mensagem, vai para o especialista do
     /// assunto e devolve a resposta e a conversa onde ela ficou. Sem resposta, o motivo fica na tela.
-    func ask(_ text: String, in id: String) async -> (chat: String, text: String?) {
+    func ask(_ text: String, in id: String, byCall: Bool = false) async -> (chat: String, text: String?) {
         while generatingID != nil { try? await Task.sleep(for: .milliseconds(150)); if Task.isCancelled { return (id, nil) } }
         guard let chat = conversations.first(where: { $0.id == id }) else { return (id, nil) }
         let person = CompanionConversationRouting.destination(for: text, current: chat.persona, history: chat.messages)
         var target = id
         if person != chat.persona { route(text, from: id, to: person); target = selectedID ?? id }
         else if !send(to: id, screenRetry: nil, forwarded: (text, [])) { return (id, nil) }
+        if byCall { for place in Set([id, target]) { markCall(text, in: place) } }
         guard generatingID == target, let run = runID else { return (target, nil) }
         while runID == run { try? await Task.sleep(for: .milliseconds(100)); if Task.isCancelled { return (target, nil) } }
         guard states[target] == .completed, let last = conversations.first(where: { $0.id == target })?.messages.last, last.role == .assistant else { return (target, nil) }
         return (target, AdaThoughtDisclosure.parse(last.text).visibleReply)
+    }
+    private func markCall(_ text: String, in id: String) {
+        guard let chat = conversations.firstIndex(where: { $0.id == id }), let item = conversations[chat].messages.lastIndex(where: { $0.role == .user }), conversations[chat].messages[item].text == text else { return }
+        conversations[chat].messages[item].byCall = true
+    }
+    /// A conversa mais recente com alguém, ou uma nova, sem mudar a que está na tela.
+    func home(for persona: LocalChatPersona) async -> String? {
+        await prepare()
+        if let chat = matchingConversations(persona: persona).first { return chat.id }
+        let shown = selectedID, id = await create(persona)
+        if let shown { selectedID = shown }
+        return id
+    }
+    /// A conversa que o iPhone abriu e que ainda não tem falas aqui.
+    func keep(_ id: String, _ persona: LocalChatPersona) async -> Bool {
+        await prepare()
+        guard !conversations.contains(where: { $0.id == id }) else { return true }
+        guard conversations.count < JSONLocalChatStore.maximumConversations else { return false }
+        conversations.insert(LocalChatConversation(id: id, persona: persona, title: "Chat with " + persona.title), at: 0); states[id] = .ready
+        await persist(); return true
     }
     func keepsPrivate(_ id: String) -> Bool { engineChoice[id].map { ModelRouter.privateProviders.contains($0.provider) } ?? false }
     private func route(_ text: String, from sourceID: String, to persona: LocalChatPersona) {

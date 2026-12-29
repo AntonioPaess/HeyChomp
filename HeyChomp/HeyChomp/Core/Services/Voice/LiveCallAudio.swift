@@ -1,15 +1,29 @@
 import AVFoundation
 import WebKit
 
-/// O som da chamada: o microfone entra, a voz sai. É o WebRTC do próprio macOS (WebKit), que já
-/// tira o eco da voz que sai pela caixa do Mac. Só esta página, escrita aqui, roda nele.
-@MainActor final class LiveCallAudio: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
+/// De onde vem o som de uma chamada: deste aparelho, ou do iPhone que ligou.
+@MainActor protocol CallSound: AnyObject {
+    var onLevel: ((_ person: Double, _ voice: Double) -> Void)? { get set }
+    var onDrop: (() -> Void)? { get set }
+    func offer() async throws -> String
+    func accept(_ answer: String) async throws
+    func mute(_ on: Bool)
+    func close()
+}
+
+/// O som da chamada: o microfone entra, a voz sai. É o WebRTC do próprio sistema (WebKit), que já
+/// tira o eco da voz que sai pela caixa do aparelho. Só esta página, escrita aqui, roda nele.
+@MainActor final class LiveCallAudio: NSObject, CallSound, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
     enum Trouble: Error { case microphone, line }
 
     let view: WKWebView
     /// De 0 a 1: quanto a pessoa e a voz estão soando agora.
     var onLevel: ((_ person: Double, _ voice: Double) -> Void)?
     var onDrop: (() -> Void)?
+    /// O que se ouve, direto da ligação: no iPhone o texto não passa pelo iCloud.
+    var onWords: ((_ words: String, _ person: Bool) -> Void)?
+    /// A voz passou um pedido para a equipe.
+    var onAsked: (() -> Void)?
     var allowed: () async -> Bool = { await AVCaptureDevice.requestAccess(for: .audio) }
     /// Som gravado no lugar do microfone, para os testes. Nesse caso nada toca no Mac.
     private let recording: Data?
@@ -20,6 +34,9 @@ import WebKit
         let setup = WKWebViewConfiguration()
         setup.websiteDataStore = .nonPersistent()
         setup.mediaTypesRequiringUserActionForPlayback = []
+        #if os(iOS)
+        setup.allowsInlineMediaPlayback = true
+        #endif
         configure(setup)
         view = WKWebView(frame: CGRect(x: 0, y: 0, width: 2, height: 2), configuration: setup)
         super.init()
@@ -48,6 +65,7 @@ import WebKit
 
     func mute(_ on: Bool) { view.evaluateJavaScript("mute(\(on)); 0") }
 
+    #if os(macOS)
     /// O WebKit só abre o microfone e só mantém o som numa página à vista: uma janela encoberta conta
     /// como escondida e o pedido fica parado. Esta tem dois pontos, não se vê nem recebe clique, e fica por cima.
     static func window(for view: NSView) -> NSPanel {
@@ -59,10 +77,11 @@ import WebKit
         panel.contentView = view; panel.orderFrontRegardless()
         return panel
     }
+    #endif
 
     /// Solta o microfone na hora: a página inteira vai embora.
     func close() {
-        onLevel = nil; onDrop = nil
+        onLevel = nil; onDrop = nil; onWords = nil; onAsked = nil
         view.evaluateJavaScript("shut(); 0")
         view.configuration.userContentController.removeAllScriptMessageHandlers()
         view.loadHTMLString("", baseURL: nil)
@@ -73,6 +92,8 @@ import WebKit
         guard let body = message.body as? [String: Any] else { return }
         if let person = body["person"] as? Double, let voice = body["voice"] as? Double { onLevel?(min(1, person), min(1, voice)) }
         if body["drop"] != nil { onDrop?() }
+        if let words = body["words"] as? String, let mine = body["mine"] as? Bool { onWords?(words, mine) }
+        if body["asked"] != nil { onAsked?() }
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { ready?.resume(); ready = nil }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { ready?.resume(); ready = nil }
@@ -105,6 +126,9 @@ import WebKit
       } else mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       pc = new RTCPeerConnection(); mic.getTracks().forEach(t => pc.addTrack(t, mic));
       const events = pc.createDataChannel('oai-events'); events.onopen = () => { if (src) setTimeout(() => src.start(), 600) };
+      events.onmessage = e => { let m; try { m = JSON.parse(e.data) } catch { return }
+        if (m.type === 'input_transcript.added' || m.type === 'output_transcript.added') tell({ words: String((m.item && m.item.text) || ''), mine: m.type[0] === 'i' });
+        if (m.type === 'delegation.created') tell({ asked: 1 }) };
       const person = meter(mic); let voice = () => 0;
       pc.ontrack = e => { const s = e.streams[0] || new MediaStream([e.track]), o = document.getElementById('out');
         o.muted = !!sound; o.srcObject = s; o.play().catch(() => {}); voice = meter(s) };

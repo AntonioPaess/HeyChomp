@@ -137,6 +137,44 @@ extension LogicTests {
       room.center.expire("h1")
     }
 
+    @Test("Com a saúde liberada, um comando do Chomp que não a usou chega com os botões, e a resposta do iPhone vale")
+    func chompIsOpen() async throws {
+      let room = Room()
+      room.away.seconds = 5
+      let answer = Task { await room.center.ask(ActionRequest(agent: AgentRef(role: .chomp, id: "sig", project: nil), tool: "run_command", kind: .shell, target: "/tmp", summary: "Executar: ls", idempotencyKey: "c1", userInitiated: false, background: false, requestedAt: .now, reason: "Quero ver a pasta")) }
+      await room.settle { room.phone.nows.values.first?.needs.isEmpty == false && !room.bell.rings.isEmpty }
+      let now = try #require(room.phone.nows.values.first), need = try #require(now.needs.first)
+      #expect(need.sealed != true && need.permit.summary == "Executar: ls" && room.bell.rings == [CloudRing(who: .chomp, needs: true)])
+      room.phone.put(MacSay(mac: now.mac, permit: "c1", allow: true))
+      await room.settle { room.center.pending.isEmpty }
+      #expect(await answer.value.allow)
+    }
+
+    @Test("Saúde lida agora lacra o pedido do Chomp; saúde antiga só lacra o que fala dela ou traz texto longo")
+    func healthRule() {
+      func holds(_ who: String, now: Bool = false, before: Bool = false, _ text: String = "ls", long: Bool = false) -> Bool { PhoneDesk.holdsHealth(who, readNow: now, readBefore: before, text: text, long: long) }
+      #expect(holds("rita") && holds("sig", now: true) && holds("sig", before: true, "Gravar meu sono") && holds("sig", before: true, long: true))
+      #expect(!holds("sig") && !holds("sig", before: true) && !holds("gantt", now: true) && !holds("sig", "Gravar meu treino"))
+    }
+
+    @Test("A ligação do iPhone que chegou velha não toca, e a de um lugar que não existe é recusada")
+    func staleCall() async throws {
+      let room = Room(), chat = LocalChatViewModel(generator: SilentChat(), store: MemoryLocalChatStore(), defaults: Room.fresh())
+      room.mac.calls = PhoneCalls(chat: chat, live: LiveCall())
+      var old = CloudCall(from: "i", talk: CloudLine.team, offer: "o"); old.date = .now.addingTimeInterval(-300)
+      room.phone.put(old)
+      await room.settle { room.phone.calls[old.id] == nil }
+      #expect(room.phone.tones.isEmpty)
+      let lost = CloudCall(from: "i", talk: "bot/x", offer: "o")
+      room.phone.put(lost)
+      await room.settle { room.phone.tones[lost.id]?.state == .over }
+      #expect(room.phone.tones[lost.id]?.problem?.isEmpty == false)
+      room.phone.dropCall(lost.id)
+      await room.settle { room.cloud.names.isEmpty }
+      #expect(room.cloud.names.isEmpty)
+      #expect(PhoneCalls.place("agent/chomp/A1") == .chat(.sig, "A1") && PhoneCalls.place("project/p") == .group("p") && PhoneCalls.place("team") == .group(ProjectBook.board))
+    }
+
     @Test("O iPhone fechado é avisado uma vez da permissão e uma vez da resposta, já no iCloud")
     func rings() async throws {
       let room = Room()
@@ -263,4 +301,12 @@ extension LogicTests {
       #expect(model.share() == HealthViewModel.away && HealthViewModel.away.contains("never goes"))
     }
   }
+}
+
+/// Um motor que nunca responde: estes testes só olham a ligação.
+@MainActor final class SilentChat: LocalChatGenerating {
+    let readiness = LocalChatReadiness.available, modelName = "teste"
+    func configure(_ configuration: AppleChatConfiguration) {}
+    func generateVoice(history: [LocalChatMessage], language: String, onSnapshot: @escaping @MainActor (String) -> Void) async throws -> String { "" }
+    func generate(history: [LocalChatMessage], persona: LocalChatPersona, onSnapshot: @escaping @MainActor (String) -> Void) async throws -> String { "" }
 }

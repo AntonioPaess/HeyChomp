@@ -22,7 +22,7 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
         put("models", CloudOffer(mac: "MacBook", models: [
             model("codex", "default", "Codex"), model("codex", "gpt-6.3-astra", "Codex · gpt-6.3-astra"), model("claudeCode", "default", "Claude Code"), model("claudeCode", "opus", "Claude Code · opus"),
             model("claudeCode", "sonnet", "Claude Code · sonnet"), model("antigravity", "default", "Antigravity"), model("appleOnDevice", "default", "Apple no aparelho"),
-        ], asks: true, team: true))
+        ], asks: true, team: true, calls: true))
         put("project-" + Self.project, CloudProject(id: Self.project, name: "Site", about: "loja de plantas", bots: [
             CloudBot(id: Self.dev, name: "Dev", job: "developer", trait: "glasses", paint: "blue", brief: "Escreve e corrige o código", model: BotModelRef(provider: "claudeCode", model: "opus")),
             CloudBot(id: Self.ana, name: "Ana", job: "quality", trait: "sprout", paint: "coral", brief: "Testa tudo"),
@@ -69,6 +69,13 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
         let notes = LifeBook.entries([CloudNote(id: UUID(), kind: "task", text: "Mandar o orçamento", day: now, state: .open)])
         put("vida-diario-" + (notes.first.map { LifeBook.shelf($0.key, $0.value).replacingOccurrences(of: "diario-", with: "") } ?? ""), notes)
     }
+    /// Atende a ligação de ensaio e, num grupo, passa a palavra.
+    private func ring(_ id: String) async {
+        put("tone-" + id, CloudTone(mac: "ensaio"))
+        try? await Task.sleep(for: .seconds(pace))
+        guard let body = lock.withLock({ items["call-" + id]?.body }), let call = try? JSONDecoder().decode(CloudCall.self, from: body) else { return }
+        put("tone-" + id, CloudTone(mac: "ensaio", state: .open, answer: "ensaio", who: call.talk == CloudLine.team ? "gantt" : call.talk.hasPrefix("project/") ? Self.dev : nil))
+    }
     func remove(_ name: String) { lock.withLock { version += 1; items[name] = nil; log.append((version, name)) } }
 
     private func put(_ name: String, _ value: some Encodable) {
@@ -93,6 +100,7 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
             var tags: [String: Data] = [:], asks: [String] = []
             for (name, item) in new {
                 if name.hasPrefix("ask-"), items[name] == nil { asks.append(String(name.dropFirst(4))) }
+                if name.hasPrefix("call-"), items[name] == nil { let id = String(name.dropFirst(5)); Task { await ring(id) } }
                 version += 1; items[name] = (item.body, version); log.append((version, name)); tags[name] = Data("\(version)".utf8)
             }
             for name in removing { version += 1; items[name] = nil; log.append((version, name)) }
@@ -129,5 +137,25 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
         reply.lines = [.init(id: UUID().uuidString, bot: bot, agent: ask.agent, text: now.answers["k-" + id] == true ? answer : "Sem rodar os testes, não posso dizer que funciona.", date: .now, by: "Claude Code · opus")]
         put("reply-" + id, reply)
     }
+}
+
+/// O som de uma ligação de ensaio: nenhum microfone abre e nada toca.
+@MainActor final class ReviewSound: CallSound {
+    var onLevel: ((_ person: Double, _ voice: Double) -> Void)?
+    var onDrop: (() -> Void)?
+    private weak var call: PhoneCall?
+    private var play: Task<Void, Never>?
+    init(_ call: PhoneCall) { self.call = call }
+    func offer() async throws -> String { "ensaio" }
+    func accept(_ answer: String) async throws {
+        play = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            self?.call?.said(tr("Gantt: amanhã você tem a reunião das 9h e o dentista às 15h.", "Gantt: tomorrow you have the 9 AM meeting and the dentist at 3 PM."), person: false)
+            var step = 0.0
+            while !Task.isCancelled { self?.onLevel?(0, 0.35 + 0.25 * sin(step)); step += 0.7; try? await Task.sleep(for: .milliseconds(100)) }
+        }
+    }
+    func mute(_ on: Bool) {}
+    func close() { play?.cancel(); onLevel = nil; onDrop = nil }
 }
 #endif

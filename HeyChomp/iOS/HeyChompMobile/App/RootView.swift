@@ -29,7 +29,7 @@ struct RootView: View {
             }
             .buttonStyle(.haptic)
         }
-        .fullScreenCover(item: $router.voice) { kind in VoiceView(kind: kind).buttonStyle(.haptic) }
+        .fullScreenCover(item: $router.voice) { kind in TalkView(kind: kind).buttonStyle(.haptic) }
         .alert(tr("Não salvou", "Not saved"), isPresented: Binding(get: { app.saveProblem != nil }, set: { if !$0 { app.saveProblem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(app.saveProblem ?? "") }

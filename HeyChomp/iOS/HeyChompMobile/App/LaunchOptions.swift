@@ -44,6 +44,9 @@ enum LaunchOptions {
         case "commitments": router.path = [.agent(.elinor), .commitments]
         case "accounts": router.path = [.agent(.elinor), .accounts]
         case "chat": router.path = [.chat(.agent(.chomp))]
+        case "callTeam", "callAgent":
+            Task { while !app.canCall(.team) { try? await Task.sleep(for: .milliseconds(200)) }; router.voice = screen == "callTeam" ? .team : .agent(.gantt) }
+        case "newChat": router.path = [.chat(.chat(.toni, UUID()))]
         case "team": router.path = [.chat(.team)]
         // Com `-reviewMac YES`. `-askMac "texto"` pede e permite sozinho, para ver a conversa andar.
         case "macBot", "macAgent":

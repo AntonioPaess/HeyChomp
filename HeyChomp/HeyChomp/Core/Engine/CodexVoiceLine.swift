@@ -57,7 +57,7 @@ actor CodexVoiceLine {
     guard account["account"]["type"].string == "chatgpt" else { throw Trouble.login }
     let made = try await ask("thread/start", .object([
       "cwd": .string(FileManager.default.temporaryDirectory.path), "approvalPolicy": .string("untrusted"),
-      "sandbox": .string("read-only"), "ephemeral": .bool(true),
+      "approvalsReviewer": .string("user"), "sandbox": .string("read-only"), "ephemeral": .bool(true),
     ]))
     guard let id = made["thread"]["id"].string else { throw Trouble.start }
     thread = id

@@ -66,7 +66,7 @@ struct CloudRing: Hashable, Sendable {
     fileprivate var zone: CKRecordZone.ID { CKRecordZone.ID(zoneName: place) }
     fileprivate func name(_ en: Bool) -> String { place + (en ? "-en" : "-pt") }
     /// Só acorda o iPhone para o widget e a conversa acompanharem; a pessoa não vê nem ouve nada.
-    fileprivate static let quiet = CKRecordZone.ID(zoneName: "Aviso-andamento"), quietName = "Aviso-andamento"
+    fileprivate static let quiet = CKRecordZone.ID(zoneName: "Aviso-andamento"), quietName = "Aviso-andamento", quietPush = "Aviso-andamento-2"
     /// As da 187, que não diziam quem.
     fileprivate static let old = ["Aviso-resposta", "Aviso-permissao"]
 }
@@ -185,17 +185,20 @@ struct PrivateCloud: CloudStore {
                 subscription.notificationInfo = info
                 return subscription
             }
-            let quiet = CKRecordZoneSubscription(zoneID: CloudRing.quiet, subscriptionID: CloudRing.quietName), silent = CKSubscription.NotificationInfo()
+            let quiet = CKRecordZoneSubscription(zoneID: CloudRing.quiet, subscriptionID: CloudRing.quietPush), silent = CKSubscription.NotificationInfo()
             silent.shouldSendContentAvailable = true
+            // Sem texto, som nem número, o iCloud manda em prioridade baixa, e o iOS pode segurar o aviso até a
+            // pessoa abrir o app. O número no ícone é zerado assim que o app acorda.
+            silent.shouldBadge = true
             quiet.notificationInfo = silent
             wanted.append(quiet)
             // Apagar uma assinatura que não existe falha só nela.
-            for result in try await database.modifySubscriptions(saving: wanted, deleting: CloudRing.all.map { $0.name(!english) }).saveResults.values { _ = try result.get() }
+            for result in try await database.modifySubscriptions(saving: wanted, deleting: CloudRing.all.map { $0.name(!english) } + [CloudRing.quietName]).saveResults.values { _ = try result.get() }
         } catch { throw translate(error) }
     }
 
     static func stopListening() async {
-        _ = try? await CKContainer(identifier: container).privateCloudDatabase.modifySubscriptions(saving: [], deleting: CloudRing.all.flatMap { [$0.name(true), $0.name(false)] } + [CloudRing.quietName])
+        _ = try? await CKContainer(identifier: container).privateCloudDatabase.modifySubscriptions(saving: [], deleting: CloudRing.all.flatMap { [$0.name(true), $0.name(false)] } + [CloudRing.quietName, CloudRing.quietPush])
     }
 
     private static func tag(_ record: CKRecord) -> Data {

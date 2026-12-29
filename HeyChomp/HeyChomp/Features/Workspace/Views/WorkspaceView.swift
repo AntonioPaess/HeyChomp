@@ -93,7 +93,7 @@ struct ContentView: View {
         .font(WorkspaceTypography.body)
         .buttonStyle(.bordered)
         .onAppear { installTypeToChat() }
-        .onDisappear { if !preview { LiveCall.shared.hangUp() }; if let typeToChatMonitor { NSEvent.removeMonitor(typeToChatMonitor) }; typeToChatMonitor = nil }
+        .onDisappear { if !preview, !LiveCall.shared.isLoose { LiveCall.shared.hangUp() }; if let typeToChatMonitor { NSEvent.removeMonitor(typeToChatMonitor) }; typeToChatMonitor = nil }
         .onReceive(NotificationCenter.default.publisher(for: .openWorkspaceChats)) { _ in viewModel.section = .agentRoom }
         .onReceive(NotificationCenter.default.publisher(for: .openWorkspaceSettings)) { _ in
             toolsExpanded = true; viewModel.section = .settings

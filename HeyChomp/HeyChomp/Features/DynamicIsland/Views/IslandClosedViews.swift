@@ -140,6 +140,7 @@ struct IslandActionStyle: ButtonStyle {
 
 /// Formas 2 a 5 da ilha fechada: trabalhando, espiar, pedido e "terminou".
 struct IslandClosedView: View {
+    @ObservedObject private var call = LiveCall.shared
     @ObservedObject var notch: NotchWidgetViewModel
     @EnvironmentObject private var assistant: AssistantViewModel
     @EnvironmentObject private var activation: ActivationController
@@ -186,7 +187,18 @@ struct IslandClosedView: View {
     }
 
     @ViewBuilder private var strip: some View {
-        if activation.voicePresented {
+        if call.isOn {
+            let member = call.speaker
+            row {
+                if case .bot = member { IslandEyes(width: 6, height: 10, animates: animates) }
+                else { AgentRingAvatar(persona: { if case .team(let person) = member { person } else { call.persona } }(), size: 22) }
+            } middle: {
+                Text(verbatim: "\(call.name) · \(IslandCall.status(call, en))").font(.system(size: 13, weight: .medium)).lineLimit(1)
+            } right: {
+                if call.phone != nil { Image(systemName: "iphone").font(.system(size: 12, weight: .semibold)).foregroundStyle(CompanionStyle.accent) }
+                else { CallWave(meter: call.meter, bright: call.mood == .speaking, still: !animates).scaleEffect(0.6).frame(width: 26, height: 18) }
+            }
+        } else if activation.voicePresented {
             row { IslandEyes(width: 6, height: 10, animates: animates) } middle: {
                 Text(activation.isListening ? (en ? "Listening" : "Ouvindo") : activation.isVoiceBusy ? (en ? "Working on it" : "Cuidando disso") : (en ? "Reply ready" : "Resposta pronta")).font(.system(size: 13, weight: .medium))
             } right: {

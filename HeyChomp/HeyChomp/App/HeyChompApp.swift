@@ -69,13 +69,17 @@ struct HeyChompApp: App {
         appDelegate.files = notch.files
         appDelegate.capture = notch.capture
         appDelegate.notch = notch
+        activation.call = { LiveCall.shared.pressShortcut(notch.agentRoom.localChat) }
         appDelegate.onLaunch = {
             notch.startUtilities()
+            Task { await LiveCall.shared.check() }
             PhoneLinkViewModel.shared.start()
             if let cloud = CloudSync.mac {
                 TalkCloud.serve(cloud, projects: .shared, chat: notch.agentRoom.localChat)
                 LifeCloud.serve(cloud, focus: assistant, github: notch.agentRoom.localChat.github) { .now(notch, projects: .shared, usage: MacUsage.now(projects: .shared, ai: aiUsage, codex: codexUsage)) }
                 PhoneDesk.shared?.talking = { notch.agentRoom.localChat.workNow }
+                PhoneDesk.shared?.calls = PhoneCalls(chat: notch.agentRoom.localChat)
+                PhoneDesk.shared?.talkHoldsHealth = { notch.agentRoom.localChat.workHoldsHealth }
                 cloud.serve(.shared) { notch.agentRoom.localChat.engineModels }
             }
         }

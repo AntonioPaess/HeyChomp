@@ -206,7 +206,7 @@ actor CodexDriver: ProviderDriver {
           "input": .array(
             input.attached.images.map { .object(["type": .string("localImage"), "path": .string($0.path)]) }
               + [.object(["type": .string("text"), "text": .string(Self.prompt(input, reusingThread: reused))])]),
-          "approvalPolicy": .string("untrusted"),
+          "approvalPolicy": .string("untrusted"), "approvalsReviewer": .string("user"),
         ]))
       turnID = turn["turn"]["id"].string
     } catch let error as Failure {
@@ -246,7 +246,8 @@ actor CodexDriver: ProviderDriver {
   static func threadParams(_ input: DriverTurnInput) -> AgentJSON {
     var params: [String: AgentJSON] = [
       "cwd": .string(input.workingDirectory ?? FileManager.default.temporaryDirectory.path),
-      "approvalPolicy": .string("untrusted"), "sandbox": .string("workspace-write"),
+      // Quem decide é a pessoa: em algumas contas o padrão do Codex é um revisor automático dele.
+      "approvalPolicy": .string("untrusted"), "approvalsReviewer": .string("user"), "sandbox": .string("workspace-write"),
     ]
     if input.model.model != "default" { params["model"] = .string(input.model.model) }
     return .object(params)
@@ -258,8 +259,21 @@ actor CodexDriver: ProviderDriver {
     var full = ""
     var messages: [String: String] = [:]
     var lastItem: String?
+    private var filter = CodexDirectives()
 
-    mutating func append(_ delta: String, item: String, emit: (DriverEvent) -> Void) {
+    /// O que ficou retido no fim da mensagem e não era instrução interna.
+    mutating func flush(emit: (DriverEvent) -> Void) {
+      let rest = filter.flush()
+      guard !rest.isEmpty, let lastItem else { return }
+      full += rest
+      messages[lastItem, default: ""] += rest
+      emit(.text(rest))
+    }
+
+    mutating func append(_ raw: String, item: String, emit: (DriverEvent) -> Void) {
+      if lastItem != item { flush(emit: emit) }
+      let delta = filter.feed(raw)
+      guard !delta.isEmpty else { return emit(.activity) }
       if let lastItem, lastItem != item, !full.isEmpty, messages[item] == nil {
         full += "\n\n"
         emit(.text("\n\n"))
@@ -302,7 +316,7 @@ actor CodexDriver: ProviderDriver {
         text.append(body, item: id, emit: emit)
       } else {
         if text.messages[id] != nil {
-          text.messages[id] = body
+          text.messages[id] = CodexDirectives.clean(body)
           text.lastItem = id
         }
         emit(.activity)
@@ -317,6 +331,7 @@ actor CodexDriver: ProviderDriver {
       text.usage = params["tokenUsage"]["total"]
       emit(.activity)
     case "turn/completed":
+      text.flush(emit: emit)
       if let usage = text.usage {
         let total = TurnSpend.codex(usage, model: counted[threadID]?.model), turn = total.since(counted[threadID])
         counted[threadID] = total
@@ -811,4 +826,43 @@ actor CodexDriver: ProviderDriver {
   private static func clip(_ text: String, _ limit: Int) -> String {
     text.count > limit ? String(text.prefix(limit)) + "…" : text
   }
+}
+
+/// O Codex escreve recados para o próprio aplicativo no meio da resposta, em linhas como
+/// `::nome{...}`. Eles não são para a pessoa. Dentro de um bloco de código nada é tirado.
+struct CodexDirectives {
+  private var held = "", line = "", inCode = false
+
+  mutating func feed(_ text: String) -> String {
+    var out = ""
+    for character in text {
+      if character == "\n" {
+        if held.isEmpty { out.append(character) } else if !Self.isWhole(held) { out += held + "\n" }
+        if line.hasPrefix("```") { inCode.toggle() }
+        held = ""; line = ""
+        continue
+      }
+      let starts = line.isEmpty && character == ":" && !inCode
+      if line.count < 3 { line.append(character) }
+      if starts { held = ":" }
+      else if held.isEmpty { out.append(character) }
+      else {
+        held.append(character)
+        if !Self.mayBe(held) { out += held; held = "" }
+      }
+    }
+    return out
+  }
+  mutating func flush() -> String {
+    defer { self = CodexDirectives() }
+    return Self.isWhole(held) ? "" : held
+  }
+  static func clean(_ text: String) -> String {
+    var filter = CodexDirectives()
+    let body = filter.feed(text)
+    return body + filter.flush()
+  }
+
+  private static func mayBe(_ text: String) -> Bool { text.count < 4_000 && text.wholeMatch(of: /::?|::[a-z][\w-]*(?:\{.*)?/) != nil }
+  private static func isWhole(_ text: String) -> Bool { text.wholeMatch(of: /::[a-z][\w-]*\{.*\}\s*/) != nil }
 }

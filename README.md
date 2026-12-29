@@ -38,7 +38,7 @@ Você fala ou escreve para o Chomp. Ele responde, usa as ferramentas do Mac ou p
 
 **Conversar.** Por texto ou voz, com um agente ou com a equipe toda. Pedido digitado recebe resposta no chat, sem áudio. Pedido por voz recebe resposta na tela e falada.
 
-**Ligar para a equipe (experimental, no Mac).** Uma chamada ao vivo pelo login do ChatGPT no Codex: ele ouve e fala, e a equipe do HeyChomp responde. As permissões continuam na tela.
+**Ligar para a equipe (experimental).** Uma chamada ao vivo pelo login do ChatGPT no Codex: ele ouve e fala, e a equipe do HeyChomp responde. Vale com um diretor, com a Diretoria ou com o grupo de um projeto, no Mac e no iPhone (com o Mac ligado). As permissões continuam na tela.
 
 **Explicar desenhando.** Uma pergunta por voz pode virar uma aula curta na tela, com cartões, esquemas e narração. O Chomp desenha enquanto explica.
 

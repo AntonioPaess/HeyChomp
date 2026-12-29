@@ -292,6 +292,45 @@ private struct TrailingIcon: LabelStyle {
 
 // MARK: Ouvindo e resposta
 
+/// A chamada que começou no atalho.
+struct IslandCall: View {
+    @ObservedObject var call = LiveCall.shared
+    let en: Bool
+    let animates: Bool
+
+    static func status(_ call: LiveCall, _ en: Bool) -> String {
+        guard call.stage == .open else { return en ? "Calling…" : "Chamando…" }
+        return switch call.mood {
+        case .permission: en ? "Waiting for your answer on screen" : "Esperando sua resposta na tela"
+        case .working: en ? "Looking into it" : "Vendo isso"
+        case .speaking: en ? "Speaking" : "Falando"
+        case .listening: call.phone != nil ? (en ? "On your iPhone" : "No seu iPhone") : call.muted ? (en ? "Microphone off" : "Microfone desligado") : call.caption.isEmpty ? (en ? "You can talk" : "Pode falar") : (en ? "Listening" : "Ouvindo")
+        }
+    }
+    private var trouble: String? { if case .failed(let reason) = call.stage { reason } else { nil } }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            IslandActor(persona: call.persona, animation: call.stage != .open ? .hello : call.mood == .speaking ? .proud : call.mood == .working ? .searching : call.mood == .permission ? .question : .listening, size: 88, animates: animates)
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 8) {
+                    Text(verbatim: trouble == nil ? "\(call.name) · \(Self.status(call, en))" : (en ? "The call ended" : "A chamada caiu")).font(.system(size: 15, weight: .medium)).lineLimit(1)
+                    if trouble == nil { CallWave(meter: call.meter, bright: call.mood == .speaking, still: !animates).scaleEffect(0.8) }
+                }.frame(height: 26)
+                Text(verbatim: trouble ?? call.notice ?? (call.caption.isEmpty ? (call.stage == .open ? (en ? "The shortcut hangs up." : "O atalho desliga.") : " ") : call.caption.trimmingCharacters(in: .whitespacesAndNewlines)))
+                    .font(.system(size: 13)).foregroundStyle(trouble == nil && !call.captionIsPerson && !call.caption.isEmpty ? CompanionStyle.ink : CompanionStyle.muted)
+                    .lineLimit(trouble == nil ? 2 : 4).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(spacing: 6) {
+                if trouble == nil {
+                    Button(en ? "Hang up" : "Desligar") { call.hangUp() }.buttonStyle(IslandActionStyle(primary: true))
+                    if call.stage == .open { Button(call.muted ? (en ? "Unmute" : "Ligar mic") : (en ? "Mute" : "Mudo")) { call.toggleMute() }.buttonStyle(IslandActionStyle()) }
+                } else { Button(en ? "Close" : "Fechar") { call.dismiss() }.buttonStyle(IslandActionStyle()) }
+            }.fixedSize()
+        }
+    }
+}
+
 /// A ilha vira um microfone: a onda de verdade, o texto ao vivo e como terminar.
 struct IslandListeningView: View {
     let notch: NotchWidgetViewModel
@@ -301,6 +340,9 @@ struct IslandListeningView: View {
     private var en: Bool { activation.voiceLanguage.hasPrefix("en") }
     private var speaking: Bool { notch.spatialAssistant.overlay.voiceSynthesizer.isSpeaking }
     var body: some View {
+        if notch.callIsHere { IslandCall(en: en, animates: animates).padding(.horizontal, IslandMetrics.inset + 10).frame(maxHeight: .infinity) } else { listening }
+    }
+    private var listening: some View {
         HStack(alignment: .center, spacing: 12) {
             IslandActor(persona: .sig, animation: CompanionAnimation.resolve(voice: activation.companionVoicePhase, mood: activation.commandAcknowledged ? .understood : .idle, listening: activation.isListening), size: 88, animates: animates)
             VStack(alignment: .leading, spacing: 7) {

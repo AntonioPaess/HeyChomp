@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import UserNotifications
 
 /// Um pedido que está com o Mac.
 struct MacWork: Equatable {
@@ -166,11 +167,14 @@ extension AppModel {
 
     func serveDesk() {
         desk.onNews = { [weak self] in self?.takeNow(); self?.takeReplies() }
+        // Uma ligação de quando o app fechou no meio não volta a tocar.
+        for call in desk.calls.values where call.from == Self.device { desk.dropCall(call.id) }
         takeNow(); takeReplies()
     }
 
     /// Com o app aberto: rápido enquanto o Mac trabalha, quase parado no resto do tempo.
     func keepDesk() async {
+        try? await UNUserNotificationCenter.current().setBadgeCount(0)
         guard usesCloud else { return }
         await desk.run { [weak self] in .seconds(self.map { $0.macWork.isEmpty && $0.macWorks.isEmpty && $0.macNeeds.isEmpty } == false ? 1.5 : 8) }
     }
@@ -241,6 +245,8 @@ extension AppModel {
     /// O aviso acordou o app: busca a resposta e troca o texto fixo pelo nome de quem respondeu.
     /// `rang`: o aviso tocou para a pessoa. O silencioso só traz a conversa e o widget.
     func takePush(rang: Bool = true) async -> Bool {
+        Self.noteArrival(rang ? "som" : "andamento")
+        try? await UNUserNotificationCenter.current().setBadgeCount(0)
         guard usesCloud, cloud.isOn else { return false }
         // O app pode ter sido aberto só para isto, e então já havia assinatura.
         if listening == nil { listening = AppLanguage.english }
@@ -257,6 +263,12 @@ extension AppModel {
         // Outra conferência pode ter trazido a resposta antes; o aviso daqui leva meio segundo para aparecer.
         try? await Task.sleep(for: .seconds(1.5))
         return await Alerts.dropPushes()
+    }
+
+    /// Quando cada aviso chegou e se o app estava aberto, para medir no aparelho. Fica só aqui.
+    private static func noteArrival(_ kind: String) {
+        let key = "avisos.chegada", state = switch UIApplication.shared.applicationState { case .active: "aberto"; case .inactive: "inativo"; default: "fechado" }
+        UserDefaults.standard.set(((UserDefaults.standard.stringArray(forKey: key) ?? []) + ["\(Date.now.ISO8601Format()) \(kind) \(state)"]).suffix(60), forKey: key)
     }
 
     /// A pessoa tocou no aviso.

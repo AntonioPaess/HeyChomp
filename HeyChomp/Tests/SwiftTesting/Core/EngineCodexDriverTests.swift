@@ -580,6 +580,47 @@ extension LogicTests {
       await line.hangUp()
     }
 
+    @Test("Recado interno do Codex não aparece na resposta, mesmo partido em pedaços, e código fica como está")
+    func directives() {
+      var filter = CodexDirectives()
+      let pieces = ["Pronto.\n", ":", ":browser-com", "plete{title=\"Agenda\"}", "\nAté", " já: 10::20"]
+      #expect(pieces.map { filter.feed($0) }.joined() + filter.flush() == "Pronto.\nAté já: 10::20")
+      #expect(CodexDirectives.clean("Oi\n::git-stage{cwd=\"/x\"} ::git-push{}") == "Oi\n")
+      #expect(CodexDirectives.clean("::nota solta\n:: a") == "::nota solta\n:: a")
+      let css = "```css\n::selection{color:red}\n```\nfim"
+      #expect(CodexDirectives.clean(css) == css)
+    }
+
+    @Test("O pedido falado perde o vício do começo, e o nome de alguém do grupo chama essa pessoa") @MainActor
+    func spokenRequest() {
+      #expect(LiveCall.tidy("  Ah, é, o que eu tenho  amanhã?") == "O que eu tenho amanhã?")
+      #expect(LiveCall.tidy("É amanhã a reunião?") == "É amanhã a reunião?" && LiveCall.tidy("oi") == "oi")
+      #expect(LiveCall.calling(["Dev", "Ana"], in: "ana, testa o login") == "@Ana, testa o login")
+      #expect(LiveCall.calling(["Dev", "Ana"], in: "a banana do @Dev") == "a banana do @Dev" && LiveCall.calling(["Ana"], in: "banana") == "banana")
+    }
+
+    @Test("Numa reunião, o destaque segue o nome que a voz diz, não quem é só citado") @MainActor
+    func whoSpeaks() {
+      let names = ["Gantt", "Chomp"]
+      #expect(LiveCall.named(names, in: " Gantt: você tem reunião") == "Gantt")
+      #expect(LiveCall.named(names, in: "Gantt: reunião às nove. Chomp: a tarde está livre.") == "Chomp")
+      #expect(LiveCall.named(names, in: "Chomp: o Gantt viu sua agenda") == "Chomp" && LiveCall.named(names, in: "Vou ver") == nil)
+      #expect(LiveCall.named(names, in: "Uma olhada. O Gantt informou que tem reunião. O Chomp acrescentou que a tarde está livre.") == "Chomp")
+    }
+
+    @Test("Quem já está em chamada não derruba a ligação ao tocar no telefone de outro") @MainActor
+    func otherPhone() async throws {
+      let call = LiveCall(), chat = LocalChatViewModel(generator: SilentChat(), store: MemoryLocalChatStore(), defaults: UserDefaults(suiteName: "chamada-\(UUID())")!)
+      let chomp = LocalChatConversation(persona: .sig, title: "a"), toni = LocalChatConversation(persona: .toni, title: "b")
+      let quiet = PhoneCalls.Sound("oferta") { _ in }, process = ScriptedCodexProcess(script: Self.script())
+      await call.rehearse(quiet, CodexVoiceLine(executable: "/x/codex", process: process, parentEnvironment: [:]), chat: chat, in: chomp.id)
+      #expect(call.isIn(chomp.id) && !call.isIn(toni.id))
+      call.press(toni, chat)
+      #expect(call.isOn && call.notice?.contains("Chomp") == true)
+      call.press(chomp, chat)
+      #expect(!call.isOn)
+    }
+
     @Test("A resposta chega à voz como conteúdo, e a de conversa privada fica na tela") @MainActor
     func replies() {
       #expect(LiveCall.reply("Reunião às nove", to: "agenda", onScreenOnly: false).contains("<resposta>\nReunião às nove\n</resposta>"))

@@ -120,6 +120,30 @@ struct MacSay: Codable, Equatable, Sendable, Identifiable {
     var date = Date.now
 }
 
+/// O iPhone quer falar ao vivo com alguém da equipe. O som vai direto entre ele e o ChatGPT; por aqui passa só
+/// o aperto de mão da ligação. Nenhuma palavra dita entra no iCloud. Só o iPhone escreve.
+struct CloudCall: Codable, Equatable, Sendable, Identifiable {
+    var id = UUID().uuidString
+    var from: String
+    /// Com quem: o endereço da conversa, como em `CloudLine`.
+    var talk: String
+    var offer: String
+    var english = false
+    var date = Date.now
+}
+
+/// O que o Mac responde à ligação. Só ele escreve.
+struct CloudTone: Codable, Equatable, Sendable {
+    enum State: String, Codable, Sendable { case calling, open, over }
+    var mac: String
+    var state = State.calling
+    var answer: String?
+    /// "ada" ou o id do bot que está sendo ouvido, num grupo, ou o especialista que atendeu.
+    var who: String?
+    var problem: String?
+    var date = Date.now
+}
+
 /// O correio entre os aparelhos: guarda o que falta mandar e confere o que chegou.
 @MainActor
 class CloudBox: ObservableObject {
@@ -275,8 +299,10 @@ final class CloudDesk: CloudBox {
     @Published private(set) var replies: [String: CloudReply] = [:]
     @Published private(set) var nows: [String: MacNow] = [:]
     @Published private(set) var says: [String: MacSay] = [:]
+    @Published private(set) var calls: [String: CloudCall] = [:]
+    @Published private(set) var tones: [String: CloudTone] = [:]
     var onNews: @MainActor () -> Void = {}
-    static let ask = "ask-", reply = "reply-", now = "now-", say = "say-"
+    static let ask = "ask-", reply = "reply-", now = "now-", say = "say-", call = "call-", tone = "tone-"
 
     override func news() { onNews() }
 
@@ -285,6 +311,9 @@ final class CloudDesk: CloudBox {
 
     func put(_ now: MacNow) { set(Self.now + now.mac, try? JSONEncoder().encode(now)) }
     func put(_ say: MacSay) { set(Self.say + say.id, try? JSONEncoder().encode(say)) }
+    func put(_ call: CloudCall) { set(Self.call + call.id, try? JSONEncoder().encode(call)) }
+    func put(_ tone: CloudTone, for id: String) { set(Self.tone + id, try? JSONEncoder().encode(tone)) }
+    func dropCall(_ id: String) { drop([Self.call + id, Self.tone + id]) }
     func dropNow(_ mac: String) { drop([Self.now + mac]) }
     func dropSays(_ ids: [String]) { drop(ids.map { Self.say + $0 }) }
     func sentNow(_ mac: String) -> MacNow? { memory.items[Self.now + mac].flatMap { try? JSONDecoder().decode(MacNow.self, from: $0.body) } }
@@ -300,6 +329,7 @@ final class CloudDesk: CloudBox {
 
     override func read() {
         var asks: [String: CloudAsk] = [:], replies: [String: CloudReply] = [:], nows: [String: MacNow] = [:], says: [String: MacSay] = [:]
+        var calls: [String: CloudCall] = [:], tones: [String: CloudTone] = [:]
         let bodies = memory.items.mapValues(\.body).merging(memory.outbox) { $1 }.filter { !memory.removing.contains($0.key) }
         for (name, body) in bodies {
             if name.hasPrefix(Self.ask) { asks[String(name.dropFirst(Self.ask.count))] = try? JSONDecoder().decode(CloudAsk.self, from: body) }
@@ -309,6 +339,12 @@ final class CloudDesk: CloudBox {
             if name.hasPrefix(Self.now) { nows[String(name.dropFirst(Self.now.count))] = try? JSONDecoder().decode(MacNow.self, from: body) }
             if name.hasPrefix(Self.say) { says[String(name.dropFirst(Self.say.count))] = try? JSONDecoder().decode(MacSay.self, from: body) }
         }
+        for (name, body) in bodies {
+            if name.hasPrefix(Self.call) { calls[String(name.dropFirst(Self.call.count))] = try? JSONDecoder().decode(CloudCall.self, from: body) }
+            if name.hasPrefix(Self.tone) { tones[String(name.dropFirst(Self.tone.count))] = try? JSONDecoder().decode(CloudTone.self, from: body) }
+        }
+        if calls != self.calls { self.calls = calls }
+        if tones != self.tones { self.tones = tones }
         if nows != self.nows { self.nows = nows }
         if says != self.says { self.says = says }
         if asks != self.asks { self.asks = asks }

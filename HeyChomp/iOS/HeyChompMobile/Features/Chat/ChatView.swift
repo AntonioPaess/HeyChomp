@@ -66,7 +66,9 @@ struct ChatView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button(tr("Falar", "Talk"), systemImage: "mic") { router.voice = kind }
+                    if app.canCall(kind) { Button(tr("Ligar", "Call"), systemImage: "phone") { router.dictates = false; router.voice = kind } }
+                    Button(app.canCall(kind) ? tr("Falar sem ligação", "Talk without a call") : tr("Falar", "Talk"), systemImage: "mic") { router.dictates = true; router.voice = kind }
+                    if let agent = kind.agent { Button(tr("Nova conversa", "New chat"), systemImage: "square.and.pencil") { router.path.removeLast(); router.push(.chat(.chat(agent, UUID()))) } }
                     Button(tr("Apagar conversa", "Delete conversation"), systemImage: "trash", role: .destructive) { confirmsClear = true }.disabled(messages.isEmpty)
                 } label: { Image(systemName: "ellipsis") }
                     .accessibilityLabel(tr("Mais", "More"))
@@ -107,13 +109,13 @@ struct ChatView: View {
 
     private var prompts: [String] {
         switch kind {
-        case .agent(.gantt): [tr("Como está meu dia?", "How is my day looking?"), tr("Me lembra de ligar para a escola amanhã às 9h", "Remind me to call the school tomorrow at 9 AM")]
-        case .agent(.rita): [tr("Começa um foco de 25 minutos", "Start a 25 minute focus"), tr("Me lembra de beber água a cada 2 horas", "Remind me to drink water every 2 hours")]
-        case .agent(.elinor): [tr("Quanto posso gastar até o salário?", "How much can I spend until payday?"), tr("Guarda a conta de luz de 180 reais, dia 15, todo mês", "Save the 180 power bill, on the 15th, every month")]
-        case .agent(.toni): [tr("Acha um restaurante japonês perto", "Find a Japanese restaurant nearby"), tr("Escreve uma mensagem avisando que vou atrasar 15 minutos", "Write a message saying I'll be 15 minutes late")]
-        case .agent(.ada): [tr("Me explica o que é um rebase", "Explain what a rebase is"), tr("Escreve uma regex para CEP", "Write a regex for ZIP codes")]
-        case .agent(.chomp), .team: [tr("Como está meu dia e quanto posso gastar?", "How is my day looking and how much can I spend?"), tr("@Rita como foi meu sono?", "@Rita how did I sleep?")]
-        case .bot, .project, .chat: []
+        case .agent(.gantt), .chat(.gantt, _): [tr("Como está meu dia?", "How is my day looking?"), tr("Me lembra de ligar para a escola amanhã às 9h", "Remind me to call the school tomorrow at 9 AM")]
+        case .agent(.rita), .chat(.rita, _): [tr("Começa um foco de 25 minutos", "Start a 25 minute focus"), tr("Me lembra de beber água a cada 2 horas", "Remind me to drink water every 2 hours")]
+        case .agent(.elinor), .chat(.elinor, _): [tr("Quanto posso gastar até o salário?", "How much can I spend until payday?"), tr("Guarda a conta de luz de 180 reais, dia 15, todo mês", "Save the 180 power bill, on the 15th, every month")]
+        case .agent(.toni), .chat(.toni, _): [tr("Acha um restaurante japonês perto", "Find a Japanese restaurant nearby"), tr("Escreve uma mensagem avisando que vou atrasar 15 minutos", "Write a message saying I'll be 15 minutes late")]
+        case .agent(.ada), .chat(.ada, _): [tr("Me explica o que é um rebase", "Explain what a rebase is"), tr("Escreve uma regex para CEP", "Write a regex for ZIP codes")]
+        case .agent(.chomp), .chat(.chomp, _), .team: [tr("Como está meu dia e quanto posso gastar?", "How is my day looking and how much can I spend?"), tr("@Rita como foi meu sono?", "@Rita how did I sleep?")]
+        case .bot, .project: []
         }
     }
 
@@ -148,7 +150,7 @@ struct ChatView: View {
                 round("stop.fill", Palette.raised, Palette.ink, tr("Parar", "Stop")) { app.stop(kind) }
                 if !text.isEmpty { round("arrow.up", Palette.ink, Palette.page, tr("Enviar", "Send")) { if app.send(text, to: kind) { draft = "" } } }
             } else if text.isEmpty {
-                round("mic", Palette.accent, Palette.onAccent, tr("Falar", "Talk")) { isTyping = false; router.voice = kind }.disabled(isBusy)
+                round(app.canCall(kind) ? "phone.fill" : "mic", Palette.accent, Palette.onAccent, app.canCall(kind) ? tr("Ligar", "Call") : tr("Falar", "Talk")) { isTyping = false; router.voice = kind }.disabled(isBusy)
             } else {
                 round("arrow.up", Palette.ink, Palette.page, tr("Enviar", "Send")) { if app.send(text, to: kind) { draft = "" } }.disabled(isBusy)
             }
