@@ -687,6 +687,7 @@
 		CB9FDA1D00E536D0743CA807 /* SettingsPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8CAAC3349A5A4AE9CA33322 /* SettingsPages.swift */; };
 		CCA785D7AE766748B030D8D0 /* ParkedFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B19E1A9BD6209C4F33815F /* ParkedFeatures.swift */; };
 		C853CCC3E8714068AF0BEF47 /* GroupConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2967400AEA2FA95C8ED5A4 /* GroupConversation.swift */; };
+		CF6F3A92F77A1C4238542EDE /* TaskChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFDEA02A13A44C20761B0E06 /* TaskChanges.swift */; };
 		C309841B2AC798C0AA76B369 /* ProjectsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA5AEBC22D9F71137FB1C07B /* ProjectsViewModel.swift */; };
 		C9B176A51E77E98782014507 /* ProjectCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9216F5002FA40FE3241463E /* ProjectCloud.swift */; };
 		C9B176A51E77E98782015A01 /* TalkCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9216F5002FA40FE32415A03 /* TalkCloud.swift */; };
@@ -696,6 +697,7 @@
 		C6DE8E4A83AFEA1DEE5585B7 /* ProjectsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF8E2309119EADFDE579B90 /* ProjectsPage.swift */; };
 		C657F15FEF4779AC12177BAF /* ProjectBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = C578B998C5001BFC7C2704A6 /* ProjectBook.swift */; };
 		C6E9B00C6CB53CEFC6C2E71A /* GroupConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2967400AEA2FA95C8ED5A4 /* GroupConversation.swift */; };
+		CFDA589BDBF9EF7BAD88AAE5 /* TaskChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFDEA02A13A44C20761B0E06 /* TaskChanges.swift */; };
 		C635DBBE9154FC3450A15E10 /* ProjectsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA5AEBC22D9F71137FB1C07B /* ProjectsViewModel.swift */; };
 		C9A09080DF3C6A77146818E3 /* ProjectCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9216F5002FA40FE3241463E /* ProjectCloud.swift */; };
 		C9A09080DF3C6A7714681A02 /* TalkCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9216F5002FA40FE32415A03 /* TalkCloud.swift */; };
@@ -729,7 +731,11 @@
 		C8453B04C144A773360A9500 /* UsageSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6DCBE71D3F167BE06BFE27F /* UsageSummaryTests.swift */; };
 		C9A83ACA17755B2CE49B4E21 /* TmpRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C896AE072DDF13FD12121166 /* TmpRenderTests.swift */; };
 		C366A866EE5707B12A32B857 /* GroupWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE99F40864FB3E39AFC57C8 /* GroupWorker.swift */; };
+		CF8C5BDF8B7E4D18AFDEE66A /* PullWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD216D50F2F84D9B7734AF1 /* PullWatch.swift */; };
+		CF2D853B2244B14D08E2633F /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF2E204C086094DA58E8413C /* WorkLedger.swift */; };
 		C90BCE6D7AD001293613F30C /* GroupWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE99F40864FB3E39AFC57C8 /* GroupWorker.swift */; };
+		CF84AF0808CE3BAABDD9D8C4 /* PullWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD216D50F2F84D9B7734AF1 /* PullWatch.swift */; };
+		CF350D9D2E81BAD2F5A9F8BF /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF2E204C086094DA58E8413C /* WorkLedger.swift */; };
 		C85D406D553D265499C16498 /* GroupWorkerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2CFDB872B4C1FCF8058E1B /* GroupWorkerTests.swift */; };
 		C551F95F33F79F5A0BE95A11 /* TmpLiveGroupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95D26AF821FD295A0761D9D /* TmpLiveGroupTests.swift */; };
 		C775CFF759DFFF3504B11256 /* TmpWhiteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF17CABCA3DC49F306D3A2DF /* TmpWhiteTests.swift */; };
@@ -784,12 +790,19 @@
 		C7D914DB4F5B2FC8C7D8C40D /* DisplayUnits.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C362FB20948D727ED4CE55 /* DisplayUnits.swift */; };
 		C9312E21B19A9C625B9155AF /* DisplayUnitsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE6260BC6D91A2223B48ED9A /* DisplayUnitsTests.swift */; };
 		CEC2F84181F78A0F95DBEC12 /* FolderTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */; };
+		CF366507F78141CD1A6E97DD /* FolderDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD5C24D519A67BEFEEB17F9 /* FolderDelivery.swift */; };
+		CF5819C70EAA8E7E3C443FF6 /* TeamDesks.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF2B8E48C3CCC722F2CE0B03 /* TeamDesks.swift */; };
+		CF62629CBF00B5A6B6282120 /* FolderHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF6DB668183919944094219A /* FolderHistory.swift */; };
 		C9E9A48A1F838252FC1E5AAC /* TeamReach.swift in Sources */ = {isa = PBXBuildFile; fileRef = C957A56FA947E1EDDC264B53 /* TeamReach.swift */; };
 		C9497D0F9316756860090F78 /* TeamTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C6A44F4C2D56CBF113B3A3 /* TeamTools.swift */; };
 		CCA28F94CF07C26D72C32EF8 /* FolderTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */; };
+		CFC2D8B5C7BDEACCDF96879E /* FolderDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD5C24D519A67BEFEEB17F9 /* FolderDelivery.swift */; };
+		CFA956366A46612852E3AAC9 /* TeamDesks.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF2B8E48C3CCC722F2CE0B03 /* TeamDesks.swift */; };
+		CF3448884C3682B8B254D027 /* FolderHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF6DB668183919944094219A /* FolderHistory.swift */; };
 		C900BF8D1E0EC0137F0D5D5E /* TeamReach.swift in Sources */ = {isa = PBXBuildFile; fileRef = C957A56FA947E1EDDC264B53 /* TeamReach.swift */; };
 		C9D513F16EEB406B963E4FEC /* TeamTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C6A44F4C2D56CBF113B3A3 /* TeamTools.swift */; };
 		C7E9DF22B82A835135316C3A /* FolderToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD064F321C303D51CB31871D /* FolderToolsTests.swift */; };
+		CF9EA81175AEF23422DAFEA1 /* FolderHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF233874F9B40EA555953009 /* FolderHistoryTests.swift */; };
 		C63C088C0E337E047636A90B /* TmpLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD34EEE02BD7EF4752E017F /* TmpLive.swift */; };
 		C5B0AA1FD401AED0DD298446 /* CalendarTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34BE1B8959C412150C647AF /* CalendarTools.swift */; };
 		CFC1EA9C0A45C34989EFBFE6 /* CalendarTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34BE1B8959C412150C647AF /* CalendarTools.swift */; };
@@ -1333,6 +1346,7 @@
 		C8CAAC3349A5A4AE9CA33322 /* SettingsPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPages.swift; sourceTree = "<group>"; };
 		C9B19E1A9BD6209C4F33815F /* ParkedFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParkedFeatures.swift; sourceTree = "<group>"; };
 		CB2967400AEA2FA95C8ED5A4 /* GroupConversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupConversation.swift; sourceTree = "<group>"; };
+		CFDEA02A13A44C20761B0E06 /* TaskChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskChanges.swift; sourceTree = "<group>"; };
 		CA5AEBC22D9F71137FB1C07B /* ProjectsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsViewModel.swift; sourceTree = "<group>"; };
 		C9216F5002FA40FE3241463E /* ProjectCloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCloud.swift; sourceTree = "<group>"; };
 		C9216F5002FA40FE32415A03 /* TalkCloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TalkCloud.swift; sourceTree = "<group>"; };
@@ -1359,6 +1373,8 @@
 		C6DCBE71D3F167BE06BFE27F /* UsageSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageSummaryTests.swift; sourceTree = "<group>"; };
 		C896AE072DDF13FD12121166 /* TmpRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpRenderTests.swift; sourceTree = "<group>"; };
 		CEE99F40864FB3E39AFC57C8 /* GroupWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupWorker.swift; sourceTree = "<group>"; };
+		CFD216D50F2F84D9B7734AF1 /* PullWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PullWatch.swift; sourceTree = "<group>"; };
+		CF2E204C086094DA58E8413C /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		CD2CFDB872B4C1FCF8058E1B /* GroupWorkerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupWorkerTests.swift; sourceTree = "<group>"; };
 		C95D26AF821FD295A0761D9D /* TmpLiveGroupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLiveGroupTests.swift; sourceTree = "<group>"; };
 		CF17CABCA3DC49F306D3A2DF /* TmpWhiteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpWhiteTests.swift; sourceTree = "<group>"; };
@@ -1393,9 +1409,13 @@
 		C9C362FB20948D727ED4CE55 /* DisplayUnits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayUnits.swift; sourceTree = "<group>"; };
 		CE6260BC6D91A2223B48ED9A /* DisplayUnitsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayUnitsTests.swift; sourceTree = "<group>"; };
 		CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderTools.swift; sourceTree = "<group>"; };
+		CFD5C24D519A67BEFEEB17F9 /* FolderDelivery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderDelivery.swift; sourceTree = "<group>"; };
+		CF2B8E48C3CCC722F2CE0B03 /* TeamDesks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamDesks.swift; sourceTree = "<group>"; };
+		CF6DB668183919944094219A /* FolderHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderHistory.swift; sourceTree = "<group>"; };
 		C957A56FA947E1EDDC264B53 /* TeamReach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamReach.swift; sourceTree = "<group>"; };
 		C9C6A44F4C2D56CBF113B3A3 /* TeamTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamTools.swift; sourceTree = "<group>"; };
 		CD064F321C303D51CB31871D /* FolderToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderToolsTests.swift; sourceTree = "<group>"; };
+		CF233874F9B40EA555953009 /* FolderHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderHistoryTests.swift; sourceTree = "<group>"; };
 		CAD34EEE02BD7EF4752E017F /* TmpLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmpLive.swift; sourceTree = "<group>"; };
 		C34BE1B8959C412150C647AF /* CalendarTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarTools.swift; sourceTree = "<group>"; };
 		CB9D1D485C1AC50C3B320DEF /* CalendarToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarToolsTests.swift; sourceTree = "<group>"; };
@@ -1605,6 +1625,8 @@
 				C955DC2D8FCF622D916A2E09 /* EnginePermissionCenter.swift */,
 				C14F39B841BDEE64865DA851 /* GitHubAccount.swift */,
 				CEE99F40864FB3E39AFC57C8 /* GroupWorker.swift */,
+				CFD216D50F2F84D9B7734AF1 /* PullWatch.swift */,
+				CF2E204C086094DA58E8413C /* WorkLedger.swift */,
 				C006EA4DB04476ED86E5B4D9 /* KeychainEngineSecrets.swift */,
 				C9B18B96946B900230E4AF68 /* VaultStore.swift */,
 				C966B01AA99D8B290693BA0C /* AccessLog.swift */,
@@ -1839,6 +1861,7 @@
 				C626ACF71A871D364FE635A1 /* EnginePermissionCard.swift */,
 				C4258DE2A155D6D7A7920479 /* EngineScreenNotice.swift */,
 				CB2967400AEA2FA95C8ED5A4 /* GroupConversation.swift */,
+				CFDEA02A13A44C20761B0E06 /* TaskChanges.swift */,
 				C08525C9E15DB5E325EBCCCF /* KeepAwakeInlineCard.swift */,
 				CADB17E94F3AE90C050FA23F /* LimitNotice.swift */,
 				B72D90FBF273503FB47EBBE0 /* LocalChatPrompt.swift */,
@@ -2532,6 +2555,7 @@
 				C1E8B2FBD82E342309E7E4AD /* ExternalReviewTests.swift */,
 				C6860C5AE136C9BD6E3E923C /* FinanceTests.swift */,
 				CD064F321C303D51CB31871D /* FolderToolsTests.swift */,
+				CF233874F9B40EA555953009 /* FolderHistoryTests.swift */,
 				C3E1D8945274976C3553B2F6 /* GitHubToolsTests.swift */,
 				CD2CFDB872B4C1FCF8058E1B /* GroupWorkerTests.swift */,
 				CF63822FBB5D7A6F3E24D49B /* HealthTests.swift */,
@@ -2761,6 +2785,9 @@
 				C02BFA6F35B94AA8FC41A77F /* FailureClassifier.swift */,
 				C0E16D6E0221A336E40096E5 /* FinishCheck.swift */,
 				CE7644CFEB0E2E8663CEFADC /* FolderTools.swift */,
+				CFD5C24D519A67BEFEEB17F9 /* FolderDelivery.swift */,
+				CF2B8E48C3CCC722F2CE0B03 /* TeamDesks.swift */,
+				CF6DB668183919944094219A /* FolderHistory.swift */,
 				C957A56FA947E1EDDC264B53 /* TeamReach.swift */,
 				C9C6A44F4C2D56CBF113B3A3 /* TeamTools.swift */,
 				C30E4542DB0ADC0A80082F77 /* GitHubTools.swift */,
@@ -3141,6 +3168,9 @@
 				C1A9C3E86918455261E52452 /* FailureClassifier.swift in Sources */,
 				CB3457F87FE0E45B20C09358 /* FinishCheck.swift in Sources */,
 				CEC2F84181F78A0F95DBEC12 /* FolderTools.swift in Sources */,
+				CF366507F78141CD1A6E97DD /* FolderDelivery.swift in Sources */,
+				CF5819C70EAA8E7E3C443FF6 /* TeamDesks.swift in Sources */,
+				CF62629CBF00B5A6B6282120 /* FolderHistory.swift in Sources */,
 				C9E9A48A1F838252FC1E5AAC /* TeamReach.swift in Sources */,
 				C9497D0F9316756860090F78 /* TeamTools.swift in Sources */,
 				C4E7D52512E03CBB03D87027 /* GitHubTools.swift in Sources */,
@@ -3198,6 +3228,8 @@
 				C0CBB35F9C73A162B79680C9 /* EnginePermissionCenter.swift in Sources */,
 				CF14EF984FDE4FE18461EB47 /* GitHubAccount.swift in Sources */,
 				C366A866EE5707B12A32B857 /* GroupWorker.swift in Sources */,
+				CF8C5BDF8B7E4D18AFDEE66A /* PullWatch.swift in Sources */,
+				CF2D853B2244B14D08E2633F /* WorkLedger.swift in Sources */,
 				CD448AE9FAE963EEAA2F2288 /* KeychainEngineSecrets.swift in Sources */,
 				C9D16CB886D9210620803BD3 /* VaultStore.swift in Sources */,
 				C9436F69BBB9ECDA35FF989F /* AccessLog.swift in Sources */,
@@ -3286,6 +3318,7 @@
 				C83E4BB13860234AB031E247 /* EnginePermissionCard.swift in Sources */,
 				C9609C66A7FE9B692D38149C /* EngineScreenNotice.swift in Sources */,
 				C853CCC3E8714068AF0BEF47 /* GroupConversation.swift in Sources */,
+				CF6F3A92F77A1C4238542EDE /* TaskChanges.swift in Sources */,
 				C5E1FFEC47015462D809F6C7 /* KeepAwakeInlineCard.swift in Sources */,
 				C4B2BC7C5470E0A28AB9443D /* LimitNotice.swift in Sources */,
 				BA905D26E45549CEC1A59433 /* LocalChatPrompt.swift in Sources */,
@@ -3513,6 +3546,9 @@
 				C9AE751516CAD53D60AE429F /* FailureClassifier.swift in Sources */,
 				C195B60436366D3914CED242 /* FinishCheck.swift in Sources */,
 				CCA28F94CF07C26D72C32EF8 /* FolderTools.swift in Sources */,
+				CFC2D8B5C7BDEACCDF96879E /* FolderDelivery.swift in Sources */,
+				CFA956366A46612852E3AAC9 /* TeamDesks.swift in Sources */,
+				CF3448884C3682B8B254D027 /* FolderHistory.swift in Sources */,
 				C900BF8D1E0EC0137F0D5D5E /* TeamReach.swift in Sources */,
 				C9D513F16EEB406B963E4FEC /* TeamTools.swift in Sources */,
 				C90854E4D56FFD14F1607DFC /* GitHubTools.swift in Sources */,
@@ -3570,6 +3606,8 @@
 				CFC55FFA32A018F60D61320D /* EnginePermissionCenter.swift in Sources */,
 				C6B38519154EC26172C84B05 /* GitHubAccount.swift in Sources */,
 				C90BCE6D7AD001293613F30C /* GroupWorker.swift in Sources */,
+				CF84AF0808CE3BAABDD9D8C4 /* PullWatch.swift in Sources */,
+				CF350D9D2E81BAD2F5A9F8BF /* WorkLedger.swift in Sources */,
 				CFA5DA57AAAED1221DE8572D /* KeychainEngineSecrets.swift in Sources */,
 				C9342B9B0E95546A076EA594 /* VaultStore.swift in Sources */,
 				C9A22584337B2A76858499FC /* AccessLog.swift in Sources */,
@@ -3658,6 +3696,7 @@
 				C3AFCD41903519CDCDC8EC7B /* EnginePermissionCard.swift in Sources */,
 				C36608AD24E8595CFDAAF257 /* EngineScreenNotice.swift in Sources */,
 				C6E9B00C6CB53CEFC6C2E71A /* GroupConversation.swift in Sources */,
+				CFDA589BDBF9EF7BAD88AAE5 /* TaskChanges.swift in Sources */,
 				C60C68E2833D82DA5D7367E2 /* KeepAwakeInlineCard.swift in Sources */,
 				CBBE17869404459522959BFC /* LimitNotice.swift in Sources */,
 				CF4366E22E007C8F4370B0D4 /* LocalChatPrompt.swift in Sources */,
@@ -3944,6 +3983,7 @@
 				C3ABBABF7BED645BA349CF80 /* ExternalReviewTests.swift in Sources */,
 				CFB9A881D81A4004384E88D0 /* FinanceTests.swift in Sources */,
 				C7E9DF22B82A835135316C3A /* FolderToolsTests.swift in Sources */,
+				CF9EA81175AEF23422DAFEA1 /* FolderHistoryTests.swift in Sources */,
 				CA9C0D662F1348441000384E /* GitHubToolsTests.swift in Sources */,
 				C85D406D553D265499C16498 /* GroupWorkerTests.swift in Sources */,
 				CF56CEA7A74001D6E65B99DE /* HealthTests.swift in Sources */,

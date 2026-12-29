@@ -6,6 +6,8 @@ import Testing
   var script: [String: [String]] = [:]
   var steps: [GroupStep] = []
   var hangs = false
+  /// O que o bot faz de verdade na pasta que recebeu.
+  var acts: ((GroupTurn) async throws -> Void)?
   /// O que acontece no meio do primeiro turno, e o que quem trabalha lê no passo seguinte.
   var midway: (() -> Void)?
   private(set) var heard: [String?] = []
@@ -17,6 +19,7 @@ import Testing
     turns.append(turn)
     steps.forEach(watch)
     if let act = midway { midway = nil; act(); heard.append(turn.hear()); heard.append(turn.hear()) }
+    try await acts?(turn)
     if hangs { try await Task.sleep(for: .seconds(30)) }
     guard var lines = script[turn.agent.id], !lines.isEmpty else { throw LocalChatError.generationFailed("sem conexão") }
     let answer = lines.removeFirst()
@@ -30,7 +33,7 @@ extension LogicTests {
     private func room() -> (model: ProjectsViewModel, runner: ScriptedGroup, worker: GroupWorker, url: URL) {
       let url = FileManager.default.temporaryDirectory.appendingPathComponent("grupo-\(UUID())/projects.json")
       let model = ProjectsViewModel(url: url), runner = ScriptedGroup()
-      let worker = GroupWorker(model: model, runner: runner, team: { $0.rawValue })
+      let worker = GroupWorker(model: model, runner: runner, team: { $0.rawValue }, ledger: WorkLedger(url: url.deletingLastPathComponent().appendingPathComponent("tasks.json")), desks: url.deletingLastPathComponent().appendingPathComponent("mesas"))
       model.engine = worker
       return (model, runner, worker, url)
     }
@@ -182,6 +185,129 @@ extension LogicTests {
       let project = Project(name: "App", folder: "/tmp/x", bots: bots)
       model.save(project)
       return project
+    }
+
+    /// A equipe numa pasta com Git de verdade, e o registro das tarefas dela.
+    private func atWork(_ room: GitRoom) -> (model: ProjectsViewModel, runner: ScriptedGroup, worker: GroupWorker, ledger: WorkLedger, project: Project) {
+      let model = ProjectsViewModel(url: room.home.appendingPathComponent("projects.json")), runner = ScriptedGroup()
+      let ledger = WorkLedger(url: room.home.appendingPathComponent("tasks.json"))
+      let worker = GroupWorker(model: model, runner: runner, team: { $0.rawValue }, ledger: ledger, desks: room.home.appendingPathComponent("mesas"))
+      model.engine = worker
+      var project = team(model) { bots in
+        for at in bots.indices {
+          if bots[at].name == "Designer" { bots[at].role = "Design e frontend"; bots[at].passesTo = ["CTO"] }
+          if bots[at].name == "Dev" { bots[at].passesTo = ["CTO"] }
+          if bots[at].name == "CTO" { bots[at].passesTo = ["Dev", "Designer", "QA", "PO"] }
+        }
+      }
+      project.folder = room.folder.path; model.save(project)
+      return (model, runner, worker, ledger, project)
+    }
+
+    @Test("G33.236 Dev e Designer ao mesmo tempo: cada um na sua cópia, o CTO confere uma vez só, e a tarefa sabe quem mexeu em quê")
+    func sideBySide() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, ledger, project) = atWork(room)
+      runner.script = ["CTO": ["Dividi.\n@Dev: o motor\n@Designer: a tela", "Você pergunta bem: 24.", "@QA: teste tudo"], "Dev": ["@CTO: motor pronto"], "Designer": ["@CTO? qual o raio?", "@CTO: tela pronta"], "QA": ["Passou."]]
+      var together = 0, most = 0, lanes = 0
+      runner.acts = { turn in
+        guard let desk = turn.desk else { return }
+        #expect(turn.folder == room.folder.path && turn.instructions.contains(desk) && !turn.instructions.contains(room.folder.path) && turn.instructions.contains("ao mesmo tempo que"))
+        guard turn.agent.id != "CTO" else { return }
+        together += 1; most = max(most, together); lanes = max(lanes, model.lanes[project.id]?.count ?? 0)
+        try GitDesk(desk).write(turn.agent.id == "Dev" ? "motor.txt" : "tela.txt", "x\n")
+        #expect(room.read("motor.txt") == nil && room.read("tela.txt") == nil)
+        try await Task.sleep(for: .milliseconds(300)); together -= 1
+      }
+      model.send("@CTO faça o login", in: project.id); await worker.finish(project.id)
+      #expect(most == 2 && lanes == 2)
+      #expect(runner.turns.filter { $0.agent.id == "CTO" }.count == 3 && runner.turns.last?.agent.id == "QA")
+      let check = try #require(runner.turns.last { $0.agent.id == "CTO" })
+      #expect(check.text.contains("De Dev: motor pronto") && check.text.contains("De Designer: tela pronta") && check.text.contains("Dev mudou: motor.txt") && check.desk == nil)
+      #expect(room.read("motor.txt") == "x\n" && room.read("tela.txt") == "x\n" && model.writing.isEmpty && model.lanes.isEmpty)
+      let task = try #require(ledger.latest(in: project.id))
+      #expect(task.files == 2 && task.added == 2 && task.author(of: "motor.txt") == "Dev" && task.author(of: "tela.txt") == "Designer" && task.ended != nil)
+      #expect(!FileManager.default.fileExists(atPath: room.home.appendingPathComponent("mesas/" + TeamDesks.slug(project.id)).path))
+      // Fechou e abriu o app: o registro continua.
+      #expect(WorkLedger(url: room.home.appendingPathComponent("tasks.json")).tasks == ledger.tasks)
+    }
+
+    @Test("G33.237 parar um dos dois: o outro termina, o que o parado já fez entra e o CTO fica sabendo; parar tudo não perde nada")
+    func stopsOne() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = atWork(room)
+      runner.script = ["CTO": ["@Dev: o motor\n@Designer: a tela", "Certo.", "@Dev: mais\n@Designer: mais"], "Dev": ["@CTO: pronto"], "Designer": []]
+      runner.acts = { turn in
+        guard let desk = turn.desk else { return }
+        try GitDesk(desk).write(turn.agent.id + ".txt", "x\n")
+        if turn.agent.id == "Designer" { model.stop("Designer", in: project.id) }
+        try await Task.sleep(for: .milliseconds(200))
+      }
+      model.send("@CTO vai", in: project.id); await worker.finish(project.id)
+      #expect(room.read("Dev.txt") == "x\n" && room.read("Designer.txt") == "x\n")
+      #expect(runner.turns.last?.agent.id == "CTO" && runner.turns.last?.text.contains("Designer não terminou") == true)
+      runner.acts = { turn in
+        guard let desk = turn.desk else { return }
+        try GitDesk(desk).write("depois-" + turn.agent.id + ".txt", "x\n")
+        if turn.agent.id == "Dev" { try await Task.sleep(for: .milliseconds(200)); model.stop(project.id) }
+        try await Task.sleep(for: .seconds(20))
+      }
+      model.send("@CTO de novo", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.last?.agent.id != "CTO" && room.read("depois-Dev.txt") == "x\n" && room.read("depois-Designer.txt") == "x\n" && model.writing.isEmpty)
+    }
+
+    @Test("G33.238 desfazer tira só o que a tarefa mudou, refaz, e para quando a pessoa mexeu no mesmo lugar")
+    func undoes() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, ledger, project) = atWork(room)
+      runner.script = ["Dev": ["Feito."]]
+      runner.acts = { turn in
+        #expect(turn.desk == nil)
+        try room.write("a.txt", "UM\ndois\ntrês\nquatro\ncinco\nseis\n"); try room.write("novo.txt", "n\n")
+        try FileManager.default.removeItem(at: room.folder.appendingPathComponent("b.txt"))
+      }
+      model.send("@Dev muda", in: project.id); await worker.finish(project.id)
+      // Depois a pessoa muda outra linha, e o app fecha e abre.
+      try room.write("a.txt", "UM\ndois\ntrês\nquatro\ncinco\nSEIS\n")
+      let again = WorkLedger(url: room.home.appendingPathComponent("tasks.json")), id = try #require(ledger.latest(in: project.id)).id
+      #expect(try await again.toggle(id) == .done)
+      #expect(room.read("a.txt") == "um\ndois\ntrês\nquatro\ncinco\nSEIS\n" && room.read("novo.txt") == nil && room.read("b.txt") == "b\n")
+      #expect(try await again.toggle(id) == .done)
+      #expect(room.read("a.txt") == "UM\ndois\ntrês\nquatro\ncinco\nSEIS\n" && room.read("novo.txt") == "n\n" && room.read("b.txt") == nil && again.task(id)?.undone == nil)
+      try room.write("a.txt", "da pessoa\ndois\ntrês\nquatro\ncinco\nSEIS\n")
+      #expect(try await again.toggle(id) == .clash(["a.txt"]))
+      #expect(room.read("a.txt")?.hasPrefix("da pessoa") == true && room.read("novo.txt") == "n\n")
+    }
+
+    @Test("G33.242 explicar: outra IA lê o que mudou, a resposta fica na tarefa e o uso entra no projeto")
+    func explains() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, ledger, project) = atWork(room)
+      var dev = project.bots.first { $0.name == "Dev" }!; dev.model = ModelRef(provider: .claudeCode, model: "opus", account: nil); model.save(dev, in: project.id, entry: nil)
+      runner.script = ["Dev": ["Rodei os testes: 3 passaram."], "ada": ["**O que mudou** a tela."]]
+      runner.acts = { if $0.agent.id == "Dev" { try room.write("novo.txt", "senha nova\n") } }
+      model.send("@Dev muda", in: project.id); await worker.finish(project.id)
+      let id = try #require(ledger.latest(in: project.id)).id
+      runner.steps = [.used(GroupUse(model: ModelRef(provider: .codex, model: "gpt", account: nil)))]
+      try await worker.explain(id)
+      let turn = try #require(runner.turns.last)
+      #expect(turn.agent.role == .ada && turn.avoids == .claudeCode && turn.text.contains("+senha nova") && turn.text.contains("3 passaram") && turn.instructions.contains("Maior risco"))
+      #expect(ledger.task(id)?.explained == "**O que mudou** a tela." && ledger.task(id)?.sameMaker == false && model.project(project.id)?.history.first?.bot == "ada")
+      runner.script = [:]
+      await #expect(throws: (any Error).self) { try await worker.explain(id) }
+      #expect(ledger.task(id)?.explained == "**O que mudou** a tela.")
+    }
+
+    @Test("G33.239 três comentários em dois arquivos chegam juntos, cada um a quem mexeu")
+    func comments() {
+      var task = TeamTask(project: "p", group: "p", title: "login", began: .now, folder: "/", before: "a", after: "b", steps: [.init(bot: "1", files: ["a.swift", "b.swift"]), .init(bot: "2", files: ["b.swift"])])
+      #expect(WorkLedger.request(task, names: [:], fallback: nil) == nil)
+      task.comments = [.init(file: "b.swift", line: 9, quote: " let x", text: "nome ruim"), .init(file: "a.swift", line: 30, quote: "}", text: "sobra"), .init(file: "a.swift", line: 2, removed: true, quote: "import B", text: "por que saiu?")]
+      let text = WorkLedger.request(task, names: ["1": "Dev", "2": "Designer"], fallback: nil) ?? ""
+      #expect(text.hasPrefix("@Designer @Dev "))
+      let dev = text.range(of: "Dev:\n")!, designer = text.range(of: "Designer:\n")!
+      #expect(designer.lowerBound < dev.lowerBound && text[designer.upperBound..<dev.lowerBound].contains("b.swift:9") && text[dev.upperBound...].contains("a.swift:2") && text[dev.upperBound...].contains("a.swift:30"))
+      #expect(GroupMention.called(in: text, among: ["Dev", "Designer", "QA"]).count == 2)
     }
 
     @Test("G33.194 o caminho escolhido no bot vale sobre a ordem da sprint, e um revisor próprio entra no meio")

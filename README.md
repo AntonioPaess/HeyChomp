@@ -44,7 +44,9 @@ Você fala ou escreve para o Chomp. Ele responde, usa as ferramentas do Mac ou p
 
 ![O fim da aula sobre buracos negros, quando o buraco engole a tela](docs/imagens/buraco-negro.gif)
 
-**Projetos com bots.** Cada projeto tem pasta, acessos e memória próprios. Os bots leem, criam, editam e movem arquivos, mandam para o Lixo e rodam comandos no Terminal, pedindo permissão.
+**Projetos com bots.** Cada projeto tem pasta, acessos e memória próprios. Os bots leem, criam, editam e movem arquivos, mandam para o Lixo e rodam comandos no Terminal, pedindo permissão. Em pasta com Git, dois bots podem trabalhar ao mesmo tempo, cada um numa cópia, e o app junta as partes.
+
+**Do pedido ao PR.** O app mostra o que cada tarefa mudou, com comentário na linha, desfazer e uma explicação feita por outra IA. Commit, envio e pull request saem por botão, sempre com a sua confirmação.
 
 **Trocar de IA sem perder o fio.** Quando uma IA chega ao limite de uso, outra pode continuar o trabalho com o contexto da conversa.
 

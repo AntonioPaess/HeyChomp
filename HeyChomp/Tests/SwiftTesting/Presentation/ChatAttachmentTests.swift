@@ -16,6 +16,7 @@ private struct Room {
 }
 
 @MainActor private final class SilentEngine: ProjectEngine {
+  func stop(_ bot: String, in group: String) {}
     var sent: [(text: String, to: [AgentRef])] = []
     func send(_ text: String, group: String, to: [AgentRef]) { sent.append((text, to)) }
     func stop(_ group: String) {}

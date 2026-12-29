@@ -824,9 +824,11 @@ extension EngineHost: GroupTurnRunning {
     if let access = turn.access { await gate.setLevel(access, for: turn.agent.id) }
     var folder = turn.folder
     if let path = folder, !(await mayRead(path, turn.agent, center: center, watch: watch)) { folder = nil }
+    // A permissão é da pasta do projeto; a cópia é ela mesma, separada.
+    if folder != nil { folder = turn.desk ?? folder }
     try Task.checkCancellation()
     let base = turn.delegated ? delegatedTools : tools ?? delegatedTools
-    let working: (any ToolProvider)? = folder.map { FolderTools(base: base, root: URL(fileURLWithPath: $0, isDirectory: true)) } ?? base
+    let working: (any ToolProvider)? = folder.map { FolderTools(base: base, root: URL(fileURLWithPath: $0, isDirectory: true), before: PersonalData.directory.appendingPathComponent("Antes de editar", isDirectory: true)) } ?? base
     let (drivers, runner) = await makeDelegatedRunner(
       tools: TeamTools(base: working, colleagues: turn.colleagues, canGoPrivate: turn.agent.role == .bot, hear: turn.hear) { watch(.told($0)) })
     let id = UUID()

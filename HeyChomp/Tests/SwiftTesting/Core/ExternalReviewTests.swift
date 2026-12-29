@@ -31,6 +31,7 @@ import Testing
 }
 
 @MainActor private final class StoppingEngine: ProjectEngine {
+  func stop(_ bot: String, in group: String) {}
   private(set) var stopped: [String] = []
   func send(_ text: String, group: String, to: [AgentRef]) {}
   func stop(_ group: String) { stopped.append(group) }

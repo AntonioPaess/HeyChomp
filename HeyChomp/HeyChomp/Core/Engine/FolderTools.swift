@@ -8,6 +8,9 @@ struct FolderTools: ToolProvider {
   let base: (any ToolProvider)?
   let root: URL
   var open: @MainActor @Sendable (URL) -> Bool = { NSWorkspace.shared.open($0) }
+  /// Onde fica a cópia do arquivo antes de cada edição; `nil` não guarda.
+  var before: URL?
+  static let maxBefore = 300
   var trash: @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
 
   var executor: any ToolExecutor { Runner(base: base?.executor, tools: self) }
@@ -135,6 +138,30 @@ struct FolderTools: ToolProvider {
     return text
   }
 
+  /// Guarda o arquivo como está. As cópias mais antigas saem quando passam do teto.
+  private func keep(_ url: URL) throws -> String? {
+    guard let before else { return nil }
+    let files = FileManager.default
+    let stamp = Date().formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits).\(second: .twoDigits)", locale: Locale(identifier: "en_US_POSIX"), timeZone: .current, calendar: Calendar(identifier: .gregorian)))
+    let copy = before.appendingPathComponent("\(stamp) \(UUID().uuidString.prefix(4)) \(url.lastPathComponent)")
+    do {
+      try files.createDirectory(at: before, withIntermediateDirectories: true)
+      try files.copyItem(at: url, to: copy)
+    } catch { throw Refusal(text: "Não consegui guardar uma cópia do arquivo antes de editar. Nada mudou.") }
+    // O nome começa pela data: ordem alfabética é ordem de chegada.
+    let kept = ((try? files.contentsOfDirectory(at: before, includingPropertiesForKeys: nil)) ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+    for old in kept.dropLast(Self.maxBefore) { try? files.removeItem(at: old) }
+    return copy.path
+  }
+
+  /// O trecho com as linhas quebradas de qualquer jeito: quem pede escreve "\n", e o arquivo pode ter a quebra do Windows.
+  private static func places(of old: String, in text: NSString) -> [NSRange] {
+    let pattern = NSRegularExpression.escapedPattern(for: plain(old)).replacingOccurrences(of: "\n", with: "\r?\n")
+    guard let search = try? NSRegularExpression(pattern: pattern) else { return [] }
+    return search.matches(in: text as String, range: NSRange(location: 0, length: text.length)).map(\.range)
+  }
+  private static func plain(_ text: String) -> String { text.replacingOccurrences(of: "\r\n", with: "\n") }
+
   private static let runs: Set<String> = [
     "app", "command", "tool", "sh", "zsh", "bash", "pkg", "mpkg", "dmg", "scpt", "scptd", "applescript", "workflow",
     "terminal", "webloc", "inetloc", "fileloc", "url", "mobileconfig", "jar", "action", "shortcut", "prefpane",
@@ -155,7 +182,7 @@ struct FolderTools: ToolProvider {
       }
       return done(lines.isEmpty ? "Pasta vazia." : lines.joined(separator: "\n") + (items.count > 200 ? "\n… mais \(items.count - 200)" : ""))
     case "read_project_file":
-      let lines = try load(resolve(path)).split(separator: "\n", omittingEmptySubsequences: false)
+      let lines = try Self.plain(load(resolve(path))).split(separator: "\n", omittingEmptySubsequences: false)
       var first = 1
       if case .number(let value)? = arguments["from"], value.isFinite { first = Int(min(max(value, 1), 1_000_000)) }
       var out = "", at = first
@@ -186,14 +213,18 @@ struct FolderTools: ToolProvider {
       let url = try resolve(path, writing: true)
       let old = arguments["old_text"]?.plainText ?? "", new = arguments["new_text"]?.plainText ?? ""
       guard !old.isEmpty else { throw Refusal(text: "Falta o trecho em old_text.") }
-      let text = try load(url), found = text.components(separatedBy: old).count - 1
+      let text = try load(url) as NSString, places = Self.places(of: old, in: text), found = places.count
       guard found == 1 else {
         throw Refusal(text: found == 0 ? "O trecho não está no arquivo. Nada mudou." : "O trecho aparece \(found) vezes. Nada mudou; mande um trecho maior.")
       }
       let mode = (try? files.attributesOfItem(atPath: url.path))?[.posixPermissions]
-      try Data(text.replacingOccurrences(of: old, with: new).utf8).write(to: url, options: .atomic)
+      let copy = try keep(url)
+      // A quebra é a do trecho que sai; trecho de uma linha segue o resto do arquivo.
+      let place = text.substring(with: places[0]), windows = (place.contains("\n") || place.contains("\r\n") ? place : text as String).contains("\r\n")
+      let entering = windows ? Self.plain(new).replacingOccurrences(of: "\n", with: "\r\n") : Self.plain(new)
+      try Data(text.replacingCharacters(in: places[0], with: entering).utf8).write(to: url, options: .atomic)
       if let mode { try? files.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path) }
-      return done("Arquivo alterado.")
+      return done("Arquivo alterado." + (copy.map { " Como era antes: \($0)" } ?? ""))
     case "open_file":
       let url = try resolve(path)
       let values = try? url.resourceValues(forKeys: [.isRegularFileKey])

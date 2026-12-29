@@ -31,6 +31,33 @@ extension LogicTests {
       #expect(opened.urls.map(\.lastPathComponent) == ["teste.txt"])
     }
 
+    @Test("G33.230 arquivo com quebra do Windows: lê inteiro por partes, edita várias linhas, mantém a quebra e guarda o de antes")
+    func windowsLines() async throws {
+      let root = try folder(), before = root.deletingLastPathComponent().appendingPathComponent("antes")
+      defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+      let tools = FolderTools(base: nil, root: root, before: before)
+      let file = root.appendingPathComponent("a.swift")
+      let original = (1...900).map { "linha \($0)" }.joined(separator: "\r\n")
+      try Data(original.utf8).write(to: file)
+      let first = await run(tools, "read_project_file", ["path": .string("a.swift")])
+      #expect(first.text.hasPrefix("linha 1\nlinha 2\n") && first.text.contains("de 900 linhas"))
+      #expect(await run(tools, "read_project_file", ["path": .string("a.swift"), "from": .number(899)]).text == "linha 899\nlinha 900\n")
+      let edit = await run(tools, "edit_file", ["path": .string("a.swift"), "old_text": .string("linha 2\nlinha 3\n"), "new_text": .string("nova\n$1 e \\n\nlinha 3\n")])
+      #expect(edit.confirmed == true)
+      let now = try String(decoding: Data(contentsOf: file), as: UTF8.self)
+      #expect(Data(now.utf8) == Data(("linha 1\r\nnova\r\n$1 e \\n\r\nlinha 3\r\n" + (4...900).map { "linha \($0)" }.joined(separator: "\r\n")).utf8))
+      let kept = try FileManager.default.contentsOfDirectory(at: before, includingPropertiesForKeys: nil)
+      #expect(try kept.count == 1 && Data(contentsOf: kept[0]) == Data(original.utf8) && edit.text.contains(kept[0].lastPathComponent))
+      // Quebra do Unix continua do Unix, mesmo que o trecho venha com a do Windows.
+      try Data("a\nb\nc".utf8).write(to: file)
+      #expect(await run(tools, "edit_file", ["path": .string("a.swift"), "old_text": .string("a\r\nb"), "new_text": .string("a\r\nB")]).confirmed == true)
+      #expect(try Data(contentsOf: file) == Data("a\nB\nc".utf8))
+      // Sem conseguir guardar a cópia, nada muda.
+      let blocked = FolderTools(base: nil, root: root, before: file.appendingPathComponent("x"))
+      #expect(await run(blocked, "edit_file", ["path": .string("a.swift"), "old_text": .string("B"), "new_text": .string("D")]).confirmed == false)
+      #expect(try Data(contentsOf: file) == Data("a\nB\nc".utf8))
+    }
+
     @Test("G33.149 não troca arquivo sem pedir, não edita trecho repetido, não abre o que roda")
     func careful() async throws {
       let root = try folder(), opened = Opened()

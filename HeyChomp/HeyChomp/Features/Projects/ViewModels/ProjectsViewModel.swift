@@ -7,6 +7,8 @@ import Foundation
     /// `to` vazio quer dizer "quem coordena decide". As respostas voltam por `ProjectsViewModel.receive`.
     func send(_ text: String, group: String, to: [AgentRef])
     func stop(_ group: String)
+    /// Para só um dos que trabalham ao mesmo tempo.
+    func stop(_ bot: String, in group: String)
 }
 
 /// Projetos, bots e grupos: um arquivo na pasta do app, que "Baixar meus dados" e "Apagar conta" já cobrem.
@@ -74,6 +76,7 @@ import Foundation
     var privateTalks: [String] {
         book.projects.flatMap(\.bots).map { Self.privately($0.id) }.filter { !messages($0).isEmpty }.sorted { (messages($0).last?.date ?? .distantPast) > (messages($1).last?.date ?? .distantPast) }
     }
+    private func works(_ bot: String, in group: String) -> Bool { writing[group] == .bot(bot) || lanes[group]?.contains { $0.id == bot || $0.author == .bot(bot) } == true }
     func state(_ bot: ProjectBot) -> BotState { states[bot.id] ?? .free }
 
     func save(_ project: Project) {
@@ -90,7 +93,7 @@ import Foundation
     /// O que chegou de outro aparelho. O que é só deste Mac (pasta, acesso, gastos, conversa) fica como está.
     func takeCloud(_ keep: [CloudProject], removing: [String]) -> Bool {
         for project in book.projects where removing.contains(project.id) { delete(project) }
-        for item in keep { for bot in project(item.id)?.bots ?? [] where !item.bots.contains(where: { $0.id == bot.id }) && writing[item.id] == .bot(bot.id) { engine?.stop(item.id) } }
+        for item in keep { for bot in project(item.id)?.bots ?? [] where !item.bots.contains(where: { $0.id == bot.id }) && works(bot.id, in: item.id) { engine?.stop(item.id) } }
         change { book in
             for item in keep {
                 if let at = book.projects.firstIndex(where: { $0.id == item.id }) { book.projects[at].take(item) }
@@ -120,6 +123,7 @@ import Foundation
 
     func delete(_ project: Project) {
         onDelete?(project.id)
+        WorkLedger.shared.forget(project: project.id)
         project.bots.forEach { clear(Self.privately($0.id)) }
         onClear?([project.id])
         engine?.stop(project.id)
@@ -140,7 +144,7 @@ import Foundation
     }
 
     func delete(_ bot: ProjectBot, in id: String) {
-        if writing[id] == .bot(bot.id) { engine?.stop(id) }
+        if works(bot.id, in: id) { engine?.stop(id) }
         clear(Self.privately(bot.id))
         change { book in
             guard let at = book.projects.firstIndex(where: { $0.id == id }) else { return }
@@ -322,7 +326,18 @@ import Foundation
         guard let project = project(id), let limit = project.monthlyLimit, usage(project).brl >= limit else { return nil }
         return tr("O projeto chegou ao limite de \(DisplayUnits().round(limit, from: .brl)) deste mês. Para continuar agora, aumente o limite em Editar projeto.", "The project reached this month's limit of \(DisplayUnits().round(limit, from: .brl)). To go on now, raise the limit in Edit project.")
     }
-    func setWriting(_ author: GroupMessage.Author?, in group: String) { writing[group] = author }
+    func setWriting(_ author: GroupMessage.Author?, in group: String) { writing[group] = author; if author == nil { lanes[group] = nil } }
+    /// Quem trabalha ao mesmo tempo em um grupo: o bot da vez e quem fala por ela agora, que pode ser um colega respondendo a uma pergunta.
+    struct Lane: Equatable, Identifiable { var id: String; var author: GroupMessage.Author }
+    @Published private(set) var lanes: [String: [Lane]] = [:]
+    func setLane(_ id: String, _ author: GroupMessage.Author?, in group: String) {
+        var list = lanes[group] ?? []
+        if let author { if let at = list.firstIndex(where: { $0.id == id }) { list[at].author = author } else { list.append(Lane(id: id, author: author)) } }
+        else { list.removeAll { $0.id == id }; gestures[group + "/" + id] = nil }
+        lanes[group] = list.isEmpty ? nil : list
+        if let first = list.first { writing[group] = first.author }
+    }
+    func stop(_ bot: String, in group: String) { engine?.stop(bot, in: group) }
 
     func messages(_ group: String) -> [GroupMessage] { book.messages[group] ?? [] }
     func receive(_ message: GroupMessage, in group: String) {

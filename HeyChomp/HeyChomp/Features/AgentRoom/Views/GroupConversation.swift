@@ -5,6 +5,7 @@ import SwiftUI
 struct GroupConversation: View {
     @ObservedObject var model = ProjectsViewModel.shared
     @ObservedObject var permissions = EnginePermissionCenter.shared
+    @ObservedObject var ledger = WorkLedger.shared
     let group: String
     let en: Bool
     let animates: Bool
@@ -16,6 +17,7 @@ struct GroupConversation: View {
     @State private var pilot = ComposerPilot()
     @State private var rules = false
     @State private var clearing = false
+    @State private var showing: TeamTask?
     private var members: [ProjectsViewModel.Member] { model.members(of: group) }
     private var isBoard: Bool { group == ProjectBook.board }
     /// Conversa particular com um bot, que começou no iPhone.
@@ -33,7 +35,9 @@ struct GroupConversation: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 18) {
                             ForEach(messages) { message($0).id($0.id) }
-                            if let author = model.writing[group], pending == nil { writing(author) }
+                            if let lanes = model.lanes[group], lanes.count > 1 { ForEach(lanes) { together($0) } }
+                            else if let author = model.writing[group], pending == nil { writing(author) }
+                            if !busy, let task = ledger.latest(in: group) { TaskCard(ledger: ledger, task: task, en: en, busy: busy, open: { showing = task }, fix: { fix(task) }) }
                             // O pedido é a última fala: rola junto com a conversa e nunca toma o lugar da leitura.
                             if let pending { permission(pending).id("pedido") }
                         }.padding(.vertical, 14).frame(maxWidth: WorkspaceMetrics.chatWidth).frame(maxWidth: .infinity)
@@ -49,6 +53,7 @@ struct GroupConversation: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: group, initial: true) { before, now in permissions.onScreen.remove(before); permissions.onScreen.insert(now) }
             .onDisappear { permissions.onScreen.remove(group) }
+            .sheet(item: $showing) { ChangesSheet(id: $0.id, en: en, ledger: ledger, model: model) }
             .dropDestination(for: URL.self) { urls, _ in urls.forEach { attach(.file($0)) }; return !urls.isEmpty }
     }
 
@@ -190,6 +195,21 @@ struct GroupConversation: View {
     private func writing(_ author: GroupMessage.Author) -> some View {
         HStack(spacing: 12) { if let who = cast(author) { TeamScene(cast: who, scale: 0.8, ink: .mac, calm: !animates) }; WorkPhraseText(step: (model.gestures[group] ?? .thinking).title(en), since: startedAt, prefix: who(author) + " · ", showsTime: true).font(.system(size: 13)) }
             .onAppear { startedAt = .now }.id(author)
+    }
+    /// Dois ao mesmo tempo: cada um com o seu passo e o seu botão de parar.
+    private func together(_ lane: ProjectsViewModel.Lane) -> some View {
+        HStack(spacing: 12) {
+            if let who = cast(lane.author) { TeamScene(cast: who, scale: 0.8, ink: .mac, calm: !animates) }
+            WorkPhraseText(step: (model.gestures[group + "/" + lane.id] ?? .thinking).title(en), since: startedAt, prefix: who(lane.author) + " · ", showsTime: true).font(.system(size: 13))
+            Spacer(minLength: 8)
+            Button(en ? "Stop" : "Parar") { model.stop(lane.id, in: group) }.buttonStyle(IslandActionStyle()).fixedSize()
+                .accessibilityLabel((en ? "Stop " : "Parar ") + (members.first { $0.id == lane.id }?.name ?? ""))
+        }.onAppear { if lane.id == model.lanes[group]?.first?.id { startedAt = .now } }
+    }
+    private func fix(_ task: TeamTask) {
+        let bots = model.project(task.project)?.bots ?? []
+        guard let text = PullWatch.request(task, bot: ChangesSheet.main(task, bots)?.name), model.send(text, in: task.group) else { return }
+        ledger.change(task.id) { $0.pull?.tries += 1; $0.pull?.waiting = [] }
     }
     private func cast(_ author: GroupMessage.Author) -> SceneCast? {
         switch author {

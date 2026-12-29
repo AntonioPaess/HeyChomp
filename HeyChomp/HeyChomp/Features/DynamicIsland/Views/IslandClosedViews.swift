@@ -131,8 +131,8 @@ struct IslandActionStyle: ButtonStyle {
         configuration.label.font(.system(size: 12.5, weight: .medium)).lineLimit(1)
             .foregroundStyle(primary ? CompanionStyle.accentOnFill : CompanionStyle.ink)
             .padding(.horizontal, 14).frame(maxWidth: wide ? .infinity : nil).frame(height: height)
-            .background(primary ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(Color.white.opacity(configuration.isPressed ? 0.14 : 0)), in: shape)
-            .overlay { if !primary { shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1) } }
+            .background(primary ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(configuration.isPressed ? 0.14 : 0)), in: shape)
+            .overlay { if !primary { shape.strokeBorder(CompanionStyle.edge.opacity(0.18), lineWidth: 1) } }
             .opacity(enabled ? configuration.isPressed ? 0.8 : 1 : 0.4)
             .contentShape(shape)
     }
