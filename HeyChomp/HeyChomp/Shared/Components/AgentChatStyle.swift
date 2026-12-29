@@ -80,29 +80,6 @@ struct AgentChatBubble: View {
     }
 }
 
-struct AgentTypingDots: View {
-    @Environment(\.islandPreview) private var preview
-    @Environment(\.islandReduceMotion) private var reduced
-    @State private var phase = false
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<3, id: \.self) { index in
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [CompanionStyle.edge.opacity(0.9), CompanionStyle.edge.opacity(0.5)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 5.5, height: 5.5)
-                    .scaleEffect(phase ? 1.25 : 0.65)
-                    .animation(preview || reduced ? nil : .easeInOut(duration: 0.45).repeatForever().delay(Double(index) * 0.14), value: phase)
-            }
-        }.padding(.horizontal, 2).padding(.vertical, 4).onAppear { if !preview && !reduced { phase = true } }
-    }
-}
-
 struct AgentChatSendStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

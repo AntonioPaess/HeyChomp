@@ -87,6 +87,8 @@ extension LogicTests {
       ("Quem é Virgínia Fonseca", true), ("Me conta a história de Roma", true), ("Quando começou a Segunda Guerra?", true), ("Quais são os planetas?", true), ("Você sabe como nasce uma estrela?", true),
       ("Eu queria saber sobre os vikings", true), ("E por que ela caiu?", true), ("O que foi o projeto Manhattan?", true), ("Quantos ossos tem o corpo humano?", true), ("Tell me about the Roman Empire", true),
       ("Que horas são?", false), ("Quanto é 12 vezes 8?", false), ("Quem é você?", false), ("O que você consegue fazer?", false), ("Como vai você", false), ("Quanto custa um iPhone?", false),
+      ("Consegue me explicar como é que aconteceu a queda da Bastilha?", true), ("Tu consegue me explicar, por favor, como é que aconteceu a queda da Bastilha?", true), ("Ei Chomp, você consegue explicar pro meu amigo como foi a queda da Bastilha", true),
+      ("Beleza, agora me explica a queda da Bastilha", true), ("A queda da Bastilha, me explica como foi", true), ("Será que tu consegue me dizer por que a Bastilha caiu?", true), ("Escreve um e-mail que explica como funciona o prazo", false), ("Agora abre o Safari", false),
       ("Toca uma música", false), ("How are you?", false), ("Obrigado, Chomp", false),
     ])
     func wants(_ question: String, _ yes: Bool) { #expect(LessonWriter.wants(question) == yes) }
@@ -142,6 +144,21 @@ extension LogicTests {
       #expect(board.stops == 1 && !coordinator.isTeaching)
       board.finished?(false)
       #expect(replies.count == 1)
+    }
+
+    @Test("O que a pessoa fala segurando o atalho chega até o desenho", arguments: [
+      "Consegue me explicar como é que aconteceu a queda da Bastilha?", "Tu consegue me explicar, por favor, como é que aconteceu a queda da Bastilha?",
+      "Beleza, agora me explica a queda da Bastilha", "A queda da Bastilha, me explica como foi",
+    ])
+    func fromShortcut(_ heard: String) async throws {
+      let host = TeacherHost(Self.good), board = Board(), coordinator = coordinator(host, board); defer { coordinator.cancelVoiceResponse() }
+      let text = VoiceAddressNormalization.request(VoiceVocabulary.fix(heard, []))
+      if case .notSpatialIntent = coordinator.tryHandleVoiceCommand(text, onAsyncComplete: { _, _ in }) {
+        guard case .ask(let question)? = FocusVoiceParser.parse(text) else { Issue.record("não virou pergunta"); return }
+        coordinator.answerVoiceQuestion(question)
+      }
+      try await PresentationWait.until { !board.shown.isEmpty }
+      #expect(host.instructions == ["aula"] && coordinator.isTeaching)
     }
 
     @Test("A brincadeira da fome abre só quando a pergunta é para o Chomp", arguments: [

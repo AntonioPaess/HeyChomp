@@ -114,9 +114,9 @@ struct MacWorkRow: View {
             if work.permits.isEmpty {
                 ChompWait(plays: face.agent == .chomp && working != nil, since: work.ask.date, word: working ?? "") { TimelineView(.periodic(from: work.ask.date, by: 1)) { context in
                     HStack(spacing: 10) {
-                        SpeakerFace(kind: face, size: 30)
-                        if let step = working { WorkPhraseText(step: step, since: work.ask.date, prefix: app.title(of: face) + " · ", showsTime: true).font(.footnote) }
+                        if let step = working { SpeakerScene(kind: face); WorkPhraseText(step: step, since: work.ask.date, prefix: app.title(of: face) + " · ", showsTime: true).font(.footnote) }
                         else {
+                            SpeakerFace(kind: face, size: 30)
                             ProgressView().controlSize(.small)
                             Text(status(context.date)).font(.footnote).foregroundStyle(Palette.muted).contentTransition(.opacity)
                         }
@@ -177,7 +177,7 @@ struct MacNowRow: View {
             ForEach(needs) { MacPermitCard(permit: $0.permit, kind: kind, isSealed: $0.sealed == true) }
             if needs.isEmpty, let work = app.macWork(at: kind) {
                 ChompWait(plays: work.who == Agent.chomp.rawValue, since: work.since, word: work.step ?? tr("pensando", "thinking")) { HStack(spacing: 10) {
-                    WhoFace(who: work.who, size: 30)
+                    if let kind = app.kind(who: work.who) { SpeakerScene(kind: kind) } else { WhoFace(who: work.who, size: 30) }
                     WorkPhraseText(step: work.step ?? tr("trabalhando no Mac", "working on the Mac"), since: work.since, prefix: work.name + " · ", showsTime: true).font(.footnote)
                 } }
                 .accessibilityElement(children: .combine)

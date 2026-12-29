@@ -160,8 +160,8 @@ struct LocalChatPrompt: View {
             } else {
                 // Each specialist greets you in their own way, says who they are and offers a start.
                 VStack(spacing: 12) {
-                    PersonaChatAvatar(persona: conversation.persona, gesture: working ? chat.gesture : nil, state: chat.states[conversation.id] ?? .ready, active: active && !reduceMotion && !preview, size: 120)
-                        .frame(height: 130)
+                    TeamScene(cast: SceneCast(conversation.persona), scale: 1.7, ink: .mac, calm: reduceMotion || !active || preview, lasts: 120)
+                        .id(conversation.id).padding(.bottom, 8)
                     Text(CompanionTeamProfile.of(conversation.persona, en: en).intro)
                         .font(.system(size: 15)).multilineTextAlignment(.center).frame(maxWidth: 460)
                     HStack(spacing: 8) {
@@ -227,8 +227,8 @@ struct LocalChatPrompt: View {
             VStack(alignment: .leading, spacing: 6) {
                 let since = chat.generationStartedAt ?? .now, chomp = conversation.persona == .sig && !compact && !preview
                 WaitSkitLine(since: since, word: chat.gesture.title(en), ink: .mac, calm: reduceMotion || !chomp || pending != nil) {
-                    HStack {
-                        if active { AgentTypingDots() }
+                    HStack(spacing: 10) {
+                        if active { TeamScene(cast: SceneCast(conversation.persona), scale: compact ? 0.6 : 0.8, ink: .mac, calm: reduceMotion || preview) }
                         WorkPhraseText(step: chat.gesture.title(en), since: since, prefix: conversation.persona.title + " · ", showsTime: true)
                             .font(AdaRoomTheme.badgeFont(size: 11))
                         Spacer(minLength: 32)

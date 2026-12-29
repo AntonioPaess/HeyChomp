@@ -62,6 +62,7 @@ struct EnginePermissionCard: View {
     case ("update_event", .send): english ? "wants to change an event and tell the guests" : "quer mudar um evento e avisar os convidados"
     case ("delete_event", .delete): english ? "wants to delete an event" : "quer apagar um evento"
     case ("add_reminder", .write): english ? "wants to create a reminder" : "quer criar um lembrete"
+    case ("open_app", _): english ? "wants to open something for you" : "quer abrir algo para você"
     case ("write_file", .write), ("edit_file", .write): english ? "wants to change a file" : "quer alterar um arquivo"
     case ("move_file", .write): english ? "wants to move a file" : "quer mover um arquivo"
     case ("pass_task", .write): english ? "wants to hand the task on" : "quer passar a tarefa adiante"
@@ -89,6 +90,7 @@ struct EnginePermissionCard: View {
     case "read_file": english ? "files you chose" : "arquivos que você escolheu"
     case "write_file", "edit_file", "open_file", "move_file", "make_folder", "delete_file": english ? "project files" : "arquivos do projeto"
     case "github_context", "github_read": english ? "GitHub reading" : "leitura do GitHub"
+    case "open_app": english ? "apps and sites" : "apps e sites"
     case "keep_awake", "stop_keep_awake": "Keep Awake"
     case "start_break": english ? "breaks" : "pausas"
     case "add_reminder": english ? "reminders" : "lembretes"
@@ -240,6 +242,16 @@ struct EnginePermissionCard: View {
 
 extension SceneInk {
   @MainActor static let mac = SceneInk(ink: CompanionStyle.ink, muted: CompanionStyle.muted, card: CompanionStyle.surface, accent: CompanionStyle.accent, onAccent: CompanionStyle.accentOnFill)
+}
+
+extension SceneCast {
+  init(_ persona: LocalChatPersona) {
+    self = switch persona { case .sig: .chomp; case .rita: .rita; case .ada: .ada; case .gantt: .gantt; case .elinor: .elinor; case .toni: .toni }
+  }
+  init(_ look: BotLook, id: String) {
+    let wear: Wear = switch look.trait { case .glasses: .glasses; case .phones: .headphones; case .cap: .cap; case .tie: .tie; case .pencil: .pencil; case .sprout: .sprout }
+    self = .bot(look.paint.light, wear, seed: Self.seed(id))
+  }
 }
 
 /// Quem pediu, de pé na cena: alguém da equipe, com a arte da aula, ou um bot do projeto.

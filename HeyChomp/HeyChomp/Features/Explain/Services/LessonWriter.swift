@@ -9,15 +9,21 @@ enum LessonWriter {
     static func wants(_ question: String) -> Bool {
         var text = question.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR")).lowercased()
             .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        let lead = #"^(?:ei|oi|ola|hey|hi|ok|entao|e|so|and|chomp|por favor|please|me|eu|voce (?:pode|consegue|sabe|poderia)|pode|consegue|sabe|can you|could you|do you know|i want to know|i'd like to know|(?:quero|queria|gostaria de) (?:saber|entender)|dizer|diz|diga|tell me)\b[,\s]*"#
+        let lead = #"^(?:ei|oi|ola|opa|hey|hi|ok|entao|cara|mano|beleza|olha|agora(?=[,\s]+(?:me\s+)?(?:expli|ensin|cont|fal|diz))|sera que|e|so|and|chomp|por favor|please|me|eu|(?:voce|tu) (?:pode|podes|consegue|consegues|sabe|sabes|poderia)|pode|consegue|consegues|sabe|poderia|can you|could you|do you know|i want to know|i'd like to know|(?:quero|queria|gostaria de) (?:saber|entender)|dizer|diz|diga|tell me)\b[,\s]*"#
         while let found = text.range(of: lead, options: .regularExpression), !found.isEmpty { text.removeSubrange(found) }
         guard text.count <= 300, text.split(separator: " ").count >= 2 else { return false }
+        // Explicar para um amigo continua sendo uma pergunta sobre o assunto.
+        text = text.replacingOccurrences(of: #"\b(?:para|pra|pro|com|to|for) (?:o |a )?(?:meus?|minhas?|my) (?:amig\w+|irma\w*|irmao|filh\w+|mae|pai|namorad\w+|espos\w+|marido|friends?|kids?|son|daughter|mom|dad|brother|sister|wife|husband)\b[,\s]*"#, with: "", options: .regularExpression)
         let personal = #"\b(?:meus?|minhas?|noss[oa]s?|hoje|amanha|ontem|agora|agenda|reuniao|reunioes|compromissos?|lembretes?|tarefas?|clima|previsao do tempo|dormi|treinei|gastei|gastos?|saldo|fatura|tela|isso aqui|isto aqui|heychomp|my|mine|our|today|tomorrow|yesterday|right now|calendar|meetings?|reminders?|weather|forecast|screen)\b"#
         let quick = #"^(?:que horas|que dia|quant[oa]s? (?:e|sao|da|custa|custam)\b|qual (?:e )?(?:o preco|a cotacao|o placar)|como (?:vai|voces?|tu|esta|estao|e que voce)\b|quem (?:e|es) (?:voce|tu)\b|(?:o )?que (?:e que )?(?:voces?|tu)\b|what time|what day|how much (?:is|does|are)|(?:how|who|what) (?:are|can|do) you\b|how's it)"#
         guard text.range(of: personal, options: .regularExpression) == nil, text.range(of: quick, options: .regularExpression) == nil else { return false }
         let asks = #"^(?:como|o que|que|por ?que|pq|para que|pra que|qual|quais|quem|onde|de onde|quando|quant[oa]s?|explic\w+|ensin\w+|(?:fal\w+|cont[ae]r?)(?: mais| um pouco| tudo)* (?:sobre|d[aeo]s?|a historia|como|o que|quem|por ?que)|sobre|(?:a |um )?(?:historia|resumo|diferenca) (?:d|entre|sobre)|how|what|what's|why|who|who's|where|where's|when|which|explain|teach|about|(?:the )?(?:history|story|difference) (?:of|between))\b"#
         let story = #"^(?:a |um )?(?:historia|resumo) d[aeo]s?\b"#
+        // Falando, o pedido vem no meio da frase: "a queda da Bastilha, me explica como foi".
+        let order = #"^(?:abr|cri|mand|envi|escrev|faz|faca|fazer|marc|coloc|bot|public|apag|open|create|send|write|make|schedule|delete)"#
+        let inside = #"\b(?:explica|explique|explicar|explain|ensina|ensinar)\b|\bcomo (?:foi|e que|que)?\s?(?:aconteceu|surgiu|funciona|comecou|terminou)\b"#
         return text.range(of: asks, options: .regularExpression) != nil || text.range(of: story, options: .regularExpression) != nil
+            || (text.range(of: order, options: .regularExpression) == nil && text.split(separator: " ").count >= 4 && text.range(of: inside, options: .regularExpression) != nil)
     }
 
     // MARK: o pedido

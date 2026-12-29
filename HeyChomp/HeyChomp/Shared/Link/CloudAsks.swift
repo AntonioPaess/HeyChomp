@@ -301,7 +301,10 @@ final class CloudDesk: CloudBox {
     @Published private(set) var says: [String: MacSay] = [:]
     @Published private(set) var calls: [String: CloudCall] = [:]
     @Published private(set) var tones: [String: CloudTone] = [:]
+    @Published private(set) var powers: [String: MacPower] = [:]
+    @Published private(set) var wishes: [String: PowerWish] = [:]
     var onNews: @MainActor () -> Void = {}
+    static let power = "power-", wish = "wish-"
     static let ask = "ask-", reply = "reply-", now = "now-", say = "say-", call = "call-", tone = "tone-"
 
     override func news() { onNews() }
@@ -313,6 +316,10 @@ final class CloudDesk: CloudBox {
     func put(_ say: MacSay) { set(Self.say + say.id, try? JSONEncoder().encode(say)) }
     func put(_ call: CloudCall) { set(Self.call + call.id, try? JSONEncoder().encode(call)) }
     func put(_ tone: CloudTone, for id: String) { set(Self.tone + id, try? JSONEncoder().encode(tone)) }
+    func put(_ power: MacPower) { set(Self.power + power.mac, try? JSONEncoder().encode(power)) }
+    func put(_ wish: PowerWish) { set(Self.wish + wish.id, try? JSONEncoder().encode(wish)) }
+    func dropPower(_ mac: String) { drop([Self.power + mac]) }
+    func dropWishes(_ ids: [String]) { drop(ids.map { Self.wish + $0 }) }
     func dropCall(_ id: String) { drop([Self.call + id, Self.tone + id]) }
     func dropNow(_ mac: String) { drop([Self.now + mac]) }
     func dropSays(_ ids: [String]) { drop(ids.map { Self.say + $0 }) }
@@ -343,6 +350,13 @@ final class CloudDesk: CloudBox {
             if name.hasPrefix(Self.call) { calls[String(name.dropFirst(Self.call.count))] = try? JSONDecoder().decode(CloudCall.self, from: body) }
             if name.hasPrefix(Self.tone) { tones[String(name.dropFirst(Self.tone.count))] = try? JSONDecoder().decode(CloudTone.self, from: body) }
         }
+        var powers: [String: MacPower] = [:], wishes: [String: PowerWish] = [:]
+        for (name, body) in bodies {
+            if name.hasPrefix(Self.power) { powers[String(name.dropFirst(Self.power.count))] = try? JSONDecoder().decode(MacPower.self, from: body) }
+            if name.hasPrefix(Self.wish) { wishes[String(name.dropFirst(Self.wish.count))] = try? JSONDecoder().decode(PowerWish.self, from: body) }
+        }
+        if powers != self.powers { self.powers = powers }
+        if wishes != self.wishes { self.wishes = wishes }
         if calls != self.calls { self.calls = calls }
         if tones != self.tones { self.tones = tones }
         if nows != self.nows { self.nows = nows }

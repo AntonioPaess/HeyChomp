@@ -71,6 +71,7 @@ struct RootView: View {
         case .mac: MacView()
         case .usage: UsageView()
         case .vault: VaultView()
+        case .awake: AwakeView()
         case .usageGroup(let id): UsageGroupView(id: id)
         }
     }

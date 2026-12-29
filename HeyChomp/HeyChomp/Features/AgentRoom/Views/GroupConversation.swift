@@ -114,6 +114,9 @@ struct GroupConversation: View {
                 BotFigure(look: BotLook(trait: .sprout, paint: .teal), size: 150, animates: animates)
                 Text(en ? "This project has no bots yet." : "Este projeto ainda não tem bots.").font(.system(size: 26, weight: .thin))
                 Button(en ? "Open project" : "Abrir o projeto", action: openProject).buttonStyle(IslandActionStyle(primary: true, height: 34))
+            } else if isPrivate, let bot = members.first, let who = cast(bot.author) {
+                TeamScene(cast: who, scale: 1.7, ink: .mac, calm: !animates, lasts: 120)
+                words
             } else {
                 GeometryReader { area in
                     let shown = members.prefix(6), size = min(190, area.size.width / CGFloat(max(3, shown.count)) * 1.24)
@@ -129,15 +132,18 @@ struct GroupConversation: View {
                         }
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }.frame(height: 196).frame(maxWidth: 860)
-                VStack(spacing: 8) {
-                    Text(isPrivate ? (en ? "Just you and \(name)" : "Só você e \(name)") : isBoard ? (en ? "The whole team in one conversation" : "A equipe toda em uma conversa só") : (en ? "\(name), all together" : "\(name), todo mundo junto")).font(.system(size: 30, weight: .thin)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(isPrivate ? (en ? "It works in the project's folder, with the access you gave it." : "Ele trabalha na pasta do projeto, com o acesso que você deu.") : isBoard ? (en ? "You ask once, Chomp splits the work and brings it back together." : "Você pede uma vez, o Chomp divide o trabalho e junta tudo no fim.")
-                                 : (en ? "Call one with @ and they hand the work to each other, by the rules you set." : "Chame um com @ e eles passam o trabalho entre si, pelas regras que você definiu."))
-                        .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center)
-                }
+                words
             }
             Spacer(minLength: 0)
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    private var words: some View {
+        VStack(spacing: 8) {
+            Text(isPrivate ? (en ? "Just you and \(name)" : "Só você e \(name)") : isBoard ? (en ? "The whole team in one conversation" : "A equipe toda em uma conversa só") : (en ? "\(name), all together" : "\(name), todo mundo junto")).font(.system(size: 30, weight: .thin)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(isPrivate ? (en ? "It works in the project's folder, with the access you gave it." : "Ele trabalha na pasta do projeto, com o acesso que você deu.") : isBoard ? (en ? "You ask once, Chomp splits the work and brings it back together." : "Você pede uma vez, o Chomp divide o trabalho e junta tudo no fim.")
+                         : (en ? "Call one with @ and they hand the work to each other, by the rules you set." : "Chame um com @ e eles passam o trabalho entre si, pelas regras que você definiu."))
+                .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center)
+        }
     }
 
     // MARK: Falas
@@ -182,8 +188,15 @@ struct GroupConversation: View {
         }
     }
     private func writing(_ author: GroupMessage.Author) -> some View {
-        HStack(spacing: 12) { face(author, size: 34); WorkPhraseText(step: (model.gestures[group] ?? .thinking).title(en), since: startedAt, prefix: who(author) + " · ", showsTime: true).font(.system(size: 13)) }
+        HStack(spacing: 12) { if let who = cast(author) { TeamScene(cast: who, scale: 0.8, ink: .mac, calm: !animates) }; WorkPhraseText(step: (model.gestures[group] ?? .thinking).title(en), since: startedAt, prefix: who(author) + " · ", showsTime: true).font(.system(size: 13)) }
             .onAppear { startedAt = .now }.id(author)
+    }
+    private func cast(_ author: GroupMessage.Author) -> SceneCast? {
+        switch author {
+        case .team(let person): SceneCast(person)
+        case .bot(let id): SceneCast(members.first { $0.author == author }?.look ?? BotLook(), id: "\(id)")
+        case .you: nil
+        }
     }
     private func who(_ author: GroupMessage.Author) -> String { author == .you ? (en ? "You" : "Você") : members.first { $0.author == author }?.name ?? (en ? "Removed bot" : "Bot removido") }
     @State private var startedAt = Date.now

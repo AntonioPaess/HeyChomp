@@ -89,26 +89,16 @@ import Combine
         quieting = Task { [weak self] in try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { self?.notice = nil } }
     }
 
-    /// Confere se dá para ligar deste Mac. O botão e o atalho seguem isto.
+    /// Confere se dá para ligar deste Mac. O botão segue isto.
     func check() async { isReady = await EngineHost.shared.voiceExecutable() != nil && !loginFailed }
     private var loginFailed = false
 
-    /// O atalho: liga para o Chomp, ou desliga. Falso quando o ChatGPT não está pronto ou a pessoa ainda não
-    /// concordou; aí vale o ditado de sempre.
-    func pressShortcut(_ chat: LocalChatViewModel, defaults: UserDefaults = .standard) -> Bool {
-        if isOn { if phone == nil { hangUp() } else { refuse() }; return true }
-        guard isReady, Self.usesShortcut(defaults), defaults.bool(forKey: Self.understoodKey) else { return false }
-        self.chat = chat; persona = .sig; group = nil; isLoose = true; stage = .calling
-        let mine = UUID(); token = mine
-        Task { [weak self] in
-            guard let id = await chat.home(for: .sig), let self, token == mine else { return }
-            guard !chat.keepsPrivate(id) else { return fail(privateReason, mine) }
-            chatID = id; homeID = id; dial()
-        }
-        return true
+    /// A pessoa segurou o atalho para falar: a chamada aberta neste Mac sai da frente. A do iPhone continua lá.
+    func giveWay() {
+        guard phone == nil else { return }
+        if isOn { hangUp() }
+        dismiss()
     }
-    static let shortcutKey = "call.shortcut.off"
-    static func usesShortcut(_ defaults: UserDefaults = .standard) -> Bool { !defaults.bool(forKey: shortcutKey) }
     private var privateReason: String { en ? "This conversation uses an AI that stays on this Mac, and a call would go through ChatGPT. Pick another AI in this conversation to call." : "Esta conversa usa uma IA que fica neste Mac, e a chamada passaria pelo ChatGPT. Escolha outra IA nela para ligar." }
 
     func press(group id: String, defaults: UserDefaults = .standard) {

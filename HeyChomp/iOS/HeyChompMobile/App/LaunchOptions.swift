@@ -39,6 +39,12 @@ enum LaunchOptions {
         case "mac": router.tab = .settings; router.path = [.mac]
         case "usage": router.path = [.usage]
         case "vault": router.tab = .settings; router.path = [.vault]
+        // `-awakeAct start|stop` pede sozinho, para ver o Mac de ensaio responder.
+        case "awake":
+            router.tab = .settings; router.path = [.awake]
+            if let act = UserDefaults.standard.string(forKey: "awakeAct").flatMap(PowerWish.Act.init(rawValue:)) {
+                Task { while app.macPower == nil { try? await Task.sleep(for: .milliseconds(200)) }; app.wantPower(act, .init(minutes: 120)) }
+            }
         case "usageProject": router.path = [.usage, .usageGroup("p")]
         case "spending": router.path = [.agent(.elinor), .spending]
         case "commitments": router.path = [.agent(.elinor), .commitments]
@@ -46,7 +52,7 @@ enum LaunchOptions {
         case "chat": router.path = [.chat(.agent(.chomp))]
         case "callTeam", "callAgent":
             Task { while !app.canCall(.team) { try? await Task.sleep(for: .milliseconds(200)) }; router.voice = screen == "callTeam" ? .team : .agent(.gantt) }
-        case "newChat": router.path = [.chat(.chat(.toni, UUID()))]
+        case "newChat": router.path = [.chat(.chat(Agent(rawValue: UserDefaults.standard.string(forKey: "who") ?? "") ?? .toni, UUID()))]
         case "team": router.path = [.chat(.team)]
         // Com `-reviewMac YES`. `-askMac "texto"` pede e permite sozinho, para ver a conversa andar.
         case "macBot", "macAgent":

@@ -6,7 +6,7 @@ enum Route: Hashable {
     case spending, commitments, accounts
     case project(UUID)
     case bot(UUID)
-    case account, deleteAccount, appIcon, mac, usage, vault
+    case account, deleteAccount, appIcon, mac, usage, vault, awake
     case usageGroup(String)
 }
 

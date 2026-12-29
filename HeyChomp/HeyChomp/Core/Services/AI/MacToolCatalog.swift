@@ -17,7 +17,11 @@ struct MacToolCatalog: ToolProvider {
   /// Ação com os dados já estruturados; a permissão foi pedida antes, pelo motor.
   typealias Act = @MainActor @Sendable (SpecialistAppAction) async -> String
 
+  /// Abre um app, um endereço, ou o endereço no app.
+  typealias Launch = @MainActor @Sendable (String?, URL?) async throws -> String
+
   private let runner: Run
+  private let launch: Launch
   private let consult: Consult?
   private let act: Act?
   /// Turno pedido por outro agente: não passa adiante, e o texto dele não vale como pedido
@@ -26,12 +30,17 @@ struct MacToolCatalog: ToolProvider {
 
   init(
     delegated: Bool = false, consult: Consult? = nil, act: Act? = nil,
+    launch: @escaping Launch = { app, link in
+      if let link { return try await LocalAppLauncher.open(link, in: app) }
+      return try await LocalAppLauncher.open(app ?? "")
+    },
     run: @MainActor @Sendable @escaping (String, String, Int, String) async -> String
   ) {
     self.delegated = delegated
     self.consult = consult
     self.act = act
     self.runner = run
+    self.launch = launch
   }
 
   /// Produção: o coordenador espacial. Chat digitado não tem áudio.
@@ -51,10 +60,10 @@ struct MacToolCatalog: ToolProvider {
   }
 
   /// Um executor por turno: os recibos das ações não passam para o turno seguinte.
-  var executor: any ToolExecutor { MacToolExecutor(run: runner, receipts: MacToolReceipts(), act: act) }
+  var executor: any ToolExecutor { MacToolExecutor(run: runner, receipts: MacToolReceipts(), launch: launch, act: act) }
 
   func executor(for request: RouteRequest) -> any ToolExecutor {
-    var result = MacToolExecutor(run: runner, receipts: MacToolReceipts(), act: act)
+    var result = MacToolExecutor(run: runner, receipts: MacToolReceipts(), launch: launch, act: act)
     if let consult { result.consult = { await consult($0, $1, $2, request) } }
     return result
   }
@@ -80,6 +89,14 @@ struct MacToolCatalog: ToolProvider {
   func specs(for agent: AgentRef) async -> [EngineToolSpec] {
     let isSpecialist = Self.specialists.contains(agent.role.rawValue)
     return delegated || isSpecialist ? Self.all.filter { $0.name != "ask_agent" } : Self.all
+  }
+
+  /// O que o cartão mostra antes de abrir: o endereço inteiro, porque é ele que a pessoa está aceitando.
+  static func summary(_ name: String, _ arguments: [String: JSONValue]) -> String? {
+    guard name == "open_app" else { return nil }
+    let app = arguments["query"]?.plainText ?? "", link = arguments["link"]?.plainText ?? ""
+    if link.isEmpty { return tr("Abrir \(app)", "Open \(app)") }
+    return app.isEmpty ? tr("Abrir \(link)", "Open \(link)") : tr("Abrir \(link) em \(app)", "Open \(link) in \(app)")
   }
 
   /// Hora local sem fuso, como o modelo a escreve; com fuso, vale o fuso.
@@ -133,6 +150,11 @@ struct MacToolCatalog: ToolProvider {
       [("query", "string", "O que desenhar.")], required: ["query"]),
     tool("screen_action", "Aciona um controle da tela pelo id devolvido em screen_controls.", .screenControl,
       [("query", "string", "Id do controle.")], required: ["query"]),
+    tool("open_app",
+      "Abre um app instalado neste Mac, um site, ou um site dentro de um navegador. Use sempre isto para abrir algo, e nunca um comando do Terminal: de lá os apps não abrem. Para procurar num site, monte o endereço da busca em link (no YouTube, https://www.youtube.com/results?search_query=termos).",
+      .screenControl,
+      [("query", "string", "Nome do app, como Safari. Vazio usa o navegador padrão."),
+       ("link", "string", "Endereço completo, só quando for abrir um site.")]),
     tool("keep_awake", "Mantém o Mac acordado pelos minutos pedidos.", .write,
       [("minutes", "number", "Minutos, de 0 a 1440.")], required: ["minutes"]),
     tool("stop_keep_awake", "Desliga o Keep Awake.", .write),
@@ -170,6 +192,7 @@ struct MacToolCatalog: ToolProvider {
 private struct MacToolExecutor: ToolExecutor {
   let run: MacToolCatalog.Run
   let receipts: MacToolReceipts
+  let launch: MacToolCatalog.Launch
   var act: MacToolCatalog.Act?
   var consult: (@Sendable (String, String, WorkKind?) async -> String)?
 
@@ -187,6 +210,15 @@ private struct MacToolExecutor: ToolExecutor {
       return await act(.startBreak(minutes: minutes))
     default: return nil
     }
+  }
+
+  private func open(_ arguments: [String: JSONValue]) async -> ToolOutcome {
+    let app = (arguments["query"]?.plainText ?? "").trimmingCharacters(in: .whitespacesAndNewlines), text = arguments["link"]?.plainText ?? ""
+    let link = LocalAppLauncher.link(text)
+    guard text.isEmpty || link != nil else { return ToolOutcome(text: "Nada foi aberto: link precisa ser um endereço da web, começando com https://.", confirmed: false) }
+    guard !app.isEmpty || link != nil else { return ToolOutcome(text: "Nada foi aberto: informe o app em query ou o endereço em link.", confirmed: false) }
+    do { return ToolOutcome(text: "Verified result: aberto \(try await launch(app.isEmpty ? nil : app, link)).", confirmed: true) }
+    catch { return ToolOutcome(text: "Nada foi aberto: \(error.localizedDescription)", confirmed: false) }
   }
 
   func execute(
@@ -217,6 +249,7 @@ private struct MacToolExecutor: ToolExecutor {
     if case .number(let value)? = arguments["minutes"], value.isFinite {
       minutes = Int(min(max(value, 0), Double(MacToolCatalog.maxMinutes)))
     }
+    if name == "open_app" { return await open(arguments) }
     if let text = await structured(name, arguments, minutes: minutes) {
       return ToolOutcome(text: text, confirmed: text.hasPrefix("Verified result"))
     }

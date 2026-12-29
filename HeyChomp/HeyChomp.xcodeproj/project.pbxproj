@@ -826,9 +826,11 @@
 		C92B45AF3AB96588BCC3A380 /* GroupMention.swift in Sources */ = {isa = PBXBuildFile; fileRef = C995F2DC2FD0442C3ADC3214 /* GroupMention.swift */; };
 		C97DB6C2592C1238B8E0F2A0 /* DayNightToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93EE6FEFA0ADB3C63C077CC /* DayNightToggle.swift */; };
 		C956A42B4CFE1F2ADC47FC51 /* PermitStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C6CA9FA887C77ED6705E08 /* PermitStage.swift */; };
+		C9F3BFA687A1BA83A173D817 /* TeamScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95FD7C26839CD49ADDC0F23 /* TeamScene.swift */; };
 		C965E131F39018909AE53926 /* PermitScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = C964BF776C60B67A238367AF /* PermitScene.swift */; };
 		C979D3B913271D83EAD4A060 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97966521F52AB64C0D3CC3F /* CloudSync.swift */; };
 		C96A99347CAE041ED5994684 /* CloudAsks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C961A57163289D2B154FCDBC /* CloudAsks.swift */; };
+		C90C5D069DB9D393050098B0 /* MacPower.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E4EE8DD4B75638B2BE8A8D /* MacPower.swift */; };
 		C9B79DCDC8A0CC191390C380 /* CloudLife.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95820193669CA90A3EB5E53 /* CloudLife.swift */; };
 		C91E701719AB2AC6A2689976 /* CloudBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C990A0F24EE17319EF673E84 /* CloudBoard.swift */; };
 		C9380AE99911FD6E3BB02982 /* CloudStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9782851DC717EE85515CFA5 /* CloudStore.swift */; };
@@ -850,9 +852,11 @@
 		C9B33D7B3AF885AD4AF17168 /* GroupMention.swift in Sources */ = {isa = PBXBuildFile; fileRef = C995F2DC2FD0442C3ADC3214 /* GroupMention.swift */; };
 		C916F6DFE52950BBD5FEBB7B /* DayNightToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93EE6FEFA0ADB3C63C077CC /* DayNightToggle.swift */; };
 		C9F1B64E8C84DF4C122BDA7A /* PermitStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C6CA9FA887C77ED6705E08 /* PermitStage.swift */; };
+		C9C155DE70EB921B691852F2 /* TeamScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95FD7C26839CD49ADDC0F23 /* TeamScene.swift */; };
 		C938890DD5DBA0D21FBA2AA3 /* PermitScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = C964BF776C60B67A238367AF /* PermitScene.swift */; };
 		C9AE2A72D1C80070185B1436 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97966521F52AB64C0D3CC3F /* CloudSync.swift */; };
 		C9659949787FE66121A1B80F /* CloudAsks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C961A57163289D2B154FCDBC /* CloudAsks.swift */; };
+		C90D39C8FB6A22E2B09C562E /* MacPower.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E4EE8DD4B75638B2BE8A8D /* MacPower.swift */; };
 		C9646A21B988251DE22E8D48 /* CloudLife.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95820193669CA90A3EB5E53 /* CloudLife.swift */; };
 		C996D69C2D769D8C6C5D61A4 /* CloudBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C990A0F24EE17319EF673E84 /* CloudBoard.swift */; };
 		C98C43EE992284E5FD526E3A /* CloudStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9782851DC717EE85515CFA5 /* CloudStore.swift */; };
@@ -1417,9 +1421,11 @@
 		C995F2DC2FD0442C3ADC3214 /* GroupMention.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupMention.swift; sourceTree = "<group>"; };
 		C93EE6FEFA0ADB3C63C077CC /* DayNightToggle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayNightToggle.swift; sourceTree = "<group>"; };
 		C9C6CA9FA887C77ED6705E08 /* PermitStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermitStage.swift; sourceTree = "<group>"; };
+		C95FD7C26839CD49ADDC0F23 /* TeamScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamScene.swift; sourceTree = "<group>"; };
 		C964BF776C60B67A238367AF /* PermitScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermitScene.swift; sourceTree = "<group>"; };
 		C97966521F52AB64C0D3CC3F /* CloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSync.swift; sourceTree = "<group>"; };
 		C961A57163289D2B154FCDBC /* CloudAsks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudAsks.swift; sourceTree = "<group>"; };
+		C9E4EE8DD4B75638B2BE8A8D /* MacPower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPower.swift; sourceTree = "<group>"; };
 		C95820193669CA90A3EB5E53 /* CloudLife.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudLife.swift; sourceTree = "<group>"; };
 		C990A0F24EE17319EF673E84 /* CloudBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudBoard.swift; sourceTree = "<group>"; };
 		C9782851DC717EE85515CFA5 /* CloudStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudStore.swift; sourceTree = "<group>"; };
@@ -2936,9 +2942,11 @@
 				C995F2DC2FD0442C3ADC3214 /* GroupMention.swift */,
 				C93EE6FEFA0ADB3C63C077CC /* DayNightToggle.swift */,
 				C9C6CA9FA887C77ED6705E08 /* PermitStage.swift */,
+				C95FD7C26839CD49ADDC0F23 /* TeamScene.swift */,
 				C964BF776C60B67A238367AF /* PermitScene.swift */,
 				C97966521F52AB64C0D3CC3F /* CloudSync.swift */,
 				C961A57163289D2B154FCDBC /* CloudAsks.swift */,
+				C9E4EE8DD4B75638B2BE8A8D /* MacPower.swift */,
 				C95820193669CA90A3EB5E53 /* CloudLife.swift */,
 				C990A0F24EE17319EF673E84 /* CloudBoard.swift */,
 				C9782851DC717EE85515CFA5 /* CloudStore.swift */,
@@ -3427,9 +3435,11 @@
 				C92B45AF3AB96588BCC3A380 /* GroupMention.swift in Sources */,
 				C97DB6C2592C1238B8E0F2A0 /* DayNightToggle.swift in Sources */,
 				C956A42B4CFE1F2ADC47FC51 /* PermitStage.swift in Sources */,
+				C9F3BFA687A1BA83A173D817 /* TeamScene.swift in Sources */,
 				C965E131F39018909AE53926 /* PermitScene.swift in Sources */,
 				C979D3B913271D83EAD4A060 /* CloudSync.swift in Sources */,
 				C96A99347CAE041ED5994684 /* CloudAsks.swift in Sources */,
+				C90C5D069DB9D393050098B0 /* MacPower.swift in Sources */,
 				C9B79DCDC8A0CC191390C380 /* CloudLife.swift in Sources */,
 				C91E701719AB2AC6A2689976 /* CloudBoard.swift in Sources */,
 				C9380AE99911FD6E3BB02982 /* CloudStore.swift in Sources */,
@@ -3797,9 +3807,11 @@
 				C9B33D7B3AF885AD4AF17168 /* GroupMention.swift in Sources */,
 				C916F6DFE52950BBD5FEBB7B /* DayNightToggle.swift in Sources */,
 				C9F1B64E8C84DF4C122BDA7A /* PermitStage.swift in Sources */,
+				C9C155DE70EB921B691852F2 /* TeamScene.swift in Sources */,
 				C938890DD5DBA0D21FBA2AA3 /* PermitScene.swift in Sources */,
 				C9AE2A72D1C80070185B1436 /* CloudSync.swift in Sources */,
 				C9659949787FE66121A1B80F /* CloudAsks.swift in Sources */,
+				C90D39C8FB6A22E2B09C562E /* MacPower.swift in Sources */,
 				C9646A21B988251DE22E8D48 /* CloudLife.swift in Sources */,
 				C996D69C2D769D8C6C5D61A4 /* CloudBoard.swift in Sources */,
 				C98C43EE992284E5FD526E3A /* CloudStore.swift in Sources */,

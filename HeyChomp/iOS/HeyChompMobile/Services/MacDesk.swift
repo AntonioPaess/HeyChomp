@@ -130,6 +130,30 @@ extension AppModel {
         if old?.works.map(\.id) != news?.works.map(\.id) || old?.done != news?.done { Task { await talks.sync() } }
     }
 
+    // MARK: Keep Awake do Mac
+
+    func takePower() {
+        // Com dois Macs, vale o que falou por último.
+        let power = desk.powers.values.max { $0.date < $1.date }
+        if power != macPower { macPower = power }
+        let late = desk.wishes.values.filter { $0.isLate() }
+        if !late.isEmpty { desk.dropWishes(late.map(\.id)) }
+        let wish = desk.wishes.values.max { $0.date < $1.date }
+        if wish != powerWish {
+            if powerWish != nil, wish == nil, late.isEmpty { Haptics.success() }
+            powerWish = wish
+        }
+    }
+    /// Um pedido de cada vez: o novo substitui o que o Mac ainda não viu.
+    func wantPower(_ act: PowerWish.Act, _ plan: AwakePlan) {
+        guard let macPower else { return }
+        dropPowerWish()
+        let wish = PowerWish(mac: macPower.mac, act: act, plan: plan)
+        powerWish = wish
+        desk.put(wish); desk.kick()
+    }
+    func dropPowerWish() { powerWish = nil; desk.dropWishes(Array(desk.wishes.keys)); desk.kick() }
+
     private static let noticedKey = "permissoes.avisadas"
     private var openPermits: [(permit: CloudReply.Permit, kind: Conversation.Kind?, sealed: Bool)] {
         macWork.flatMap { kind, work in work.permits.map { ($0, kind, false) } } + macNeeds.map { ($0.permit, kind(of: $0), $0.sealed == true) }
@@ -166,22 +190,22 @@ extension AppModel {
     }
 
     func serveDesk() {
-        desk.onNews = { [weak self] in self?.takeNow(); self?.takeReplies() }
+        desk.onNews = { [weak self] in self?.takeNow(); self?.takePower(); self?.takeReplies() }
         // Uma ligação de quando o app fechou no meio não volta a tocar.
         for call in desk.calls.values where call.from == Self.device { desk.dropCall(call.id) }
-        takeNow(); takeReplies()
+        takeNow(); takePower(); takeReplies()
     }
 
     /// Com o app aberto: rápido enquanto o Mac trabalha, quase parado no resto do tempo.
     func keepDesk() async {
         try? await UNUserNotificationCenter.current().setBadgeCount(0)
         guard usesCloud else { return }
-        await desk.run { [weak self] in .seconds(self.map { $0.macWork.isEmpty && $0.macWorks.isEmpty && $0.macNeeds.isEmpty } == false ? 1.5 : 8) }
+        await desk.run { [weak self] in .seconds(self.map { $0.macWork.isEmpty && $0.macWorks.isEmpty && $0.macNeeds.isEmpty && $0.powerWish == nil } == false ? 1.5 : 8) }
     }
 
     /// O iOS dá uns segundos depois que a pessoa sai: dá para o pedido partir e uma resposta curta voltar.
     func finishDesk() async {
-        while usesCloud, !macWork.isEmpty, UIApplication.shared.applicationState == .background, UIApplication.shared.backgroundTimeRemaining > 6 {
+        while usesCloud, !macWork.isEmpty || powerWish != nil, UIApplication.shared.applicationState == .background, UIApplication.shared.backgroundTimeRemaining > 6 {
             await desk.round()
             try? await Task.sleep(for: .seconds(2))
         }

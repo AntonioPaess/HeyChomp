@@ -123,6 +123,9 @@ extension LogicTests {
             #expect(FocusVoiceParser.parse("Open Warp") == .openApp(name: "warp"))
             #expect(FocusVoiceParser.parse("Abra o WhatsApp") == .openApp(name: "whatsapp"))
             #expect(FocusVoiceParser.parse("Open Safari") == .openApp(name: "safari"))
+            let long = "Abre o Safari, entra no YouTube, procura um vídeo legal do Ei Nerd"
+            #expect(FocusVoiceParser.parse(long) == nil && FocusVoiceParser.steps(long) == .ask(question: long))
+            #expect(FocusVoiceParser.steps("Não abre o Safari, por favor") == nil && FocusVoiceParser.steps("Abre o Safari") == nil)
             #expect(FocusVoiceParser.parse("Open HeyChomp") == .show)
             #expect(FocusVoiceParser.parse("Open Chomp") == .show)
             #expect(FocusVoiceParser.parse("Open HeyChomp") == .show)

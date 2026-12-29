@@ -23,21 +23,37 @@ extension LogicTests {
       }
     }
 
-    @Test("G33.14 catálogo descreve treze ferramentas com o efeito certo")
-    func thirteenTools() async {
+    @Test("G33.14 catálogo descreve catorze ferramentas com o efeito certo")
+    func fourteenTools() async {
       let specs = await catalog(Calls()).specs(for: Self.agent)
       let expected: [(String, ActionKind?)] = [
         ("app_info", nil), ("weather", nil), ("specialist_context", .read), ("ask_agent", nil),
         ("read_screen", .screenRead), ("screen_controls", .screenRead), ("read_file", .read),
-        ("draw", .screenControl), ("screen_action", .screenControl), ("keep_awake", .write),
+        ("draw", .screenControl), ("screen_action", .screenControl), ("open_app", .screenControl), ("keep_awake", .write),
         ("stop_keep_awake", .write), ("start_break", .write), ("add_reminder", .write),
       ]
-      #expect(specs.count == 13)
+      #expect(specs.count == 14)
       for (name, effect) in expected {
         let spec = specs.first { $0.name == name }
         #expect(spec != nil, "\(name)")
         #expect(spec?.effect == effect, "\(name)")
       }
+    }
+
+    @Test("Abrir um app ou site passa pelo app, com o endereço inteiro no cartão, e recusa o que não é da web")
+    func opensApps() async {
+      @MainActor final class Opened { var items: [String] = [] }
+      let opened = Opened()
+      let catalog = MacToolCatalog(launch: { app, link in opened.items.append("\(app ?? "-") \(link?.absoluteString ?? "-")"); return "ok" }) { _, _, _, _ in "não devia" }
+      func open(_ arguments: [String: JSONValue]) async -> ToolOutcome { await catalog.executor.execute("open_app", arguments: arguments, agent: Self.agent, userText: "u") }
+      let video = "https://www.youtube.com/results?search_query=ei+nerd"
+      #expect(await open(["query": .string("Safari"), "link": .string(video)]).confirmed == true)
+      #expect(await open(["query": .string("Safari")]).confirmed == true)
+      #expect(await open(["link": .string("youtube.com")]).confirmed == true)
+      for bad in ["file:///etc/passwd", "javascript:alert(1)", "https://eu:senha@site.com", "localhost"] { #expect(await open(["link": .string(bad)]).confirmed == false, "\(bad)") }
+      #expect(await open([:]).confirmed == false)
+      #expect(await opened.items == ["Safari \(video)", "Safari -", "- https://youtube.com"])
+      #expect(MacToolCatalog.summary("open_app", ["query": .string("Safari"), "link": .string(video)])?.contains(video) == true)
     }
 
     @Test("G33.50 a mesma ação roda de novo em outro turno, e uma vez só no mesmo")

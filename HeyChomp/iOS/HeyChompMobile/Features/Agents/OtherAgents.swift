@@ -55,7 +55,9 @@ struct ChompView: View {
             if let board {
                 VStack(alignment: .leading, spacing: 4) {
                     CardTitle(title: tr("No Mac", "On the Mac"), trailing: tr("visto ", "seen ") + Clock.ago(board.date, now: .now))
-                    ValueRow(title: "Keep Awake", value: board.awake ? tr("ligado", "on") : tr("desligado", "off"), tint: board.awake ? Palette.accent : Palette.muted)
+                    if let power = app.macPower {
+                        Button { router.push(.awake) } label: { ValueRow(title: "Keep Awake", value: AwakeWords.short(power), tint: power.isOn() ? Palette.accent : Palette.muted, opens: true) }.buttonStyle(.hapticPlain)
+                    } else { ValueRow(title: "Keep Awake", value: board.awake ? tr("ligado", "on") : tr("desligado", "off"), tint: board.awake ? Palette.accent : Palette.muted) }
                     ForEach(board.routines) { item in
                         ValueRow(title: tr("Rotina das ", "Routine at ") + String(format: "%d:%02d", item.hour, item.minute), detail: item.title, value: item.on ? "" : tr("desligada", "off"), tint: Palette.muted)
                     }

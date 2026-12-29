@@ -13,7 +13,7 @@ final class PhoneDesk: ObservableObject {
     private static func stirPhone() async { try? await PrivateCloud.nudge() }
     private static func callPhone(_ ring: CloudRing) async { try? await PrivateCloud.ring(ring) }
 
-    @Published var accepts: Bool { didSet { defaults.set(!accepts, forKey: Self.offKey); if accepts { desk.kick() } else { told = nil; desk.dropNow(me); Task { await desk.round() } } } }
+    @Published var accepts: Bool { didSet { defaults.set(!accepts, forKey: Self.offKey); if accepts { desk.kick() } else { told = nil; desk.dropNow(me); desk.dropPower(me); Task { await desk.round() } } } }
     let desk: CloudDesk
     private let projects: ProjectsViewModel, center: EnginePermissionCenter, defaults: UserDefaults
     /// Este Mac, para dois Macs da mesma pessoa não fazerem o mesmo pedido.
@@ -34,6 +34,8 @@ final class PhoneDesk: ObservableObject {
     var talkHoldsHealth: @MainActor () -> Bool = { false }
     /// Quem atende as ligações do iPhone; ligado pelo app.
     var calls: PhoneCalls?
+    /// O Keep Awake deste Mac, que o iPhone vê e muda; ligado pelo app.
+    var power: KeepAwakeViewModel?
     private var isOn: @MainActor () -> Bool = { true }
     /// Há quantos segundos ninguém mexe neste Mac.
     private let idle: @MainActor () -> TimeInterval
@@ -63,7 +65,7 @@ final class PhoneDesk: ObservableObject {
             let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "HeyChomp iPhone")
             defer { ProcessInfo.processInfo.endActivity(awake) }
             while !Task.isCancelled, let self {
-                if isOn(), self.accepts { self.showNow(); await self.desk.round() }
+                if isOn(), self.accepts { self.showNow(); self.showPower(); await self.desk.round() }
                 let pause = self.jobs.isEmpty && Date.now > self.busyUntil && !self.isBusyHere && self.calls?.isBusy != true ? 4.0 : self.calls?.isBusy == true ? 1 : 1.5
                 try? await Task.sleep(for: .seconds(pause))
             }
@@ -76,7 +78,7 @@ final class PhoneDesk: ObservableObject {
     // MARK: Pedidos
 
     private func look() {
-        takeSays()
+        takeSays(); takeWishes()
         if accepts { calls?.look(desk, me) }
         for (id, reply) in desk.replies where reply.mac == me {
             // O iPhone tirou o pedido: a pessoa parou, apagou a conversa ou já recebeu.
@@ -319,6 +321,19 @@ final class PhoneDesk: ObservableObject {
         else if !on, let held = awake { ProcessInfo.processInfo.endActivity(held); awake = nil }
     }
 
+    /// O Keep Awake pedido do iPhone. Vale o último, e o que chegou tarde demais não liga nada.
+    private func takeWishes() {
+        let mine = desk.wishes.values.filter { $0.mac == me }.sorted { $0.date < $1.date }
+        if accepts, let power { for wish in mine where !wish.isLate() { power.obey(wish) } }
+        if !mine.isEmpty { desk.dropWishes(mine.map(\.id)) }
+        showPower()
+    }
+    private func showPower() {
+        guard accepts, let power else { return }
+        let now = power.shown(mac: me, name: PhoneLinkViewModel.macName)
+        if !now.says(sameAs: desk.powers[me]) { desk.put(now) }
+    }
+
     private func takeSays() {
         let mine = desk.says.values.filter { $0.mac == me }
         for say in mine where Date.now.timeIntervalSince(say.date) < Self.oldest && told?.needs.contains(where: { $0.id == say.permit && $0.sealed != true }) == true { center.answer(say.permit, allow: say.allow, always: false) }
@@ -347,4 +362,28 @@ final class PhoneDesk: ObservableObject {
 
 extension BotModelRef {
     var engine: ModelRef { ModelRef(provider: ProviderID(rawValue: provider), model: model, account: nil) }
+}
+
+extension KeepAwakeViewModel {
+    func shown(mac: String, name: String) -> MacPower {
+        let mode: AwakePlan.Mode = switch request.mode { case .duration: .duration; case .until: .until; case .indefinite: .indefinite }
+        return MacPower(mac: mac, name: name, on: enabled, holding: holding,
+            waits: missing.map { switch $0 { case .power: "power"; case .display: "display"; case .apps: "apps" } }, end: enabled ? request.end : nil,
+            plan: AwakePlan(mode: mode, minutes: request.minutes, until: request.until, keepsDisplay: request.keepDisplay, onlyOnPower: request.onlyOnAC, onlyWithDisplay: request.externalDisplayOnly),
+            apps: request.applications.count)
+    }
+
+    /// O pedido do iPhone. Mudar uma condição não recomeça a contagem; os apps escolhidos aqui continuam valendo.
+    func obey(_ wish: PowerWish) {
+        guard wish.act != .stop else { return stop() }
+        if wish.act == .start, wish.plan.mode == .until, wish.plan.until <= .now { return }
+        var new = request
+        new.keepDisplay = wish.plan.keepsDisplay; new.onlyOnAC = wish.plan.onlyOnPower; new.externalDisplayOnly = wish.plan.onlyWithDisplay
+        if wish.act == .start {
+            new.mode = switch wish.plan.mode { case .duration: .duration; case .until: .until; case .indefinite: .indefinite }
+            new.minutes = min(1440, max(1, wish.plan.minutes)); new.until = wish.plan.until
+        }
+        request = new
+        if wish.act == .start { start() }
+    }
 }

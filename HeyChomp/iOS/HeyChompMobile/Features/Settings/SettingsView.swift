@@ -72,6 +72,7 @@ struct SettingsView: View {
             }
             .buttonStyle(.hapticPlain)
             link(.mac) { ValueRow(title: "Mac", detail: tr("Uso de IA e saúde", "AI usage and health"), value: app.mac.isLinked ? tr("ligado", "linked") : "", tint: Palette.muted, opens: true) }
+            if let power = app.macPower { link(.awake) { ValueRow(title: "Keep Awake", detail: tr("Manter o Mac acordado", "Keep your Mac awake"), value: AwakeWords.short(power), tint: power.isOn() ? Palette.accent : Palette.muted, opens: true) } }
             link(.vault) { ValueRow(title: tr("Cofre", "Vault"), detail: tr("Contas ligadas e quem mexeu em quê", "Linked accounts and who touched what"), opens: true) }
             CloudCard(cloud: app.cloud)
             if let problem = TeamBrain.problem { Text(problem).font(.footnote).foregroundStyle(Palette.muted) }

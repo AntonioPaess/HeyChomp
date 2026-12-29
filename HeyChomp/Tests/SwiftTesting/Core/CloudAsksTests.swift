@@ -124,6 +124,50 @@ extension LogicTests {
       #expect(room.bell.rings.count == 2)
     }
 
+    @Test("O iPhone liga, muda e desliga o Keep Awake do Mac, e a contagem não recomeça ao mudar uma condição")
+    func power() async throws {
+      let room = Room(), backend = CoreSampleAwake(), awake = KeepAwakeViewModel(backend: backend, defaults: Room.fresh())
+      defer { awake.stop(); awake.shutdown() }
+      awake.request.applications = ["com.apple.dt.Xcode"]; backend.current.applications = ["com.apple.dt.Xcode"]
+      room.mac.power = awake
+      await room.settle { !room.phone.powers.isEmpty }
+      let off = try #require(room.phone.powers.values.first)
+      #expect(!off.on && off.end == nil && off.apps == 1)
+      var plan = AwakePlan(mode: .duration, minutes: 120, keepsDisplay: true)
+      room.phone.put(PowerWish(mac: off.mac, act: .start, plan: plan))
+      await room.settle { room.phone.powers.values.first?.on == true && room.phone.wishes.isEmpty }
+      let on = try #require(room.phone.powers.values.first), end = try #require(on.end)
+      #expect(on.holding && on.waits.isEmpty && on.plan.keepsDisplay && abs(end.timeIntervalSinceNow - 7200) < 30 && awake.request.applications.count == 1)
+      // Só na tomada, com o Mac na bateria: continua ligado, mas diz que espera.
+      backend.current.onAC = false; plan.onlyOnPower = true; plan.minutes = 5
+      room.phone.put(PowerWish(mac: off.mac, act: .change, plan: plan))
+      await room.settle { room.phone.powers.values.first?.waits == ["power"] }
+      let waiting = try #require(room.phone.powers.values.first)
+      #expect(waiting.on && !waiting.holding && waiting.end == end)
+      room.phone.put(PowerWish(mac: off.mac, act: .stop, plan: plan))
+      await room.settle { room.phone.powers.values.first?.on == false }
+      #expect(!awake.enabled && room.phone.wishes.isEmpty)
+    }
+
+    @Test("Pedido de Keep Awake que chegou tarde, para outro Mac ou com os pedidos desligados não liga nada")
+    func latePower() async throws {
+      let room = Room(), awake = KeepAwakeViewModel(backend: CoreSampleAwake(), defaults: Room.fresh())
+      defer { awake.shutdown() }
+      room.mac.power = awake
+      await room.settle { !room.phone.powers.isEmpty }
+      let mac = try #require(room.phone.powers.values.first?.mac)
+      var late = PowerWish(mac: mac, act: .start, plan: .init()); late.date = .now.addingTimeInterval(-3600)
+      let other = PowerWish(mac: "outro", act: .start, plan: .init())
+      room.phone.put(late); room.phone.put(other)
+      await room.settle { room.phone.wishes[late.id] == nil }
+      #expect(!awake.enabled && room.phone.wishes[other.id] != nil)
+      room.mac.accepts = false
+      await room.settle { room.phone.powers.isEmpty }
+      room.phone.put(PowerWish(mac: mac, act: .start, plan: .init()))
+      await room.settle { room.phone.wishes.count == 1 }
+      #expect(!awake.enabled && room.phone.powers.isEmpty)
+    }
+
     @Test("Pedido da Rita vai ao iPhone sem conteúdo, e a resposta de lá não vale")
     func sealed() async throws {
       let room = Room()

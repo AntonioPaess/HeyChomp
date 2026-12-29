@@ -671,6 +671,21 @@ struct EnergyTests {
         try leave(app)
     }
 
+    @Test("O Keep Awake do Mac liga e desliga daqui, e um pedido novo substitui o que o Mac ainda não viu") func power() async throws {
+        let (app, mac) = await room()
+        mac.showPower(); await app.desk.round()
+        #expect(app.macPower?.isOn() == false && AwakeWords.short(app.macPower!) == tr("desligado", "off"))
+        app.wantPower(.start, .init(minutes: 30)); app.wantPower(.start, .init(minutes: 120))
+        #expect(app.powerWish?.plan.minutes == 120 && app.desk.wishes.count == 1)
+        for _ in 0..<300 where app.powerWish != nil { await app.desk.round(); try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(app.macPower?.isOn() == true && app.macPower?.plan.minutes == 120 && mac.wishes().isEmpty)
+        #expect(app.macPower?.isOn(.now.addingTimeInterval(7300)) == false)
+        app.wantPower(.stop, .init())
+        for _ in 0..<300 where app.powerWish != nil { await app.desk.round(); try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(app.macPower?.isOn() == false)
+        try leave(app)
+    }
+
     @Test("Permissão que envolve saúde chega sem conteúdo e só pode ser respondida no Mac") func sealedNeed() async throws {
         let (app, mac) = await room()
         mac.startWork(sealed: true); await app.syncCloud(); await app.desk.round()

@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import SwiftUI
 import Testing
 
 extension LogicTests {
@@ -82,6 +83,20 @@ extension LogicTests {
             let played = all.compactMap { $0 }
             #expect((350...650).contains(played.count) && played.contains(.cut) && played.contains(.duel))
             #expect(WaitSkit.pick(start) == WaitSkit.pick(start))
+        }
+        @Test("Cada um da equipe tem a cena dele, e o bot passa pelas três")
+        @MainActor func everyoneHasAScene() throws {
+            let ink = SceneInk.mac
+            func frame(_ cast: SceneCast, _ time: Double) throws -> Data {
+                let view = Canvas { g, _ in SceneBrush.team(g, cast, ink: ink, at: time) }.frame(width: TeamScene.size.width, height: TeamScene.size.height)
+                return try #require(ImageRenderer(content: view).cgImage?.dataProvider?.data as Data?)
+            }
+            let team = try LocalChatPersona.allCases.map { try frame(SceneCast($0), SceneBrush.still) }
+            #expect(Set(team).count == LocalChatPersona.allCases.count)
+            for persona in LocalChatPersona.allCases { #expect(try Set([1, 3, 5, 7].map { try frame(SceneCast(persona), $0) }).count == 4, "\(persona) parou") }
+            let bot = SceneCast(BotLook(), id: "um-bot")
+            #expect(try Set((0..<3).map { try frame(bot, SceneBrush.still + Double($0) * SceneBrush.loop) }).count == 3)
+            #expect(bot == SceneCast(BotLook(), id: "um-bot"))
         }
         @Test("G30.03 · Selected source and accessible editor text take priority over noisy screen OCR")
         func sourcePriority() {

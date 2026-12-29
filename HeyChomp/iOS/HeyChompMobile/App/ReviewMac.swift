@@ -27,7 +27,7 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
             CloudBot(id: Self.dev, name: "Dev", job: "developer", trait: "glasses", paint: "blue", brief: "Escreve e corrige o código", model: BotModelRef(provider: "claudeCode", model: "opus")),
             CloudBot(id: Self.ana, name: "Ana", job: "quality", trait: "sprout", paint: "coral", brief: "Testa tudo"),
         ]))
-        if Self.isOn { startChat(); showBoard() }
+        if Self.isOn { startChat(); showBoard(); showPower() }
         if Self.isOn, UserDefaults.standard.bool(forKey: "macNeeds") { startWork() }
     }
 
@@ -38,6 +38,18 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
             works: [.init(who: Self.dev, name: "Dev", talk: "project/" + Self.project, text: "Apaga os arquivos de teste", step: "mexendo em arquivos", since: .now.addingTimeInterval(-90))]))
     }
     func says() -> [MacSay] { lock.withLock { items.filter { $0.key.hasPrefix("say-") }.values.compactMap { try? JSONDecoder().decode(MacSay.self, from: $0.body) } } }
+
+    func showPower(_ wish: PowerWish? = nil) {
+        let plan = wish?.plan ?? AwakePlan(minutes: 60), on = wish?.act == .start
+        put("power-ensaio", MacPower(mac: "ensaio", name: "MacBook", on: on, holding: on && !plan.onlyOnPower, waits: on && plan.onlyOnPower ? ["power"] : [], end: on ? .now.addingTimeInterval(Double(plan.minutes) * 60) : nil, plan: plan))
+    }
+    func wishes() -> [PowerWish] { lock.withLock { items.filter { $0.key.hasPrefix("wish-") }.values.compactMap { try? JSONDecoder().decode(PowerWish.self, from: $0.body) } } }
+    private func obey(_ name: String) async {
+        try? await Task.sleep(for: .seconds(pace))
+        guard let wish = wishes().first(where: { "wish-" + $0.id == name }) else { return }
+        showPower(wish)
+        lock.withLock { version += 1; items[name] = nil; log.append((version, name)) }
+    }
 
     /// Uma conversa com a Elinor que a pessoa começou no Mac.
     static let chat = "44444444-4444-4444-4444-444444444444"
@@ -100,6 +112,7 @@ final class ReviewMac: CloudStore, @unchecked Sendable {
             var tags: [String: Data] = [:], asks: [String] = []
             for (name, item) in new {
                 if name.hasPrefix("ask-"), items[name] == nil { asks.append(String(name.dropFirst(4))) }
+                if name.hasPrefix("wish-"), items[name] == nil { Task { await obey(name) } }
                 if name.hasPrefix("call-"), items[name] == nil { let id = String(name.dropFirst(5)); Task { await ring(id) } }
                 version += 1; items[name] = (item.body, version); log.append((version, name)); tags[name] = Data("\(version)".utf8)
             }

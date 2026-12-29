@@ -94,6 +94,7 @@ struct ChatView: View {
             if !app.runsOnMac(kind), let problem = TeamBrain.problem {
                 EmptyCard(title: tr("Ainda não dá para conversar", "You can't chat yet"), text: problem)
             } else {
+                SpeakerScene(kind: kind, scale: 1.4, lasts: 120).frame(maxWidth: .infinity).padding(.bottom, 8)
                 Text(prompts.isEmpty ? tr("Escreva para começar.", "Write to begin.") : tr("Experimente", "Try")).font(.footnote).foregroundStyle(Palette.muted)
                 ForEach(prompts, id: \.self) { prompt in
                     Button { draft = prompt; isTyping = true } label: {
@@ -122,7 +123,7 @@ struct ChatView: View {
     @State private var typingSince = Date.now
     private var typing: some View {
         ChompWait(plays: kind.agent == .chomp && app.thinkingAgent == nil, since: typingSince, word: tr("pensando", "thinking")) { HStack(spacing: 10) {
-            SpeakerFace(kind: app.thinkingAgent.map { .agent($0) } ?? kind, size: 30)
+            SpeakerScene(kind: app.thinkingAgent.map { .agent($0) } ?? kind).id(app.thinkingAgent)
             WorkPhraseText(step: app.thinkingAgent == nil && (isGroup || kind.agent == .chomp) ? tr("escolhendo quem responde", "choosing who answers") : tr("pensando", "thinking"), since: typingSince, prefix: app.thinkingAgent.map { $0.name + " · " } ?? "").font(.footnote)
         } }
         .accessibilityElement(children: .combine).onAppear { typingSince = .now }
@@ -366,6 +367,35 @@ struct RequestSheet: View {
     private func decide(_ allow: Bool) {
         isRunning = true
         reply.answer(allow, calm: calm) { Task { await app.decide(id, allow: allow); dismiss() } }
+    }
+}
+
+extension SceneCast {
+    init(_ agent: Agent) {
+        self = switch agent { case .chomp: .chomp; case .rita: .rita; case .ada: .ada; case .gantt: .gantt; case .elinor: .elinor; case .toni: .toni }
+    }
+    init(_ bot: Bot) { self = .bot(Color(hex: bot.color), Wear(rawValue: bot.trait.rawValue) ?? .cap, seed: Self.seed(bot.id.uuidString)) }
+}
+
+/// Quem fala, fazendo o dele: no lugar do rosto enquanto a resposta não chega, e no chat que ainda está vazio.
+struct SpeakerScene: View {
+    let kind: Conversation.Kind
+    var scale = 0.8
+    var lasts = Double.infinity
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    var body: some View {
+        if let cast { TeamScene(cast: cast, scale: scale, ink: .phone, calm: calm, lasts: lasts) } else { SpeakerFace(kind: kind, size: 30) }
+    }
+
+    private var cast: SceneCast? {
+        switch kind {
+        case .agent(let agent), .chat(let agent, _): SceneCast(agent)
+        case .team: .chomp
+        case .bot(let id): app.bot(id).map { SceneCast($0) }
+        case .project(let id): app.archive.projects.first { $0.id == id }?.bots.first.map { SceneCast($0) }
+        }
     }
 }
 

@@ -317,7 +317,7 @@ struct IslandCall: View {
                     Text(verbatim: trouble == nil ? "\(call.name) · \(Self.status(call, en))" : (en ? "The call ended" : "A chamada caiu")).font(.system(size: 15, weight: .medium)).lineLimit(1)
                     if trouble == nil { CallWave(meter: call.meter, bright: call.mood == .speaking, still: !animates).scaleEffect(0.8) }
                 }.frame(height: 26)
-                Text(verbatim: trouble ?? call.notice ?? (call.caption.isEmpty ? (call.stage == .open ? (en ? "The shortcut hangs up." : "O atalho desliga.") : " ") : call.caption.trimmingCharacters(in: .whitespacesAndNewlines)))
+                Text(verbatim: trouble ?? call.notice ?? (call.caption.isEmpty ? (call.stage == .open ? (en ? "Hang up when you're done." : "Desligue quando terminar.") : " ") : call.caption.trimmingCharacters(in: .whitespacesAndNewlines)))
                     .font(.system(size: 13)).foregroundStyle(trouble == nil && !call.captionIsPerson && !call.caption.isEmpty ? CompanionStyle.ink : CompanionStyle.muted)
                     .lineLimit(trouble == nil ? 2 : 4).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
             }

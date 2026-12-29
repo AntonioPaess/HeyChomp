@@ -77,8 +77,8 @@ final class ActivationController: ObservableObject {
     private let searchBrowser: @MainActor (String) async throws -> String
     private let assistant: AssistantViewModel
     private let notch: NotchWidgetViewModel
-    /// O atalho liga para o Chomp quando o ChatGPT está pronto. Falso segue com o ditado; ligado pelo app.
-    var call: @MainActor () -> Bool = { false }
+    /// Desliga a chamada aberta neste Mac: o atalho sempre ouve na hora. Ligado pelo app.
+    var endCall: @MainActor () -> Void = {}
     private var hotkeys: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
     private var globalMonitor: Any?
@@ -476,12 +476,7 @@ final class ActivationController: ObservableObject {
         guard nextGesture.press(at: eventTime) else { return }
         if isConversing { conversation.stop() }
         if isVoiceBusy { cancelVoiceCommand() }
-        if call() {
-            voiceGesture = nextGesture; heldVoiceCapture = false
-            startHeldShortcutWatch(pressedAt: eventTime)
-            notch.showVoice(resetCollapse: true)
-            return
-        }
+        endCall()
         voiceGesture = nextGesture
         heldVoiceCapture = true
         startHeldShortcutWatch(pressedAt: eventTime)
@@ -757,7 +752,7 @@ final class ActivationController: ObservableObject {
         case .notSpatialIntent:
             break
         }
-        guard let command = FocusVoiceParser.parse(text) else {
+        guard let command = FocusVoiceParser.parse(text) ?? FocusVoiceParser.steps(text) else {
             voiceStatus = text.isEmpty ? "No speech heard. Try again." : "That action is not available. Ask a question, or use an app or timer command."
             notch.showVoice()
             return

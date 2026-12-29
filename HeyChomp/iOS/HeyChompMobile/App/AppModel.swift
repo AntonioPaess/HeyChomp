@@ -33,6 +33,9 @@ final class AppModel {
     @ObservationIgnored private var toldWork: [SnapshotTeam.Work?] = []
     /// O que o Mac faz por conta de pedidos feitos lá, e o que espera a pessoa.
     var macNow: MacNow? { didSet { if let macNow, !macNow.says(sameAs: oldValue) || macNow.date.timeIntervalSince(oldValue?.date ?? .distantPast) > 100 { publish() } else if macNow == nil, oldValue != nil { publish() } } }
+    /// O Keep Awake do Mac, e o que a pessoa pediu e ele ainda não fez.
+    var macPower: MacPower?
+    var powerWish: PowerWish?
     /// As permissões do Mac já respondidas aqui, até ele confirmar.
     var saidHere: [String: Date] = [:] { didSet { publish() } }
     /// Respostas que acabaram de chegar e ainda vão se escrever na tela.
@@ -184,7 +187,7 @@ final class AppModel {
         await cloud.sync()
         await keepListening()
         // Desligado, aqui ou em outro aparelho: o que esperava o Mac não espera mais.
-        if !cloud.isOn, !macWork.isEmpty || !desk.asks.isEmpty || macNow != nil { for kind in macWork.keys { stopMac(kind) }; desk.reset(); macNow = nil }
+        if !cloud.isOn, !macWork.isEmpty || !desk.asks.isEmpty || macNow != nil || macPower != nil { for kind in macWork.keys { stopMac(kind) }; desk.reset(); macNow = nil; macPower = nil; powerWish = nil }
         if cloud.isOn { await talks.sync() } else if talks.memory.known != nil { talks.reset() }
         if cloud.isOn { await life.sync() } else if !life.memory.items.isEmpty || !life.memory.outbox.isEmpty { life.reset() }
     }
@@ -769,7 +772,7 @@ final class AppModel {
         erased = true
         // Desliga antes de esvaziar: apagar daqui não pode virar "apagar no Mac".
         cloud.stop()
-        waitingTexts = [:]; macWork = [:]; macNow = nil; saidHere = [:]; fresh = []; desk.reset(); talks.reset(); life.reset()
+        waitingTexts = [:]; macWork = [:]; macNow = nil; macPower = nil; powerWish = nil; saidHere = [:]; fresh = []; desk.reset(); talks.reset(); life.reset()
         if usesCloud { Task { await cloud.turnOff(erasing: true) } }
         unread = []
         // A tela de confirmação ainda está aberta: a apresentação só volta em `restartOnboarding`.

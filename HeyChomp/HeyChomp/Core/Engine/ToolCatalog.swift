@@ -218,7 +218,7 @@ actor ToolSession {
       // O mesmo arquivo pedido com outro motivo é o mesmo pedido. Um comando pode rodar de novo.
       let canonical = JSONValue.object(name == "run_command" ? arguments : arguments.filter { $0.key != "reason" }).canonical
       let text = ActionRequest.describe(
-        SecretRedactor.redact(FolderTools.summary(name, arguments) ?? GitHubTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
+        SecretRedactor.redact(FolderTools.summary(name, arguments) ?? GitHubTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? MacToolCatalog.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
       let begins = ["new_start", "start", "date", "when"].lazy.compactMap { arguments[$0].flatMap { MacToolCatalog.date($0.plainText) } }.first
       let ends = (arguments["new_end"] ?? arguments["end"]).flatMap { MacToolCatalog.date($0.plainText) }
       let request = ActionRequest(
