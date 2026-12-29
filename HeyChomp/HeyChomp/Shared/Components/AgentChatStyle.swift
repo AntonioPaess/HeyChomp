@@ -34,12 +34,7 @@ struct AgentChatBubble: View {
             HStack(alignment: .bottom, spacing: 8) {
                 if message.role == .user {
                     Spacer(minLength: 42)
-                    Text(verbatim: message.text)
-                        .font(.system(size: 14))
-                        .foregroundStyle(CompanionStyle.ink)
-                        .lineSpacing(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                    OwnWords(text: message.text)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         // Your words: a quiet glass pill on the right (no colour fill).

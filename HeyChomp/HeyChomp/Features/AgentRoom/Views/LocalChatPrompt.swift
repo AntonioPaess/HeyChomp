@@ -189,28 +189,14 @@ struct LocalChatPrompt: View {
                     Label(en ? "Said on the call" : "Dito na chamada", systemImage: "phone").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
                         .padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                if let author = message.answeredBy {
-                    Text(en ? "Answered by \(author)" : "Respondido por \(author)")
-                        .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
-                }
-                if chat.canSaveReply(message.id, in: conversation.id) {
-                    if preview {
-                        Label(en ? "Save" : "Salvar", systemImage: "bookmark")
-                            .font(.caption).foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
-                    } else {
-                    Menu {
-                        Button(en ? "Save reply" : "Salvar resposta") { chat.saveReply(message.id, in: conversation.id) }
-                        let blocks = CompanionArtifactLibrary.codeBlocks(in: message.text)
-                        ForEach(blocks.indices, id: \.self) { index in
-                            Button(en ? "Save code \(index + 1) · \(blocks[index].language)" : "Salvar código \(index + 1) · \(blocks[index].language)") {
-                                chat.saveReply(message.id, in: conversation.id, codeBlock: index)
-                            }
-                        }
-                    } label: { Label(en ? "Save" : "Salvar", systemImage: "bookmark") }
-                    .menuStyle(.borderlessButton).fixedSize().font(.caption)
-                    .foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
-                    .accessibilityLabel(en ? "Save reply to library" : "Salvar resposta na biblioteca")
-                    }
+                let writing = working && message.id == conversation.messages.last?.id
+                if !preview, !message.text.isEmpty, !writing {
+                    let mine = message.role == .user, text = mine ? message.text : AdaThoughtDisclosure.parse(message.text).visibleReply
+                    MessageBar(id: message.id, text: text, date: message.date, note: message.answeredBy.map { en ? "Answered by \($0)" : "Respondido por \($0)" },
+                               // A voz é pela internet: saúde e conversa com IA privada não vão para ela.
+                               reader: mine || message.stays == true || chat.keepsPrivate(conversation.id) ? nil : conversation.persona,
+                               fork: mine || compact ? nil : { Task { await chat.fork(conversation.id, at: message.id) } }) { save(message) }
+                        .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
                 }
             }
             .padding(3)
@@ -253,6 +239,25 @@ struct LocalChatPrompt: View {
         }
         if compact { recoverySections }
         Color.clear.frame(height: 1).id("chat-bottom")
+    }
+    /// Com código na resposta, dá para escolher só um trecho dele.
+    @ViewBuilder private func save(_ message: LocalChatMessage) -> some View {
+        if chat.canSaveReply(message.id, in: conversation.id) {
+            let blocks = CompanionArtifactLibrary.codeBlocks(in: message.text), name = en ? "Save reply to library" : "Salvar resposta na biblioteca"
+            if blocks.isEmpty {
+                Button { chat.saveReply(message.id, in: conversation.id) } label: { MessageBarIcon(symbol: "bookmark") }.help(name).accessibilityLabel(name)
+            } else {
+                Menu {
+                    Button(en ? "Save reply" : "Salvar resposta") { chat.saveReply(message.id, in: conversation.id) }
+                    ForEach(blocks.indices, id: \.self) { index in
+                        Button(en ? "Save code \(index + 1) · \(blocks[index].language)" : "Salvar código \(index + 1) · \(blocks[index].language)") {
+                            chat.saveReply(message.id, in: conversation.id, codeBlock: index)
+                        }
+                    }
+                } label: { MessageBarIcon(symbol: "bookmark") }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(name).accessibilityLabel(name)
+            }
+        }
     }
     @ViewBuilder private var recoverySections: some View {
         if !chat.readiness.available { availability }

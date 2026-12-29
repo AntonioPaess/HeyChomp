@@ -198,6 +198,17 @@ struct LocalChatMessageFocus: Equatable {
         conversations.insert(chat, at: 0); selectedID = chat.id; states[chat.id] = .ready
         await persist(); return chat.id
     }
+    /// Uma conversa nova com tudo até esta mensagem. A original fica como está.
+    @discardableResult func fork(_ id: String, at messageID: String) async -> String? {
+        guard conversations.count < JSONLocalChatStore.maximumConversations else { notice = "You have too many local chats. Delete a chat before creating another."; return nil }
+        guard let source = conversations.first(where: { $0.id == id }), let end = source.messages.firstIndex(where: { $0.id == messageID }) else { return nil }
+        var chat = LocalChatConversation(persona: source.persona, title: source.title)
+        // Nome novo em cada fala, para as duas conversas não se misturarem no iCloud. O que é de saúde continua só neste Mac.
+        chat.messages = source.messages[...end].map { var line = $0; line.id = UUID().uuidString; line.handoff = nil; line.utilityReceipt = nil; return line }
+        conversations.insert(chat, at: 0); selectedID = chat.id; messageFocus = nil; states[chat.id] = .ready
+        if let choice = engineChoice[id] { chooseEngineModel(choice, for: chat.id) }
+        await persist(); return chat.id
+    }
     func select(_ id: String) { if conversations.contains(where: { $0.id == id }) { messageFocus = nil; selectedID = id } }
     func canSaveReply(_ messageID: String, in chatID: String) -> Bool {
         guard artifactLibrary != nil, let conversation = conversations.first(where: { $0.id == chatID }),

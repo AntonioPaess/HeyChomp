@@ -165,6 +165,7 @@ struct GroupConversation: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) { face(message.author, size: 22); Text(verbatim: "\(who(message.author)) · " + (en ? "summary" : "resumo")).font(.system(size: 13, weight: .medium)) }
                 AgentMarkdownView(markdown: message.text, shops: [.team(.toni), .team(.sig)].contains(message.author))
+                MessageBar(id: message.id, text: message.text, reader: reader(message)).padding(.leading, -8)
             }.padding(16).frame(maxWidth: .infinity, alignment: .leading).dashCard()
         case .failed:
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -175,8 +176,9 @@ struct GroupConversation: View {
             if message.author == .you {
                 VStack(alignment: .trailing, spacing: 6) {
                 if let files = message.attachments { MessageAttachments(items: files) }
-                Text(verbatim: message.text).font(.system(size: 14)).lineSpacing(3).textSelection(.enabled).padding(.horizontal, 14).padding(.vertical, 10)
+                OwnWords(text: message.text).padding(.horizontal, 14).padding(.vertical, 10)
                     .background(CompanionStyle.edge.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).frame(maxWidth: 520, alignment: .trailing)
+                MessageBar(id: message.id, text: message.text, date: message.date)
                 }.frame(maxWidth: .infinity, alignment: .trailing)
             } else {
                 HStack(alignment: .top, spacing: 12) {
@@ -186,11 +188,19 @@ struct GroupConversation: View {
                             if let to = message.calls { Text(verbatim: to == .you ? (en ? "for you" : "para você") : (en ? "for " : "para ") + who(to)).font(.system(size: 11, weight: .medium)).foregroundStyle(to == .you ? CompanionStyle.accent : CompanionStyle.muted) }
                         }
                         AgentMarkdownView(markdown: message.text, shops: [.team(.toni), .team(.sig)].contains(message.author))
+                        MessageBar(id: message.id, text: message.text, note: message.by, reader: reader(message)).padding(.leading, -8)
                     }
                     Spacer(minLength: 0)
-                }.accessibilityElement(children: .combine)
+                }.accessibilityElement(children: .contain)
             }
         }
+    }
+    /// Os bots de projeto usam a voz do Chomp. A voz é pela internet: saúde e bot com IA privada não vão para ela.
+    private func reader(_ message: GroupMessage) -> LocalChatPersona? {
+        guard message.stays != true else { return nil }
+        if case .team(let person) = message.author { return person }
+        if case .bot(let id) = message.author, let ai = model.project(group)?.bots.first(where: { $0.id == id })?.model, ModelRouter.privateProviders.contains(ai.provider) { return nil }
+        return .sig
     }
     private func writing(_ author: GroupMessage.Author) -> some View {
         HStack(spacing: 12) { if let who = cast(author) { TeamScene(cast: who, scale: 0.8, ink: .mac, calm: !animates) }; WorkPhraseText(step: (model.gestures[group] ?? .thinking).title(en), since: startedAt, prefix: who(author) + " · ", showsTime: true).font(.system(size: 13)) }

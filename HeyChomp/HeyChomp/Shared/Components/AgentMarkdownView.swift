@@ -11,12 +11,21 @@ struct AgentMarkdownView: View {
     var shops = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.locale) private var locale
+    @Environment(\.islandPreview) private var preview
+    private var en: Bool { locale.language.languageCode?.identifier == "en" }
     private var textColor: Color { AdaRoomTheme.assistantTextColor(for: scheme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(AgentMarkdown.parse(markdown).enumerated()), id: \.offset) { _, block in
-                blockView(block)
+            // As imagens de teste não desenham AppKit: nelas fica o texto comum.
+            if preview { ForEach(Array(AgentMarkdown.parse(markdown).enumerated()), id: \.offset) { _, block in blockView(block) } }
+            else {
+                ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                    switch piece {
+                    case .text(let text): SelectableText(text: text, key: "\(scheme)|\(text.string)|\(markdown.hashValue)", whole: markdown, en: en)
+                    case .other(let block): blockView(block)
+                    }
+                }
             }
             let products = shops ? ReplyProduct.find(markdown) : []
             if !products.isEmpty {
@@ -29,6 +38,18 @@ struct AgentMarkdownView: View {
             NSWorkspace.shared.open(safe)
             return .handled
         })
+    }
+
+    private enum Piece { case text(NSAttributedString), other(AgentMarkdownBlock) }
+    /// Tudo o que é texto e está junto vira um pedaço só, para a seleção passar de uma linha a outra.
+    private var pieces: [Piece] {
+        var found: [Piece] = [], open: [NSAttributedString] = []
+        func close() { if !open.isEmpty { found.append(.text(MessageInk.join(open))); open = [] } }
+        for block in AgentMarkdown.parse(markdown) {
+            if let text = MessageInk.block(block, ink: textColor) { open.append(text) } else { close(); found.append(.other(block)) }
+        }
+        close()
+        return found
     }
 
     @ViewBuilder
@@ -50,12 +71,10 @@ struct AgentMarkdownView: View {
 
         case .codeBlock(_, let code):
             HStack(alignment: .top) {
-                Text(code)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(textColor.opacity(0.93))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Group {
+                    if preview { Text(code).font(.system(size: 11, design: .monospaced)).foregroundStyle(textColor.opacity(0.93)).fixedSize(horizontal: false, vertical: true) }
+                    else { SelectableText(text: NSAttributedString(string: code, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular), .foregroundColor: NSColor(textColor.opacity(0.93))]), key: "\(scheme)|\(code)", whole: markdown, en: en) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
                 AgentCodeCopyButton(text: code)
             }
             .padding(10)
