@@ -1123,11 +1123,12 @@ enum GroupHandoff {
     var lines = [
       "Esta equipe trabalha em sprint, como em uma empresa. Ordem: \(([ "\(po) planeja e o usuário aprova" ] + builds + ["\(dev) faz", "\(qa) testa"] + ((name(.review) ?? name(.architecture)).map { ["\($0) revisa"] } ?? []) + ["\(po) fecha"]).joined(separator: "; ")). Pule quem não tem o que fazer na tarefa.",
       project.folder == nil ? "Sem pasta, o quadro da sprint fica na própria conversa."
-        : "O quadro é o arquivo SPRINT.md na pasta do projeto: a meta e as tarefas, cada uma com critério de pronto, responsável e estado (a fazer, fazendo, em teste, pronta). Leia antes de começar e mude só o que você fez.",
+        : "O quadro é o arquivo SPRINT.md na pasta do projeto: a meta e as tarefas, cada uma com critério de pronto, responsável, estado (a fazer, fazendo, em teste, pronta) e o endereço da ficha. Leia antes de começar e mude só o que você fez.",
     ]
+    if project.folder != nil { lines.append(TeamTriage.sheet) }
     switch bot.duty {
     case .product:
-      lines.append("A sua parte: em pedido novo, escreva a meta e até cinco tarefas pequenas, mostre ao usuário e PARE para ele aprovar, sem chamar ninguém. Aprovado, passe a primeira tarefa e as que não dependem dela a \(name(.architecture) ?? dev). Tarefa pronta e revisada: passe a próxima. Na última, feche a sprint: o que ficou pronto, o que não foi testado e o que o usuário precisa decidir.")
+      lines.append("A sua parte: em pedido novo, escreva a meta e até cinco tarefas pequenas\(project.folder == nil ? "" : ", cada uma com a sua ficha"), mostre ao usuário e PARE para ele aprovar, sem chamar ninguém. Aprovado, passe a primeira tarefa e as que não dependem dela a \(name(.architecture) ?? dev). Tarefa pronta e revisada: passe a próxima. Na última, feche a sprint: o que ficou pronto, o que não foi testado e o que o usuário precisa decidir.")
     case .architecture:
       lines.append("A sua parte: antes do código, diga em poucas linhas quais arquivos mudar, o caminho mais simples e os riscos, e passe a \(name(.design).map { "\($0) se a tela muda, ou direto a " } ?? "")\(dev). Você decide o que é da tela e o que é do código. \(name(.review).map { "Daí a tarefa segue sem você: \(dev), \(qa), \($0). Você volta quando \($0) terminar: com defeito, faça a triagem; aprovado, passe a \(po)." } ?? "Depois do teste, veja se saiu como combinado e, se estiver certo, passe a \(po). Quando há PR, quem revisa o código é a Ada: você recebe o parecer dela, decide o que vale e passa a quem cuida.") Não rode os testes: isso é de \(qa).")
     case .design:

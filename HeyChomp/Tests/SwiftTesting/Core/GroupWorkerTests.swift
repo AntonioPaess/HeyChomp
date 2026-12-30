@@ -222,6 +222,16 @@ extension LogicTests {
       #expect(runner.turns.filter { $0.agent.id == "Dev" }.count > TeamTriage.rounds)
     }
 
+    @Test("G33.244 na sprint com pasta, cada tarefa tem uma ficha com escopo e critérios de aceite")
+    func sheets() {
+      var project = Project(name: "App", folder: "/tmp/x", bots: ProjectTemplate.app.bots(false, access: .readAllowed))
+      for bot in project.bots { #expect(GroupWorker.sprint(bot, in: project).contains("docs/tarefas/")) }
+      #expect(GroupWorker.sprint(project.bots.first { $0.job == .product }!, in: project).contains("cada uma com a sua ficha"))
+      // Sem pasta não há onde guardar: o quadro fica na conversa.
+      project.folder = nil
+      #expect(project.bots.allSatisfy { !GroupWorker.sprint($0, in: project).contains("ficha") })
+    }
+
     @Test("G33.241 QA devolve a quem fez, Revisor leva ao CTO, e são duas voltas no total")
     func shortFlow() async throws {
       let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
