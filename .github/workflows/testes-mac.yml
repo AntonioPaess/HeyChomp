@@ -1,0 +1,37 @@
+name: Testes do Mac
+on:
+  push:
+    branches: [teste/ci]
+permissions:
+  contents: read
+concurrency:
+  group: testes-mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Máquina
+        run: sw_vers; xcodebuild -version; sysctl -n hw.ncpu hw.memsize; df -h / | tail -1
+      - name: Compilar
+        working-directory: HeyChomp
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project HeyChomp.xcodeproj -scheme HeyChomp-Checks -destination 'platform=macOS,arch=arm64' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|BUILD FAILED" "$RUNNER_TEMP/build.log" | sort -u | head -40; exit 1; }
+      - name: Testar
+        run: |
+          falhou=0
+          for volta in 1 2 3; do
+            inicio=$SECONDS; codigo=0
+            xcodebuild test-without-building -xctestrun "$RUNNER_TEMP"/dd/Build/Products/HeyChomp-Checks_HeyChomp-Complete_*.xctestrun -destination 'platform=macOS,arch=arm64' > "$RUNNER_TEMP/teste.log" 2>&1 || codigo=$?
+            echo "== volta $volta: código $codigo, $((SECONDS-inicio)) s"
+            grep -E "Test run with|✘ Test|Restarting after|TEST EXECUTE" "$RUNNER_TEMP/teste.log" | sort -u | cut -c1-400 | head -60 || true
+            [ $codigo = 0 ] || falhou=1
+          done
+          exit $falhou
