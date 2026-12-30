@@ -67,6 +67,7 @@ struct ContentView: View {
                     .padding(.bottom, 22).padding(.leading, sidebarExpanded ? 224 : 80)
                     .transition(.opacity.animation(pageMotion))
             }
+            FilePanelNotice(en: en).zIndex(10)
             if paletteOpen {
                 CommandPalette(en: en, close: { withAnimation(InterfaceMotion.panel) { paletteOpen = false } },
                                go: { viewModel.section = $0 }, ask: { text in

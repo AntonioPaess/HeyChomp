@@ -662,6 +662,7 @@ final class AppModel {
             value.working = news.working; value.latest = news.latest; value.macAt = news.at
         }
         value.permits = permits()
+        value.macLink = cloud.isOn ? macNow?.mac : nil
         value.projects = archive.projects.prefix(4).map { SnapshotRow(title: $0.name, detail: $0.bots.count == 1 ? "1 bot" : "\($0.bots.count) bots") }
         value.teams = teams(now)
         if health.days.isEmpty {

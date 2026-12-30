@@ -18,6 +18,18 @@ struct GroupConversation: View {
     @State private var rules = false
     @State private var clearing = false
     @State private var showing: TeamTask?
+    /// O acesso de cada um que responde aqui.
+    private var seats: [AccessSeat] {
+        members.compactMap { member -> AccessSeat? in
+            switch member.author {
+            case .team(let person): return isBoard ? .team(person) : nil
+            case .bot(let id):
+                guard let home, let bot = home.bots.first(where: { $0.id == id }) else { return nil }
+                return AccessSeat(id: id, name: bot.name, face: .bot(bot.look), level: bot.access) { level in var copy = bot; copy.access = level; model.save(copy, in: home.id, entry: nil) }
+            default: return nil
+            }
+        }
+    }
     private var members: [ProjectsViewModel.Member] { model.members(of: group) }
     private var isBoard: Bool { group == ProjectBook.board }
     /// Conversa particular com um bot, que começou no iPhone.
@@ -282,18 +294,7 @@ struct GroupConversation: View {
                         if now == nil, closed != nil, GroupMention.token(in: draft, caret: caret, among: members.map(\.name)) == nil { closed = nil }
                     }
                 HStack(spacing: 10) {
-                    AttachButton(types: CompanionDocument.attachable, en: en, add: { attach(.file($0)) }) {
-                        Menu(en ? "Access" : "Modo de permissão") {
-                            if isBoard { ForEach(members) { member in if case .team(let person) = member.author { Menu(member.name) { PersonaAccessMenu(persona: person, en: en) } } } }
-                            else if let home = home { ForEach(home.bots.filter { bot in members.contains { $0.id == bot.id } }) { bot in
-                                Menu(bot.name) {
-                                    ForEach([AccessLevel.askAlways, .readAllowed, .allowed], id: \.self) { level in
-                                        Toggle(level.name(en), isOn: Binding(get: { bot.access == level }, set: { on in if on { var copy = bot; copy.access = level; model.save(copy, in: home.id, entry: nil) } }))
-                                    }
-                                }
-                            } }
-                        }
-                    }
+                    AttachButton(types: CompanionDocument.attachable, en: en, add: { attach(.file($0)) }, seats: { seats })
                     Text(verbatim: model.ready ? busy ? (en ? "You can write while they work" : "Pode escrever enquanto trabalham") : (isBoard ? (en ? "Chomp hands it out" : "O Chomp distribui") : (en ? "With @, answers who you call" : "Com @, responde quem você chamar")) : (en ? "Turn on the agent engine in Settings, AI models, for groups to answer." : "Para os grupos responderem, ligue o motor de agentes em Ajustes, Modelos de IA.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     if model.ready, !members.isEmpty { LiveCallButton(name: name, en: en, isHere: { $0.isIn(group: group) }, press: { $0.press(group: group) }) }

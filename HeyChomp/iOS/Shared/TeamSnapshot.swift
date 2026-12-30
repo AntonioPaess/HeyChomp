@@ -58,6 +58,8 @@ struct TeamSnapshot: Codable, Hashable, Sendable {
     var working: [SnapshotRow]?
     var latest: [SnapshotRow]?
     var macAt: Date?
+    /// Qual Mac, para o widget perguntar ao iCloud sozinho. Vazio com a sincronização desligada.
+    var macLink: String?
     /// Quando a pessoa apagou tudo no iPhone. O Watch esquece as conversas ao ver uma data nova.
     var erasedAt: Date?
 

@@ -90,10 +90,9 @@ private struct ReplyMediaTile: View {
     private func open() { NSWorkspace.shared.open(item.url) }
     private func copy() { NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([item.url as NSURL]) }
     private func save() {
-        let panel = NSSavePanel(); panel.nameFieldStringValue = name; panel.canCreateDirectories = true
         let source = item.url
-        FilePanel.show(panel) {
-            guard let target = panel.url, target != source else { return }
+        FilePanel.show(FileAsk(save: true, name: name)) {
+            guard let target = $0.first, target != source else { return }
             do {
                 if FileManager.default.fileExists(atPath: target.path) { _ = try FileManager.default.replaceItemAt(target, withItemAt: Self.copyAside(source)) }
                 else { try FileManager.default.copyItem(at: source, to: target) }

@@ -45,9 +45,8 @@ import UniformTypeIdentifiers
         try await self.accept(captured)
     } }
     func chooseImage() {
-        let panel = NSOpenPanel(); panel.allowedContentTypes = [.image]; panel.allowsMultipleSelection = false; panel.canChooseDirectories = false
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
+        FilePanel.show(FileAsk(types: [UTType.image.identifier])) { [weak self] urls in
+            guard let url = urls.first else { return }
             self?.run { guard let self else { return }; try await self.importImage(url) }
         }
     }
@@ -111,9 +110,8 @@ import UniformTypeIdentifiers
     } }
     func saveImage() {
         guard image != nil, !isBusy else { return }
-        let panel = NSSavePanel(); panel.allowedContentTypes = [.png]; panel.nameFieldStringValue = "HeyChomp Capture.png"
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
+        FilePanel.show(FileAsk(save: true, types: [UTType.png.identifier], name: "HeyChomp Capture.png")) { [weak self] urls in
+            guard let url = urls.first else { return }
             self?.run {
                 guard let self else { return }
                 let data = try await self.renderedPNG(); try Task.checkCancellation()

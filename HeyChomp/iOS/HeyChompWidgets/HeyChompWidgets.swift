@@ -25,18 +25,22 @@ struct SnapshotEntry: TimelineEntry {
 }
 
 struct SnapshotProvider: TimelineProvider {
-    private var entry: SnapshotEntry { SnapshotEntry(date: .now, snapshot: JSONFile<TeamSnapshot>("resumo", shared: true).load()) }
 
     func placeholder(in context: Context) -> SnapshotEntry { SnapshotEntry(date: .now, snapshot: nil) }
-    func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) { completion(entry) }
+    func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) { completion(SnapshotEntry(date: .now, snapshot: JSONFile<TeamSnapshot>("resumo", shared: true).load())) }
 
     /// Uma entrada a cada mudança conhecida: fim do foco, começo e fim de cada evento.
+    /// Antes, pergunta ao iCloud se o Mac contou algo que o app ainda não viu.
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
-        let first = entry, now = first.date
+        nonisolated(unsafe) let done = completion
+        Task { done(Self.timeline(await MacReader.snapshot())) }
+    }
+    private static func timeline(_ snapshot: TeamSnapshot?) -> Timeline<SnapshotEntry> {
+        let first = SnapshotEntry(date: .now, snapshot: snapshot), now = first.date
         let changes = (first.snapshot.map { snapshot in snapshot.events.flatMap { [$0.start, $0.end] } + [snapshot.focus.endsAt, snapshot.macAt?.addingTimeInterval(45 * 60)].compactMap { $0 } } ?? [])
             + [Calendar.current.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime)].compactMap { $0 }
         let entries = Set(changes.filter { $0 > now }).sorted().prefix(20).map { SnapshotEntry(date: $0, snapshot: first.snapshot) }
-        completion(Timeline(entries: [first] + entries, policy: .after(now.addingTimeInterval(3600))))
+        return Timeline(entries: [first] + entries, policy: .after(now.addingTimeInterval(MacReader.pause(snapshot))))
     }
 }
 

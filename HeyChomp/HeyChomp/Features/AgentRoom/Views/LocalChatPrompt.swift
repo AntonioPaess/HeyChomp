@@ -321,9 +321,8 @@ struct LocalChatPrompt: View {
                     .frame(minHeight: 30)
             }
             HStack(spacing: 10) {
-                AttachButton(types: chat.usesEngine ? CompanionDocument.attachable : CompanionDocument.readable, en: en, add: { url in Task { await chat.attach(url, to: conversation.id) } }) {
-                    if chat.usesEngine { Menu(en ? "Access" : "Modo de permissão") { PersonaAccessMenu(persona: conversation.persona, en: en) } }
-                }
+                AttachButton(types: chat.usesEngine ? CompanionDocument.attachable : CompanionDocument.readable, en: en, add: { url in Task { await chat.attach(url, to: conversation.id) } },
+                             seats: { chat.usesEngine ? [.team(conversation.persona)] : [] })
                 if chat.usesEngine && !preview {
                     Spacer(minLength: 8)
                     EngineModelPicker(chat: chat, conversationID: conversation.id)

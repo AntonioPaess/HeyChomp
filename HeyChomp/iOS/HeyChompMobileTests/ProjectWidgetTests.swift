@@ -27,6 +27,28 @@ import Testing
         #expect(ProjectScript.entries(nil, from: now).allSatisfy { $0.stage == .team })
     }
 
+    /// O widget lê o recado do Mac sem o app: o que o Mac grava tem de abrir aqui, e só vale quando é mais novo.
+    @Test func oWidgetLeORecadoDoMacSozinho() throws {
+        let team = team(nil), dev = team.bots[2], now = Date.now, before = now.addingTimeInterval(-900)
+        var saved = TeamSnapshot(); saved.teams = [team]; saved.macAt = before; saved.working = [SnapshotRow(title: "PO")]; saved.latest = [SnapshotRow(title: "CTO", detail: "plano")]
+        let permit = CloudReply.Permit(id: "p", bot: dev.id.uuidString, title: "t", place: "l", summary: "s")
+        let work = MacNow(mac: "m", name: "Mac", date: now, needs: [.init(permit: permit, date: now)], works: [.init(who: dev.id.uuidString, name: "Dev", talk: "x", text: "Corrigir", step: "`lendo`", since: before)])
+        func read(_ news: MacNow) throws -> MacGlance { try JSONDecoder().decode(MacGlance.self, from: JSONEncoder().encode(news)) }
+        let live = saved.hearing(try read(work), at: now)
+        #expect(live.working?.map(\.title) == ["Dev"] && live.working?[0].detail == "lendo" && live.working?[0].bot == dev && live.macAt == now)
+        #expect(live.teams?[0].work?.bot == dev.id && live.teams?[0].work?.steps.first == "Corrigir" && live.teams?[0].work?.isDone == false)
+        #expect(live.latest == saved.latest)
+        // Terminou: sai de quem trabalha e entra no que acabou de sair, uma vez só.
+        let over = MacNow(mac: "m", name: "Mac", date: now, done: .init(id: "d", who: dev.id.uuidString, name: "Dev", talk: "x", text: "Pronto", failed: false, date: now))
+        let end = live.hearing(try read(over), at: now), later = saved.hearing(try read(over), at: now)
+        #expect(end == live && later.working == [] && later.latest?.map(\.title) == ["Dev", "CTO"] && later.teams?[0].work?.isDone == true)
+        // Notícia mais velha que a do app não volta no tempo, e Mac calado há dez minutos não trabalha.
+        var old = work; old.date = before.addingTimeInterval(-1)
+        #expect(saved.hearing(try read(old), at: now) == saved && saved.hearing(nil, at: now) == saved)
+        #expect(saved.hearing(try read(work), at: now.addingTimeInterval(700)).working == [])
+        #expect(CloudDesk.now + "m" == MacGlance.item("m") && PrivateCloud.asks == "Pedidos" && PrivateCloud.container == "iCloud.com.heychomp")
+    }
+
     @Test func oWidgetMostraORostoDoBotEOQueOMacDisseAgora() throws {
         let qa = Bot(name: "QA", job: "", color: 0xB98BF5, trait: .sprout), old = Date.now.addingTimeInterval(-600)
         func line(_ who: String, _ name: String, _ text: String?) -> CloudBoard.Row { .init(id: name, who: who, name: name, text: text, date: old) }

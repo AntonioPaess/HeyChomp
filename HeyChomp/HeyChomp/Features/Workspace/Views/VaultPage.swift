@@ -12,7 +12,6 @@ struct VaultPage: View {
     let en: Bool
     let go: (AppSection) -> Void
     @State private var adding = false
-    @State private var picking = false
     @State private var removing: VaultItem?
     @State private var settings = EngineHost.shared.settings
     @State private var note: String?
@@ -40,12 +39,11 @@ struct VaultPage: View {
                 PageRow { linked; latest }
             }
         }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in for url in (try? result.get()) ?? [] { if !vault.addDocument(url) { break } } }
         .sheet(isPresented: $adding) { VaultPasswordForm(en: en) { vault.addPassword(title: $0, user: $1, secret: $2) } }
         .confirmationDialog(removing.map { (en ? "Delete " : "Apagar ") + $0.title + "?" } ?? "", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing) { item in
             Button(en ? "Delete" : "Apagar", role: .destructive) { vault.remove(item) }
         } message: { _ in Text(en ? "It leaves the vault for good. There is no copy." : "Sai do cofre de vez. Não há cópia.") }
-        .onChange(of: vault.isOpen) { _, open in if !open { adding = false; picking = false; removing = nil } }
+        .onChange(of: vault.isOpen) { _, open in if !open { adding = false; removing = nil } }
         .onDisappear { vault.lock() }
     }
 
@@ -62,7 +60,7 @@ struct VaultPage: View {
     private var kept: some View {
         PageCard(title: en ? "Kept" : "Guardado", spacing: 4) {
             if vault.isOpen {
-                Menu { Button(en ? "Password" : "Senha") { adding = true }; Button(en ? "Document" : "Documento") { picking = true } } label: { Label(en ? "Add" : "Guardar", systemImage: "plus") }.menuStyle(.borderlessButton).fixedSize()
+                Menu { Button(en ? "Password" : "Senha") { adding = true }; Button(en ? "Document" : "Documento") { FilePanel.show(FileAsk(many: true)) { urls in for url in urls { if !vault.addDocument(url) { break } } } } } label: { Label(en ? "Add" : "Guardar", systemImage: "plus") }.menuStyle(.borderlessButton).fixedSize()
             }
         } content: {
             if let problem = vault.problem { Text(verbatim: words(problem)).font(.system(size: 12)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
@@ -101,8 +99,7 @@ struct VaultPage: View {
     }
 
     private func export(_ item: VaultItem) {
-        let panel = NSSavePanel(); panel.nameFieldStringValue = item.detail
-        FilePanel.show(panel) { if let url = panel.url { _ = vault.export(item, to: url) } }
+        FilePanel.show(FileAsk(save: true, name: item.detail)) { if let url = $0.first { _ = vault.export(item, to: url) } }
     }
 
     private func words(_ problem: VaultError) -> String {

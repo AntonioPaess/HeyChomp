@@ -86,10 +86,7 @@ struct AccountSettingsView: View {
     }
 
     private func export() {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.zip]
-        panel.nameFieldStringValue = PersonalDataExport.suggestedName()
-        FilePanel.show(panel) { if let destination = panel.url { export(to: destination) } }
+        FilePanel.show(FileAsk(save: true, types: [UTType.zip.identifier], name: PersonalDataExport.suggestedName())) { if let destination = $0.first { export(to: destination) } }
     }
     private func export(to destination: URL) {
         exporting = true; exportStatus = nil

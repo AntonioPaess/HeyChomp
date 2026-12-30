@@ -28,16 +28,16 @@ struct ChooseProject: WidgetConfigurationIntent {
 extension ProjectEntry: TimelineEntry {}
 
 struct ProjectProvider: AppIntentTimelineProvider {
-    private func team(_ intent: ChooseProject) -> SnapshotTeam? {
-        let all = JSONFile<TeamSnapshot>("resumo", shared: true).load()?.teams ?? []
+    private func team(_ intent: ChooseProject, _ snapshot: TeamSnapshot?) -> SnapshotTeam? {
+        let all = snapshot?.teams ?? []
         return all.first { $0.id == intent.project?.id } ?? all.first
     }
     func placeholder(in context: Context) -> ProjectEntry { ProjectEntry(date: .now, team: nil, stage: .team) }
-    func snapshot(for intent: ChooseProject, in context: Context) async -> ProjectEntry { ProjectEntry(date: .now, team: team(intent), stage: .team) }
+    func snapshot(for intent: ChooseProject, in context: Context) async -> ProjectEntry { ProjectEntry(date: .now, team: team(intent, JSONFile<TeamSnapshot>("resumo", shared: true).load()), stage: .team) }
 
     func timeline(for intent: ChooseProject, in context: Context) async -> Timeline<ProjectEntry> {
-        let team = team(intent), now = Date.now
-        return Timeline(entries: ProjectScript.entries(team, from: now), policy: .after(now.addingTimeInterval(1800)))
+        let snapshot = await MacReader.snapshot(), team = team(intent, snapshot), now = Date.now
+        return Timeline(entries: ProjectScript.entries(team, from: now), policy: .after(now.addingTimeInterval(MacReader.pause(snapshot))))
     }
 }
 

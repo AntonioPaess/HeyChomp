@@ -205,9 +205,8 @@ struct CompanionArtifactShelf: View {
         if item.kind == .document { Button(en ? "Export extracted text…" : "Exportar texto extraído…") { library.export(item, format: .extractedText) } }
     }
     private func importDocument() {
-        let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [.pdf, .plainText, .sourceCode, .json, .commaSeparatedText]
-        FilePanel.show(panel) { if let url = panel.url { Task { do { _ = try await library.importDocument(url) } catch { library.report(error) } } } }
+        let types: [UTType] = [.pdf, .plainText, .sourceCode, .json, .commaSeparatedText]
+        FilePanel.show(FileAsk(types: types.map(\.identifier))) { if let url = $0.first { Task { do { _ = try await library.importDocument(url) } catch { library.report(error) } } } }
     }
     private func kindTitle(_ kind: CompanionArtifact.Kind?) -> String {
         switch kind {

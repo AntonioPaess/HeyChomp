@@ -153,9 +153,7 @@ struct ProjectEditor: View {
     }
     private func pick() { Self.pickFolder(en) { project.folder = $0 } }
     static func pickFolder(_ en: Bool, _ done: @escaping (String) -> Void) {
-        let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true
-        panel.prompt = en ? "Choose" : "Escolher"
-        FilePanel.show(panel) { if let path = panel.url?.path { done(path) } }
+        FilePanel.show(FileAsk(files: false, folders: true, prompt: en ? "Choose" : "Escolher")) { if let path = $0.first?.path { done(path) } }
     }
 }
 

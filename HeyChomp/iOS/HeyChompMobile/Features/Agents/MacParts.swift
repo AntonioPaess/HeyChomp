@@ -186,9 +186,4 @@ extension SnapshotRow {
         let working = live.map { $0.works.map { row($0.who, $0.name, $0.step ?? $0.text, doing) } } ?? board.running.map { row($0.who, $0.name, $0.text, doing) }
         return (Array(working.prefix(4)), board.latest.prefix(3).map { row($0.who, $0.name, $0.text, done) }, live?.date ?? board.date)
     }
-    /// Uma linha de widget não desenha as marcas do texto: crase, asterisco e título saem.
-    static func plain(_ text: String?) -> String? {
-        let flat = (text ?? "").replacingOccurrences(of: "[`*#]+", with: "", options: .regularExpression).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return flat.isEmpty ? nil : String(flat.prefix(90))
-    }
 }

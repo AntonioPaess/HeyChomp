@@ -29,7 +29,6 @@ struct ElinorBoard<Extra: View>: View {
     @State private var tab: Tab
     @Environment(\.pageHeight) private var pageHeight
     @State private var sheet: FinanceSheet?
-    @State private var picksFile = false
     @State private var notice: (text: String, failed: Bool)?
 
     init(finance: FinanceViewModel, en: Bool, tab: Tab = .summary, remind: @escaping (String) -> Date?, @ViewBuilder aiCosts: () -> Extra) {
@@ -45,17 +44,14 @@ struct ElinorBoard<Extra: View>: View {
             if let notice { NoticeLine(text: notice.text, failed: notice.failed) }
             switch tab {
             case .summary: if finance.book.isEmpty { start } else { SummaryTab(finance: finance, summary: summary, en: en, sheet: $sheet, tab: $tab, cancel: cancel) }
-            case .spending: SpendingTab(finance: finance, summary: summary, en: en, sheet: $sheet, importFile: { picksFile = true }); aiCosts
+            case .spending: SpendingTab(finance: finance, summary: summary, en: en, sheet: $sheet, importFile: { pickFile() }); aiCosts
             case .commitments: CommitmentsTab(finance: finance, summary: summary, en: en, sheet: $sheet)
-            case .accounts: AccountsTab(finance: finance, en: en, sheet: $sheet, importFile: { picksFile = true })
+            case .accounts: AccountsTab(finance: finance, en: en, sheet: $sheet, importFile: { pickFile() })
             case .worth: WorthTab(finance: finance, summary: summary, en: en, sheet: $sheet, tab: $tab)
             }
             Text(en ? "Elinor only reads. She doesn't pay, transfer or ask for a bank password. Direct bank connection: coming."
                     : "A Elinor só lê. Não faz Pix, não paga e não pede senha de banco. Conexão direta com o banco: em breve.")
                 .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
-        }
-        .fileImporter(isPresented: $picksFile, allowedContentTypes: [UTType(filenameExtension: "ofx") ?? .data, .commaSeparatedText, .plainText]) { picked in
-            if case .success(let file) = picked { open(file) }
         }
         .dropDestination(for: URL.self) { files, _ in
             guard let file = files.first(where: \.isFileURL) else { return false }
@@ -75,7 +71,7 @@ struct ElinorBoard<Extra: View>: View {
                     : "Exporte em OFX ou CSV pelo app ou site do banco. A Elinor soma, separa por categoria e mostra quanto dá para gastar. O arquivo não sai deste Mac.")
                 .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).frame(maxWidth: 480).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                Button(en ? "Choose file" : "Escolher arquivo") { picksFile = true }.buttonStyle(IslandActionStyle(primary: true, height: 34))
+                Button(en ? "Choose file" : "Escolher arquivo") { pickFile() }.buttonStyle(IslandActionStyle(primary: true, height: 34))
                 Button(en ? "Add by hand" : "Cadastrar à mão") { sheet = .account(MoneyAccount(name: "", updatedAt: .now)) }.buttonStyle(IslandActionStyle(height: 34))
                 Button(en ? "Just my bills" : "Só as contas a pagar") { tab = .commitments }.buttonStyle(IslandActionStyle(height: 34))
             }.fixedSize().padding(.top, 4)
@@ -85,6 +81,10 @@ struct ElinorBoard<Extra: View>: View {
         .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [6, 6])) }
     }
 
+    private func pickFile() {
+        let types: [UTType] = [UTType(filenameExtension: "ofx") ?? .data, .commaSeparatedText, .plainText]
+        FilePanel.show(FileAsk(types: types.map(\.identifier))) { if let file = $0.first { open(file) } }
+    }
     private func open(_ file: URL) {
         notice = nil
         do { sheet = .statement(try finance.readStatement(file)) }
