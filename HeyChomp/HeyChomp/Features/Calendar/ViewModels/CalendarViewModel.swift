@@ -157,6 +157,7 @@ final class CalendarViewModel: ObservableObject {
         if event.repeats { parts.append("repeats") }
         if event.hasGuests { parts.append("has guests") }
         if !event.canChange { parts.append("read-only") }
+        parts += event.alerts.map { "alert \($0) min before" }
         return parts.joined(separator: " | ")
     }
     func listing(from start: Date, to end: Date, limit: Int = 25) throws -> String {
@@ -180,7 +181,7 @@ final class CalendarViewModel: ObservableObject {
         guard !visible(from: draft.start, to: around).contains(where: { $0.title == draft.title && $0.startDate == draft.start }) else { throw CalendarProblem.exists }
         let id = try reader.create(draft, calendarID: chosen.id)
         refresh()
-        guard let saved = visible(from: draft.start, to: around).first(where: { $0.id == id }) else { throw CalendarProblem.unconfirmed }
+        guard let saved = visible(from: draft.start, to: around).first(where: { $0.id == id && (draft.alert.map($0.alerts.contains) ?? true) }) else { throw CalendarProblem.unconfirmed }
         return saved
     }
     func edit(_ target: CalendarTarget, _ change: CalendarChange) throws -> CalendarEventSummary {
@@ -204,7 +205,7 @@ final class CalendarViewModel: ObservableObject {
         try reader.update(event, change, following: target.following)
         refresh()
         // O id pode mudar quando um dia sai da série: confere pelo nome e pelo início.
-        guard let saved = visible(from: start, to: end.addingTimeInterval(86_400)).first(where: { $0.title == (change.title ?? event.title) && $0.isAllDay == whole && (whole ? calendar.isDate($0.startDate, inSameDayAs: start) : $0.startDate == start && $0.endDate == end) }) else { throw CalendarProblem.unconfirmed }
+        guard let saved = visible(from: start, to: end.addingTimeInterval(86_400)).first(where: { $0.title == (change.title ?? event.title) && $0.isAllDay == whole && (whole ? calendar.isDate($0.startDate, inSameDayAs: start) : $0.startDate == start && $0.endDate == end) && (change.alert.map($0.alerts.contains) ?? true) }) else { throw CalendarProblem.unconfirmed }
         return saved
     }
     func delete(_ target: CalendarTarget) throws -> CalendarEventSummary {

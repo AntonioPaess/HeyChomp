@@ -93,24 +93,25 @@ protocol ToolProvider: Sendable {
   func executor(for request: RouteRequest) -> any ToolExecutor
   /// Diz se o pedido do usuário pede esta ferramenta de forma explícita (vale como permissão no turno).
   var userInitiated: @Sendable (EngineToolSpec, String) -> Bool { get }
+  /// O último bilhete de quem está no turno: vai para a IA que assumir.
+  func workNote() async -> String?
 }
 
 extension ToolProvider {
   func executor(for request: RouteRequest) -> any ToolExecutor { executor }
   var userInitiated: @Sendable (EngineToolSpec, String) -> Bool { { _, _ in false } }
+  func workNote() async -> String? { nil }
 }
 
-/// Ferramentas de um turno: limite de chamadas, permissão, redação de segredos e registro
+/// Ferramentas de um turno: permissão, redação de segredos e registro
 /// dos passos. A mesma sessão serve a todas as tentativas e trocas de modelo do turno.
 actor ToolSession {
-  static let maxCalls = 40
-  static let limitReached = "Limite de ferramentas deste turno atingido."
   static let denied = "Negado pelo usuário."
   static let alreadyDone = "Ação já executada."
   static let alreadyAnswered = "O especialista já respondeu isto neste pedido; nada foi repetido.\n"
   static let inProgress = "Ação igual já em andamento."
   static let cancelled = "Cancelado: nada foi executado."
-  private static let maxOutput = 5_000
+  private static let maxOutput = 30_000
 
   nonisolated let specs: [EngineToolSpec]
   nonisolated let turnID: String
@@ -189,7 +190,6 @@ actor ToolSession {
   func call(_ name: String, argumentsJSON: String) async -> String {
     guard !closed, !Task.isCancelled else { return Self.cancelled }
     calls += 1
-    if calls > Self.maxCalls { return Self.limitReached }
     guard let spec = specs.first(where: { $0.name == name }) else {
       return "Ferramenta desconhecida: \(name)."
     }
@@ -200,6 +200,10 @@ actor ToolSession {
     if let missing = Self.required(spec).first(where: { arguments[$0] == nil || arguments[$0] == .null }) {
       return "Falta o campo \(missing) em \(name). Nada foi feito."
     }
+    // O cartão precisa dizer o porquê a quem não programa: sem motivo, nem chega à pessoa.
+    if name == "run_command", FolderTools.reason(arguments) == nil {
+      return "Falta explicar o motivo em reason, em uma frase simples para quem não programa. Nada foi feito."
+    }
     // Outro modelo assumiu e repete o mesmo pedido: o especialista já agiu.
     let asked = name == "ask_agent" ? "\(arguments["agent"]?.plainText ?? "")|\(arguments["query"]?.plainText ?? "")" : nil
     let asker = asked == nil ? nil : await currentProvider()
@@ -208,17 +212,22 @@ actor ToolSession {
     var key: String?
     defer { if let key { runningKeys.remove(key) } }
     if let effect = CalendarTools.effect(name, arguments) ?? spec.effect {
-      let canonical = JSONValue.object(arguments).canonical
+      // O mesmo arquivo pedido com outro motivo é o mesmo pedido. Um comando pode rodar de novo.
+      let canonical = JSONValue.object(name == "run_command" ? arguments : arguments.filter { $0.key != "reason" }).canonical
       let text = ActionRequest.describe(
-        SecretRedactor.redact(FolderTools.summary(name, arguments) ?? GitHubTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
+        SecretRedactor.redact(FolderTools.summary(name, arguments) ?? GitHubTools.summary(name, arguments) ?? CalendarTools.summary(name, arguments) ?? MacToolCatalog.summary(name, arguments) ?? "\(name) \(canonical)"), limit: 200)
+      let begins = ["new_start", "start", "date", "when"].lazy.compactMap { arguments[$0].flatMap { MacToolCatalog.date($0.plainText) } }.first
+      let ends = (arguments["new_end"] ?? arguments["end"]).flatMap { MacToolCatalog.date($0.plainText) }
       let request = ActionRequest(
         agent: agent, tool: name, kind: effect,
-        target: (arguments["target"] ?? arguments["repository"] ?? arguments["path"] ?? arguments["command"] ?? arguments["query"] ?? (CalendarTools.names.contains(name) ? arguments["title"] : nil))?.plainText ?? name,
+        // O Cofre decide pelo dado pedido: um "target" a mais não pode escondê-lo.
+        target: ((name == "specialist_context" ? arguments["query"] : nil) ?? arguments["target"] ?? arguments["repository"] ?? arguments["path"] ?? arguments["command"] ?? arguments["query"] ?? (CalendarTools.names.contains(name) ? arguments["title"] : nil))?.plainText ?? name,
         summary: text.summary,
         idempotencyKey: "tool|\(turnID)|\(name)|\(Self.stableHash(canonical))"
           + (changes > 0 && (effect == .read || effect == .screenRead) ? "|\(changes)" : ""),
         userInitiated: userInitiated(spec, userText), background: false, requestedAt: Date(),
-        detail: text.detail)
+        detail: text.detail, reason: FolderTools.names.contains(name) ? FolderTools.reason(arguments) : nil,
+        start: begins, minutes: arguments["minutes"].flatMap { Int($0.plainText) } ?? begins.flatMap { from in ends.map { max(0, Int($0.timeIntervalSince(from) / 60)) } })
       // Já feita neste turno (inclusive por outro modelo da mesma sessão): não repete.
       if executedKeys.contains(request.idempotencyKey) {
         return readResults[request.idempotencyKey] ?? Self.alreadyDone
@@ -245,7 +254,8 @@ actor ToolSession {
       CompletedStep(
         tool: name, summary: summary,
         idempotencyKey: key ?? "tool|\(turnID)|\(name)|\(calls)", hadEffect: hadEffect,
-        result: asked == nil ? nil : String(SecretRedactor.redact(outcome.text).prefix(Self.maxOutput))))
+        result: asked == nil ? nil : String(SecretRedactor.redact(outcome.text).prefix(Self.maxOutput)),
+        target: hadEffect ? (arguments["command"] ?? arguments["path"]).map { String(SecretRedactor.redact($0.plainText).prefix(240)) } : nil))
     let output = String(SecretRedactor.redact(outcome.text).prefix(Self.maxOutput))
     if let asked { delegated[asked] = (asker, output) }
     if hadEffect, spec.effect == .read, let key { readResults[key] = output }

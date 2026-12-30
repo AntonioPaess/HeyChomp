@@ -146,7 +146,7 @@ struct WeekBars: View {
                 VStack(spacing: 6) {
                     Text(verbatim: day.minutes > 0 ? TodayNumbers.duration(day.minutes) : " ").font(.system(size: 11)).monospacedDigit().foregroundStyle(today ? CompanionStyle.ink : CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.7)
                     GeometryReader { area in
-                        UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4).fill(day.minutes == 0 ? Color.white.opacity(0.12) : today ? lit : Color.white.opacity(0.36))
+                        UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4).fill(day.minutes == 0 ? CompanionStyle.edge.opacity(0.12) : today ? lit : CompanionStyle.edge.opacity(0.36))
                             .frame(height: day.minutes == 0 ? 2 : max(4, area.size.height * CGFloat(day.minutes) / CGFloat(top))).frame(maxHeight: .infinity, alignment: .bottom)
                     }.frame(maxWidth: width, minHeight: 40)
                     Text(verbatim: day.date.formatted(.dateTime.weekday(.abbreviated).locale(locale)).replacingOccurrences(of: ".", with: "")).font(.system(size: 11)).foregroundStyle(today ? CompanionStyle.ink : CompanionStyle.muted)

@@ -77,7 +77,7 @@ struct ProjectUsageCard: View {
                     let part = top > 0 ? NSDecimalNumber(decimal: value / top).doubleValue : 0
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        RoundedRectangle(cornerRadius: 2).fill(value > 0 ? CompanionStyle.accent : Color.white.opacity(0.12)).frame(height: value > 0 ? max(3, 48 * part) : 2)
+                        RoundedRectangle(cornerRadius: 2).fill(value > 0 ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.12)).frame(height: value > 0 ? max(3, 48 * part) : 2)
                     }.frame(maxWidth: 18).frame(height: 48).contentShape(Rectangle())
                         .help((en ? "Day \(index + 1): " : "Dia \(index + 1): ") + UsageText.money(value))
                 }
@@ -102,7 +102,7 @@ struct ProjectUsageCard: View {
 
     private func bar(_ part: Double, height: CGFloat) -> some View {
         GeometryReader { area in
-            RoundedRectangle(cornerRadius: height / 2).fill(Color.white.opacity(0.12))
+            RoundedRectangle(cornerRadius: height / 2).fill(CompanionStyle.edge.opacity(0.12))
                 .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: height / 2).fill(CompanionStyle.accent).frame(width: area.size.width * min(1, max(0, part))) }
         }.frame(height: height)
     }

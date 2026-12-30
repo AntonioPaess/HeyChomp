@@ -198,8 +198,11 @@ extension MacContractsTests {
             let generator = PresentationVoiceGenerator()
             let f = try PresentationFixture(voiceGenerator: generator); defer { f.cleanup() }
             let activation = try f.activation()
+            var hungUp = 0
+            activation.endCall = { hungUp += 1 }
             activation.pressVoiceShortcut()
             try await PresentationWait.until { activation.isListening }
+            #expect(hungUp == 1, "Uma chamada aberta sai da frente, e o microfone abre na hora")
             f.recognize("Explique pi", final: true)
             for tick in 1...30 { f.level(-65, at: Double(tick) / 10) }
             #expect(activation.isListening && generator.requests.isEmpty && f.capture.finishCount == 0)

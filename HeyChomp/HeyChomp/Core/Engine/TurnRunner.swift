@@ -37,7 +37,7 @@ actor TurnRunner {
   static let shortRetryDelay: Duration = .seconds(3)
   static var expiredReason: String { tr("O pedido expirou: ninguém respondeu ao cartão em 30 min.", "The request expired: nobody answered the card in 30 min.") }
   static var abandonedReason: String { tr("O pedido foi abandonado antes da resposta.", "The request was abandoned before an answer.") }
-  static let defaultIdleTimeout: Duration = .seconds(90)
+  static let defaultIdleTimeout: Duration = .seconds(300)
 
   private let drivers: [ProviderID: any ProviderDriver]
   private let gate: ActionGate
@@ -189,6 +189,9 @@ actor TurnRunner {
     var continuations = 0
     var producedInTurn = false
     var lastAnswer: String?
+    /// O pedido e as respostas deste turno, quando ele continua.
+    var asked = request.text
+    var followed: [TranscriptEntry] = []
     /// Modelos que já tiveram a nova tentativa curta neste turno.
     var retried: Set<ModelRef> = []
     let maxSwitches = 2 * plan.order.count
@@ -197,7 +200,8 @@ actor TurnRunner {
       if Task.isCancelled { return .failed(Self.cancelledMessage) }
       currentProvider.set(current.provider)
       activity.reset()
-      let result = await attempt(input, steps: &steps, activity: activity, emit: emit)
+      var written = ""
+      let result = await attempt(input, steps: &steps, written: &written, activity: activity, emit: emit)
       // Ferramenta ainda rodando quando o driver parou: pode ter efeito.
       let toolRunning = activity.busy
       let drained = toolSteps.drain()
@@ -215,18 +219,30 @@ actor TurnRunner {
         // Liberada sem confirmação: a continuação não pode repeti-la.
         await settleUnconfirmed(unconfirmed, steps: &steps)
         ledger.recordSuccess(current)
-        guard let judge else { return .finished(text, .done) }
+        guard let judge, judge.checks(request, model: current, answer: text, steps: steps) else { return .finished(text, .done) }
         let result = await FinishCheck.run(
-          request: request.text, answer: text, steps: steps, judge: judge)
+          request: request.text, answer: text, steps: steps, judge: judge, after: current,
+          spent: { emit(.spent($0, $1)) })
         if Task.isCancelled { return .failed(Self.cancelledMessage) }
         guard result.verdict == .continue, continuations < Self.maxContinuations else {
+          // Tentou de novo e ainda falta: a pessoa fica sabendo, em vez de ler um "terminei".
+          if result.verdict == .continue, let missing = result.missing {
+            return .finished(text + "\n\n" + tr("Conferi, e ainda falta: \(missing)", "I checked, and this is still missing: \(missing)"), .continue)
+          }
           return .finished(text, result.verdict)
         }
         continuations += 1
+        // Quem continua precisa saber o que foi pedido e o que já fez, para não repetir.
+        let done = steps.suffix(FinishCheck.maxSteps).map { "- \($0.tool): \($0.summary)" }.joined(separator: "\n")
+        followed.append(TranscriptEntry(id: UUID().uuidString, role: "user", text: asked, date: clock()))
+        followed.append(TranscriptEntry(id: UUID().uuidString, role: "assistant", text: done.isEmpty ? text : text + "\n\nPassos já feitos, não repita:\n" + done, date: clock()))
+        asked = "Continue: \(result.missing ?? "")"
         input = DriverTurnInput(
-          model: current, agent: request.agent, instructions: instructions, handoff: nil,
-          userText: "Continue: \(result.missing ?? "")", workingDirectory: workingDirectory,
-          tools: session, history: window(transcript, for: current),
+          model: current, agent: request.agent,
+          instructions: instructions + "\nVocê está terminando um pedido que ficou pela metade. No fim, responda com o resultado completo, porque só esta última resposta aparece para o usuário.",
+          handoff: nil,
+          userText: asked, workingDirectory: workingDirectory,
+          tools: session, history: window(transcript + followed, for: current),
           conversationID: conversationID)
 
       case .failed(let failure, let driverProduced, let unconfirmed):
@@ -267,13 +283,13 @@ actor TurnRunner {
           if let lastAnswer { summary += "\nÚltima resposta: \(lastAnswer)" }
           input.handoff = HandoffPack.build(
             HandoffInput(
-              summary: summary, entries: transcript, openPlan: [], changedFiles: [], commands: [],
-              steps: steps, interrupted: (current, failure),
+              summary: summary, entries: transcript, openPlan: [], note: await tools?.workNote(), unfinished: written,
+              changedFiles: steps.changedFiles, commands: steps.commands, steps: steps, interrupted: (current, failure),
               targetContextTokens: contextWindow(next)))
         }
         // Sem texto nem passo, o reserva recebe o mesmo pedido (com o pacote que já havia).
         input.model = next
-        input.history = window(transcript, for: next)
+        input.history = window(transcript + followed, for: next)
         current = next
       }
     }
@@ -492,7 +508,7 @@ actor TurnRunner {
   }
 
   private func attempt(
-    _ input: DriverTurnInput, steps: inout [CompletedStep], activity: ToolActivity,
+    _ input: DriverTurnInput, steps: inout [CompletedStep], written: inout String, activity: ToolActivity,
     emit: @Sendable (EngineEvent) -> Void
   ) async -> Attempt {
     guard let driver = drivers[input.model.provider] else {
@@ -565,6 +581,7 @@ actor TurnRunner {
         continue
       case .text(let text):
         produced = true
+        written += text
         emit(.text(text))
       case .toolRequest(let request):
         if await handleTool(request, driver: driver, emit: emit) {

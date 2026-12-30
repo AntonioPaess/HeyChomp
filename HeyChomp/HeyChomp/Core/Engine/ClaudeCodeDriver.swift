@@ -152,6 +152,8 @@ struct ClaudeCodeDriver: ProviderDriver {
         MCPLink.serverName: .object([
           "type": .string("http"), "url": .string(mcp.url.absoluteString),
           "headers": .object(["Authorization": .string("Bearer \(mcp.token)")]),
+          // Sem isto o Claude Code desiste em um minuto: teste, compilação e pedido de permissão caíam no meio.
+          "timeout": .number(Double(MCPLink.toolTimeoutSeconds) * 1000),
         ])
       ])
     ])
@@ -207,6 +209,8 @@ struct ClaudeCodeDriver: ProviderDriver {
     var emitted = ""
     // O texto chega em pedaços e depois inteiro: o inteiro só vale se não veio em pedaços.
     var streamed = false
+    /// A CLI avisa antes que o limite acabou, com a hora em que volta.
+    var limit: Date??
     for await line in handle.lines {
       if Task.isCancelled { break }
       guard let packet = try? JSONDecoder().decode(AgentJSON.self, from: Data(line.utf8)),
@@ -253,7 +257,13 @@ struct ClaudeCodeDriver: ProviderDriver {
         if !spoke { emit(.activity) }
       case "result":
         if let spend = TurnSpend.claude(packet) { emit(.spent(spend)) }
-        return result(packet, emitted: emitted)
+        let end = result(packet, emitted: emitted)
+        guard let limit, case .failed(let failure) = end else { return end }
+        return .failed(ProviderFailure(cause: .usageLimit, message: failure.message, resetsAt: limit ?? failure.resetsAt))
+      case "rate_limit_event":
+        let info = packet["rate_limit_info"]
+        if info["status"].string == "rejected" { limit = .some(info["resetsAt"].number.map { Date(timeIntervalSince1970: $0) }) } else { limit = nil }
+        emit(.activity)
       default:
         emit(.activity)
       }

@@ -43,7 +43,7 @@ struct LocalChatPrompt: View {
                 headerBar
                 transcript
                 if !compact { recoverySections }
-                let attached = working ? [] : chat.attachments[conversation.id] ?? [], reading = chat.attaching[conversation.id] ?? 0
+                let attached = chat.attachments[conversation.id] ?? [], reading = chat.attaching[conversation.id] ?? 0
                 if !attached.isEmpty || reading > 0 {
                     let strip = AttachmentStrip(documents: attached, loading: reading, en: en) { chat.removeAttachment(at: $0, from: conversation.id) }
                     Group {
@@ -53,11 +53,6 @@ struct LocalChatPrompt: View {
                 }
                 if !preview, chat.usesEngine { EngineScreenNotice(host: .shared) }
                 if !preview, !compact, chat.usesEngine { LimitNotice(chat: chat, host: .shared, conversation: conversation, en: en) }
-                if !preview, let request = permissions.pending.first {
-                    EnginePermissionCard(request: request) { choice in
-                        permissions.answer(request.idempotencyKey, allow: choice != .deny, always: choice == .always)
-                    }.id(request.idempotencyKey)
-                }
                 composer
             }
             .padding(.horizontal, 14)
@@ -68,7 +63,7 @@ struct LocalChatPrompt: View {
         .frame(maxHeight: compact ? .infinity : nil)
         .padding(.bottom, 10)
         .dropDestination(for: URL.self) { urls, _ in
-            guard !working, !urls.isEmpty else { return false }
+            guard !urls.isEmpty else { return false }
             for url in urls { Task { await chat.attach(url, to: conversation.id) } }
             return true
         }
@@ -76,7 +71,8 @@ struct LocalChatPrompt: View {
             notebookMessageID = active && previous.conversationID == current.conversationID ? current.messageID : nil
         }
         .onChange(of: active) { _, visible in if !visible { notebookMessageID = nil } }
-        .onDisappear { notebookMessageID = nil }
+        .onDisappear { notebookMessageID = nil; if !compact, !preview { permissions.onScreen.remove("") } }
+        .onChange(of: working && !compact && !preview, initial: true) { _, shows in if shows { permissions.onScreen.insert("") } else if !compact, !preview { permissions.onScreen.remove("") } }
         .animation(preview || reduceMotion ? nil : AdaRoomTheme.springAnimation, value: conversation.messages.count)
     }
 
@@ -128,10 +124,11 @@ struct LocalChatPrompt: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         LazyVStack(alignment: .leading, spacing: 14) { rows }.padding(.vertical, 8)
-                            .frame(maxWidth: 760).frame(maxWidth: .infinity)
+                            .frame(maxWidth: WorkspaceMetrics.chatWidth).frame(maxWidth: .infinity)
                     }
                     .onChange(of: conversation.messages) { _, _ in if followsReply { proxy.scrollTo("chat-bottom", anchor: .bottom) } }
                     .onChange(of: conversation.id) { _, _ in scrollToSelection(proxy) }
+                    .onChange(of: pending?.idempotencyKey) { _, now in if now != nil { Task { proxy.scrollTo("chat-bottom", anchor: .bottom) } } }
                     .onChange(of: chat.messageFocus) { _, _ in scrollToSelection(proxy) }
                     .onChange(of: chat.notice) { _, _ in if compact && followsReply { proxy.scrollTo("chat-bottom", anchor: .bottom) } }
                     .onChange(of: chat.readiness) { _, _ in if compact && followsReply { proxy.scrollTo("chat-bottom", anchor: .bottom) } }
@@ -147,6 +144,8 @@ struct LocalChatPrompt: View {
             followsReply = true; proxy.scrollTo("chat-bottom", anchor: .bottom)
         }
     }
+    /// O pedido de um bot fica na conversa dele, não na de quem estiver aberta.
+    private var pending: ActionRequest? { preview || !working ? nil : permissions.pending.first { $0.agent.project == nil } }
     @ViewBuilder private var rows: some View {
         if conversation.messages.isEmpty {
             if compact {
@@ -161,8 +160,8 @@ struct LocalChatPrompt: View {
             } else {
                 // Each specialist greets you in their own way, says who they are and offers a start.
                 VStack(spacing: 12) {
-                    PersonaChatAvatar(persona: conversation.persona, gesture: working ? chat.gesture : nil, state: chat.states[conversation.id] ?? .ready, active: active && !reduceMotion && !preview, size: 120)
-                        .frame(height: 130)
+                    TeamScene(cast: SceneCast(conversation.persona), scale: 1.7, ink: .mac, calm: reduceMotion || !active || preview, lasts: 120)
+                        .id(conversation.id).padding(.bottom, 8)
                     Text(CompanionTeamProfile.of(conversation.persona, en: en).intro)
                         .font(.system(size: 15)).multilineTextAlignment(.center).frame(maxWidth: 460)
                     HStack(spacing: 8) {
@@ -185,29 +184,19 @@ struct LocalChatPrompt: View {
                 }
                 if let files = message.attachments, !files.isEmpty { MessageAttachments(items: files).frame(maxWidth: .infinity, alignment: .trailing) }
                 AgentChatBubble(message: CodingMessage(id: message.id, role: message.role == .user ? .user : .assistant, text: message.text + (message.attachedFiles.map { "\n\n📎 " + $0.joined(separator: " · ") } ?? "")),
-                    isStreaming: working && message.id == conversation.messages.last?.id)
-                if let author = message.answeredBy {
-                    Text(en ? "Answered by \(author)" : "Respondido por \(author)")
-                        .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
+                    isStreaming: working && message.id == conversation.messages.last?.id, shops: [.toni, .sig].contains(conversation.persona))
+                if message.byCall == true {
+                    Label(en ? "Said on the call" : "Dito na chamada", systemImage: "phone").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+                        .padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                if chat.canSaveReply(message.id, in: conversation.id) {
-                    if preview {
-                        Label(en ? "Save" : "Salvar", systemImage: "bookmark")
-                            .font(.caption).foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
-                    } else {
-                    Menu {
-                        Button(en ? "Save reply" : "Salvar resposta") { chat.saveReply(message.id, in: conversation.id) }
-                        let blocks = CompanionArtifactLibrary.codeBlocks(in: message.text)
-                        ForEach(blocks.indices, id: \.self) { index in
-                            Button(en ? "Save code \(index + 1) · \(blocks[index].language)" : "Salvar código \(index + 1) · \(blocks[index].language)") {
-                                chat.saveReply(message.id, in: conversation.id, codeBlock: index)
-                            }
-                        }
-                    } label: { Label(en ? "Save" : "Salvar", systemImage: "bookmark") }
-                    .menuStyle(.borderlessButton).fixedSize().font(.caption)
-                    .foregroundStyle(CompanionStyle.muted).padding(.leading, 10)
-                    .accessibilityLabel(en ? "Save reply to library" : "Salvar resposta na biblioteca")
-                    }
+                let writing = working && message.id == conversation.messages.last?.id
+                if !preview, !message.text.isEmpty, !writing {
+                    let mine = message.role == .user, text = mine ? message.text : AdaThoughtDisclosure.parse(message.text).visibleReply
+                    MessageBar(id: message.id, text: text, date: message.date, note: message.answeredBy.map { en ? "Answered by \($0)" : "Respondido por \($0)" },
+                               // A voz é pela internet: saúde e conversa com IA privada não vão para ela.
+                               reader: mine || message.stays == true || chat.keepsPrivate(conversation.id) ? nil : conversation.persona,
+                               fork: mine || compact ? nil : { Task { await chat.fork(conversation.id, at: message.id) } }) { save(message) }
+                        .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
                 }
             }
             .padding(3)
@@ -222,18 +211,53 @@ struct LocalChatPrompt: View {
         }
         if working && conversation.messages.last?.text.isEmpty == true {
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    if active { AgentTypingDots() }
-                    Text(en ? "\(conversation.persona.title) is preparing your reply…" : "\(conversation.persona.title) está preparando sua resposta…")
-                        .font(AdaRoomTheme.badgeFont(size: 11))
-                    if let started = chat.generationStartedAt { Text(started, style: .relative).font(.caption2).foregroundStyle(.secondary) }
-                    Spacer(minLength: 32)
-                }
+                let since = chat.generationStartedAt ?? .now, chomp = conversation.persona == .sig && !compact && !preview
+                WaitSkitLine(since: since, word: chat.gesture.title(en), ink: .mac, calm: reduceMotion || !chomp || pending != nil) {
+                    HStack(spacing: 10) {
+                        if active { TeamScene(cast: SceneCast(conversation.persona), scale: compact ? 0.6 : 0.8, ink: .mac, calm: reduceMotion || preview) }
+                        WorkPhraseText(step: chat.gesture.title(en), since: since, prefix: conversation.persona.title + " · ", showsTime: true)
+                            .font(AdaRoomTheme.badgeFont(size: 11))
+                        Spacer(minLength: 32)
+                    }
+                } chomp: { SceneActor(agent: AgentRef(role: .chomp, id: LocalChatPersona.sig.rawValue, project: nil), calm: true) } elinor: { SceneActor(agent: AgentRef(role: .elinor, id: LocalChatPersona.elinor.rawValue, project: nil), happy: true, calm: true) }
             }
             .transition(.opacity.combined(with: .scale(scale: 0.97)))
         }
+        // O pedido é a última fala: rola junto com a conversa e nunca toma o lugar da leitura.
+        if let pending {
+            EnginePermissionCard(request: pending) { choice in
+                permissions.answer(pending.idempotencyKey, allow: choice != .deny, always: choice == .always)
+            }.id(pending.idempotencyKey)
+        }
+        ForEach(Array((chat.waiting[conversation.id] ?? []).enumerated()), id: \.offset) { index, text in
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(verbatim: text + (chat.waitingFiles(index, in: conversation.id).map { "\n" + $0 } ?? "")).font(.system(size: compact ? 12.5 : 14)).foregroundStyle(CompanionStyle.muted).padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                Button(en ? "Goes when this reply ends · take back" : "Vai quando esta resposta acabar · tirar") { chat.takeBack(index, in: conversation.id) }
+                    .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
+            }.frame(maxWidth: .infinity, alignment: .trailing)
+        }
         if compact { recoverySections }
         Color.clear.frame(height: 1).id("chat-bottom")
+    }
+    /// Com código na resposta, dá para escolher só um trecho dele.
+    @ViewBuilder private func save(_ message: LocalChatMessage) -> some View {
+        if chat.canSaveReply(message.id, in: conversation.id) {
+            let blocks = CompanionArtifactLibrary.codeBlocks(in: message.text), name = en ? "Save reply to library" : "Salvar resposta na biblioteca"
+            if blocks.isEmpty {
+                Button { chat.saveReply(message.id, in: conversation.id) } label: { MessageBarIcon(symbol: "bookmark") }.help(name).accessibilityLabel(name)
+            } else {
+                Menu {
+                    Button(en ? "Save reply" : "Salvar resposta") { chat.saveReply(message.id, in: conversation.id) }
+                    ForEach(blocks.indices, id: \.self) { index in
+                        Button(en ? "Save code \(index + 1) · \(blocks[index].language)" : "Salvar código \(index + 1) · \(blocks[index].language)") {
+                            chat.saveReply(message.id, in: conversation.id, codeBlock: index)
+                        }
+                    }
+                } label: { MessageBarIcon(symbol: "bookmark") }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(name).accessibilityLabel(name)
+            }
+        }
     }
     @ViewBuilder private var recoverySections: some View {
         if !chat.readiness.available { availability }
@@ -297,7 +321,8 @@ struct LocalChatPrompt: View {
                     .frame(minHeight: 30)
             }
             HStack(spacing: 10) {
-                AttachButton(types: chat.usesEngine ? CompanionDocument.attachable : CompanionDocument.readable, en: en) { url in Task { await chat.attach(url, to: conversation.id) } }.disabled(working)
+                AttachButton(types: chat.usesEngine ? CompanionDocument.attachable : CompanionDocument.readable, en: en, add: { url in Task { await chat.attach(url, to: conversation.id) } },
+                             seats: { chat.usesEngine ? [.team(conversation.persona)] : [] })
                 if chat.usesEngine && !preview {
                     Spacer(minLength: 8)
                     EngineModelPicker(chat: chat, conversationID: conversation.id)
@@ -308,22 +333,25 @@ struct LocalChatPrompt: View {
                 }
                 if !preview {
                     let id = conversation.id
-                    DictationButton(id: id, en: en, disabled: working, read: { chat.drafts[id] ?? "" }, write: { chat.drafts[id] = $0 }, fail: { chat.notice = $0 })
+                    if !compact, chat.usesEngine { LiveCallButton(name: conversation.persona.title, en: en, isHere: { $0.isIn(conversation.id) }, press: { $0.press(conversation, chat) }) }
+                    DictationButton(id: id, en: en, disabled: false, read: { chat.drafts[id] ?? "" }, write: { chat.drafts[id] = $0 }, fail: { chat.notice = $0 })
                 }
                 if working {
                     Button { chat.stop() } label: { Image(systemName: "stop.fill").font(.system(size: 11)) }
                         .buttonStyle(AgentChatSendStyle()).help(en ? "Stop reply" : "Interromper resposta").accessibilityLabel(en ? "Stop reply" : "Interromper resposta")
-                } else {
+                }
+                if !working || chat.canWait {
+                    let sends = chat.canSend || chat.canWait
                     Button { chat.send(to: conversation.id) } label: { Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)) }
-                        .buttonStyle(AgentChatSendStyle()).disabled(!chat.canSend).opacity(chat.canSend ? 1 : 0.4)
-                        .help(chat.generatingID == nil ? (en ? "Send message  ↩" : "Enviar mensagem  ↩") : (en ? "Another conversation is replying. Wait or stop that reply." : "Outra conversa está respondendo. Aguarde ou interrompa a resposta."))
+                        .buttonStyle(AgentChatSendStyle()).disabled(!sends).opacity(sends ? 1 : 0.4)
+                        .help(chat.generatingID == nil ? (en ? "Send message  ↩" : "Enviar mensagem  ↩") : (en ? "It goes as soon as the current reply ends." : "Vai assim que a resposta de agora terminar."))
                         .accessibilityLabel(en ? "Send message to \(conversation.persona.title)" : "Enviar mensagem para \(conversation.persona.title)")
                 }
             }
         }
         .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
         .glassPanel(radius: 22, live: !compact)
-        .frame(maxWidth: compact ? .infinity : 760).frame(maxWidth: .infinity)
+        .frame(maxWidth: compact ? .infinity : WorkspaceMetrics.chatWidth).frame(maxWidth: .infinity)
             // While a reply is prepared, the specialist climbs onto the composer and works there.
             .perched(conversation.persona, animates: active && !reduceMotion, size: 40, enabled: working && !compact && !preview)
             .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.3), value: working)

@@ -36,7 +36,8 @@ struct ContentView: View {
         }
         // An iPad-like canvas: wide enough for the floating sidebar and two columns of panels.
         .frame(minWidth: 1040, minHeight: 720)
-        .preferredColorScheme(preferences.appearance.colorScheme)
+        // A apresentação e a aula são escuras por desenho.
+        .preferredColorScheme(preferences.onboardingComplete ? preferences.appearance.colorScheme : .dark)
         .environment(\.workspaceGlass, true)
         .environment(\.islandReduceMotion, preferences.usesReducedMotion)
         .environment(\.companionMotionEnabled, preferences.characterMotion)
@@ -49,7 +50,7 @@ struct ContentView: View {
         // One shell for the live window and the renders (01/12): black floor, a floating glass
         // sidebar, a floating top bar and the page. No system split view or title bar.
         ZStack(alignment: .bottom) {
-            Color.black.ignoresSafeArea()
+            CompanionStyle.background.ignoresSafeArea()
             HStack(alignment: .top, spacing: 16) {
                 DashSidebar(section: $viewModel.section, expanded: $sidebarExpanded, en: en,
                             animates: preferences.characterMotion && !preferences.usesReducedMotion)
@@ -66,6 +67,7 @@ struct ContentView: View {
                     .padding(.bottom, 22).padding(.leading, sidebarExpanded ? 224 : 80)
                     .transition(.opacity.animation(pageMotion))
             }
+            FilePanelNotice(en: en).zIndex(10)
             if paletteOpen {
                 CommandPalette(en: en, close: { withAnimation(InterfaceMotion.panel) { paletteOpen = false } },
                                go: { viewModel.section = $0 }, ask: { text in
@@ -92,7 +94,8 @@ struct ContentView: View {
         .font(WorkspaceTypography.body)
         .buttonStyle(.bordered)
         .onAppear { installTypeToChat() }
-        .onDisappear { if let typeToChatMonitor { NSEvent.removeMonitor(typeToChatMonitor) }; typeToChatMonitor = nil }
+        .onDisappear { if !preview, !LiveCall.shared.isLoose { LiveCall.shared.hangUp() }; if let typeToChatMonitor { NSEvent.removeMonitor(typeToChatMonitor) }; typeToChatMonitor = nil }
+        .onReceive(NotificationCenter.default.publisher(for: .openWorkspaceChats)) { _ in viewModel.section = .agentRoom }
         .onReceive(NotificationCenter.default.publisher(for: .openWorkspaceSettings)) { _ in
             toolsExpanded = true; viewModel.section = .settings
         }
@@ -111,6 +114,7 @@ struct ContentView: View {
             } else { page }
         }
         .id(viewModel.section)
+        .safeAreaInset(edge: .top, spacing: 0) { if !preview { LiveCallBar(en: en, animates: !reducesMotion).padding(.bottom, 10) } }
         // Só a chegada se move. Animar a janela inteira refazia o layout das duas páginas a cada quadro.
         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: reducesMotion ? 0 : 6)).animation(pageMotion), removal: .identity))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -238,7 +242,7 @@ struct ContentView: View {
 
     private var page: some View {
         VStack(alignment: .leading, spacing: WorkspaceMetrics.sectionGap) {
-            if [.aiLimits, .agentRoom, .projects].contains(viewModel.section) {
+            if [.aiLimits, .agentRoom, .projects, .vault].contains(viewModel.section) {
             } else if let owner = viewModel.section.owner {
                 ToolPageHeading(title: viewModel.section.title(english: en), subtitle: viewModel.section.subtitle(english: en), owner: owner,
                                 en: en, animates: preferences.characterMotion && !preferences.usesReducedMotion,
@@ -303,6 +307,7 @@ struct ContentView: View {
             case .projects:
                 ProjectsPage(models: notch.agentRoom.localChat.engineModels, en: en, animates: animates) { ProjectsViewModel.shared.openGroup = $0; viewModel.section = .agentRoom }
                     .task { await notch.agentRoom.localChat.loadEngineModels() }
+            case .vault: VaultPage(chat: notch.agentRoom.localChat, calendar: notch.calendar, en: en) { viewModel.section = $0 }
             case .aiLimits:
 
                 AIUsageOverview(en: en, onOpenRoom: { viewModel.section = .agentRoom })
@@ -312,11 +317,12 @@ struct ContentView: View {
                 }
             }
         }
-        // Places use the full width; a tool reads as one focused column, like a settings pane.
-        .frame(maxWidth: [.overview, .aiLimits].contains(viewModel.section) ? .infinity : WorkspaceMetrics.contentWidth, alignment: .leading)
+        // Toda página usa a janela inteira, alinhada com a barra de cima.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(WorkspacePageArrival())
-        .padding(WorkspaceMetrics.pageInset)
-        .frame(maxWidth: .infinity, alignment: .top)
+        .padding(.top, WorkspaceMetrics.pageInset)
+        // Conversas e Projetos têm coluna própria, que termina junto com o menu lateral.
+        .padding(.bottom, [.agentRoom, .projects].contains(viewModel.section) ? 0 : WorkspaceMetrics.pageInset)
     }
 
     private var sidebar: some View {
@@ -525,38 +531,6 @@ struct CompanionVoiceSettings: View {
         }
     }
 }
-
-private struct AppearanceThumbnail: View {
-    var appearance: AppAppearance
-    var body: some View {
-        ZStack {
-            window(light: appearance != .dark)
-            if appearance == .system { window(light: false).mask {
-                GeometryReader { geometry in
-                    Path { path in
-                        path.move(to: CGPoint(x: geometry.size.width, y: 0))
-                        path.addLine(to: CGPoint(x: geometry.size.width, y: geometry.size.height))
-                        path.addLine(to: CGPoint(x: 0, y: geometry.size.height))
-                        path.closeSubpath()
-                    }.fill(.white)
-                }
-            } }
-        }.frame(height: 82).clipShape(RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true)
-    }
-    private func window(light: Bool) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 4) { ForEach([0.5, 0.35, 0.2], id: \.self) { Circle().fill(CompanionStyle.edge.opacity($0)).frame(width: 5, height: 5) }; Spacer() }
-                .padding(8).background(light ? Color(white: 0.91) : Color(white: 0.18))
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) { ForEach(0..<3) { _ in Capsule().fill(light ? Color(white: 0.75) : Color(white: 0.38)).frame(height: 3) } }.frame(width: 28)
-                VStack(alignment: .leading, spacing: 5) { ForEach(0..<3) { row in Capsule().fill(light ? Color(white: 0.75) : Color(white: 0.38)).frame(width: CGFloat(46 - row * 8), height: 3) } }
-                Spacer(minLength: 0)
-            }.padding(10).frame(maxWidth: .infinity, maxHeight: .infinity).background(light ? Color.white : Color(white: 0.12))
-        }
-    }
-}
-
-
 
 private struct PreferenceRow<Control: View>: View {
     let title: String
@@ -812,7 +786,7 @@ private struct SettingsSectionBar: View {
                         Text(verbatim: title).font(.system(size: 13)).fixedSize()
                             .foregroundStyle(on ? CompanionStyle.ink : CompanionStyle.ink.opacity(0.7))
                             .padding(.horizontal, 12).frame(height: 30)
-                            .background(on ? Color.white.opacity(0.14) : .clear, in: SoftRect())
+                            .background(on ? CompanionStyle.edge.opacity(0.14) : .clear, in: SoftRect())
                             .contentShape(SoftRect())
                     }.buttonStyle(.plain).focusEffectDisabled()
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
@@ -841,6 +815,7 @@ struct DashSidebar: View {
         case .overview: "today"
         case .agentRoom: "chats"
         case .projects: "projects"
+        case .vault: "vault"
         case .settings, .activation, .appearance, .dynamicIsland: "settings"
         case _ where section.boardPersona != nil: "team"
         default: "tools"
@@ -856,6 +831,7 @@ struct DashSidebar: View {
             row("today", title: en ? "Today" : "Hoje", symbol: "square.grid.2x2", shortcut: "⌘1") { section = .overview }
             row("chats", title: en ? "Conversations" : "Conversas", symbol: "bubble.left", shortcut: "⌘2") { section = .agentRoom }
             row("projects", title: en ? "Projects" : "Projetos", symbol: "briefcase") { section = .projects }
+            row("vault", title: en ? "Vault" : "Cofre", symbol: "lock") { section = .vault }
             row("tools", title: en ? "Tools" : "Ferramentas", symbol: "wrench.and.screwdriver", chevron: true) {
                 withAnimation(motion) { if !expanded { expanded = true; toolsOpen = true } else { toolsOpen.toggle() } }
             }
@@ -912,8 +888,8 @@ struct DashSidebar: View {
             .padding(.horizontal, 11).frame(height: 40)
             .background {
                 if selectedPlace == id {
-                    SoftRect().fill(Color.white.opacity(0.16))
-                        .overlay { SoftRect().strokeBorder(Color.white.opacity(0.18), lineWidth: 1) }
+                    SoftRect().fill(CompanionStyle.edge.opacity(0.16))
+                        .overlay { SoftRect().strokeBorder(CompanionStyle.edge.opacity(0.18), lineWidth: 1) }
                         .matchedGeometryEffect(id: "pill", in: pill)
                 }
             }
@@ -935,11 +911,31 @@ struct DashSidebar: View {
                         if page == .aiLimits { Text("⌘3").font(.system(size: 10)).foregroundStyle(CompanionStyle.muted) }
                     }
                     .padding(.leading, 16).padding(.trailing, 8).frame(height: 30)
-                    .background(section == page ? Color.white.opacity(0.10) : .clear, in: SoftRect())
+                    .background(section == page ? CompanionStyle.edge.opacity(0.10) : .clear, in: SoftRect())
                     .contentShape(SoftRect())
                 }.buttonStyle(PressScale()).focusEffectDisabled()
             }
         }
+    }
+}
+
+/// Claro e escuro. A tela inteira troca de cor numa passagem só, enquanto o botão está em eclipse.
+struct LookToggle: View {
+    let en: Bool
+    let calm: Bool
+    @EnvironmentObject private var preferences: CompanionPreferences
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        DayNightToggle(isDark: scheme == .dark, words: en ? ("Light", "Dark") : ("Claro", "Escuro"), label: en ? "Light or dark" : "Claro ou escuro", calm: calm || reduceMotion) { dark in
+            if !(calm || reduceMotion), let layer = (NSApp.keyWindow ?? NSApp.mainWindow)?.contentView?.layer {
+                let fade = CATransition(); fade.type = .fade; fade.duration = 0.45
+                layer.add(fade, forKey: "look")
+            }
+            preferences.appearance = dark ? .dark : .light
+        }
+        .padding(.horizontal, 4).frame(height: 44).glassPanel(radius: 14, live: true)
+        .help(en ? "Light or dark" : "Claro ou escuro")
     }
 }
 
@@ -973,7 +969,7 @@ struct DashTopBar: View {
                     .textFieldStyle(.plain).font(.system(size: 14)).onSubmit(submit)
                 Button(action: openPalette) {
                     Text("⌘K").font(.system(size: 11, weight: .medium)).foregroundStyle(CompanionStyle.muted)
-                        .padding(.horizontal, 7).frame(height: 22).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .padding(.horizontal, 7).frame(height: 22).background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }.buttonStyle(.plain).help(en ? "Command menu  ⌘K" : "Menu de comandos  ⌘K")
             }
             .padding(.horizontal, 16).frame(height: 44).frame(maxWidth: 460)
@@ -1001,6 +997,7 @@ struct DashTopBar: View {
                 weatherHover = Task { try? await Task.sleep(for: .milliseconds(700)); if !Task.isCancelled { weatherOpen = true } }
             }
             .popover(isPresented: $weatherOpen, arrowEdge: .bottom) { weatherPanel }
+            LookToggle(en: en, calm: !animates)
             GlassIconButton(symbol: tasks.tasks.contains { $0.state == .running || $0.state == .failed } ? "bell.badge" : "bell", label: en ? "Activity" : "Atividade", size: 44) { activityOpen.toggle() }
                 .popover(isPresented: $activityOpen, arrowEdge: .bottom) { activity }
             Button(action: profile) { HStack(spacing: 10) {
@@ -1039,7 +1036,6 @@ struct DashTopBar: View {
                     .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).padding(20)
             }
         }
-        .background(.black).preferredColorScheme(.dark)
         .task { await loadWeather() }
     }
 
@@ -1051,7 +1047,7 @@ struct DashTopBar: View {
             if recent.isEmpty { Text(en ? "Nothing new. Requests you give Chomp show up here." : "Nada novo. Os pedidos que você faz ao Chomp aparecem aqui.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
             ForEach(recent) { task in
                 HStack(alignment: .top, spacing: 10) {
-                    Circle().fill(task.state == .running ? CompanionStyle.accent : task.state == .failed ? CompanionStyle.negative : Color.white.opacity(0.35)).frame(width: 7, height: 7).padding(.top, 5)
+                    Circle().fill(task.state == .running ? CompanionStyle.accent : task.state == .failed ? CompanionStyle.negative : CompanionStyle.edge.opacity(0.35)).frame(width: 7, height: 7).padding(.top, 5)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(task.request).font(.system(size: 13)).lineLimit(2)
                         Text("\(task.stateTitle(english: en)) · \(task.updatedAt.formatted(.relative(presentation: .named)))").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
@@ -1075,7 +1071,7 @@ struct DashAskBar: View {
             Text(en ? "Ask Chomp…" : "Pergunte ao Chomp…").font(.system(size: 15)).foregroundStyle(CompanionStyle.muted)
             Spacer(minLength: 20)
             Text("⌘K").font(.system(size: 11, weight: .medium)).foregroundStyle(CompanionStyle.muted)
-                .padding(.horizontal, 7).frame(height: 22).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .padding(.horizontal, 7).frame(height: 22).background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             Button(action: speak) {
                 Image(systemName: "mic.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(CompanionStyle.accentOnFill)
                     .frame(width: 36, height: 36).background(CompanionStyle.accent, in: Circle())
@@ -1104,6 +1100,7 @@ struct DashAskBar: View {
 /// ⌘K: one place to jump to any page or run an action. Typing filters; Return runs the first
 /// match, or sends the text to Chomp when nothing matches. Esc closes.
 struct CommandPalette: View {
+    @Environment(\.colorScheme) private var scheme
     let en: Bool
     let close: () -> Void
     let go: (AppSection) -> Void
@@ -1134,7 +1131,7 @@ struct CommandPalette: View {
     }
     var body: some View {
         ZStack(alignment: .top) {
-            Color.black.opacity(0.5).ignoresSafeArea().onTapGesture(perform: close)
+            Color.black.opacity(scheme == .dark ? 0.5 : 0.22).ignoresSafeArea().onTapGesture(perform: close)
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(CompanionStyle.muted)
@@ -1146,7 +1143,7 @@ struct CommandPalette: View {
                     Text("esc").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
                 }
                 .padding(.horizontal, 18).frame(height: 54)
-                Divider().overlay(Color.white.opacity(0.08))
+                Divider().overlay(CompanionStyle.edge.opacity(0.08))
                 ScrollView {
                     VStack(spacing: 2) {
                         if items.isEmpty {
@@ -1157,7 +1154,7 @@ struct CommandPalette: View {
                 }.frame(maxHeight: 340).scrollIndicators(.hidden)
             }
             .frame(width: 560)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(white: 0.08)))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(CompanionStyle.surface))
             .glassPanel(radius: 22)
             .shadow(color: .black.opacity(0.7), radius: 40, y: 20)
             .padding(.top, 120)
@@ -1180,7 +1177,7 @@ struct CommandPalette: View {
                 if let shortcut = item.shortcut { Text(shortcut).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted) }
             }
             .padding(.horizontal, 12).frame(height: 38)
-            .background(on ? Color.white.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(on ? CompanionStyle.edge.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .contentShape(Rectangle())
         }.buttonStyle(.plain)
     }

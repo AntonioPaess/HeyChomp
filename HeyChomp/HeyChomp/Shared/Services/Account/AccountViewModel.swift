@@ -101,7 +101,7 @@ final class AccountViewModel {
     func signInNote(english: Bool) -> String {
         if let issue { return issue.message(english: english) }
         if signInCancelled { return english ? "Sign-in cancelled. Try again or go on without an account." : "Login cancelado. Tente de novo ou siga sem conta." }
-        return english ? "Optional. We ask only for your name and e-mail, and you can hide the e-mail." : "Opcional. Pedimos só nome e e-mail, e você pode ocultar o e-mail."
+        return english ? "Optional. We ask only for your name and e-mail, and you can hide the e-mail. Your projects and bots are kept in your own iCloud: the free plan has 5 GB, shared with photos and backup, and we store only text." : "Opcional. Pedimos só nome e e-mail, e você pode ocultar o e-mail. Projetos e bots ficam no seu próprio iCloud: o plano grátis tem 5 GB, divididos com fotos e backup, e nós guardamos só texto."
     }
 
     /// Leaves what is saved on the device where it is.

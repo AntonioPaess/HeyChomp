@@ -53,17 +53,11 @@ enum SiegDesktopToolAuthorization {
     init(execute: @escaping @MainActor (String, String, Int, String) async -> String) { self.execute = execute }
 }
 
-@available(macOS 27.0, *) private actor SiegToolBudget {
-    private var remaining = 3
-    func consume() -> Bool { guard remaining > 0 else { return false }; remaining -= 1; return true }
-}
-
 @available(macOS 27.0, *) struct SiegDesktopTool: Tool {
     let name = "sieg_desktop"
     let description = "Real HeyChomp tools: app_info reads Mac/app facts; keep_awake/stop_keep_awake; weather; read_screen; draw; specialist_context (query: ada/rita/gantt/elinor/toni/sig) reads actual role-specific app data; ask_ada/ask_rita/ask_gantt/ask_elinor/ask_toni delegate; start_break and add_reminder execute explicit user requests; capabilities lists functions. Use separate calls for multiple requested operations. Do not guess state or claim success before a verified receipt."
     let bridge: SiegDesktopBridge
     let originalRequest: String
-    private let budget = SiegToolBudget()
     init(bridge: SiegDesktopBridge, originalRequest: String) { self.bridge = bridge; self.originalRequest = originalRequest }
     @Generable struct Arguments {
         @Guide(description: "One of: app_info, keep_awake, stop_keep_awake, weather, read_screen, read_file, screen_controls, screen_action, draw, specialist_context, ask_ada, ask_rita, ask_gantt, ask_elinor, ask_toni, start_break, add_reminder, capabilities. read_file requires query=exact chosen filename requested by the user. screen_controls returns actual ids; screen_action requires query=one of those ids and an explicit matching user request. Never invent ids.") var operation: String
@@ -72,7 +66,10 @@ enum SiegDesktopToolAuthorization {
     }
     func call(arguments: Arguments) async throws -> String {
         try Task.checkCancellation()
-        guard await budget.consume() else { return "Tool budget reached. Answer using the verified results already returned." }
+        // O caminho da Apple não passa pelo portão do motor: a escolha do Cofre vale aqui também.
+        if let data = TeamData.of(arguments.operation, target: arguments.query), await EngineHost.shared.settings.reach?[TeamReach.key(LocalChatPersona.sig.rawValue, data)] == .no {
+            return "The user hasn't given you access to \(data.title(true)). Say so and point to the Vault page."
+        }
         let result = await bridge.execute(arguments.operation, String(arguments.query.prefix(300)), arguments.minutes, originalRequest)
         try Task.checkCancellation()
         return String(result.prefix(5000))

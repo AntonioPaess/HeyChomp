@@ -131,8 +131,8 @@ struct IslandActionStyle: ButtonStyle {
         configuration.label.font(.system(size: 12.5, weight: .medium)).lineLimit(1)
             .foregroundStyle(primary ? CompanionStyle.accentOnFill : CompanionStyle.ink)
             .padding(.horizontal, 14).frame(maxWidth: wide ? .infinity : nil).frame(height: height)
-            .background(primary ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(Color.white.opacity(configuration.isPressed ? 0.14 : 0)), in: shape)
-            .overlay { if !primary { shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1) } }
+            .background(primary ? AnyShapeStyle(CompanionStyle.accent) : AnyShapeStyle(CompanionStyle.edge.opacity(configuration.isPressed ? 0.14 : 0)), in: shape)
+            .overlay { if !primary { shape.strokeBorder(CompanionStyle.edge.opacity(0.18), lineWidth: 1) } }
             .opacity(enabled ? configuration.isPressed ? 0.8 : 1 : 0.4)
             .contentShape(shape)
     }
@@ -140,6 +140,7 @@ struct IslandActionStyle: ButtonStyle {
 
 /// Formas 2 a 5 da ilha fechada: trabalhando, espiar, pedido e "terminou".
 struct IslandClosedView: View {
+    @ObservedObject private var call = LiveCall.shared
     @ObservedObject var notch: NotchWidgetViewModel
     @EnvironmentObject private var assistant: AssistantViewModel
     @EnvironmentObject private var activation: ActivationController
@@ -171,7 +172,7 @@ struct IslandClosedView: View {
     // MARK: Repouso e faixa
 
     private var rest: some View {
-        row(left: { IslandEyes(width: cutout > 0 ? 5 : 7, height: cutout > 0 ? 9 : 11, highlighted: notch.isPointerHovering, animates: animates) }, middle: { EmptyView() }, right: { EmptyView() }, centered: cutout == 0)
+        row(left: { IslandEyes(width: cutout > 0 ? 5 : 7, height: cutout > 0 ? 9 : 11, highlighted: notch.isPointerHovering, animates: animates).offset(x: cutout > 0 ? 3 : 0) }, middle: { EmptyView() }, right: { EmptyView() }, centered: cutout == 0)
     }
     /// Com câmera, o conteúdo vai para as duas asas; sem câmera, vira uma linha só.
     private func row<L: View, M: View, R: View>(@ViewBuilder left: () -> L, @ViewBuilder middle: () -> M, @ViewBuilder right: () -> R, centered: Bool = false) -> some View {
@@ -179,14 +180,25 @@ struct IslandClosedView: View {
             if centered { left().frame(maxWidth: .infinity) }
             else if cutout > 0 {
                 let wing = (notch.geometry.width - cutout) / 2
-                HStack(spacing: 0) { left().frame(width: wing); Color.clear.frame(width: cutout); right().frame(width: wing) }
+                HStack(spacing: 0) { left().frame(width: wing); Color.clear.frame(width: cutout); Color.clear.frame(width: wing).overlay { right() } }
             } else { HStack(spacing: 10) { left(); middle(); Spacer(minLength: 8); right() }.padding(.horizontal, 26) }
         }
         .frame(width: notch.geometry.width, height: notch.geometry.bodyHeight).contentShape(Rectangle())
     }
 
     @ViewBuilder private var strip: some View {
-        if activation.voicePresented {
+        if call.isOn {
+            let member = call.speaker
+            row {
+                if case .bot = member { IslandEyes(width: 6, height: 10, animates: animates) }
+                else { AgentRingAvatar(persona: { if case .team(let person) = member { person } else { call.persona } }(), size: 22) }
+            } middle: {
+                Text(verbatim: "\(call.name) · \(IslandCall.status(call, en))").font(.system(size: 13, weight: .medium)).lineLimit(1)
+            } right: {
+                if call.phone != nil { Image(systemName: "iphone").font(.system(size: 12, weight: .semibold)).foregroundStyle(CompanionStyle.accent) }
+                else { CallWave(meter: call.meter, bright: call.mood == .speaking, still: !animates).scaleEffect(0.6).frame(width: 26, height: 18) }
+            }
+        } else if activation.voicePresented {
             row { IslandEyes(width: 6, height: 10, animates: animates) } middle: {
                 Text(activation.isListening ? (en ? "Listening" : "Ouvindo") : activation.isVoiceBusy ? (en ? "Working on it" : "Cuidando disso") : (en ? "Reply ready" : "Resposta pronta")).font(.system(size: 13, weight: .medium))
             } right: {
@@ -211,7 +223,7 @@ struct IslandClosedView: View {
                 }
             }
         } else if let nudge = notch.ritaNudges.nudge {
-            row { AgentRingAvatar(persona: .rita, size: 22) } middle: { Text("You've been sitting for \(nudge.minutes) min").font(.system(size: 13, weight: .medium)).lineLimit(1) } right: {
+            row { AgentRingAvatar(persona: .rita, size: 22) } middle: { Text("\(nudge.minutes) min at the Mac without a break").font(.system(size: 13, weight: .medium)).lineLimit(1) } right: {
                 if cutout > 0 { Text(verbatim: "\(nudge.minutes) min").font(.system(size: 11.5, weight: .medium)).monospacedDigit() }
             }
         } else { rest }
@@ -325,7 +337,7 @@ struct IslandNudgeRow: View {
         if let nudge = nudges.nudge {
             HStack(spacing: 10) {
                 AgentRingAvatar(persona: .rita, size: 24)
-                Text("You've been sitting for \(nudge.minutes) min").font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
+                Text("\(nudge.minutes) min at the Mac without a break").font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
                 Button("Stand up") { nudges.standUp() }.buttonStyle(IslandActionStyle(primary: true, height: 26))
                 Button("Later") { nudges.later() }.buttonStyle(IslandActionStyle(height: 26))

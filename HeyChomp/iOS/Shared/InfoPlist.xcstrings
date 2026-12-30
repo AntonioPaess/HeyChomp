@@ -2,6 +2,23 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "CFBundleDisplayName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HeyChomp"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HeyChomp"
+          }
+        }
+      }
+    },
     "NSCalendarsFullAccessUsageDescription": {
       "extractionState": "manual",
       "localizations": {
@@ -19,19 +36,70 @@
         }
       }
     },
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To read the code that links this iPhone to your Mac."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para ler o código que liga este iPhone ao seu Mac."
+          }
+        }
+      }
+    },
     "NSHealthShareUsageDescription": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rita reads sleep, steps, heart and workouts to show how you are doing. The data stays on your iPhone."
+            "value": "Rita reads sleep, steps, heart and workouts to show how you are doing. The data only leaves your iPhone if you link your Mac."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A Rita lê sono, passos, coração e treinos para mostrar como você está. Os dados ficam no iPhone."
+            "value": "A Rita lê sono, passos, coração e treinos para mostrar como você está. Os dados só saem do iPhone se você ligar o seu Mac."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To talk to HeyChomp on your Mac, on the same Wi-Fi, after you link the two."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para conversar com o HeyChomp do seu Mac, na mesma rede Wi-Fi, depois que você ligar os dois."
+          }
+        }
+      }
+    },
+    "NSMotionUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So Rita knows you are already walking and doesn't ask you to stand up."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para a Rita saber que você já está andando e não pedir para levantar."
           }
         }
       }
@@ -83,23 +151,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Para transformar em texto o que você fala com a equipe."
-          }
-        }
-      }
-    },
-    "CFBundleDisplayName": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HeyChomp"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HeyChomp"
           }
         }
       }

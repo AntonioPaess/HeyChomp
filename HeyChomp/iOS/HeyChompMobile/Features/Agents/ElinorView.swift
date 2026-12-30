@@ -2,6 +2,13 @@ import Charts
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Quanto das categorias com limite já foi. Comparar o limite com o gasto todo daria um estouro que não existe.
+@MainActor private func plan(_ summary: FinanceSummary, _ month: Date, _ money: (Decimal) -> String) -> String? {
+    guard let budget = summary.monthlyBudget else { return nil }
+    let spent = money(summary.spentInPlan(inMonthOf: month)), total = money(budget)
+    return tr("Nas categorias com limite: \(spent) de \(total)", "In categories with a limit: \(spent) of \(total)")
+}
+
 extension MoneyCategory {
     /// Ordem fixa, validada para daltonismo no fundo escuro. O resto é cinza.
     var tint: Color {
@@ -42,7 +49,8 @@ struct ElinorView: View {
                 Button(tr("Cadastrar só as contas a pagar", "Add only the bills")) { router.push(.commitments) }.buttonStyle(.chompLargeNeutral)
             } else {
                 hero(summary)
-                if let charge = summary.repeatedCharges.first { repeated(charge, others: summary.repeatedCharges.count - 1) }
+                let charges = summary.repeatedCharges.filter(\.canBeForgotten)
+                if let charge = charges.first { repeated(charge, others: charges.count - 1) }
                 spending(summary)
                 upcoming(summary)
                 Button { router.push(.accounts) } label: { ValueRow(title: tr("Contas e cartões", "Accounts and cards"), detail: app.finance.accounts.map(\.name).joined(separator: ", "), opens: true).card() }.buttonStyle(.hapticPlain)
@@ -97,9 +105,10 @@ struct ElinorView: View {
                 HStack {
                     Text(tr("Gastos do mês", "This month's spending")).font(.headline.weight(.medium))
                     Spacer()
-                    Text("\(money(summary.spentThisMonth))\(Text(summary.monthlyBudget.map { tr(" de ", " of ") + money($0) } ?? "").foregroundStyle(Palette.muted))").font(.subheadline).monospacedDigit()
+                    Text(money(summary.spentThisMonth)).font(.subheadline).monospacedDigit()
                 }
-                SegmentBar(items: items, total: max(summary.spentThisMonth, summary.monthlyBudget ?? 0))
+                SegmentBar(items: items, total: summary.spentThisMonth)
+                if let plan = plan(summary, .now, money) { Text(plan).font(.footnote).monospacedDigit().foregroundStyle(Palette.muted) }
             }
             .card()
         }
@@ -151,7 +160,7 @@ private struct AccountBar: View {
         }
     }
 
-    private func shade(_ index: Int) -> Color { Color.white.opacity([1, 0.62, 0.38, 0.24][min(index, 3)]) }
+    private func shade(_ index: Int) -> Color { Palette.ink.opacity([1, 0.62, 0.38, 0.24][min(index, 3)]) }
 }
 
 private struct SegmentBar: View {
@@ -181,7 +190,7 @@ struct SpendingView: View {
 
     var body: some View {
         let summary = FinanceSummary(book: app.finance, english: AppLanguage.english), items = summary.spending(inMonthOf: month)
-        let total = items.reduce(Decimal(0)) { $0 + $1.spent }, budget = summary.monthlyBudget
+        let total = items.reduce(Decimal(0)) { $0 + $1.spent }
         ScreenScroll {
             HStack {
                 step(-1, "chevron.left", tr("Mês anterior", "Previous month"))
@@ -197,8 +206,9 @@ struct SpendingView: View {
                     SectorMark(angle: .value("Gasto", Money.double(item.spent)), innerRadius: .ratio(0.86), angularInset: 2.5).cornerRadius(6).foregroundStyle(item.category.tint)
                 }
                 .chartLegend(.hidden).frame(height: 230)
-                .overlay { VStack(spacing: 2) { Text(Money.shown(total)).font(.title.weight(.light)).monospacedDigit(); if let budget { Text(tr("de \(Money.shown(budget))", "of \(Money.shown(budget))")).font(.subheadline).foregroundStyle(Palette.muted) } } }
+                .overlay { VStack(spacing: 2) { Text(Money.shown(total)).font(.title.weight(.light)).monospacedDigit(); Text(tr("gastos", "spent")).font(.subheadline).foregroundStyle(Palette.muted) } }
                 .accessibilityLabel(tr("Gasto do mês: \(Money.shown(total))", "Spent this month: \(Money.shown(total))"))
+                if let plan = plan(summary, month, { Money.shown($0) }) { Text(plan).font(.subheadline).monospacedDigit().foregroundStyle(Palette.muted).frame(maxWidth: .infinity) }
                 VStack(spacing: 0) {
                     ForEach(items) { item in
                         Button { category = item.category } label: {
@@ -483,7 +493,7 @@ struct AccountsView: View {
             if let problem { Text(problem).font(.subheadline).foregroundStyle(Palette.destructive) }
             Button(tr("Importar extrato", "Import statement")) { picksFile = true }.buttonStyle(.chompLarge)
             Button(tr("Cadastrar à mão", "Add by hand")) { editing = MoneyAccount(name: "", updatedAt: .now) }.buttonStyle(.chompLargeNeutral)
-            Text(tr("Aceita OFX e CSV exportados pelo banco. Importar o mesmo extrato de novo não duplica nada. A Elinor só lê, e o arquivo fica neste iPhone.", "Takes OFX and CSV files exported by your bank. Importing the same statement again duplicates nothing. Elinor only reads, and the file stays on this iPhone.")).font(.footnote).foregroundStyle(Palette.muted)
+            Text(tr("Aceita OFX e CSV exportados pelo banco. Importar o mesmo extrato de novo não duplica nada. A Elinor só lê. O arquivo não é enviado; com o iCloud ligado, os lançamentos aparecem também no Mac.", "Takes OFX and CSV files exported by your bank. Importing the same statement again duplicates nothing. Elinor only reads. The file is not sent; with iCloud on, the entries also show on your Mac.")).font(.footnote).foregroundStyle(Palette.muted)
         }
         .navigationTitle(tr("Contas e cartões", "Accounts and cards")).navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $picksFile, allowedContentTypes: [UTType(filenameExtension: "ofx") ?? .data, .commaSeparatedText, .plainText, .data], onCompletion: read)

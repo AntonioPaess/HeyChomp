@@ -60,7 +60,7 @@ struct LimitNoticeBar: View {
       Button { open.toggle() } label: {
         Text(verbatim: button).font(.system(size: 12.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
           .padding(.horizontal, 12).frame(height: 30)
-          .background(Color.white.opacity(open ? 0.18 : 0.11), in: SoftRect()).contentShape(SoftRect())
+          .background(CompanionStyle.edge.opacity(open ? 0.18 : 0.11), in: SoftRect()).contentShape(SoftRect())
       }
       .buttonStyle(PressScale()).fixedSize()
       .help(en ? "Which AI takes over when this limit runs out" : "Qual IA assume quando este limite acabar")
@@ -79,7 +79,7 @@ struct LimitNoticeBar: View {
     .padding(.leading, 14).padding(.trailing, 6).frame(height: 44)
     .background(CompanionStyle.surface, in: shape)
     .overlay { shape.strokeBorder(CompanionStyle.separator, lineWidth: 1) }
-    .frame(maxWidth: 760).frame(maxWidth: .infinity)
+    .frame(maxWidth: WorkspaceMetrics.chatWidth).frame(maxWidth: .infinity)
   }
 
   private var title: some View { Text(verbatim: warning.title(en)).font(.system(size: 13)).lineLimit(1).fixedSize() }

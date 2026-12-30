@@ -49,7 +49,7 @@ private struct LocalAgentRoomView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(CompanionStyle.ink.opacity(0.85))
                         .frame(width: 24, height: 24)
-                        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help(en ? "Conversation settings · model and GitHub" : "Configurações das conversas · modelo e GitHub")
@@ -223,7 +223,7 @@ struct WhoToTalkTo: View {
                                 Text(verbatim: CompanionTeamCopy.short(person, en: en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             }.padding(.horizontal, 8)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 190, maxHeight: 340).background(Color.white.opacity(hovered == person ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 24, style: .continuous)).dashCard()
+                        .frame(maxWidth: .infinity, minHeight: 190, maxHeight: 340).background(CompanionStyle.edge.opacity(hovered == person ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 24, style: .continuous)).dashCard()
                         .contentShape(Rectangle())
                     }.buttonStyle(PressScale()).focusEffectDisabled().onHover { hovered = $0 ? person : hovered == person ? nil : hovered }
                     .accessibilityLabel(en ? "Talk to \(person.title)" : "Falar com \(person.title)")
@@ -232,7 +232,7 @@ struct WhoToTalkTo: View {
             Spacer(minLength: 0)
             HStack(spacing: 10) {
                 AgentChatComposer(text: $text, placeholder: en ? "Message Chomp…" : "Mensagem para o Chomp…", submit: send).padding(.vertical, 12)
-                Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .medium)).foregroundStyle(ready ? CompanionStyle.accentOnFill : CompanionStyle.muted).frame(width: 32, height: 32).background(ready ? CompanionStyle.accent : Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
+                Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .medium)).foregroundStyle(ready ? CompanionStyle.accentOnFill : CompanionStyle.muted).frame(width: 32, height: 32).background(ready ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
                     .buttonStyle(PressScale()).disabled(!ready).accessibilityLabel(en ? "Send" : "Enviar")
             }.padding(.leading, 16).padding(.trailing, 10).frame(minHeight: 52).dashCard(radius: 18)
         }.frame(maxWidth: 860).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -254,6 +254,7 @@ struct WorkspaceConversations: View {
     /// Conversas marcadas; `nil` fora do modo de seleção.
     @State private var picked: Set<String>?
     @State private var archived = false
+    @State private var choosing = false
     @State private var doomed: Set<String> = []
     @State private var settings = false
     @Environment(\.locale) private var locale
@@ -304,6 +305,11 @@ struct WorkspaceConversations: View {
         .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).frame(height: 24)
     }
 
+    /// A prévia mostra palavras, sem as marcas de negrito e de título.
+    nonisolated static func preview(_ text: String) -> String {
+        let line = text.split(separator: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map(String.init) ?? ""
+        return ReplyTable.plain(line.replacing(/^\s*(?:#{1,6}|[-*+>])\s+/, with: ""))
+    }
     private func groupRow(_ group: String) -> some View {
         let on = projects.openGroup == group, members = projects.members(of: group), last = projects.messages(group).last
         return Button { projects.openGroup = group } label: {
@@ -312,16 +318,17 @@ struct WorkspaceConversations: View {
                     ForEach(Array(members.prefix(2).enumerated()), id: \.element.id) { index, member in
                         Group {
                             if case .team(let person) = member.author { AgentRingAvatar(persona: person, size: 25) } else { BotRingAvatar(look: member.look ?? BotLook(), size: 25) }
-                        }.offset(x: index == 0 ? -5 : 5, y: index == 0 ? -4 : 5)
+                        }.offset(x: members.count == 1 ? 0 : index == 0 ? -5 : 5, y: members.count == 1 ? 0 : index == 0 ? -4 : 5)
                     }
                     if members.isEmpty { Image(systemName: "briefcase").font(.system(size: 14)).foregroundStyle(CompanionStyle.muted) }
                 }.frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: GroupConversation.title(group, model: projects, en: en)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(verbatim: last?.text ?? (group == ProjectBook.board ? (en ? "Group · the whole team" : "Grupo · a equipe toda") : (en ? "Group · " : "Grupo · ") + ProjectsPage.count(members.count, en).lowercased())).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
+                    Text(verbatim: last.map { Self.preview($0.text) } ?? (group == ProjectBook.board ? (en ? "Group · the whole team" : "Grupo · a equipe toda") : (en ? "Group · " : "Grupo · ") + ProjectsPage.count(members.count, en).lowercased())).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-            }.padding(.horizontal, 10).frame(height: 54).background(Color.white.opacity(on ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+                if projects.calls.contains(where: { $0.group == group }) { Circle().fill(CompanionStyle.accent).frame(width: 8, height: 8).accessibilityLabel(en ? "Waiting for you" : "Esperando você") }
+            }.padding(.horizontal, 10).frame(height: 54).background(CompanionStyle.edge.opacity(on ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(PressScale()).focusEffectDisabled().accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -336,31 +343,33 @@ struct WorkspaceConversations: View {
                         .help(en ? "Select several conversations" : "Selecionar várias conversas")
                 }
                 Menu {
-                    ForEach([LocalChatPersona.sig, .rita, .ada, .gantt, .elinor, .toni], id: \.self) { persona in
-                        Button(en ? "New with \(persona.title)" : "Nova com \(persona.title)") { Task { _ = await chat.create(persona); room.page = .chat } }
-                    }
-                    Divider()
-                    Button(archived ? (en ? "Show conversations" : "Ver conversas") : (en ? "Show archived" : "Ver arquivadas")) { archived.toggle(); picked = nil }
                     Button(en ? "Model and GitHub…" : "Modelo e GitHub…") { settings = true }
-                } label: {
+                } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.muted).frame(width: 28, height: 32).contentShape(Rectangle()) }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(en ? "More" : "Mais")
+                Button { choosing = true } label: {
                     Image(systemName: "square.and.pencil").font(.system(size: 13, weight: .semibold)).foregroundStyle(CompanionStyle.ink)
-                        .frame(width: 32, height: 32).background(Color.white.opacity(0.08), in: Circle())
-                        .overlay { Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75) }
-                } primaryAction: { Task { _ = await chat.create(); room.page = .chat } }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                .help(en ? "New conversation (hold for an agent)" : "Nova conversa (segure para escolher o agente)")
+                        .frame(width: 32, height: 32).background(CompanionStyle.edge.opacity(0.08), in: Circle())
+                        .overlay { Circle().strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 0.75) }
+                }
+                .buttonStyle(PressScale()).help(en ? "New conversation" : "Nova conversa")
+                .popover(isPresented: $choosing, arrowEdge: .bottom) {
+                    NewTalkPicker(en: en) { person in
+                        choosing = false; archived = false
+                        Task { _ = await chat.create(person); projects.openGroup = nil; room.page = .chat }
+                    } group: { choosing = false; archived = false; projects.openGroup = $0; room.page = .chat }
+                }
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 TextField(en ? "Search" : "Buscar", text: $query).textFieldStyle(.plain).font(.system(size: 13))
             }
             .padding(.horizontal, 12).frame(height: 32)
-            .background(Color.white.opacity(0.06), in: SoftRect())
+            .background(CompanionStyle.edge.opacity(0.06), in: SoftRect())
             if picked != nil { selectionBar }
             else if !archived { PageChoices(values: [false, true], selection: $onlyGroups, columns: 2, height: 28) { $0 ? (en ? "Groups" : "Grupos") : (en ? "All" : "Todas") } }
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    if picked == nil, !archived, query.isEmpty { ForEach([ProjectBook.board] + projects.book.projects.map(\.id), id: \.self) { groupRow($0) } }
+                    if picked == nil, !archived, query.isEmpty { ForEach([ProjectBook.board] + projects.book.projects.map(\.id) + (onlyGroups ? [] : projects.privateTalks), id: \.self) { groupRow($0) } }
                     if !onlyGroups || archived || picked != nil { ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(item).cascade(min(index, 8)) } }
                     if items.isEmpty && (!onlyGroups || archived) {
                         Text(archived && query.isEmpty ? (en ? "Nothing archived." : "Nada arquivado.") : query.isEmpty
@@ -370,6 +379,18 @@ struct WorkspaceConversations: View {
                     }
                 }
             }.scrollIndicators(.hidden)
+            // Quem arquivou precisa achar de novo, para ler ou apagar.
+            let kept = chat.conversations.count { $0.archived == true }
+            if archived || kept > 0 {
+                Button { archived.toggle(); picked = nil } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: archived ? "chevron.left" : "archivebox").font(.system(size: 12))
+                        Text(archived ? (en ? "Back to conversations" : "Voltar às conversas") : (en ? "Archived" : "Arquivadas")).font(.system(size: 13))
+                        Spacer(minLength: 0)
+                        if !archived { Text(verbatim: "\(kept)").font(.system(size: 12).monospacedDigit()) }
+                    }.foregroundStyle(CompanionStyle.muted).padding(.horizontal, 10).frame(height: 34).contentShape(Rectangle())
+                }.buttonStyle(PressScale()).focusEffectDisabled()
+            }
         }
         .padding(14)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -404,11 +425,18 @@ struct WorkspaceConversations: View {
             }
             .padding(.horizontal, 10).frame(height: 54)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isOn ? Color.white.opacity(0.12) : hovered == item.id ? Color.white.opacity(0.05) : .clear,
+            .background(isOn ? CompanionStyle.edge.opacity(0.12) : hovered == item.id ? CompanionStyle.edge.opacity(0.05) : .clear,
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScale()).focusEffectDisabled()
+        .padding(.trailing, archived && picked == nil ? 34 : 0)
+        .overlay(alignment: .trailing) {
+            if archived, picked == nil {
+                Button { doomed = [item.id] } label: { Image(systemName: "trash").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(width: 32, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(PressScale()).focusEffectDisabled().help(en ? "Delete" : "Apagar").accessibilityLabel(en ? "Delete" : "Apagar")
+            }
+        }
         .onHover { hovered = $0 ? item.id : nil }
         .accessibilityAddTraits(marked ? .isSelected : [])
         .contextMenu {

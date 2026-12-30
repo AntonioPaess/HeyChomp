@@ -14,6 +14,8 @@ final class AdaGitHubViewModel: ObservableObject {
 
     private let service: AdaGitHubContext?
     private var restored = false
+    /// A conta já esteve ligada neste Mac: dá para reler sem a pessoa abrir a página.
+    private static let knownKey = "ada.github.known"
     private let account: GitHubAccount
     /// A pessoa já entrou no GitHub neste Mac: dá para conectar com um clique.
     let hasAccount: Bool
@@ -54,6 +56,16 @@ final class AdaGitHubViewModel: ObservableObject {
             restored = true
         } catch { self.error = Self.description(for: error) }
         status = await service.status()
+        remember()
+    }
+
+    private func remember() { UserDefaults.standard.set(status.connected, forKey: Self.knownKey) }
+
+    /// PRs em dia para a página da Ada e para o iPhone.
+    func keepFresh() async {
+        guard service != nil, status.connected || UserDefaults.standard.bool(forKey: Self.knownKey) else { return }
+        if !status.connected { await restore() }
+        await refresh()
     }
 
     func connect() async {
@@ -68,6 +80,8 @@ final class AdaGitHubViewModel: ObservableObject {
             restored = true
         } catch { self.error = Self.description(for: error) }
         status = await service.status()
+        remember()
+        if status.connected { Task { await refresh() } }
     }
 
     func disconnect() async {
@@ -81,6 +95,7 @@ final class AdaGitHubViewModel: ObservableObject {
             restored = true
         } catch { self.error = Self.description(for: error) }
         status = await service.status()
+        remember()
     }
 
     func refresh() async {

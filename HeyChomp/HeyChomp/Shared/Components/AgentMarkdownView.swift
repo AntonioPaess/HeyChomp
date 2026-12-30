@@ -7,13 +7,29 @@ import SwiftUI
 
 struct AgentMarkdownView: View {
     let markdown: String
+    /// Só quem faz compras (o Toni, ou o Chomp entregando o que ele achou) mostra cartões de produto.
+    var shops = false
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.locale) private var locale
+    @Environment(\.islandPreview) private var preview
+    private var en: Bool { locale.language.languageCode?.identifier == "en" }
     private var textColor: Color { AdaRoomTheme.assistantTextColor(for: scheme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(AgentMarkdown.parse(markdown).enumerated()), id: \.offset) { _, block in
-                blockView(block)
+            // As imagens de teste não desenham AppKit: nelas fica o texto comum.
+            if preview { ForEach(Array(AgentMarkdown.parse(markdown).enumerated()), id: \.offset) { _, block in blockView(block) } }
+            else {
+                ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                    switch piece {
+                    case .text(let text): SelectableText(text: text, key: "\(scheme)|\(text.string)|\(markdown.hashValue)", whole: markdown, en: en)
+                    case .other(let block): blockView(block)
+                    }
+                }
+            }
+            let products = shops ? ReplyProduct.find(markdown) : []
+            if !products.isEmpty {
+                ReplyProductsView(products: products, en: locale.language.languageCode?.identifier == "en", size: 13, ink: textColor.opacity(0.92), muted: CompanionStyle.muted, line: CompanionStyle.separator, fill: CompanionStyle.surface).padding(.top, 6)
             }
         }
         .environment(\.openURL, OpenURLAction { url in
@@ -22,6 +38,18 @@ struct AgentMarkdownView: View {
             NSWorkspace.shared.open(safe)
             return .handled
         })
+    }
+
+    private enum Piece { case text(NSAttributedString), other(AgentMarkdownBlock) }
+    /// Tudo o que é texto e está junto vira um pedaço só, para a seleção passar de uma linha a outra.
+    private var pieces: [Piece] {
+        var found: [Piece] = [], open: [NSAttributedString] = []
+        func close() { if !open.isEmpty { found.append(.text(MessageInk.join(open))); open = [] } }
+        for block in AgentMarkdown.parse(markdown) {
+            if let text = MessageInk.block(block, ink: textColor) { open.append(text) } else { close(); found.append(.other(block)) }
+        }
+        close()
+        return found
     }
 
     @ViewBuilder
@@ -43,18 +71,16 @@ struct AgentMarkdownView: View {
 
         case .codeBlock(_, let code):
             HStack(alignment: .top) {
-                Text(code)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(textColor.opacity(0.93))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Group {
+                    if preview { Text(code).font(.system(size: 11, design: .monospaced)).foregroundStyle(textColor.opacity(0.93)).fixedSize(horizontal: false, vertical: true) }
+                    else { SelectableText(text: NSAttributedString(string: code, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular), .foregroundColor: NSColor(textColor.opacity(0.93))]), key: "\(scheme)|\(code)", whole: markdown, en: en) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
                 AgentCodeCopyButton(text: code)
             }
             .padding(10)
             .background(scheme == .dark ? AgentChatColor.hex(0x0D0E12) : Color.black.opacity(0.035))
             .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(scheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.08), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(scheme == .dark ? CompanionStyle.edge.opacity(0.08) : Color.black.opacity(0.08), lineWidth: 1))
 
         case .listItem(let prefix, let text, let indent):
             HStack(alignment: .top, spacing: 6) {
@@ -82,6 +108,9 @@ struct AgentMarkdownView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
+
+        case .table(let table):
+            ReplyTableView(table: table, size: 12.5, ink: textColor.opacity(0.92), muted: CompanionStyle.muted, line: CompanionStyle.separator, fill: CompanionStyle.surface).padding(.vertical, 4)
 
         case .rule:
             Divider().opacity(0.3)
@@ -117,7 +146,7 @@ private struct AgentCodeCopyButton: View {
         }
         .buttonStyle(.plain)
         .frame(width: 22, height: 22)
-        .background(Color.white.opacity(0.06))
+        .background(CompanionStyle.edge.opacity(0.06))
         .clipShape(RoundedRectangle(cornerRadius: 4))
     }
 }

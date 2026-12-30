@@ -251,11 +251,11 @@ struct CompanionDocument: Sendable {
     func export(_ item: CompanionArtifact, format: CompanionArtifactFormat = .original) {
         do {
             let representation = try file(for: item, format: format)
-            let panel = NSSavePanel(); panel.nameFieldStringValue = representation.name
-            panel.allowedContentTypes = UTType(filenameExtension: (representation.name as NSString).pathExtension).map { [$0] } ?? []
-            panel.canCreateDirectories = true
-            guard panel.runModal() == .OK, let destination = panel.url else { return }
-            try representation.data.write(to: destination, options: .atomic); issue = nil
+            let type = UTType(filenameExtension: (representation.name as NSString).pathExtension)
+            FilePanel.show(FileAsk(save: true, types: type.map { [$0.identifier] } ?? [], name: representation.name)) { [weak self] urls in
+                guard let destination = urls.first else { return }
+                do { try representation.data.write(to: destination, options: .atomic); self?.issue = nil } catch { self?.report(error) }
+            }
         }
         catch { report(error) }
     }

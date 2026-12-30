@@ -14,6 +14,7 @@ struct HeyChompApp: App {
     @StateObject private var aiUsage: AIUsageViewModel
     @State private var account = AccountViewModel(erase: {
         try await PersonalDataEraser().schedule(credentials: KeychainAdaGitHubCredentials(), engineKeys: KeychainEngineSecrets())
+        await PhoneLinkViewModel.shared.unlink()
     })
 
     init() {
@@ -43,6 +44,7 @@ struct HeyChompApp: App {
         LocalChatViewModel.deleted = { ProjectsViewModel.shared.forget($0) }
         ProjectsViewModel.shared.recovery = aiUsage.$analytics.receive(on: RunLoop.main).sink { found in MainActor.assumeIsolated { ProjectsViewModel.shared.recover(found.points) } }
         ProjectsViewModel.shared.refreshPrices = { await aiUsage.refreshPricing(providers: [.codex, .claude], force: true) }
+        PhoneLinkViewModel.shared.usage = { MacUsage.now(projects: .shared, ai: aiUsage, codex: codexUsage) }
         notch.observeAIActivity()
         notch.restoreSessionPresence()
         notch.clipboard.start()
@@ -67,8 +69,20 @@ struct HeyChompApp: App {
         appDelegate.files = notch.files
         appDelegate.capture = notch.capture
         appDelegate.notch = notch
+        activation.endCall = { LiveCall.shared.giveWay() }
         appDelegate.onLaunch = {
             notch.startUtilities()
+            Task { await LiveCall.shared.check() }
+            PhoneLinkViewModel.shared.start()
+            if let cloud = CloudSync.mac {
+                TalkCloud.serve(cloud, projects: .shared, chat: notch.agentRoom.localChat)
+                LifeCloud.serve(cloud, focus: assistant, github: notch.agentRoom.localChat.github) { .now(notch, projects: .shared, usage: MacUsage.now(projects: .shared, ai: aiUsage, codex: codexUsage)) }
+                PhoneDesk.shared?.talking = { notch.agentRoom.localChat.workNow }
+                PhoneDesk.shared?.calls = PhoneCalls(chat: notch.agentRoom.localChat)
+                PhoneDesk.shared?.power = notch.keepAwake
+                PhoneDesk.shared?.talkHoldsHealth = { notch.agentRoom.localChat.workHoldsHealth }
+                cloud.serve(.shared) { notch.agentRoom.localChat.engineModels }
+            }
         }
         appDelegate.onTerminate = { notch.stopUtilities() }
     }
@@ -76,6 +90,7 @@ struct HeyChompApp: App {
     var body: some Scene {
         WindowGroup("HeyChomp", id: "main") {
             ContentView()
+                .modifier(FullScreenWindow())
                 .environmentObject(sensor)
                 .environmentObject(assistant)
                 .environmentObject(notch)
@@ -115,5 +130,12 @@ struct HeyChompApp: App {
             MenuBarIcon(notch: notch, avatar: preferences.avatar)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// O app vive na barra de menus, e nesse modo o macOS só deixa o botão verde aumentar a janela.
+private struct FullScreenWindow: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) { content.windowFullScreenBehavior(.enabled) } else { content }
     }
 }

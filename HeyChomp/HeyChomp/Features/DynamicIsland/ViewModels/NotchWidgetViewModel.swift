@@ -32,6 +32,8 @@ final class NotchWidgetViewModel: ObservableObject {
     private var activationObservation: AnyCancellable?
     private var restHost: NSView?
     private var floatingAnchor = CGRect.zero
+    /// Canto de cima do painel aberto junto do cursor: trocar de página não o tira do lugar.
+    private var heldTop: CGPoint?
     private var coversNotch = false
     @Published private(set) var latestCompletion: SessionCompletion?
     private var shownCompletionID: UUID?
@@ -48,6 +50,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private let assistant: AssistantViewModel
     var activation: ActivationController? {
         didSet {
+            callObservation = LiveCall.shared.$stage.removeDuplicates().dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in self?.updateSnapshot() }
             activationObservation = activation?.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateSnapshot() }
         }
     }
@@ -111,6 +114,9 @@ final class NotchWidgetViewModel: ObservableObject {
     private var cameraClickMonitor: Any?
     private var hideTask: Task<Void, Never>?
     private var voiceCollapsed = false
+    private var callObservation: AnyCancellable?
+    /// A chamada aberta pelo atalho mora na ilha; as outras só aparecem na faixa dela.
+    var callIsHere: Bool { let call = LiveCall.shared; return call.isLoose && call.phone == nil && call.stage != .idle }
     private var pomodoroObservation: AnyCancellable?
     private var clockObservation: AnyCancellable?
     private var preferencesObservation: AnyCancellable?
@@ -685,6 +691,8 @@ final class NotchWidgetViewModel: ObservableObject {
         hideTask?.cancel()
         hideTask = nil
         isVisible = false; peeking = false
+        // A faixa de repouso volta já para a largura dela; sem isto ficava com a do painel que fechou.
+        positionHoverPanel()
         defer { refreshResting(delayed: true) }
         trackingIslandMenu = false
         revealGraceDeadline = nil
@@ -752,6 +760,7 @@ final class NotchWidgetViewModel: ObservableObject {
         }
         if managesWindows, placement == .cursor, !isVisible || presentation == .island {
             floatingAnchor = CGRect(origin: NSEvent.mouseLocation, size: .zero).insetBy(dx: -18, dy: -18)
+            heldTop = nil
         }
         isVisible = true
         screenDidChange()
@@ -826,7 +835,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private func positionPanel() {
         guard let panel, let canvas else { return }
         guard let screen = notchScreen else { return }
-        panel.appearance = preferences.appearance.nativeAppearance
+        panel.appearance = NSAppearance(named: .darkAqua)
         canvas.updateAppearance(compact: geometry.compact, stripHeight: geometry.cutoutHeight, appearance: preferences.appearance, glassEnabled: preferences.islandGlass)
         // Repeated status/layout notifications must not restart the same morph.
         // Still reanchor a settled or animating panel after a display change.
@@ -846,7 +855,7 @@ final class NotchWidgetViewModel: ObservableObject {
             return
         }
         panel.hasShadow = false
-        let size = CGSize(width: max(canvas.currentSurface.width, geometry.width), height: max(canvas.currentSurface.height, geometry.height))
+        let size = CGSize(width: (max(canvas.currentSurface.width, geometry.width) / 2).rounded(.up) * 2, height: max(canvas.currentSurface.height, geometry.height).rounded(.up))
         let centerX = notchCenterX(on: screen)
         let frame = NSRect(x: centerX - size.width / 2, y: screen.frame.maxY - size.height + 1 / screen.backingScaleFactor, width: size.width, height: size.height)
         panel.setFrame(frame, display: true)
@@ -1033,6 +1042,7 @@ final class NotchWidgetViewModel: ObservableObject {
             let factor = preferences.widgetSize.scale
             geometry = NotchGeometry(width: min(geometry.width * factor, (notchScreen?.frame.width ?? 1400) - 176), cutoutWidth: geometry.cutoutWidth, cutoutHeight: geometry.cutoutHeight, bodyHeight: min(geometry.bodyHeight * factor, (notchScreen?.visibleFrame.height ?? 900) - 40))
         }
+        if !geometry.floating { geometry = geometry.snapped }
         positionHoverPanel()
         positionPanel()
         if isVisible { orderPanel() }
@@ -1054,10 +1064,10 @@ final class NotchWidgetViewModel: ObservableObject {
     }
     private var heldForTyping = false
     var isQuiet: Bool { quietUntil.map { $0 > Date() } ?? false }
-    var hasIslandActivity: Bool { assistant.hasTimerActivity || !(aiUsage?.analytics.work.isEmpty ?? true) || activation?.voicePresented == true || snapshot.isBusy || snapshot.nudge }
+    var hasIslandActivity: Bool { assistant.hasTimerActivity || !(aiUsage?.analytics.work.isEmpty ?? true) || activation?.voicePresented == true || LiveCall.shared.isOn || snapshot.isBusy || snapshot.nudge }
 
     var islandForm: IslandForm {
-        if activation?.voicePresented == true { return .working }
+        if activation?.voicePresented == true || callIsHere { return .working }
         if let first = snapshot.approvals.first, !snoozedApprovals.contains(first.id) { return .approval }
         if let finish = snapshot.finish, !staysInBubble(finish) { return .finished }
         if peeking && snapshot.previews { return .peek }
@@ -1068,6 +1078,7 @@ final class NotchWidgetViewModel: ObservableObject {
     var movesCharacters: Bool { preferences.characterMotion && !preferences.usesReducedMotion }
     var homeForm: IslandHomeForm {
         if fileReceptionPhase != .idle { return .files }
+        if callIsHere { return .listening }
         if spatialAssistant.weatherObservation != nil { return .weather }
         if activation?.isVoiceBusy == true { return .listening }
         if spatialAssistant.response != nil { return .answer }
@@ -1091,7 +1102,7 @@ final class NotchWidgetViewModel: ObservableObject {
     private func restGeometry(_ screen: NSScreen) -> NotchGeometry {
         let measured = NotchGeometry(screen: screen, compact: true)
         return NotchGeometry(width: measured.cutoutWidth > 0 ? measured.cutoutWidth + IslandMetrics.restWing * 2 : 200,
-                             cutoutWidth: measured.cutoutWidth, cutoutHeight: measured.cutoutHeight, compact: true)
+                             cutoutWidth: measured.cutoutWidth, cutoutHeight: measured.cutoutHeight, compact: true).snapped
     }
     /// As telas que a pessoa abre e fica nelas. Avisos, escuta e respostas são cartões curtos.
     static func isPage(_ presentation: NotchPresentation) -> Bool { ![.home, .island, .completion, .celebration].contains(presentation) }
@@ -1101,12 +1112,17 @@ final class NotchWidgetViewModel: ObservableObject {
         let area = screen.visibleFrame, factor = presentation == .island ? 1 : preferences.widgetSize.scale
         // A gaveta ocupa a altura da tela; os outros lugares usam a altura do conteúdo.
         let drawer = isDrawer
+        let room = placement == .cursor && Self.isPage(presentation) ? heldTop.map { FloatingPlacement.room(under: $0, area: area) } ?? .infinity : .infinity
         return NotchGeometry(width: min((drawer ? IslandMetrics.sideWidth : width) * factor, area.width - 24), cutoutWidth: 0, cutoutHeight: 0,
-                             bodyHeight: drawer ? area.height - 16 : min(height * factor, area.height - 24), compact: false, floating: true)
+                             bodyHeight: drawer ? area.height - 16 : min(height * factor, area.height - 24, room), compact: false, floating: true)
     }
     private func floatingFrame(on screen: NSScreen) -> CGRect {
         // O aviso aparece onde o Mac mostra os dele, no alto à direita; o painel abre junto da âncora.
-        FloatingPlacement.frame(size: geometry.size, placement: cardPlacement, area: screen.visibleFrame, anchor: accessory.frame ?? floatingAnchor)
+        let nearCursor = placement == .cursor && cardPlacement == .cursor
+        if nearCursor, let heldTop { return FloatingPlacement.held(top: heldTop, size: geometry.size, area: screen.visibleFrame) }
+        let frame = FloatingPlacement.frame(size: geometry.size, placement: cardPlacement, area: screen.visibleFrame, anchor: accessory.frame ?? floatingAnchor)
+        if nearCursor, isVisible, presentation != .island { heldTop = CGPoint(x: frame.minX, y: frame.maxY) }
+        return frame
     }
     /// Só aviso de verdade (pedido ou falha) vai para o canto. Espiar abre ao lado da âncora.
     var cardPlacement: CompanionPlacement { placement.floats && isNotice ? .menuBar : placement }
@@ -1182,12 +1198,14 @@ final class NotchWidgetViewModel: ObservableObject {
         next.awake = keepAwake.enabled
         next.nextEvent = calendar.nextEvent.map { "\($0.startDate.formatted(date: .omitted, time: .shortened)) · \($0.title)" }
         next.response = spatialAssistant.response != nil
-        next.listening = activation?.voicePresented == true
+        next.listening = activation?.voicePresented == true || LiveCall.shared.isOn
         let previous = snapshot, previousForm = lastForm
         lastForm = (islandForm, homeForm)
         guard next != previous || previousForm.map({ $0 != lastForm! }) ?? true else { return }
         snapshot = next
         snoozedApprovals.formIntersection(next.approvals.map(\.id))
+        // O cartão já está na conversa aberta à frente da pessoa: a ilha não aparece por cima dela.
+        if managesWindows, NSApp.isActive { snoozedApprovals.formUnion(next.approvals.filter { if case .engine(let ask) = $0 { permissions.onScreen.contains(ask.agent.project ?? "") } else { false } }.map(\.id)) }
         lastForm = (islandForm, homeForm)
         surface(next, after: previous)
         if relayout, isVisible, presentation == .home || presentation == .island { screenDidChange() }
@@ -1197,7 +1215,7 @@ final class NotchWidgetViewModel: ObservableObject {
     /// Aparece sozinha só para um pedido novo, para alguém que terminou ou para trabalho que começou.
     private func surface(_ next: IslandSnapshot, after previous: IslandSnapshot) {
         guard surfacesActivity, sessionIsActive, !isQuiet else { return }
-        let asks = next.approvals.contains { approval in !previous.approvals.contains { $0.id == approval.id } }
+        let asks = next.approvals.contains { approval in !snoozedApprovals.contains(approval.id) && !previous.approvals.contains { $0.id == approval.id } }
         if preferences.surfacesEvents, asks || next.finish.map({ $0 != previous.finish && !staysInBubble($0) }) == true, !isVisible || presentation == .island {
             presentation = .island; reveal(approachGrace: false)
             if asks { snoozeApprovals(after: .seconds(25)) }
@@ -1285,6 +1303,11 @@ final class NotchWidgetViewModel: ObservableObject {
     func endQuiet() { quietUntil = nil; refreshResting(); updateSnapshot(); if hasIslandActivity, !isVisible { showIsland() } }
     private func endQuietIfDue() { if !isQuiet { endQuiet() } }
 
+    /// A conversa de um grupo, aberta pelo aviso.
+    func openGroup(_ group: String) {
+        ProjectsViewModel.shared.openGroup = group; agentRoom.page = .chat
+        focusMainWindow(); NotificationCenter.default.post(name: .openWorkspaceChats, object: nil)
+    }
     func openSettings() {
         focusMainWindow(); NotificationCenter.default.post(name: .openWorkspaceSettings, object: nil)
     }
@@ -1365,8 +1388,8 @@ final class NotchWidgetViewModel: ObservableObject {
     }
 }
 
-/// Watches for long stretches of continuous use (no 5-minute pause in keyboard or mouse
-/// input) and raises Rita's "stand up" nudge. Local only: reads the system idle time.
+/// Watches for long stretches of continuous use (no 5-minute pause in keyboard or mouse input) and
+/// raises Rita's "stand up" nudge. Walking or standing seen by the linked iPhone also counts as a break.
 @MainActor final class RitaStandNudges: ObservableObject {
     struct Nudge: Equatable { let minutes: Int; let since: Date }
     @Published private(set) var nudge: Nudge?
@@ -1376,6 +1399,7 @@ final class NotchWidgetViewModel: ObservableObject {
     var idleSeconds: () -> TimeInterval = {
         CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
+    var movedAt: () -> Date? = { PhoneLinkViewModel.shared.movedAt }
     private let defaults: UserDefaults
     private var activeSince: Date?
     private var snoozedUntil: Date?
@@ -1401,11 +1425,16 @@ final class NotchWidgetViewModel: ObservableObject {
         guard enabled else { return }
         let idle = idleSeconds()
         if idle >= Self.pauseSeconds { activeSince = nil; nudge = nil; return }
-        let since = activeSince ?? now.addingTimeInterval(-idle)
+        var since = activeSince ?? now.addingTimeInterval(-idle)
+        if let moved = movedAt(), moved > since {
+            // Digitando na esteira ou numa mesa alta: já está de pé.
+            if now.timeIntervalSince(moved) < Self.pauseSeconds { activeSince = nil; nudge = nil; return }
+            since = moved
+        }
         activeSince = since
         if let snoozedUntil, now < snoozedUntil { return }
         let minutes = Int(now.timeIntervalSince(since) / 60)
-        if minutes >= thresholdMinutes { nudge = Nudge(minutes: minutes, since: since) }
+        nudge = minutes >= thresholdMinutes ? Nudge(minutes: minutes, since: since) : nil
     }
     /// "Levantar": the stretch starts over after a short grace period.
     func standUp() { nudge = nil; activeSince = nil; snoozedUntil = Date().addingTimeInterval(Self.pauseSeconds) }

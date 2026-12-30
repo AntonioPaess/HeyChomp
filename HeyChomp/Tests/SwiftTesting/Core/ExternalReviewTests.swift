@@ -31,6 +31,7 @@ import Testing
 }
 
 @MainActor private final class StoppingEngine: ProjectEngine {
+  func stop(_ bot: String, in group: String) {}
   private(set) var stopped: [String] = []
   func send(_ text: String, group: String, to: [AgentRef]) {}
   func stop(_ group: String) { stopped.append(group) }
@@ -59,11 +60,11 @@ extension LogicTests {
 
     // MARK: Permissões
 
-    @Test("G41.01 Liberado: comando pedido pela própria CLI também pergunta")
+    @Test("G41.01 Liberado: comando que apaga também pergunta quando vem da própria CLI")
     func cliCommandAsks() {
       for tool in ["run_command", "codex.commandExecution", "codex.permissions"] {
         let request = ActionRequest(
-          agent: AgentRef(role: .bot, id: "b", project: nil), tool: tool, kind: .shell, target: "rm", summary: "x",
+          agent: AgentRef(role: .bot, id: "b", project: nil), tool: tool, kind: .shell, target: "rm", summary: "Executar: rm -rf Fontes",
           idempotencyKey: tool, userInitiated: false, background: false, requestedAt: .now)
         let state = GateState(levels: ["b": .allowed], standingGrants: [], completedKeys: [])
         #expect(SimpleActionPolicy().decide(request, state: state) == .ask)

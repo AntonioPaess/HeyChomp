@@ -81,20 +81,35 @@ extension Color {
     }
 }
 
-/// Preto, cartões cinza-escuro e a menta só no que é ação ou positivo.
+/// Uma cor para o escuro e outra para o claro. No relógio e nos widgets vale sempre a escura.
+private func pair(_ dark: UInt32, _ light: UInt32, _ darkAlpha: Double = 1, _ lightAlpha: Double = 1) -> Color {
+    #if os(watchOS)
+    Color(hex: dark, opacity: darkAlpha)
+    #else
+    Color(uiColor: UIColor { $0.userInterfaceStyle == .light ? UIColor(Color(hex: light, opacity: lightAlpha)) : UIColor(Color(hex: dark, opacity: darkAlpha)) })
+    #endif
+}
+
+/// No escuro, preto com vidro; no claro, cinza de papel com cartões brancos. A menta só no que é ação ou positivo.
 enum Palette {
-    static let page = Color.black
-    static let card = Color(hex: 0x141416)
-    static let inset = Color(hex: 0x1D1D20)
-    static let raised = Color(hex: 0x2A2A2D)
-    static let ink = Color(hex: 0xF5F5F7)
-    static let muted = Color(hex: 0x98989F)
-    static let accent = Color(hex: 0x3EDC9A)
-    static let onAccent = Color(hex: 0x04170F)
-    static let hairline = Color.white.opacity(0.09)
-    static let track = Color.white.opacity(0.14)
-    static let warning = Color(hex: 0xFFB020)
-    static let destructive = Color(hex: 0xF26B6B)
+    static let page = pair(0x000000, 0xF3F3F5)
+    static let card = pair(0x141416, 0xFFFFFF)
+    static let inset = pair(0x1D1D20, 0xEBEBEE)
+    static let raised = pair(0x2A2A2D, 0xE2E2E6)
+    /// Balões e o campo de escrever.
+    static let bubble = pair(0x1F1F22, 0xFFFFFF)
+    static let sheet = pair(0x1C1C1E, 0xF3F3F5)
+    static let ink = pair(0xF5F5F7, 0x18181B)
+    static let muted = pair(0x98989F, 0x65656E)
+    static let accent = pair(0x3EDC9A, 0x0A7F54)
+    static let onAccent = pair(0x04170F, 0xFFFFFF)
+    /// O vidro dos cartões, o mesmo da Agenda e do Uso de IA no Mac: mais claro em cima, e o contorno também.
+    static let glass = LinearGradient(colors: [pair(0xFFFFFF, 0xFFFFFF, 0.105, 1), pair(0xFFFFFF, 0xFFFFFF, 0.05, 0.88)], startPoint: .top, endPoint: .bottom)
+    static let rim = LinearGradient(colors: [pair(0xFFFFFF, 0x000000, 0.22, 0.07), pair(0xFFFFFF, 0x000000, 0.05, 0.12)], startPoint: .top, endPoint: .bottom)
+    static let hairline = pair(0xFFFFFF, 0x000000, 0.09, 0.09)
+    static let track = pair(0xFFFFFF, 0x000000, 0.14, 0.10)
+    static let warning = pair(0xFFB020, 0x9A5F00)
+    static let destructive = pair(0xF26B6B, 0xC22F3A)
 }
 
 /// Rosto do agente num círculo escuro com o anel da cor dele.

@@ -77,17 +77,14 @@ extension LogicTests {
       #expect(executor.calls.isEmpty)
     }
 
-    @Test("G33.03 a chamada depois da última atinge o limite")
-    func callLimit() async {
+    @Test("G33.03 a 41a chamada continua executando sem teto por turno")
+    func callsBeyondFortyContinue() async {
       let executor = FakeExecutor()
       let tools = session(specs: [Self.spec("note.read", effect: nil)], executor: executor)
-      for _ in 0..<ToolSession.maxCalls {
-        #expect(await tools.call("note.read", argumentsJSON: "{}") == "feito")
+      for index in 1...45 {
+        #expect(await tools.call("note.read", argumentsJSON: "{\"n\":\(index)}") == "feito")
       }
-      #expect(
-        await tools.call("note.read", argumentsJSON: "{}")
-          == "Limite de ferramentas deste turno atingido.")
-      #expect(executor.calls.count == ToolSession.maxCalls)
+      #expect(executor.calls.count == 45)
     }
 
     @Test("G33.04 chave de idempotência não depende da tentativa")
@@ -444,6 +441,91 @@ extension LogicTests {
       #expect(primary.inputs.count == 1)
       let handoff = backup.inputs.first?.handoff
       #expect(handoff?.contains("mail.send") == true)
+    }
+
+    @Test("G33.11 troca de modelo mantem chamadas alem da 40a")
+    func modelSwitchKeepsCallingBeyondForty() async {
+      let executor = FakeExecutor()
+      let providerBox = Box<ProviderID>()
+      providerBox.add(.claudeCode)
+      let tools = ToolSession(
+        turnID: "t-switch",
+        specs: [Self.spec("note.read", effect: nil)],
+        agent: Self.agent,
+        userText: "pedido",
+        history: [],
+        executor: executor,
+        authorize: { _ in true },
+        record: { _ in },
+        currentProvider: { providerBox.items.last })
+      for index in 1...40 {
+        #expect(await tools.call("note.read", argumentsJSON: "{\"n\":\(index)}") == "feito")
+      }
+      providerBox.add(.codex)
+      #expect(await tools.call("note.read", argumentsJSON: "{\"n\":41}") == "feito")
+      #expect(executor.calls.count == 41)
+    }
+
+    @Test("G33.12 cancelamento e fechamento continuam bloqueando chamadas")
+    func cancellationAndCloseStillBlock() async {
+      let executor = FakeExecutor()
+      let tools = session(specs: [Self.spec("note.read", effect: nil)], executor: executor)
+      await tools.close()
+      #expect(await tools.call("note.read", argumentsJSON: "{}") == ToolSession.cancelled)
+      #expect(executor.calls.isEmpty)
+
+      let openTools = session(specs: [Self.spec("note.read", effect: nil)], executor: executor)
+      let cancelledResult = await Task {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return await openTools.call("note.read", argumentsJSON: "{}")
+      }.value
+      #expect(cancelledResult == ToolSession.cancelled)
+      #expect(executor.calls.isEmpty)
+    }
+
+    @Test("G33.13 acoes protegidas continuam exigindo confirmacao")
+    func protectedActionsStillRequireAuthorization() async {
+      let effects: [(String, ActionKind)] = [
+        ("pay.now", .spend),
+        ("mail.send", .send),
+        ("file.remove", .delete),
+        ("post.publish", .publish),
+      ]
+      let requests = Box<ActionRequest>()
+      let executor = FakeExecutor()
+      let specs = effects.map { Self.spec($0.0, effect: $0.1) }
+      let tools = session(specs: specs, executor: executor, requests: requests, allow: false)
+      for (name, _) in effects {
+        #expect(await tools.call(name, argumentsJSON: "{}") == ToolSession.denied)
+      }
+      #expect(requests.items.count == effects.count)
+      #expect(executor.calls.isEmpty)
+    }
+
+    @Test("G33.14 ferramentas locais da Apple executam alem da terceira chamada")
+    func localAppleToolsRunFourthCall() async throws {
+      if #available(macOS 27.0, *) {
+        let count = Box<Int>()
+        let bridge = await MainActor.run {
+          SiegDesktopBridge { operation, query, _, _ in
+            count.add(1)
+            return "\(operation):\(query):\(count.items.count)"
+          }
+        }
+        let sieg = SiegDesktopTool(bridge: bridge, originalRequest: "info")
+        for index in 1...4 {
+          let out = try await sieg.call(
+            arguments: .init(operation: "app_info", query: "v\(index)", minutes: 0))
+          #expect(out == "app_info:v\(index):\(index)")
+        }
+        #expect(count.items.count == 4)
+
+        let ada = AdaGitHubTool(context: AdaGitHubContext())
+        for _ in 1...4 {
+          let out = try await ada.call(arguments: .init(topic: "github"))
+          #expect(!out.contains("limit reached"))
+        }
+      }
     }
   }
 }

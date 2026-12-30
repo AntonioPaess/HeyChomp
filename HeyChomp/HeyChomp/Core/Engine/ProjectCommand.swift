@@ -3,9 +3,9 @@ import Foundation
 /// Um comando do Terminal pedido por um bot, na pasta do projeto. O shell é o do usuário,
 /// a saída volta inteira até o limite, e nada continua rodando depois que ele termina.
 struct ProjectCommand: Sendable {
-  static let standard = 120.0
-  static let longest = 900.0
-  static let maxOutput = 4_500
+  static let standard = 600.0
+  static let longest = 3_600.0
+  static let maxOutput = 24_000
   var process: any EngineProcess = SystemEngineProcess()
 
   /// O comando vai como argumento, nunca colado no texto do script.

@@ -30,7 +30,7 @@ struct AccountView: View {
                     Text(issue.message(english: AppLanguage.english)).foregroundStyle(Palette.destructive)
                 } else if account.account == nil {
                     Text(account.isAvailable
-                         ? tr("Pedimos só nome e e-mail, e você pode ocultar o e-mail pela Apple. O app funciona sem conta, e entrar ainda não sincroniza nada.", "We only ask for name and email, and you can hide your email with Apple. The app works without an account, and signing in doesn't sync anything yet.")
+                         ? tr("Pedimos só nome e e-mail, e você pode ocultar o e-mail pela Apple. O app funciona sem conta. Projetos, conversas, finanças, diário e foco usam o seu iCloud, com ou sem login.", "We only ask for name and email, and you can hide your email with Apple. The app works without an account. Projects, chats, finances, journal and focus use your iCloud, signed in or not.")
                          : tr("O app funciona sem conta. Entrar com a Apple ainda não está disponível.", "The app works without an account. Sign in with Apple isn't available yet."))
                         .foregroundStyle(Palette.muted)
                 }
@@ -81,6 +81,8 @@ struct AppleButton: View {
     @Environment(AppModel.self) private var app
     @Environment(AccountViewModel.self) private var account
 
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         SignInWithAppleButton(.continue) { request in
             request.requestedScopes = [.fullName, .email]
@@ -90,7 +92,7 @@ struct AppleButton: View {
             Haptics.success()
             onSignIn()
         }
-        .signInWithAppleButtonStyle(.white)
+        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black).id(scheme)
         .frame(height: 50)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }

@@ -42,6 +42,8 @@ struct PersonalDataEraser {
     func schedule(credentials: any AdaGitHubCredentialStoring, engineKeys: any EngineSecretsWriting) async throws {
         for provider in ProvidersViewModel.keyProviders { try engineKeys.remove(for: provider) }
         try await credentials.clear()
+        // Apagar a conta apaga também o que ela guardou no iCloud. Sem rede, para aqui e a pessoa tenta de novo.
+        if let cloud = CloudSync.mac, await !cloud.turnOff(erasing: true), let problem = cloud.problem, problem != .noAccount { throw problem }
         defaults.set(true, forKey: Self.pendingKey)
     }
 

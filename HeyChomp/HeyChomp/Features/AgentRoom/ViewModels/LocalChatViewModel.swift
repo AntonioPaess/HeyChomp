@@ -15,7 +15,11 @@ struct LocalChatMessageFocus: Equatable {
     @Published private(set) var modelName: String
     let github: AdaGitHubViewModel
     @Published private(set) var loading = false
-    @Published private(set) var generatingID: String?
+    @Published private(set) var generatingID: String? {
+        didSet { if generatingID == nil, let done = oldValue, !waiting.isEmpty { Task { [weak self] in self?.sendWaiting(after: done) } } }
+    }
+    /// O que a pessoa escreveu com uma resposta em andamento: vai na ordem, assim que ela termina.
+    @Published private(set) var waiting: [String: [String]] = [:]
     @Published private(set) var generationStartedAt: Date?
     /// O que o agente da resposta em andamento está fazendo.
     @Published private(set) var gesture = WorkGesture.thinking
@@ -24,6 +28,15 @@ struct LocalChatMessageFocus: Equatable {
     @Published private(set) var submitted: [String: UUID] = [:]
     @Published private(set) var failures: [String: UUID] = [:]
     @Published private(set) var attachments: [String: [CompanionDocument]] = [:]
+    /// Os arquivos do pedido em andamento: voltam para o campo se a resposta não vier.
+    private var flying: [String: [CompanionDocument]] = [:]
+    /// Os arquivos de cada mensagem que espera a vez, na ordem de `waiting`.
+    private var parked: [String: [[CompanionDocument]]] = [:]
+    func waitingFiles(_ index: Int, in id: String) -> String? {
+        guard let files = parked[id], files.indices.contains(index), !files[index].isEmpty else { return nil }
+        return files[index].map(\.name).joined(separator: " · ")
+    }
+    private func land(_ id: String) { if let back = flying.removeValue(forKey: id), !back.isEmpty { attachments[id] = back + (attachments[id] ?? []) } }
     /// Arquivos ainda sendo lidos ou transcritos, por conversa.
     @Published private(set) var attaching: [String: Int] = [:]
     private let files: AttachmentStore
@@ -194,6 +207,17 @@ struct LocalChatMessageFocus: Equatable {
         conversations.insert(chat, at: 0); selectedID = chat.id; states[chat.id] = .ready
         await persist(); return chat.id
     }
+    /// Uma conversa nova com tudo até esta mensagem. A original fica como está.
+    @discardableResult func fork(_ id: String, at messageID: String) async -> String? {
+        guard conversations.count < JSONLocalChatStore.maximumConversations else { notice = "You have too many local chats. Delete a chat before creating another."; return nil }
+        guard let source = conversations.first(where: { $0.id == id }), let end = source.messages.firstIndex(where: { $0.id == messageID }) else { return nil }
+        var chat = LocalChatConversation(persona: source.persona, title: source.title)
+        // Nome novo em cada fala, para as duas conversas não se misturarem no iCloud. O que é de saúde continua só neste Mac.
+        chat.messages = source.messages[...end].map { var line = $0; line.id = UUID().uuidString; line.handoff = nil; line.utilityReceipt = nil; return line }
+        conversations.insert(chat, at: 0); selectedID = chat.id; messageFocus = nil; states[chat.id] = .ready
+        if let choice = engineChoice[id] { chooseEngineModel(choice, for: chat.id) }
+        await persist(); return chat.id
+    }
     func select(_ id: String) { if conversations.contains(where: { $0.id == id }) { messageFocus = nil; selectedID = id } }
     func canSaveReply(_ messageID: String, in chatID: String) -> Bool {
         guard artifactLibrary != nil, let conversation = conversations.first(where: { $0.id == chatID }),
@@ -242,6 +266,65 @@ struct LocalChatMessageFocus: Equatable {
         if let chat = matchingConversations(persona: persona).first { select(chat.id); return chat.id }
         return await create(persona)
     }
+    // MARK: iCloud
+
+    /// A pessoa apagou estas conversas aqui; ligado ao iCloud.
+    var onDelete: (@MainActor ([LocalChatConversation]) -> Void)?
+    /// A pergunta a quem pode usar a saúde só sai daqui depois da resposta, quando dá para saber se usou.
+    private func mayUseHealth(_ persona: LocalChatPersona) -> Bool { persona == .rita || (persona == .sig && HealthViewModel.shared.teamUses) }
+    /// O pedido que está sendo respondido agora em uma conversa particular com alguém da equipe.
+    var workNow: MacNow.Work? {
+        guard let id = generatingID, let talk = conversations.first(where: { $0.id == id }) else { return nil }
+        return MacNow.Work(who: talk.persona.rawValue, name: talk.persona.title, talk: "agent/\(TalkCloud.name(talk.persona.rawValue))/\(id)", text: talk.messages.last { $0.role == .user }?.text, step: nil, since: .now)
+    }
+    var workHoldsHealth: Bool { conversations.first { $0.id == generatingID }?.messages.contains { $0.stays == true } == true }
+    /// As conversas sem a resposta que ainda está sendo escrita. `nil` enquanto o histórico não abriu.
+    var settled: [LocalChatConversation]? { loaded && canPersist ? conversations.map(finished) : nil }
+    private func finished(_ chat: LocalChatConversation) -> LocalChatConversation {
+        var value = chat
+        if states[chat.id] == .working, value.messages.last?.role == .assistant { value.messages.removeLast(); if mayUseHealth(chat.persona), value.messages.last?.role == .user { value.messages.removeLast() } }
+        return value
+    }
+    /// Falas que chegaram de outro aparelho, no lugar delas pela hora. Devolve as que ficaram guardadas aqui.
+    func take(_ new: [CloudLine], removing gone: Set<String>) -> Set<String>? {
+        guard loaded, canPersist else { return new.isEmpty && gone.isEmpty ? [] : nil }
+        var taken: Set<String> = [], touched = false, ended: [LocalChatConversation] = []
+        for index in conversations.indices where conversations[index].id != generatingID && conversations[index].messages.contains(where: { gone.contains($0.id) }) {
+            let before = conversations[index]
+            conversations[index].messages.removeAll { gone.contains($0.id) }
+            if conversations[index].messages.isEmpty { ended.append(before) }
+            touched = true
+        }
+        for line in new {
+            let parts = line.talk.split(separator: "/", maxSplits: 2).map(String.init)
+            guard parts.count == 3, let persona = GroupWorker.persona(parts[1]), parts[2] != generatingID else { continue }
+            var index = conversations.firstIndex { $0.id == parts[2] }
+            if index == nil {
+                guard conversations.count < JSONLocalChatStore.maximumConversations else { continue }
+                conversations.insert(LocalChatConversation(id: parts[2], persona: persona, title: "Chat with " + persona.title, createdAt: line.date, updatedAt: line.date), at: 0)
+                states[parts[2]] = .ready; index = 0
+            }
+            guard let index else { continue }
+            taken.insert(line.id)
+            guard !conversations[index].messages.contains(where: { $0.id == line.id }) else { continue }
+            var text = line.text
+            while text.utf8.count > 16_384 { text = String(text.prefix(text.count * 9 / 10)) }
+            var message = LocalChatMessage(id: line.id, role: line.who == CloudLine.you ? .user : .assistant, text: text, date: line.date)
+            message.answeredBy = line.by
+            let place = (conversations[index].messages.lastIndex { $0.date <= line.date } ?? -1) + 1
+            conversations[index].messages.insert(message, at: place)
+            // Deixa lugar para continuar por aqui.
+            let extra = conversations[index].messages.count - (JSONLocalChatStore.maximumMessages - 40)
+            if extra > 0 { conversations[index].messages.removeFirst(extra) }
+            if conversations[index].title == "Chat with " + persona.title, let first = conversations[index].messages.first(where: { $0.role == .user }) { conversations[index].title = String(first.text.prefix(70)) }
+            conversations[index].updatedAt = max(conversations[index].updatedAt, line.date)
+            touched = true
+        }
+        if !ended.isEmpty { Self.deleted?(ended); Task { await remove(Set(ended.map(\.id))) } }
+        else if touched { Task { await persist() } }
+        return taken
+    }
+
     func delete(_ id: String) async { await delete([id]) }
     /// Quem guarda um resumo das conversas apaga o seu; ligado pelo app.
     static var deleted: (@MainActor ([LocalChatConversation]) -> Void)?
@@ -249,11 +332,15 @@ struct LocalChatMessageFocus: Equatable {
     func delete(_ ids: Set<String>) async {
         guard !ids.isEmpty else { return }
         if let generatingID, ids.contains(generatingID) { stop() }
-        files.remove(conversations.filter { ids.contains($0.id) }.flatMap { $0.messages.flatMap { $0.attachments ?? [] } })
+        onDelete?(conversations.filter { ids.contains($0.id) })
         Self.deleted?(conversations.filter { ids.contains($0.id) })
+        await remove(ids)
+    }
+    private func remove(_ ids: Set<String>) async {
+        files.remove(conversations.filter { ids.contains($0.id) }.flatMap { $0.messages.flatMap { $0.attachments ?? [] } })
         conversations.removeAll { ids.contains($0.id) }
         for id in ids {
-            drafts[id] = nil; attachments[id] = nil; submitted[id] = nil; failures[id] = nil; states[id] = nil
+            drafts[id] = nil; attachments[id] = nil; flying[id] = nil; parked[id] = nil; waiting[id] = nil; submitted[id] = nil; failures[id] = nil; states[id] = nil
             screenSelections[id] = nil; engineChoice[id] = nil
         }
         saveEngineChoice()
@@ -265,7 +352,7 @@ struct LocalChatMessageFocus: Equatable {
     }
     func attach(to id: String, _ load: () async throws -> CompanionDocument) async {
         let limit = usesEngine ? CompanionDocument.limit : 2
-        guard generatingID != id, conversations.contains(where: { $0.id == id }) else { return }
+        guard conversations.contains(where: { $0.id == id }) else { return }
         guard (attachments[id]?.count ?? 0) + (attaching[id] ?? 0) < limit else { notice = AttachmentFailure.tooMany(limit).localizedDescription; return }
         attaching[id, default: 0] += 1
         defer { attaching[id] = (attaching[id] ?? 1) > 1 ? attaching[id]! - 1 : nil }
@@ -295,12 +382,44 @@ struct LocalChatMessageFocus: Equatable {
         guard screenRetryHandler != nil else { notice = "Screen reading could not be resumed. Ask again."; return }
         send(to: id, screenRetry: question)
     }
-    func send(to id: String) { send(to: id, screenRetry: nil) }
+    func send(to id: String) { if generatingID == nil { send(to: id, screenRetry: nil) } else { wait(to: id) } }
+    var canWait: Bool { generatingID != nil && selectedID.map { (!(drafts[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || bareFiles($0)) && attaching[$0] == nil } ?? false }
+    private func wait(to id: String) {
+        var text = (drafts[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty, bareFiles(id) { text = CompanionDocument.bareRequest }
+        guard id == selectedID, !text.isEmpty, attaching[id] == nil else { return }
+        guard text.utf8.count <= LocalChatContext.maximumPromptBytes else { notice = LocalChatError.inputTooLong.localizedDescription; return }
+        waiting[id, default: []].append(text); parked[id, default: []].append(attachments.removeValue(forKey: id) ?? []); drafts[id] = ""; submitted[id] = UUID()
+    }
+    /// Volta para o campo o que ainda não foi.
+    func takeBack(_ index: Int, in id: String) {
+        guard waiting[id]?.indices.contains(index) == true, let text = waiting[id]?.remove(at: index) else { return }
+        if waiting[id]?.isEmpty == true { waiting[id] = nil }
+        let files = unpark(index, in: id)
+        if !files.isEmpty { attachments[id, default: []] += files }
+        if text == CompanionDocument.bareRequest, !files.isEmpty { return }
+        drafts[id] = [drafts[id] ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+    private func unpark(_ index: Int, in id: String) -> [CompanionDocument] {
+        guard parked[id]?.indices.contains(index) == true, let files = parked[id]?.remove(at: index) else { return [] }
+        if parked[id]?.isEmpty == true { parked[id] = nil }
+        return files
+    }
+    private func sendWaiting(after done: String) {
+        guard generatingID == nil else { return }
+        // Parada ou com erro: a próxima não parte sozinha em cima de uma resposta que não veio.
+        if states[done] != .completed { while waiting[done] != nil { takeBack(0, in: done) } }
+        guard let id = waiting[done] == nil ? waiting.keys.sorted().first : done, let text = waiting[id]?.first else { return }
+        waiting[id]?.removeFirst()
+        if waiting[id]?.isEmpty == true { waiting[id] = nil }
+        let files = unpark(0, in: id)
+        if !send(to: id, screenRetry: nil, forwarded: (text, files)) { if !files.isEmpty { attachments[id, default: []] += files }; drafts[id] = [drafts[id] ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n") }
+    }
     /// `forwarded`: pedido que veio de outra conversa. Não passa pelo rascunho nem pelos anexos daqui.
     @discardableResult
     private func send(to id: String, screenRetry: String?, forwarded: (text: String, documents: [CompanionDocument])? = nil) -> Bool {
         followEnginePreference()
-        guard screenRetry != nil || id == selectedID, let index = conversations.firstIndex(where: { $0.id == id }) else { return false }
+        guard screenRetry != nil || forwarded != nil || id == selectedID, let index = conversations.firstIndex(where: { $0.id == id }) else { return false }
         readiness = generator.readiness
         guard readiness.available || screenRetry != nil else { notice = readiness.reason; return false }
         guard generatingID == nil else { notice = LocalChatError.busy.localizedDescription; return false }
@@ -309,7 +428,7 @@ struct LocalChatMessageFocus: Equatable {
         if text.isEmpty, bareFiles(id) { text = CompanionDocument.bareRequest }
         guard !text.isEmpty else { return false }
         guard text.utf8.count <= LocalChatContext.maximumPromptBytes else { notice = LocalChatError.inputTooLong.localizedDescription; return false }
-        guard screenRetry != nil || conversations[index].messages.count <= 58 else { notice = "This chat has reached its local history limit. Start a new chat to continue."; return false }
+        guard screenRetry != nil || conversations[index].messages.count <= JSONLocalChatStore.maximumMessages - 2 else { notice = "This chat has reached its local history limit. Start a new chat to continue."; return false }
         let destination = screenRetry == nil && forwarded == nil ? CompanionConversationRouting.destination(for: text, current: conversations[index].persona, history: conversations[index].messages) : conversations[index].persona
         if destination != conversations[index].persona {
             route(text, from: id, to: destination)
@@ -338,11 +457,12 @@ struct LocalChatMessageFocus: Equatable {
         conversations[index].messages.append(reply); conversations[index].updatedAt = .now
         if screenRetry == nil {
             if history.count == 1 { conversations[index].title = String((text == CompanionDocument.bareRequest ? documents.first?.name ?? text : text).prefix(70)) }
-            if forwarded == nil { drafts[id] = "" }
+            flying[id] = documents
+            if forwarded == nil { drafts[id] = ""; attachments[id] = nil }
             submitted[id] = UUID()
         }
         notice = nil; states[id] = .working; generatingID = id; gestureHold.begin()
-        let run = UUID(); runID = run
+        let run = UUID(), began = Date.now; runID = run
         generationStartedAt = .now; pendingTurn = (id, user, reply, previousReply)
         deadlineTask?.cancel(); deadlineTask = nil
         if let responseTimeout {
@@ -377,9 +497,11 @@ struct LocalChatMessageFocus: Equatable {
                 }
                 try Task.checkCancellation()
                 guard runID == run else { return }
-                if screenRetry == nil, forwarded == nil { attachments[id] = nil }
+                flying[id] = nil
                 guard !final.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, final.utf8.count <= 16_384 else { throw LocalChatError.emptyResponse }
-                flush(); replace(reply.id, in: id, text: final); states[id] = .completed
+                flush(); replace(reply.id, in: id, text: final)
+                keepHere(reply.id, in: id, since: began)
+                states[id] = .completed
                 if documents.isEmpty || engine, screenRetry == nil, let author = (generator as? EngineChatGenerator)?.answeredBy,
                    let chatIndex = conversations.firstIndex(where: { $0.id == id }), let messageIndex = conversations[chatIndex].messages.firstIndex(where: { $0.id == reply.id }) {
                     conversations[chatIndex].messages[messageIndex].answeredBy = author
@@ -401,7 +523,7 @@ struct LocalChatMessageFocus: Equatable {
                     } else {
                         conversations[index].messages.removeAll { $0.id == reply.id || $0.id == user.id }
                         if (drafts[id] ?? "").isEmpty { drafts[id] = text }
-                        if let forwarded, attachments[id]?.isEmpty ?? true { attachments[id] = forwarded.documents.isEmpty ? nil : forwarded.documents }
+                        land(id)
                     }
                     states[id] = Task.isCancelled || error is CancellationError ? .interrupted : .failed
                     if states[id] == .failed { failures[id] = UUID() }
@@ -412,7 +534,42 @@ struct LocalChatMessageFocus: Equatable {
         }
         return true
     }
-    private func keepsPrivate(_ id: String) -> Bool { engineChoice[id].map { ModelRouter.privateProviders.contains($0.provider) } ?? false }
+    /// Um pedido falado na chamada: entra na conversa como mensagem, vai para o especialista do
+    /// assunto e devolve a resposta e a conversa onde ela ficou. Sem resposta, o motivo fica na tela.
+    func ask(_ text: String, in id: String, byCall: Bool = false) async -> (chat: String, text: String?) {
+        while generatingID != nil { try? await Task.sleep(for: .milliseconds(150)); if Task.isCancelled { return (id, nil) } }
+        guard let chat = conversations.first(where: { $0.id == id }) else { return (id, nil) }
+        let person = CompanionConversationRouting.destination(for: text, current: chat.persona, history: chat.messages)
+        var target = id
+        if person != chat.persona { route(text, from: id, to: person); target = selectedID ?? id }
+        else if !send(to: id, screenRetry: nil, forwarded: (text, [])) { return (id, nil) }
+        if byCall { for place in Set([id, target]) { markCall(text, in: place) } }
+        guard generatingID == target, let run = runID else { return (target, nil) }
+        while runID == run { try? await Task.sleep(for: .milliseconds(100)); if Task.isCancelled { return (target, nil) } }
+        guard states[target] == .completed, let last = conversations.first(where: { $0.id == target })?.messages.last, last.role == .assistant else { return (target, nil) }
+        return (target, AdaThoughtDisclosure.parse(last.text).visibleReply)
+    }
+    private func markCall(_ text: String, in id: String) {
+        guard let chat = conversations.firstIndex(where: { $0.id == id }), let item = conversations[chat].messages.lastIndex(where: { $0.role == .user }), conversations[chat].messages[item].text == text else { return }
+        conversations[chat].messages[item].byCall = true
+    }
+    /// A conversa mais recente com alguém, ou uma nova, sem mudar a que está na tela.
+    func home(for persona: LocalChatPersona) async -> String? {
+        await prepare()
+        if let chat = matchingConversations(persona: persona).first { return chat.id }
+        let shown = selectedID, id = await create(persona)
+        if let shown { selectedID = shown }
+        return id
+    }
+    /// A conversa que o iPhone abriu e que ainda não tem falas aqui.
+    func keep(_ id: String, _ persona: LocalChatPersona) async -> Bool {
+        await prepare()
+        guard !conversations.contains(where: { $0.id == id }) else { return true }
+        guard conversations.count < JSONLocalChatStore.maximumConversations else { return false }
+        conversations.insert(LocalChatConversation(id: id, persona: persona, title: "Chat with " + persona.title), at: 0); states[id] = .ready
+        await persist(); return true
+    }
+    func keepsPrivate(_ id: String) -> Bool { engineChoice[id].map { ModelRouter.privateProviders.contains($0.provider) } ?? false }
     private func route(_ text: String, from sourceID: String, to persona: LocalChatPersona) {
         guard let source = conversations.firstIndex(where: { $0.id == sourceID }) else { return }
         var destination = conversations.first { $0.persona == persona && $0.sourceConversationID == sourceID && $0.archived != true }
@@ -451,7 +608,7 @@ struct LocalChatMessageFocus: Equatable {
                 if let item = conversations[index].messages.firstIndex(where: { $0.id == turn.reply.id }) { conversations[index].messages[item] = previousReply }
             } else {
                 conversations[index].messages.removeAll { $0.id == turn.user.id || $0.id == turn.reply.id }
-                files.remove(turn.user.attachments ?? [])
+                files.remove(turn.user.attachments ?? []); land(turn.chat)
                 if (drafts[turn.chat] ?? "").isEmpty { drafts[turn.chat] = turn.user.text }
             }
             states[turn.chat] = timedOut ? .failed : .interrupted
@@ -461,9 +618,18 @@ struct LocalChatMessageFocus: Equatable {
         Task { [weak self] in await self?.persist() }
     }
     func stop() { abortGeneration(timedOut: false) }
+    /// A resposta leu a saúde agora, ou leu uma fala que tinha: fica só neste Mac.
+    private func keepHere(_ message: String, in id: String, since date: Date) {
+        guard let index = conversations.firstIndex(where: { $0.id == id }), let item = conversations[index].messages.firstIndex(where: { $0.id == message }),
+              HealthViewModel.wasShared(since: date) || conversations[index].messages[..<item].contains(where: { $0.stays == true }) else { return }
+        conversations[index].messages[item].stays = true
+    }
+    /// Quanto dura, no máximo, uma resposta que começou fora daqui.
+    private static let outside: TimeInterval = 600
     func appendExternalReply(_ text: String, to id: String) {
         guard let index = conversations.firstIndex(where: { $0.id == id }) else { return }
         conversations[index].messages.append(.init(role: .assistant, text: String(text.prefix(16_000))))
+        keepHere(conversations[index].messages.last!.id, in: id, since: .now.addingTimeInterval(-Self.outside))
         conversations[index].updatedAt = .now
         Task { [weak self] in await self?.persist() }
     }
@@ -477,6 +643,7 @@ struct LocalChatMessageFocus: Equatable {
         guard let id, let index = conversations.firstIndex(where: { $0.id == id }) else { return }
         if conversations[index].messages.count >= 2, conversations[index].messages[conversations[index].messages.count-2].text == question { return }
         conversations[index].messages += [.init(role: .user, text: question), .init(role: .assistant, text: String(reply.prefix(16000)))]
+        keepHere(conversations[index].messages.last!.id, in: id, since: .now.addingTimeInterval(-Self.outside))
         if conversations[index].messages.count == 2 { conversations[index].title = String(question.prefix(70)) }
         conversations[index].updatedAt = .now; await persist()
     }
@@ -497,11 +664,7 @@ struct LocalChatMessageFocus: Equatable {
     private func persist() async {
         guard canPersist else { return }
         // Never write token snapshots or unfinished turns on each display tick.
-        let snapshot = conversations.map { chat in
-            var value = chat
-            if states[chat.id] == .working, value.messages.last?.role == .assistant { value.messages.removeLast(); if value.messages.last?.role == .user { value.messages.removeLast() } }
-            return value
-        }
+        let snapshot = conversations.map(finished)
         do { try await store.save(snapshot) }
         catch { showNotice("This chat is available in memory, but local history could not be saved.", detail: error.localizedDescription) }
     }

@@ -161,7 +161,7 @@ struct ProvidersView: View {
         Text(verbatim: en ? "This change works now, but I couldn't save it: the previous access would return when HeyChomp reopens. Check the free space and change it again." : "A mudança vale agora, mas não consegui gravar: ao reabrir o HeyChomp, voltaria o acesso anterior. Confira o espaço livre e mude de novo.")
           .font(.system(size: 12)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
       }
-      Text(verbatim: en ? "Spending always asks. Sending, deleting, publishing and Terminal commands ask too, unless you choose “Always for this bot”." : "Gastar sempre pede permissão. Enviar, apagar, publicar e rodar comandos também, a menos que você escolha “Sempre para este bot”.")
+      Text(verbatim: en ? "Spending always asks. Sending, deleting and publishing ask too, unless you choose “Always for this bot”. With “Allowed”, everyday Terminal commands run on their own; the ones that delete, publish or change accounts still ask." : "Gastar sempre pede permissão. Enviar, apagar e publicar também, a menos que você escolha “Sempre para este bot”. Em “Liberado”, comandos comuns do Terminal rodam sozinhos; os que apagam, publicam ou mexem em contas ainda perguntam.")
         .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 14).padding(.vertical, 11).frame(maxWidth: .infinity, alignment: .leading)
         .background(CompanionStyle.edge.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))

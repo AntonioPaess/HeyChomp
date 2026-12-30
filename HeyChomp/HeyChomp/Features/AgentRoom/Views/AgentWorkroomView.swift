@@ -73,7 +73,7 @@ struct AgentWorkroomView: View {
             Image(systemName: "plus").font(.system(size: 24, weight: .light)).foregroundStyle(CompanionStyle.accentInk)
             Text("New chat").font(.system(size: 11, weight: .medium)).foregroundStyle(CompanionStyle.muted)
         }.frame(maxWidth: .infinity).frame(height: compact ? 120 : 150)
-            .background(Color.white.opacity(0.025), in: RoundedRectangle(cornerRadius: 15))
+            .background(CompanionStyle.edge.opacity(0.025), in: RoundedRectangle(cornerRadius: 15))
             .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(CompanionStyle.accent.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
             .contentShape(RoundedRectangle(cornerRadius: 15))
             .accessibilityLabel("Create a new conversation")
@@ -94,8 +94,8 @@ struct AgentWorkroomView: View {
                     .font(.system(size: 9))
             }.foregroundStyle(CompanionStyle.muted)
         }.padding(compact ? 8 : 10).frame(maxWidth: .infinity).frame(height: compact ? 120 : 150)
-            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(model.roomRootID == session.id ? CompanionStyle.accent.opacity(0.4) : Color.white.opacity(0.065), lineWidth: 1))
+            .background(CompanionStyle.edge.opacity(0.045), in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(model.roomRootID == session.id ? CompanionStyle.accent.opacity(0.4) : CompanionStyle.edge.opacity(0.065), lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 15))
     }
     private func miniature(_ roster: [CodingWorker], typing: Bool) -> some View {
@@ -190,16 +190,16 @@ private struct AgentRoomFigure: View {
     @ViewBuilder private var ornament: some View {
         switch pattern {
         case 0: // A small diamond, like Sig's identifying accent.
-            Rectangle().fill(.white.opacity(0.86)).frame(width: 5, height: 5).rotationEffect(.degrees(45)).offset(x: 14, y: -13)
+            Rectangle().fill(CompanionStyle.edge.opacity(0.86)).frame(width: 5, height: 5).rotationEffect(.degrees(45)).offset(x: 14, y: -13)
         case 1: // A code tab on the pixel silhouette.
             HStack(spacing: 1) {
                 Rectangle().frame(width: 3, height: 2)
                 Rectangle().frame(width: 3, height: 2)
             }.foregroundStyle(Color(white: 0.16)).offset(x: 12, y: -15)
         case 2: // A paper corner.
-            TriangleCorner().fill(.white.opacity(0.72)).frame(width: 7, height: 7).offset(x: 14, y: -13)
+            TriangleCorner().fill(CompanionStyle.edge.opacity(0.72)).frame(width: 7, height: 7).offset(x: 14, y: -13)
         case 3: // A leaf on the soft drop silhouette.
-            Ellipse().fill(.white.opacity(0.75)).frame(width: 5, height: 8).rotationEffect(.degrees(38)).offset(x: 9, y: -16)
+            Ellipse().fill(CompanionStyle.edge.opacity(0.75)).frame(width: 5, height: 8).rotationEffect(.degrees(38)).offset(x: 9, y: -16)
         default: // A tiny clock hand on the angular silhouette.
             Circle().stroke(Color(white: 0.17), lineWidth: 1.2).frame(width: 7, height: 7).offset(x: 13, y: -13)
         }
@@ -250,7 +250,7 @@ private struct AgentOfficeFloor: View, Equatable {
             for row in stride(from: 10.0, through: size.height, by: 14.0) {
                 boards.move(to: CGPoint(x: 0, y: row)); boards.addLine(to: CGPoint(x: size.width, y: row))
             }
-            context.stroke(boards, with: .color(.white.opacity(0.03)), lineWidth: 1)
+            context.stroke(boards, with: .color(CompanionStyle.edge.opacity(0.03)), lineWidth: 1)
             let rug = CGRect(x: 6, y: 13, width: max(0, size.width - 12), height: max(0, size.height - 18))
             context.fill(Path(roundedRect: rug, cornerRadius: 5), with: .color(Color(red: 0.19, green: 0.22, blue: 0.25)))
         }.overlay(alignment: .topLeading) { Image(systemName: "leaf.fill").font(.system(size: 8)).foregroundStyle(Color.green.opacity(0.4)).padding(3) }

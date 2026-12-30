@@ -72,32 +72,119 @@ struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
     var text: String
     var date: Date
     var actions: [ProposedAction] = []
+    /// Quem fez o trabalho quando o dono da conversa respondeu por ele.
+    var helper: Agent?
+    /// O modelo do Mac que respondeu.
+    var by: String?
+    /// Escrita em outro aparelho: já está no iCloud.
+    var remote: Bool?
+    /// A Rita falou sem receber nenhum dado do app Saúde.
+    var withoutHealth: Bool?
+
+    /// Pode citar sono e passos, que não vão para a nuvem.
+    var mayHoldHealth: Bool { (speaker == .agent(.rita) || helper == .rita) && withoutHealth != true }
 }
 
 struct Conversation: Codable, Identifiable, Hashable, Sendable {
-    enum Kind: Codable, Hashable, Sendable { case agent(Agent), team, bot(UUID), project(UUID) }
+    enum Kind: Codable, Hashable, Sendable {
+        /// `chat` é outra conversa com a mesma pessoa da equipe, começada no Mac.
+        case agent(Agent), team, bot(UUID), project(UUID), chat(Agent, UUID)
+        /// Com quem é a conversa particular.
+        var agent: Agent? { switch self { case .agent(let agent), .chat(let agent, _): agent; case .team, .bot, .project: nil } }
+    }
 
     var kind: Kind
     var messages: [ChatMessage] = []
+    /// O modelo do Mac escolhido nesta conversa. Vazio usa o de cada bot.
+    var model: BotModelRef?
+    /// A pessoa preferiu o modelo deste iPhone.
+    var staysHere: Bool?
+    /// O endereço da conversa principal de cada um da equipe, igual no Mac.
+    var thread: UUID?
     var id: Kind { kind }
+
+    /// O que pode sair do iPhone. Resposta feita aqui com dados de saúde fica, com a pergunta dela e as respostas
+    /// daqui que vieram depois, porque podem repetir os números.
+    var shareable: [ChatMessage] {
+        var result: [ChatMessage] = [], question: ChatMessage?, tainted = false
+        for message in messages where message.speaker != .notice {
+            if message.speaker == .person {
+                if let question { result.append(question) }
+                question = message.remote == true || !Errand.tellsHealth(message.text) ? message : nil
+                continue
+            }
+            let isMine = message.remote != true && message.by == nil
+            if isMine, message.mayHoldHealth { tainted = true }
+            if !(isMine && tainted) { if let question { result.append(question) }; result.append(message) }
+            question = nil
+        }
+        if let question { result.append(question) }
+        return result
+    }
+
+    /// Conversas de versões anteriores: numa conversa particular só o dono fala, e JSON não é resposta.
+    func repaired() -> Conversation {
+        var copy = self, asksForCode = false
+        for index in messages.indices {
+            let message = messages[index]
+            if message.speaker == .person { asksForCode = PlainReply.asksForCode(message.text); continue }
+            if let owner = kind.agent, case .agent(let other) = message.speaker, other != owner {
+                copy.messages[index].speaker = .agent(owner); copy.messages[index].helper = other
+            }
+            if !asksForCode, message.speaker != .notice, PlainReply.readable(message.text).isEmpty {
+                copy.messages[index].text = message.actions.isEmpty ? tr("Não consegui fazer este pedido. Peça de novo.", "I couldn't do this request. Ask again.") : tr("Preparei assim:", "Here is what I prepared:")
+            }
+        }
+        return copy
+    }
 }
 
 struct Bot: Codable, Identifiable, Hashable, Sendable {
-    enum Trait: String, Codable, CaseIterable, Sendable { case glasses, headphones, cap, sprout, tie, pencil }
+    typealias Trait = BotTrait
 
     var id = UUID()
     var name: String
     var job: String
     var color: UInt32
     var trait: Trait
+    /// Ausente nos bots criados antes desta versão.
+    var role: Role?
+    /// A função escrita no Mac; vale no lugar da lista.
+    var customRole: String?
+    /// O modelo que ele usa quando trabalha no Mac. Ausente é o Automático.
+    var model: BotModelRef?
+    var title: String? { customRole ?? role?.title }
 
-    static let colors: [UInt32] = [0x2F9BE0, 0x6E5BF5, 0xE0663A, 0xD6A23A, 0xD94F8C]
+    /// As mesmas funções do Mac.
+    enum Role: String, Codable, CaseIterable, Identifiable, Sendable {
+        case developer, architecture, product, design, quality, review, content, research
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .developer: tr("Desenvolvedor", "Developer")
+            case .architecture: tr("Arquitetura", "Architecture")
+            case .product: tr("Produto", "Product")
+            case .design: "Design"
+            case .quality: tr("Qualidade", "Quality")
+            case .review: tr("Revisor", "Reviewer")
+            case .content: tr("Conteúdo", "Content")
+            case .research: tr("Pesquisa", "Research")
+            }
+        }
+        var trait: Trait {
+            switch self { case .developer: .glasses; case .architecture: .cap; case .product: .tie; case .design: .pencil; case .quality: .sprout; case .review: .glasses; case .content, .research: .headphones }
+        }
+    }
+
+    static let colors: [UInt32] = [0x2F9BE0, 0x2FB3A6, 0xE0663A, 0xD6A23A, 0xD94F8C]
 }
 
 struct Project: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()
     var name: String
     var bots: [Bot] = []
+    /// Ausente nos projetos criados antes desta versão.
+    var about: String?
 }
 
 /// Um pedido que o Chomp passou para alguém.

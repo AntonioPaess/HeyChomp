@@ -268,25 +268,19 @@ import UniformTypeIdentifiers
         do { await open(try await downloadReference(item), reveal: reveal) } catch { status = error.localizedDescription }
     }
     func chooseFiles(folder: Bool = false) {
-        let panel = NSOpenPanel(); panel.canChooseDirectories = folder; panel.canChooseFiles = !folder
-        panel.allowsMultipleSelection = !folder; panel.prompt = folder ? "Watch this folder" : "Keep nearby"
-        panel.begin { [weak self] response in
-            guard response == .OK else { return }; let urls = panel.urls
+        FilePanel.show(FileAsk(files: !folder, folders: folder, many: !folder, prompt: folder ? "Watch this folder" : "Keep nearby")) { [weak self] urls in
             Task { @MainActor [weak self] in if folder, let url = urls.first { await self?.addFolder(url) } else { await self?.add(urls) } }
         }
     }
     func chooseRelink(_ reference: FileReference) {
-        let panel = NSOpenPanel(); panel.canChooseDirectories = reference.isDirectory; panel.canChooseFiles = !reference.isDirectory; panel.allowsMultipleSelection = false
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
+        FilePanel.show(FileAsk(files: !reference.isDirectory, folders: reference.isDirectory)) { [weak self] urls in
+            guard let url = urls.first else { return }
             Task { @MainActor [weak self] in await self?.relink(reference.id, to: url) }
         }
     }
     func cut(_ references: [FileReference]) { cutFiles = Array(references.prefix(50)); pendingReview = nil; status = "\(cutFiles.count) file(s) prepared to move. Choose a destination and review." }
     func chooseCutFiles() {
-        let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = true; panel.allowsMultipleSelection = true; panel.prompt = "Prepare to move"
-        panel.begin { [weak self] response in
-            guard response == .OK else { return }; let urls = panel.urls
+        FilePanel.show(FileAsk(folders: true, many: true, prompt: "Prepare to move")) { [weak self] urls in
             self?.run {
                 guard let self else { return }; var references: [FileReference] = []
                 for url in urls.prefix(50) { references.append(try await self.access.reference(for: url)) }
@@ -308,9 +302,8 @@ import UniformTypeIdentifiers
         self.page = .helpers; self.status = "Enter a new name, then review the rename."
     } }
     func chooseMoveDestination(conflict: FileConflictPolicy) {
-        let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.prompt = "Review destination"
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
+        FilePanel.show(FileAsk(files: false, folders: true, prompt: "Review destination")) { [weak self] urls in
+            guard let url = urls.first else { return }
             self?.run { guard let self else { return }; try await self.reviewMove(to: url, conflict: conflict) }
         }
     }
@@ -342,17 +335,15 @@ import UniformTypeIdentifiers
     }
     func cancelReview() { pendingReview = nil; pendingInstall = nil; status = "Review cancelled. No file action was executed." }
     func chooseDiskImage() {
-        let panel = NSOpenPanel(); panel.allowedContentTypes = [.diskImage]; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
+        FilePanel.show(FileAsk(types: [UTType.diskImage.identifier])) { [weak self] urls in
+            guard let url = urls.first else { return }
             self?.run { guard let self else { return }; self.imageContents = try await self.installer.inspect(self.access.reference(for: url)); self.status = "Choose the app and a destination, then review the install." }
         }
     }
     func chooseInstallDestination(app: String, conflict: FileConflictPolicy) {
         guard let contents = imageContents else { return }
-        let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.prompt = "Review install"
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
+        FilePanel.show(FileAsk(files: false, folders: true, prompt: "Review install")) { [weak self] urls in
+            guard let url = urls.first else { return }
             self?.run { guard let self else { return }; self.pendingInstall = try await self.installer.review(session: contents.id, app: app, destination: self.access.reference(for: url), conflict: conflict) }
         }
     }

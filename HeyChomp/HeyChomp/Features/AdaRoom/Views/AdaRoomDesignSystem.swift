@@ -76,9 +76,9 @@ enum AdaRoomTheme {
         if isUser {
             return LinearGradient(
                 colors: [
-                    Color.white.opacity(0.42),
+                    CompanionStyle.edge.opacity(0.42),
                     auroraCyan.opacity(0.35),
-                    Color.white.opacity(0.12)
+                    CompanionStyle.edge.opacity(0.12)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -86,10 +86,10 @@ enum AdaRoomTheme {
         }
         return LinearGradient(
             colors: [
-                Color.white.opacity(scheme == .dark ? 0.24 : 0.75),
+                CompanionStyle.edge.opacity(scheme == .dark ? 0.24 : 0.75),
                 auroraViolet.opacity(scheme == .dark ? 0.22 : 0.28),
                 auroraCyan.opacity(scheme == .dark ? 0.12 : 0.20),
-                Color.white.opacity(scheme == .dark ? 0.05 : 0.30)
+                CompanionStyle.edge.opacity(scheme == .dark ? 0.05 : 0.30)
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
@@ -119,7 +119,7 @@ struct AdaThoughtDisclosureView: View {
                         .foregroundStyle(AdaRoomTheme.auroraCyan)
                     Text(count == 1 ? "Pensando... 1 passo" : "Pensando... \(count) passos")
                         .font(AdaRoomTheme.badgeFont(size: 10.5))
-                        .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.78) : Color.primary.opacity(0.75))
+                        .foregroundStyle(colorScheme == .dark ? CompanionStyle.edge.opacity(0.78) : Color.primary.opacity(0.75))
                     Image(systemName: "chevron.right")
                         .font(.system(size: 8.5, weight: .bold))
                         .foregroundStyle(CompanionStyle.muted)
@@ -154,7 +154,7 @@ struct AdaThoughtDisclosureView: View {
                                 .background(AdaRoomTheme.auroraCyan.opacity(0.16), in: Circle())
                             Text(step)
                                 .font(.system(size: 11, weight: .regular, design: .default))
-                                .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.72) : Color.secondary)
+                                .foregroundStyle(colorScheme == .dark ? CompanionStyle.edge.opacity(0.72) : Color.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -164,7 +164,7 @@ struct AdaThoughtDisclosureView: View {
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.35), lineWidth: 0.75)
+                        .strokeBorder(CompanionStyle.edge.opacity(colorScheme == .dark ? 0.12 : 0.35), lineWidth: 0.75)
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
             }

@@ -38,11 +38,15 @@ Você fala ou escreve para o Chomp. Ele responde, usa as ferramentas do Mac ou p
 
 **Conversar.** Por texto ou voz, com um agente ou com a equipe toda. Pedido digitado recebe resposta no chat, sem áudio. Pedido por voz recebe resposta na tela e falada.
 
+**Ligar para a equipe (experimental).** Uma chamada ao vivo pelo login do ChatGPT no Codex: ele ouve e fala, e a equipe do HeyChomp responde. Vale com um diretor, com a Diretoria ou com o grupo de um projeto, no Mac e no iPhone (com o Mac ligado). As permissões continuam na tela.
+
 **Explicar desenhando.** Uma pergunta por voz pode virar uma aula curta na tela, com cartões, esquemas e narração. O Chomp desenha enquanto explica.
 
 ![O fim da aula sobre buracos negros, quando o buraco engole a tela](docs/imagens/buraco-negro.gif)
 
-**Projetos com bots.** Cada projeto tem pasta, acessos e memória próprios. Os bots leem, criam, editam e movem arquivos, mandam para o Lixo e rodam comandos no Terminal, pedindo permissão.
+**Projetos com bots.** Cada projeto tem pasta, acessos e memória próprios. Os bots leem, criam, editam e movem arquivos, mandam para o Lixo e rodam comandos no Terminal, pedindo permissão. Em pasta com Git, dois bots podem trabalhar ao mesmo tempo, cada um numa cópia, e o app junta as partes.
+
+**Do pedido ao PR.** O app mostra o que cada tarefa mudou, com comentário na linha, desfazer e uma explicação feita por outra IA. Commit, envio e pull request saem por botão, sempre com a sua confirmação.
 
 **Trocar de IA sem perder o fio.** Quando uma IA chega ao limite de uso, outra pode continuar o trabalho com o contexto da conversa.
 
@@ -54,16 +58,17 @@ O app inteiro funciona em português e em inglês.
 
 ## iPhone e Apple Watch
 
-Os dois apps estão neste repositório, com telas da equipe, foco, agenda, finanças e widgets. Até agora foram vistos só no simulador e ainda não conversam com o Mac. Veja o [README do iPhone e do Watch](HeyChomp/iOS/README.md).
+Os dois apps estão neste repositório, com telas da equipe, foco, agenda, finanças e widgets. Com o iCloud ligado, as conversas com a equipe são as mesmas no Mac e no iPhone, o iPhone pede trabalho ao Mac ligado, e os pedidos de permissão do Mac podem ser respondidos no iPhone e no Watch. Os apps ainda estão em teste. Veja o [README do iPhone e do Watch](HeyChomp/iOS/README.md).
 
 ![Telas do app para iPhone](docs/imagens/iphone.png)
 
 ## Privacidade
 
 - **Suas mensagens** vão para a IA que você escolheu. O HeyChomp não tem servidor próprio no meio do caminho.
-- **A voz da equipe** é gerada por um serviço on-line da Microsoft, que recebe o texto a ser falado. O clima usa o Open-Meteo.
-- **Extratos** ficam no aparelho. Quando você pergunta à Elinor, os números necessários para responder vão para a IA escolhida. Ela só lê: não paga, não faz Pix e não pede senha de banco.
-- **Dados do Apple Saúde** não passam pelo iCloud.
+- **A voz da equipe** é gerada por um serviço on-line da Microsoft, que recebe o texto a ser falado. O clima vem da Apple (WeatherKit); o Open-Meteo encontra a cidade e cobre quando a Apple não responde.
+- **Chamada ao vivo**: sua voz e as respostas faladas passam pelo ChatGPT, na sua conta. O app explica isso antes da primeira ligação.
+- **Extratos**: o arquivo não sai do aparelho. Com o iCloud ligado, os lançamentos ficam no seu iCloud para aparecer no Mac e no iPhone. Quando você pergunta à Elinor, os números necessários para responder vão para a IA escolhida. Ela só lê: não paga, não faz Pix e não pede senha de banco.
+- **Dados do Apple Saúde** não passam pelo iCloud. No iPhone, só o modelo do aparelho os lê. No Mac, a Rita só os usa na conversa se você permitir na página dela; aí os números necessários vão para a IA escolhida.
 - **Senhas e chaves** ficam no Keychain do macOS e são retiradas do resultado das ferramentas antes de ele chegar à IA.
 - **Gastar, enviar, apagar e publicar** pedem permissão até no nível de acesso mais alto. Você pode escolher "Sempre para este bot" em uma ferramenta específica e desfazer nos Ajustes. Gasto não tem essa opção.
 - **Conta** é opcional. O app funciona sem entrar com a Apple.

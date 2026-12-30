@@ -8,7 +8,8 @@ extension MacContractsTests {
         @Test("G04.04 · Appearance and window/island glass persist independently") func appearance() throws {
             let store = try TestDefaults(); defer { store.cleanup() }
             let prefs = CompanionPreferences(defaults: store.value)
-            #expect(prefs.appearance == .system && !prefs.windowGlass && !prefs.islandGlass)
+            // O app nasce escuro; claro e "do Mac" são escolha da pessoa.
+            #expect(prefs.appearance == .dark && !prefs.windowGlass && !prefs.islandGlass)
             for theme in AppAppearance.allCases {
                 prefs.appearance = theme
                 #expect(CompanionPreferences(defaults: store.value).appearance == theme)

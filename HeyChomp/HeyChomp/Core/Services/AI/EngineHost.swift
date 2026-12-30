@@ -54,6 +54,8 @@ import Foundation
   private var delegatedRunners: [UUID: TurnRunner] = [:]
   /// Drivers fora da conversa (especialistas e pesquisa), para encerrar junto com o app.
   private var sideDrivers: [UUID: [any ProviderDriver]] = [:]
+  /// Confere se o pedido foi mesmo cumprido. Ligado no app; os testes escolhem.
+  var checksFinish = false
   private var helpers: [String] = []
   /// Quem acompanha um turno de grupo, para mostrar o trabalho sendo passado.
   /// O que veio anexado ao turno de cada agente: o especialista chamado por ele também vê.
@@ -98,7 +100,8 @@ import Foundation
     stateDirectory: URL, clock: @Sendable @escaping () -> Date = Date.init,
     sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)? = nil,
     delegatedTools: (any ToolProvider)? = nil, mcp: MCPToolEndpoint? = nil, keyPresence: EngineKeyPresence? = nil,
-    applePCC: any AppleTextGenerating = SystemAppleTextGenerator(cloud: true)
+    applePCC: any AppleTextGenerating = SystemAppleTextGenerator(cloud: true),
+    onAccess: (@Sendable (ActionRequest, AccessEntry.Answer) -> Void)? = nil
   ) {
     self.applePCC = applePCC
     self.keyPresence = keyPresence
@@ -127,7 +130,8 @@ import Foundation
       ?? GateState(levels: [:], standingGrants: [], completedKeys: [])
     // Os níveis de acesso vêm dos ajustes (tela Provedores).
     state.levels = settings.accessLevels
-    gate = ActionGate(policy: SimpleActionPolicy(), state: state, now: clock)
+    state.reach = settings.reach
+    gate = ActionGate(policy: SimpleActionPolicy(), state: state, now: clock, onAnswer: onAccess)
     let relay = screenRelay
     runner = Self.makeRunner(
       drivers: [:], gate: gate, usage: self.usage, ledger: ledger, providers: [], clock: clock,
@@ -135,6 +139,7 @@ import Foundation
     relay.set { [weak self] provider in
       Task { @MainActor in self?.noteScreenShared(provider) }
     }
+    openGitHub()
   }
 
   /// Publica o aviso de tela vista por modelo de fora e o apaga depois do prazo.
@@ -219,7 +224,7 @@ import Foundation
     refreshedAt = clock()
     runner = Self.makeRunner(
       drivers: next.mapValues(\.driver), gate: gate, usage: usage, ledger: ledger,
-      providers: usable, clock: clock, sleep: sleep, tools: tools, relay: screenRelay, drill: drill)
+      providers: usable, clock: clock, sleep: sleep, tools: tools, relay: screenRelay, drill: drill, judge: finishJudge)
     for (_, old) in dropped { await old.driver.shutdown() }
   }
 
@@ -240,6 +245,13 @@ import Foundation
       modelCache = (clock(), result, failed ? Self.failedModelCacheDuration : Self.modelCacheDuration)
     }
     return result
+  }
+
+  /// O Codex com login, ligado nos ajustes: é por ele que a chamada ao vivo ouve e fala.
+  func voiceExecutable() async -> String? {
+    if providers.isEmpty { await refresh() }
+    guard !settings.disabledProviders.contains(.codex) else { return nil }
+    return providers.first { $0.id == .codex }?.executable
   }
 
   /// Opções do seletor da conversa: provedores ligados e prontos, com os modelos de cada um.
@@ -267,12 +279,29 @@ import Foundation
     }
   }
 
+  /// Muda quem alcança um dado. Vale para o próximo pedido, sem nova detecção das IAs.
+  @discardableResult
+  func setReach(_ reach: TeamReach, _ data: TeamData, for agent: String) async -> Bool {
+    settings.reach = (settings.reach ?? [:]).merging([TeamReach.key(agent, data): reach]) { $1 }
+    let saved = settings.save(to: stateDirectory)
+    await gate.setReach(settings.reach)
+    openGitHub()
+    save(await gate.snapshot(), to: Self.gateFile)
+    return saved
+  }
+  private func openGitHub() {
+    let suffix = "|" + TeamData.github.rawValue
+    GitHubTools.open = Set((settings.reach ?? [:]).filter { $0.key.hasSuffix(suffix) && $0.value != .no }.map { String($0.key.dropLast(suffix.count)) })
+  }
+
   /// Grava os ajustes, aplica os níveis de acesso e força uma nova detecção.
   @discardableResult
   func update(_ settings: EngineSettings) async -> Bool {
     self.settings = settings
     let saved = settings.save(to: stateDirectory)
     await gate.setLevels(settings.accessLevels)
+    await gate.setReach(settings.reach)
+    openGitHub()
     save(await gate.snapshot(), to: Self.gateFile)
     modelCache = nil
     await refresh()
@@ -421,12 +450,12 @@ import Foundation
     drivers: [ProviderID: any ProviderDriver], gate: ActionGate, usage: GatedUsage?,
     ledger: RestLedger, providers: [DetectedProvider], clock: @Sendable @escaping () -> Date,
     sleep: @Sendable @escaping (Duration) async -> Void, tools: (any ToolProvider)?,
-    relay: ScreenShareRelay, drill: LimitDrill? = nil
+    relay: ScreenShareRelay, drill: LimitDrill? = nil, judge: (any FinishJudge)? = nil
   ) -> TurnRunner {
     let windows = Dictionary(
       providers.map { ($0.id, $0.capabilities.contextWindowTokens) }, uniquingKeysWith: { first, _ in first })
     return TurnRunner(
-      drivers: drivers, gate: gate, judge: nil, clock: clock, sleep: sleep,
+      drivers: drivers, gate: gate, judge: judge, clock: clock, sleep: sleep,
       contextWindow: { windows[$0.provider] ?? 32_768 }, ledger: ledger, usage: usage,
       tools: tools, screenShared: { relay.fire($0) }, drill: drill)
   }
@@ -724,23 +753,33 @@ extension EngineHost {
     for provider in available { fresh[provider.id] = await makeDriver(provider) }
     let runner = Self.makeRunner(
       drivers: fresh, gate: gate, usage: usage, ledger: await self.runner.ledger, providers: available,
-      clock: clock, sleep: sleep, tools: tools ?? delegatedTools, relay: screenRelay, drill: drill)
+      clock: clock, sleep: sleep, tools: tools ?? delegatedTools, relay: screenRelay, drill: drill, judge: finishJudge)
     return (Array(fresh.values), runner)
   }
 
   fileprivate func delegatedStream(
     _ request: RouteRequest, runner: TurnRunner, instructions: String,
-    transcript: [TranscriptEntry] = [], folder: String? = nil, avoidsBilled: Bool = false
+    transcript: [TranscriptEntry] = [], folder: String? = nil, avoidsBilled: Bool = false, avoids: ProviderID? = nil
   ) async -> AsyncStream<EngineEvent> {
     var router = ModelRouter(table: .default, triage: KeywordTriage(), overrides: [:], settings: settings)
     router.guide = guide
     if needsModelList { router.models = await models() }
-    let usable = Self.able(providers, for: request).filter { !avoidsBilled || !ModelRouter.needsChosenModel.contains($0.id) }
+    var usable = Self.able(providers, for: request).filter { !avoidsBilled || !ModelRouter.needsChosenModel.contains($0.id) }
     if let choice = request.userChoice, avoidsBilled, ModelRouter.needsChosenModel.contains(choice.provider) {
       return AsyncStream { $0.yield(.failed(Self.billedMessage)); $0.finish() }
     }
+    // Trabalho na pasta de um projeto não cai num modelo pequeno do aparelho, que não dá conta: espera a IA voltar.
+    if folder != nil, !(request.userChoice.map { ModelRouter.privateProviders.contains($0.provider) } ?? false) {
+      let strong = usable.filter { !ModelRouter.privateProviders.contains($0.id) }
+      if strong.contains(where: { $0.availability == .ready }) { usable = strong }
+    }
     if Self.isBlind(request, usable) { return Self.failing(TurnAttachments.blindMessage) }
-    guard let plan = await router.plan(for: request, available: usable) else {
+    // A IA de quem fez fica de fora. Sem outra pronta, vale a mesma, e o grupo avisa.
+    let others = usable.filter { provider in avoids.map { !provider.id.sameMaker(as: $0) } ?? true }
+    var plan: FallbackPlan?
+    if avoids != nil, !Self.isBlind(request, others) { plan = await router.plan(for: request, available: others) }
+    if plan == nil { plan = await router.plan(for: request, available: usable) }
+    guard let plan else {
       let message = Self.noPlanMessage(choice: request.userChoice, known: detected)
       return AsyncStream { $0.yield(.failed(message)); $0.finish() }
     }
@@ -774,6 +813,14 @@ extension EngineHost: GroupTurnRunning {
     try await groupTurn(turn, center: .shared, watch: watch)
   }
 
+  func confirm(_ request: ActionRequest) async -> Bool { await confirm(request, center: .shared) }
+
+  func confirm(_ request: ActionRequest, center: EnginePermissionCenter) async -> Bool {
+    await withTaskCancellationHandler { await center.ask(request).allow } onCancel: {
+      Task { @MainActor in center.expire(request.idempotencyKey) }
+    }
+  }
+
   /// Um turno com drivers próprios: não segura a conversa individual nem espera por ela.
   func groupTurn(
     _ turn: GroupTurn, center: EnginePermissionCenter, watch: @escaping @MainActor (GroupStep) -> Void
@@ -782,10 +829,13 @@ extension EngineHost: GroupTurnRunning {
     if let access = turn.access { await gate.setLevel(access, for: turn.agent.id) }
     var folder = turn.folder
     if let path = folder, !(await mayRead(path, turn.agent, center: center, watch: watch)) { folder = nil }
+    // A permissão é da pasta do projeto; a cópia é ela mesma, separada.
+    if folder != nil { folder = turn.desk ?? folder }
     try Task.checkCancellation()
     let base = turn.delegated ? delegatedTools : tools ?? delegatedTools
+    let working: (any ToolProvider)? = folder.map { FolderTools(base: base, root: URL(fileURLWithPath: $0, isDirectory: true), before: PersonalData.directory.appendingPathComponent("Antes de editar", isDirectory: true), makers: turn.makers) } ?? base
     let (drivers, runner) = await makeDelegatedRunner(
-      tools: folder.map { FolderTools(base: base, root: URL(fileURLWithPath: $0, isDirectory: true)) } ?? base)
+      tools: TeamTools(base: working, colleagues: turn.colleagues, canGoPrivate: turn.agent.role == .bot, hear: turn.hear) { watch(.told($0)) })
     let id = UUID()
     delegatedRunners[id] = runner
     sideDrivers[id] = drivers
@@ -797,6 +847,7 @@ extension EngineHost: GroupTurnRunning {
       instructions: { _ in
         turn.instructions + (turn.folder != nil && folder == nil ? "\nO usuário não liberou a pasta agora: você não enxerga os arquivos e as ferramentas de arquivo não estão disponíveis neste turno." : "")
       })
+    generator.onGesture = { watch(.gesture($0)) }
     let result: Result<String, any Error>
     do {
       result = .success(try await generator.generate(
@@ -855,7 +906,7 @@ extension EngineHost: GroupTurnRunning {
   ) async -> AsyncStream<EngineEvent> {
     let events = await host.delegatedStream(
       RouteRequest(text: text, agent: turn.agent, isVoice: false, online: true, userChoice: turn.choice, work: turn.work, attached: turn.attached),
-      runner: runner, instructions: instructions, transcript: turn.transcript, folder: folder, avoidsBilled: turn.avoidsBilled)
+      runner: runner, instructions: instructions, transcript: turn.transcript, folder: folder, avoidsBilled: turn.avoidsBilled, avoids: turn.avoids)
     let watch = watch
     return AsyncStream { continuation in
       let task = Task { @MainActor in
@@ -864,6 +915,7 @@ extension EngineHost: GroupTurnRunning {
         for await event in events {
           switch event {
           case .permission: watch(.waiting(true))
+          case .waiting(let reason, _): watch(.told(.group(reason)))
           case .started(let model): use.model = model
           case .spent(let model, let spend): use.spent.append(.init(model: model, spend: spend))
           case .finished, .failed:
@@ -942,7 +994,7 @@ extension EngineHost {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     let agenda: CalendarTools.Agenda = { CalendarTools.live }
     let github: GitHubTools.Source = { GitHubTools.live }
-    return EngineHost(
+    let host = EngineHost(
       environment: SystemEngineEnvironment(
         hasKey: { keyPresence.hasKey($0) },
         apple: AppleModelProbe(
@@ -958,6 +1010,57 @@ extension EngineHost {
         await EngineHost.shared.consult(who, question: question, work: work, from: request)
       }), agenda: agenda), source: github),
       delegatedTools: GitHubTools(base: CalendarTools(base: MacToolCatalog.production(delegated: true), agenda: agenda), source: github),
-      mcp: MCPToolEndpoint(), keyPresence: keyPresence)
+      mcp: MCPToolEndpoint(), keyPresence: keyPresence,
+      onAccess: { request, answer in Task { @MainActor in AccessLog.shared.add(request, answer) } })
+    host.checksFinish = true
+    return host
+  }
+}
+
+// MARK: Conferir antes de dizer que terminou
+
+/// A mesma IA que respondeu relê o pedido e a resposta, sem ferramentas. Assim nada vai para outra empresa.
+private final class HostJudge: FinishJudge {
+  private weak let host: EngineHost?
+  @MainActor init(_ host: EngineHost) { self.host = host }
+  func checks(_ request: RouteRequest, model: ModelRef, answer: String, steps: [CompletedStep]) -> Bool {
+    !request.isVoice && [.claudeCode, .codex, .antigravity].contains(model.provider) && FinishCheck.isWork(answer: answer, steps: steps)
+  }
+  func judge(prompt: String) async throws -> String { throw CancellationError() }
+  func judge(prompt: String, after model: ModelRef, spent: @Sendable @escaping (ModelRef, TurnSpend) -> Void) async throws -> String {
+    guard let host else { throw CancellationError() }
+    return try await host.review(prompt, after: model, spent: spent)
+  }
+}
+
+extension EngineHost {
+  private var finishJudge: (any FinishJudge)? { checksFinish ? HostJudge(self) : nil }
+
+  fileprivate func review(_ prompt: String, after model: ModelRef, spent: @Sendable @escaping (ModelRef, TurnSpend) -> Void) async throws -> String {
+    guard let provider = providers.first(where: { $0.id == model.provider }), let driver = await makeDriver(provider) else { throw CancellationError() }
+    let id = UUID()
+    sideDrivers[id] = [driver]
+    let runner = Self.makeRunner(
+      drivers: [provider.id: driver], gate: gate, usage: nil, ledger: RestLedger(), providers: [provider],
+      clock: clock, sleep: sleep, tools: nil, relay: screenRelay)
+    // Conferir é leitura curta: no Claude Code, o modelo menor basta.
+    let ref = provider.id == .claudeCode ? ModelRef(provider: .claudeCode, model: "haiku", account: model.account) : model
+    let request = RouteRequest(text: prompt, agent: AgentRef(role: .bot, id: "conferencia", project: nil), isVoice: false, online: true, userChoice: ref)
+    var answer: String?
+    for await event in runner.run(
+      request, plan: FallbackPlan(primary: ref, backups: [], exclusive: true), transcript: [],
+      instructions: "Você só confere texto. Não use ferramentas, não abra arquivos e responda só com o JSON pedido.")
+    {
+      switch event {
+      case .finished(let text, _): answer = text
+      case .spent(let model, let spend): spent(model, spend)
+      case .permission(let asked): await runner.respond(asked.idempotencyKey, allow: false, always: false)
+      default: break
+      }
+    }
+    sideDrivers[id] = nil
+    await driver.shutdown()
+    guard let answer else { throw CancellationError() }
+    return answer
   }
 }

@@ -39,8 +39,7 @@ struct CompanionWeatherCard: View {
                             .font(.caption).foregroundStyle(CompanionStyle.muted)
                     }
                 }
-                Text(english ? "Open-Meteo · Estimate · \(updateTime) local" : "Open-Meteo · Estimativa · \(updateTime) local")
-                    .font(.system(size: 10)).foregroundStyle(CompanionStyle.muted)
+                HStack(spacing: 6) { WeatherSource(isApple: observation.isApple, en: english); Text(verbatim: "\(updateTime) local").font(.system(size: 10)) }.foregroundStyle(CompanionStyle.muted)
             }.frame(maxWidth: .infinity, alignment: .leading)
             VStack {
                 Button(action: dismiss) { Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).padding(7) }

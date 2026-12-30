@@ -12,8 +12,13 @@
 		AC00000000000000000000B1 /* AppleAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000B2 /* AppleAccount.swift */; };
 		AC00000000000000000000C1 /* AppleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000C2 /* AppleSignIn.swift */; };
 		AC00000000000000000000D1 /* AccountViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000D2 /* AccountViewModel.swift */; };
+		AC00000000000000000000E1 /* LessonSoundtrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000E2 /* LessonSoundtrack.swift */; };
 		AC0000000000000000000104 /* HeyChompWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000101 /* HeyChompWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AC0000000000000000000105 /* HeyChompWidgets.appex in Embed Extensions */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000102 /* HeyChompWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AC00000000000000000000F1 /* DisplayUnits.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000F2 /* DisplayUnits.swift */; };
+		AC0000000000000000000091 /* CompanionIntroductionCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000092 /* CompanionIntroductionCopy.swift */; };
+		AC0000000000000000000081 /* WorkPhrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000082 /* WorkPhrase.swift */; };
+		AC00000000000000000001A1 /* LiveCallAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000001A2 /* LiveCallAudio.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -30,10 +35,15 @@
 /* Begin PBXFileReference section */
 		AC0000000000000000000001 /* HeyChompMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HeyChompMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AC000000000000000000000B /* ProviderAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = ProviderAssets.xcassets; path = ../HeyChomp/Shared/Resources/ProviderAssets.xcassets; sourceTree = SOURCE_ROOT; };
+		AC00000000000000000000F2 /* DisplayUnits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DisplayUnits.swift; path = ../HeyChomp/Shared/Models/DisplayUnits.swift; sourceTree = SOURCE_ROOT; };
+		AC0000000000000000000092 /* CompanionIntroductionCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CompanionIntroductionCopy.swift; path = ../HeyChomp/Shared/Components/Companion/CompanionIntroductionCopy.swift; sourceTree = SOURCE_ROOT; };
+		AC0000000000000000000082 /* WorkPhrase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkPhrase.swift; path = ../HeyChomp/Shared/Link/WorkPhrase.swift; sourceTree = SOURCE_ROOT; };
+		AC00000000000000000001A2 /* LiveCallAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveCallAudio.swift; path = ../HeyChomp/Core/Services/Voice/LiveCallAudio.swift; sourceTree = SOURCE_ROOT; };
 		AC00000000000000000000A2 /* LegalDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LegalDocument.swift; path = ../HeyChomp/Shared/Models/LegalDocument.swift; sourceTree = SOURCE_ROOT; };
 		AC00000000000000000000B2 /* AppleAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleAccount.swift; path = ../HeyChomp/Shared/Services/Account/AppleAccount.swift; sourceTree = SOURCE_ROOT; };
 		AC00000000000000000000C2 /* AppleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleSignIn.swift; path = ../HeyChomp/Shared/Services/Account/AppleSignIn.swift; sourceTree = SOURCE_ROOT; };
 		AC00000000000000000000D2 /* AccountViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AccountViewModel.swift; path = ../HeyChomp/Shared/Services/Account/AccountViewModel.swift; sourceTree = SOURCE_ROOT; };
+		AC00000000000000000000E2 /* LessonSoundtrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LessonSoundtrack.swift; path = ../HeyChomp/Features/Explain/Services/LessonSoundtrack.swift; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000101 /* HeyChompWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HeyChompWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AC0000000000000000000102 /* HeyChompWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HeyChompWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AC0000000000000000000103 /* HeyChompMobileTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HeyChompMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -51,6 +61,7 @@
 		AC0000000000000000000133 /* HeyChompMobileTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HeyChompMobileTests; sourceTree = "<group>"; };
 		AC0000000000000000000134 /* Finance */ = {isa = PBXFileSystemSynchronizedRootGroup; name = Finance; path = ../HeyChomp/Shared/Finance; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000135 /* Health */ = {isa = PBXFileSystemSynchronizedRootGroup; name = Health; path = ../HeyChomp/Shared/Health; sourceTree = SOURCE_ROOT; };
+		AC0000000000000000000136 /* Link */ = {isa = PBXFileSystemSynchronizedRootGroup; name = Link; path = ../HeyChomp/Shared/Link; sourceTree = SOURCE_ROOT; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -77,6 +88,7 @@
 				AC0000000000000000000133 /* HeyChompMobileTests */,
 				AC0000000000000000000134 /* Finance */,
 				AC0000000000000000000135 /* Health */,
+				AC0000000000000000000136 /* Link */,
 				AC000000000000000000000C /* Compartilhado com o Mac */,
 				AC0000000000000000000005 /* Products */,
 			);
@@ -98,9 +110,14 @@
 			children = (
 				AC000000000000000000000B /* ProviderAssets.xcassets */,
 				AC00000000000000000000A2 /* LegalDocument.swift */,
+				AC00000000000000000001A2 /* LiveCallAudio.swift */,
+				AC0000000000000000000082 /* WorkPhrase.swift */,
+				AC0000000000000000000092 /* CompanionIntroductionCopy.swift */,
+				AC00000000000000000000F2 /* DisplayUnits.swift */,
 				AC00000000000000000000B2 /* AppleAccount.swift */,
 				AC00000000000000000000C2 /* AppleSignIn.swift */,
 				AC00000000000000000000D2 /* AccountViewModel.swift */,
+				AC00000000000000000000E2 /* LessonSoundtrack.swift */,
 			);
 			name = "Compartilhado com o Mac";
 			sourceTree = "<group>";
@@ -129,6 +146,7 @@
 				AC0000000000000000000130 /* Shared */,
 				AC0000000000000000000134 /* Finance */,
 				AC0000000000000000000135 /* Health */,
+				AC0000000000000000000136 /* Link */,
 			);
 			name = HeyChompMobile;
 			productName = HeyChompMobile;
@@ -228,14 +246,18 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AC00000000000000000001A1 /* LiveCallAudio.swift in Sources */,
 				AC00000000000000000000A1 /* LegalDocument.swift in Sources */,
+				AC0000000000000000000091 /* CompanionIntroductionCopy.swift in Sources */,
+				AC00000000000000000000F1 /* DisplayUnits.swift in Sources */,
 				AC00000000000000000000B1 /* AppleAccount.swift in Sources */,
 				AC00000000000000000000C1 /* AppleSignIn.swift in Sources */,
 				AC00000000000000000000D1 /* AccountViewModel.swift in Sources */,
+				AC00000000000000000000E1 /* LessonSoundtrack.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		AC0000000000000000000112 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AC0000000000000000000112 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AC0000000000000000000081 /* WorkPhrase.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
 		AC0000000000000000000122 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		AC0000000000000000000142 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
@@ -261,7 +283,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_OPTIMIZATION_LEVEL = 0;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -284,7 +306,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -302,14 +324,15 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 204;
 				DEVELOPMENT_TEAM = JZ8TU3BZ38;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/App-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = HeyChomp;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "O Gantt mostra seu dia e cria os eventos que você pedir.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "A Rita lê sono, passos, coração e treinos para mostrar como você está. Os dados ficam no iPhone.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "A Rita lê sono, passos, coração e treinos para mostrar como você está. Os dados só saem do iPhone se você ligar o seu Mac.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Para a Rita saber que você já está andando e não pedir para levantar.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Para você falar com a equipe. O app só ouve enquanto a tela de voz está aberta.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "O Gantt cria e mostra os lembretes que você pedir.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Para transformar em texto o que você fala com a equipe.";
@@ -343,14 +366,15 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 204;
 				DEVELOPMENT_TEAM = JZ8TU3BZ38;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/App-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = HeyChomp;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "O Gantt mostra seu dia e cria os eventos que você pedir.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "A Rita lê sono, passos, coração e treinos para mostrar como você está. Os dados ficam no iPhone.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "A Rita lê sono, passos, coração e treinos para mostrar como você está. Os dados só saem do iPhone se você ligar o seu Mac.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Para a Rita saber que você já está andando e não pedir para levantar.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Para você falar com a equipe. O app só ouve enquanto a tela de voz está aberta.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "O Gantt cria e mostra os lembretes que você pedir.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Para transformar em texto o que você fala com a equipe.";
@@ -375,12 +399,12 @@
 			};
 			name = Release;
 		};
-		AC0000000000000000000118 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Watch"; CODE_SIGN_ENTITLEMENTS = Config/Watch.entitlements; INFOPLIST_KEY_CFBundleDisplayName = HeyChomp; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait"; INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.heychomp.ios; INFOPLIST_KEY_WKApplication = YES; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", ); PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.watchkitapp; SDKROOT = watchos; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "watchos watchsimulator"; TARGETED_DEVICE_FAMILY = 4; WATCHOS_DEPLOYMENT_TARGET = 10.0; }; name = Debug; };
-		AC0000000000000000000119 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Watch"; CODE_SIGN_ENTITLEMENTS = Config/Watch.entitlements; INFOPLIST_KEY_CFBundleDisplayName = HeyChomp; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait"; INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.heychomp.ios; INFOPLIST_KEY_WKApplication = YES; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", ); PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.watchkitapp; SDKROOT = watchos; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "watchos watchsimulator"; TARGETED_DEVICE_FAMILY = 4; WATCHOS_DEPLOYMENT_TARGET = 10.0; }; name = Release; };
-		AC0000000000000000000128 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements; INFOPLIST_FILE = "Config/Widgets-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = HeyChomp; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", ); PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.widgets; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1; }; name = Debug; };
-		AC0000000000000000000129 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements; INFOPLIST_FILE = "Config/Widgets-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = HeyChomp; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", ); PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.widgets; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1; }; name = Release; };
-		AC0000000000000000000148 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; BUNDLE_LOADER = "$(TEST_HOST)"; PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.tests; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HeyChompMobile.app/HeyChompMobile"; }; name = Debug; };
-		AC0000000000000000000149 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; BUNDLE_LOADER = "$(TEST_HOST)"; PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.tests; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HeyChompMobile.app/HeyChompMobile"; }; name = Release; };
+		AC0000000000000000000118 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 204; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Watch"; CODE_SIGN_ENTITLEMENTS = Config/Watch.entitlements; INFOPLIST_KEY_CFBundleDisplayName = HeyChomp; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait"; INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.heychomp.ios; INFOPLIST_KEY_NSMicrophoneUsageDescription = "Para você falar com a equipe. O app só ouve enquanto a tela de voz está aberta."; INFOPLIST_KEY_WKApplication = YES; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", ); PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.watchkitapp; SDKROOT = watchos; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "watchos watchsimulator"; TARGETED_DEVICE_FAMILY = 4; WATCHOS_DEPLOYMENT_TARGET = 10.0; }; name = Debug; };
+		AC0000000000000000000119 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 204; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Watch"; CODE_SIGN_ENTITLEMENTS = Config/Watch.entitlements; INFOPLIST_KEY_CFBundleDisplayName = HeyChomp; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait"; INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.heychomp.ios; INFOPLIST_KEY_NSMicrophoneUsageDescription = "Para você falar com a equipe. O app só ouve enquanto a tela de voz está aberta."; INFOPLIST_KEY_WKApplication = YES; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", ); PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.watchkitapp; SDKROOT = watchos; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "watchos watchsimulator"; TARGETED_DEVICE_FAMILY = 4; WATCHOS_DEPLOYMENT_TARGET = 10.0; }; name = Release; };
+		AC0000000000000000000128 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 204; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements; INFOPLIST_FILE = "Config/Widgets-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = HeyChomp; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", ); PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.widgets; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1; }; name = Debug; };
+		AC0000000000000000000129 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 204; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements; INFOPLIST_FILE = "Config/Widgets-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = HeyChomp; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", ); PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.widgets; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1; }; name = Release; };
+		AC0000000000000000000148 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 204; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; BUNDLE_LOADER = "$(TEST_HOST)"; PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.tests; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HeyChompMobile.app/HeyChompMobile"; }; name = Debug; };
+		AC0000000000000000000149 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 204; DEVELOPMENT_TEAM = JZ8TU3BZ38; GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 0.1; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; BUNDLE_LOADER = "$(TEST_HOST)"; PRODUCT_BUNDLE_IDENTIFIER = com.heychomp.ios.tests; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HeyChompMobile.app/HeyChompMobile"; }; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */

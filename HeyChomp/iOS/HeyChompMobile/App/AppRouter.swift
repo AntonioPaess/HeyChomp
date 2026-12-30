@@ -6,12 +6,15 @@ enum Route: Hashable {
     case spending, commitments, accounts
     case project(UUID)
     case bot(UUID)
-    case account, deleteAccount, appIcon, mac
+    case account, deleteAccount, appIcon, mac, usage, vault, awake
+    case usageGroup(String)
 }
 
 enum Sheet: Identifiable, Hashable {
     case newProject
+    case editProject(UUID)
     case newBot(project: UUID)
+    case editBot(UUID, project: UUID)
     case request(UUID)
 
     var id: Self { self }
@@ -37,7 +40,11 @@ final class AppRouter {
     var path: [Route] = []
     var sheet: Sheet?
     /// Conversa por voz em tela cheia.
-    var voice: Conversation.Kind?
+    var voice: Conversation.Kind? { didSet { if voice == nil { dictates = false } } }
+    /// A pessoa preferiu falar sem ligação desta vez.
+    var dictates = false
+    /// Um texto para a próxima conversa abrir já escrito. A pessoa ainda revisa e envia.
+    @ObservationIgnored var draft: String?
 
     func push(_ route: Route) { path.append(route) }
     func popToRoot() { path.removeAll() }
@@ -48,6 +55,8 @@ final class AppRouter {
         sheet = nil; voice = nil; path = []; tab = .today
         if url.host() == "agente", let agent = Agent(rawValue: url.lastPathComponent) { path = [.agent(agent)] }
         if url.host() == "conversa", let agent = Agent(rawValue: url.lastPathComponent) { path = [.chat(.agent(agent))] }
+        if url.host() == "projeto", let id = UUID(uuidString: url.lastPathComponent) { path = [.project(id)] }
+        if url.host() == "uso" { path = [.usage] }
     }
 }
 

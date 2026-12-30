@@ -22,6 +22,16 @@ extension LogicTests {
         id: id, role: "user", text: text, date: Date(timeIntervalSince1970: 1_800_000_000 + Double(n)))
     }
 
+    @Test("G31.18 quem assume recebe o bilhete, o texto pela metade, os arquivos e os comandos")
+    func note() {
+      func step(_ tool: String, _ target: String?) -> CompletedStep { CompletedStep(tool: tool, summary: tool, idempotencyKey: "\(tool)-\(target ?? "")", hadEffect: true, target: target) }
+      let steps = [step("write_file", "Login.swift"), step("run_command", "swift test"), step("edit_file", "Login.swift"), step("open_file", "x.html"), step("mail", nil)]
+      #expect(steps.changedFiles == ["Login.swift"] && steps.commands == ["swift test"])
+      let failure = ProviderFailure(cause: .usageLimit, message: "x", resetsAt: nil)
+      let pack = HandoffPack.build(HandoffInput(summary: String(repeating: "a", count: 9_000), entries: [], openPlan: [], note: "Feito: tela", unfinished: "Estou no passo 3", changedFiles: steps.changedFiles, commands: steps.commands, steps: steps, interrupted: (codex, failure), targetContextTokens: 272_000))
+      #expect(["Feito: tela", "Estou no passo 3", "arquivo: Login.swift", "comando: swift test"].allSatisfy(pack.contains))
+    }
+
     @Test("G31.14 teto do pacote")
     func ceiling() {
       #expect(HandoffPack.budget(contextTokens: 272_000) == 32_000)

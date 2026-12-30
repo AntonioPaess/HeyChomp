@@ -14,12 +14,31 @@ struct CompletedStep: Codable, Sendable, Equatable {
   var hadEffect: Bool
   /// O que o especialista devolveu: quem assume não pode pedir de novo o que já foi feito.
   var result: String? = nil
+  /// O arquivo ou o comando, inteiro: no resumo ele pode ficar depois do corte.
+  var target: String? = nil
+}
+
+extension [CompletedStep] {
+  /// Os arquivos em que o turno mexeu, sem repetir e na ordem da última mudança.
+  var changedFiles: [String] { targets { $0 != "run_command" && $0 != "open_file" } }
+  var commands: [String] { targets { $0 == "run_command" } }
+  private func targets(_ keep: (String) -> Bool) -> [String] {
+    var seen: Set<String> = []
+    var last: [String] = []
+    for step in reversed() where keep(step.tool) {
+      if let target = step.target, seen.insert(target).inserted { last.append(target) }
+    }
+    return [String](last.prefix(20).reversed())
+  }
 }
 
 struct HandoffInput: Sendable {
   var summary: String?
   var entries: [TranscriptEntry]
   var openPlan: [String]
+  /// O bilhete que o próprio modelo foi escrevendo, e o texto que ele não terminou.
+  var note: String? = nil
+  var unfinished: String? = nil
   var changedFiles: [String]
   var commands: [String]
   var steps: [CompletedStep]
@@ -94,6 +113,8 @@ enum HandoffPack {
       first = "Troca de modelo: continue a conversa a partir do contexto abaixo."
     }
     var blocks: [String] = []
+    // Vem primeiro: o cabeçalho é cortado pelo fim.
+    if let note = input.note, !note.isEmpty { blocks.append("Bilhete de quem estava fazendo:\n\(cut(SecretRedactor.redact(note), limit: limit / 2, marker: "[…]"))") }
     if let summary = input.summary, !summary.isEmpty {
       blocks.append("Resumo:\n\(SecretRedactor.redact(summary))")
     }
@@ -105,6 +126,9 @@ enum HandoffPack {
       lines += input.changedFiles.map { "- arquivo: \(SecretRedactor.redact($0))" }
       lines += input.commands.map { "- comando: \(SecretRedactor.redact($0))" }
       blocks.append(lines.joined(separator: "\n"))
+    }
+    if let text = input.unfinished?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+      blocks.append("O que ele já tinha escrito, sem terminar:\n\(SecretRedactor.redact(text).suffix(600))")
     }
     let rest = cut(blocks.joined(separator: "\n\n"), limit: limit, marker: "[… cabeçalho cortado …]")
     return rest.isEmpty ? first : first + "\n\n" + rest

@@ -8,6 +8,10 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var phase
     @State private var alerts = UNAuthorizationStatus.notDetermined
 
+    @AppStorage(Look.key) private var look = Look.dark.rawValue
+    @AppStorage(DisplayUnits.currencyKey) private var currency = ""
+    @AppStorage(DisplayUnits.measureKey) private var measure = ""
+
     var body: some View {
         ScreenScroll {
             Text(tr("Ajustes", "Settings")).font(Typography.title).accessibilityAddTraits(.isHeader)
@@ -47,10 +51,32 @@ struct SettingsView: View {
             }
             .card()
 
+            HStack {
+                CardTitle(title: tr("Aparência", "Appearance"))
+                Spacer()
+                Picker(tr("Aparência", "Appearance"), selection: $look) { ForEach(Look.allCases) { Text($0.title).tag($0.rawValue) } }.labelsHidden()
+            }
+            .font(.callout).tint(Palette.muted).card()
+
+            VStack(alignment: .leading, spacing: 4) {
+                CardTitle(title: tr("Moeda e medidas", "Currency and units"))
+                Picker(tr("Moeda", "Currency"), selection: Binding(get: { DisplayCurrency(rawValue: currency) ?? DisplayUnits().currency }, set: { currency = $0.rawValue })) { ForEach(DisplayCurrency.allCases) { Text($0.title(AppLanguage.english)).tag($0) } }
+                Picker(tr("Medidas", "Units"), selection: Binding(get: { DisplayMeasure(rawValue: measure) ?? DisplayUnits().measure }, set: { measure = $0.rawValue })) { ForEach(DisplayMeasure.allCases) { Text($0.title(AppLanguage.english)).tag($0) } }
+                Text(tr("As medidas valem para peso e distância. A moeda vale para os preços que a equipe estima. Suas contas e extratos continuam na moeda do banco.", "Units apply to weight and distance. Currency applies to prices the team estimates. Your bills and statements stay in the bank's currency.")).font(.footnote).foregroundStyle(Palette.muted)
+            }
+            .font(.callout).tint(Palette.muted).card()
+
             link(.appIcon) { ValueRow(title: tr("Ícone do app", "App icon"), opens: true) }
-            link(.mac) { ValueRow(title: "Mac", value: tr("em breve", "coming soon"), tint: Palette.muted, opens: true) }
+            Button { router.path.removeAll(); app.profile.finishedOnboarding = false } label: {
+                ValueRow(title: tr("Rever a apresentação", "See the introduction again"), detail: tr("Nada do que você guardou muda", "Nothing you saved changes"), opens: true).card()
+            }
+            .buttonStyle(.hapticPlain)
+            link(.mac) { ValueRow(title: "Mac", detail: tr("Uso de IA e saúde", "AI usage and health"), value: app.mac.isLinked ? tr("ligado", "linked") : "", tint: Palette.muted, opens: true) }
+            if let power = app.macPower { link(.awake) { ValueRow(title: "Keep Awake", detail: tr("Manter o Mac acordado", "Keep your Mac awake"), value: AwakeWords.short(power), tint: power.isOn() ? Palette.accent : Palette.muted, opens: true) } }
+            link(.vault) { ValueRow(title: tr("Cofre", "Vault"), detail: tr("Contas ligadas e quem mexeu em quê", "Linked accounts and who touched what"), opens: true) }
+            CloudCard(cloud: app.cloud)
             if let problem = TeamBrain.problem { Text(problem).font(.footnote).foregroundStyle(Palette.muted) }
-            else { Text(tr("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.", "Conversations use Apple's model, on the iPhone itself. Nothing goes to a server.")).font(.footnote).foregroundStyle(Palette.muted) }
+            else { Text(app.cloud.offer?.asks == true && app.cloud.offer?.team == true ? tr("A equipe, os bots e os projetos respondem pelo seu Mac, com as IAs que ele tem. Pedidos simples de agenda, lembretes e finanças são feitos aqui; com um modelo do Mac escolhido, vão para ele. Saúde é sempre respondida no iPhone.", "The team, bots and projects answer through your Mac, with the AIs it has. Simple calendar, reminder and finance requests are done here; with a Mac model chosen, they go to it. Health is always answered on the iPhone.") : app.cloud.offer?.asks == true ? tr("Os bots e a Ada respondem pelo seu Mac, com as IAs que ele tem. O resto da equipe usa o modelo da Apple.", "Bots and Ada answer through your Mac, with the AIs it has. The rest of the team uses Apple's model.") : tr("As conversas usam o modelo da Apple, no próprio iPhone. Nada vai para servidor.", "Conversations use Apple's model, on the iPhone itself. Nothing goes to a server.")).font(.footnote).foregroundStyle(Palette.muted) }
         }
         .task(id: phase) { alerts = await Alerts.status() }
     }
@@ -69,6 +95,25 @@ struct SettingsView: View {
             }
         }))
         .font(.callout)
+    }
+}
+
+/// O que é igual no iPhone e no Mac, no iCloud da pessoa.
+private struct CloudCard: View {
+    @ObservedObject var cloud: CloudSync
+    @State private var stopping = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("iCloud", isOn: Binding(get: { cloud.isOn }, set: { if $0 { cloud.turnOn() } else { stopping = true } })).font(.callout)
+            Text(cloud.status(AppLanguage.english)).font(.footnote).foregroundStyle(cloud.problem == .full || cloud.problem == .noAccount ? Palette.warning : Palette.muted)
+            Text(tr("Projetos, bots, conversas, finanças, diário e foco ficam iguais no iPhone e no Mac. Os pedidos ao Mac também passam por aqui e saem do iCloud assim que a resposta chega. Ocupa o seu espaço no iCloud, 5 GB no plano grátis, divididos com fotos e backup. É só texto, então pesa pouco. Se encher, tudo continua salvo aqui. Sua saúde nunca vai para o iCloud.", "Projects, bots, chats, finances, journal and focus stay the same on iPhone and Mac. Requests to the Mac also pass through here and leave iCloud as soon as the answer arrives. It uses your iCloud space, 5 GB on the free plan, shared with photos and backup. It is only text, so it weighs little. If it fills up, everything stays saved here. Your health never goes to iCloud.")).font(.footnote).foregroundStyle(Palette.muted)
+        }
+        .card()
+        .confirmationDialog(tr("Parar de sincronizar com o Mac?", "Stop syncing with your Mac?"), isPresented: $stopping, titleVisibility: .visible) {
+            Button(tr("Só neste iPhone", "Only on this iPhone")) { Task { await cloud.turnOff() } }
+            Button(tr("Apagar também do iCloud", "Also erase from iCloud"), role: .destructive) { Task { await cloud.turnOff(erasing: true) } }
+        } message: { Text(tr("Tudo continua salvo neste iPhone e no Mac.", "Everything stays saved on this iPhone and on your Mac.")) }
     }
 }
 
@@ -146,20 +191,5 @@ struct AccessRows: View {
             }
         }
         .padding(.vertical, 7)
-    }
-}
-
-/// O que o iPhone ainda não faz com o Mac, dito com clareza.
-struct MacView: View {
-    var body: some View {
-        ScreenScroll {
-            EmptyCard(title: tr("Ligar ao Mac: em breve", "Link to the Mac: coming soon"), text: tr("O HeyChomp do Mac e o do iPhone ainda não conversam. Cada um guarda o que é dele.", "HeyChomp for Mac and for iPhone don't talk to each other yet. Each keeps its own data."))
-            VStack(alignment: .leading, spacing: 4) {
-                CardTitle(title: tr("O que depende disso", "What depends on it"))
-                ForEach([tr("Ver e aprovar o que roda no Mac", "See and approve what runs on the Mac"), tr("PRs e uso de IA com a Ada", "PRs and AI usage with Ada"), tr("E-mail com o Gantt", "Email with Gantt"), tr("Bots que usam arquivos e código", "Bots that use files and code"), tr("Cofre de senhas", "Password vault")], id: \.self) { ValueRow(title: $0) }
-            }
-            .card()
-        }
-        .navigationTitle("Mac").navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -148,7 +148,7 @@ import Foundation
         }
     }
     func create(in directory: String) async throws -> CodingSession {
-        let result = try await rpc.request("thread/start", params: .object(["cwd": .string(directory), "approvalPolicy": .string("untrusted"), "sandbox": .string("workspace-write")]))
+        let result = try await rpc.request("thread/start", params: .object(["cwd": .string(directory), "approvalPolicy": .string("untrusted"), "approvalsReviewer": .string("user"), "sandbox": .string("workspace-write")]))
         guard var session = Self.session(result["thread"]) else { throw CodingAgentError.invalidResponse }
         emptyThreads.insert(session.id)
         if session.title == "Codex session" { session.title = "New Codex chat" }
@@ -166,7 +166,7 @@ import Foundation
         if !current.managed {
             let result: AgentJSON
             do {
-                result = try await rpc.request("thread/resume", params: .object(["threadId": .string(session.providerID), "excludeTurns": .bool(true), "approvalPolicy": .string("untrusted"), "sandbox": .string("workspace-write")]))
+                result = try await rpc.request("thread/resume", params: .object(["threadId": .string(session.providerID), "excludeTurns": .bool(true), "approvalPolicy": .string("untrusted"), "approvalsReviewer": .string("user"), "sandbox": .string("workspace-write")]))
             } catch CodingAgentError.unavailable(let reason) where reason.contains("already has an active writer") {
                 current.externalOwner = true; known[current.id] = current; onEvent?(.session(current))
                 try await queue(text, to: current); return
@@ -178,7 +178,7 @@ import Foundation
         if current.state == .working, let turn = current.turnID {
             _ = try await rpc.request("turn/steer", params: .object(["threadId": .string(current.providerID), "expectedTurnId": .string(turn), "input": input]))
         } else {
-            let result = try await rpc.request("turn/start", params: .object(["threadId": .string(current.providerID), "input": input, "approvalPolicy": .string("untrusted")]))
+            let result = try await rpc.request("turn/start", params: .object(["threadId": .string(current.providerID), "input": input, "approvalPolicy": .string("untrusted"), "approvalsReviewer": .string("user")]))
             emptyThreads.remove(session.id)
             let turn = result["turn"]["id"].string
             if let turn, !finishedTurns.contains(turn) {

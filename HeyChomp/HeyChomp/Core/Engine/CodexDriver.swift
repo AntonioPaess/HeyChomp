@@ -93,11 +93,20 @@ actor CodexDriver: ProviderDriver {
       adding: mcp.map { [MCPLink.tokenEnvironmentKey: $0.token] } ?? [:])
   }
 
+  /// O Codex herda os plugins de quem usa o Mac, e alguns mexem na tela e no navegador sem
+  /// passar pelo cartão do HeyChomp. Aqui eles saem, só neste processo: o arquivo de
+  /// configuração da pessoa não muda. O `command` deixa valer também onde o servidor não existe.
+  static let noScreen: [String] =
+    (["plugins", "computer_use", "browser_use", "browser_use_external", "in_app_browser"].map { "features.\($0)=false" }
+      + ["cua_repl", "node_repl", "computer-use", "computer_use"].flatMap {
+        ["mcp_servers.\($0).command=\"true\"", "mcp_servers.\($0).enabled=false"]
+      }).flatMap { ["-c", $0] }
+
   /// Argumentos do app-server. Com MCP, o servidor local entra por `-c` (valores TOML); o
   /// token fica fora dos argumentos: o Codex o lê da variável de ambiente.
   /// Conferido com o codex-cli 0.179 do ChatGPT.app em 24/12/2026.
   static func arguments(mcp: MCPLink?) -> [String] {
-    var args = ["app-server", "--listen", "stdio://"]
+    var args = ["app-server", "--listen", "stdio://"] + noScreen
     if let mcp {
       args += [
         "-c", "mcp_servers.\(MCPLink.serverName).url=\"\(mcp.url.absoluteString)\"",
@@ -197,7 +206,7 @@ actor CodexDriver: ProviderDriver {
           "input": .array(
             input.attached.images.map { .object(["type": .string("localImage"), "path": .string($0.path)]) }
               + [.object(["type": .string("text"), "text": .string(Self.prompt(input, reusingThread: reused))])]),
-          "approvalPolicy": .string("untrusted"),
+          "approvalPolicy": .string("untrusted"), "approvalsReviewer": .string("user"),
         ]))
       turnID = turn["turn"]["id"].string
     } catch let error as Failure {
@@ -237,7 +246,8 @@ actor CodexDriver: ProviderDriver {
   static func threadParams(_ input: DriverTurnInput) -> AgentJSON {
     var params: [String: AgentJSON] = [
       "cwd": .string(input.workingDirectory ?? FileManager.default.temporaryDirectory.path),
-      "approvalPolicy": .string("untrusted"), "sandbox": .string("workspace-write"),
+      // Quem decide é a pessoa: em algumas contas o padrão do Codex é um revisor automático dele.
+      "approvalPolicy": .string("untrusted"), "approvalsReviewer": .string("user"), "sandbox": .string("workspace-write"),
     ]
     if input.model.model != "default" { params["model"] = .string(input.model.model) }
     return .object(params)
@@ -249,8 +259,21 @@ actor CodexDriver: ProviderDriver {
     var full = ""
     var messages: [String: String] = [:]
     var lastItem: String?
+    private var filter = CodexDirectives()
 
-    mutating func append(_ delta: String, item: String, emit: (DriverEvent) -> Void) {
+    /// O que ficou retido no fim da mensagem e não era instrução interna.
+    mutating func flush(emit: (DriverEvent) -> Void) {
+      let rest = filter.flush()
+      guard !rest.isEmpty, let lastItem else { return }
+      full += rest
+      messages[lastItem, default: ""] += rest
+      emit(.text(rest))
+    }
+
+    mutating func append(_ raw: String, item: String, emit: (DriverEvent) -> Void) {
+      if lastItem != item { flush(emit: emit) }
+      let delta = filter.feed(raw)
+      guard !delta.isEmpty else { return emit(.activity) }
       if let lastItem, lastItem != item, !full.isEmpty, messages[item] == nil {
         full += "\n\n"
         emit(.text("\n\n"))
@@ -272,7 +295,7 @@ actor CodexDriver: ProviderDriver {
     let method = packet["method"].string ?? ""
     let params = packet["params"]
     if packet["id"] != .null {
-      approval(packet, method: method, threadID: threadID, agent: input.agent, emit: emit)
+      approval(packet, method: method, threadID: threadID, agent: input.agent, said: text.final, emit: emit)
       return nil
     }
     switch method {
@@ -293,7 +316,7 @@ actor CodexDriver: ProviderDriver {
         text.append(body, item: id, emit: emit)
       } else {
         if text.messages[id] != nil {
-          text.messages[id] = body
+          text.messages[id] = CodexDirectives.clean(body)
           text.lastItem = id
         }
         emit(.activity)
@@ -308,6 +331,7 @@ actor CodexDriver: ProviderDriver {
       text.usage = params["tokenUsage"]["total"]
       emit(.activity)
     case "turn/completed":
+      text.flush(emit: emit)
       if let usage = text.usage {
         let total = TurnSpend.codex(usage, model: counted[threadID]?.model), turn = total.since(counted[threadID])
         counted[threadID] = total
@@ -331,7 +355,7 @@ actor CodexDriver: ProviderDriver {
   }
 
   private func approval(
-    _ packet: AgentJSON, method: String, threadID: String, agent: AgentRef,
+    _ packet: AgentJSON, method: String, threadID: String, agent: AgentRef, said: String = "",
     emit: (DriverEvent) -> Void
   ) {
     let wireID = packet["id"]
@@ -350,7 +374,8 @@ actor CodexDriver: ProviderDriver {
       wireID: wireID, method: method, threadID: threadID, permissions: params["permissions"])
     let command = Self.command(params["command"])
     let cwd = params["cwd"].string
-    let reason = params["reason"].string
+    // Sem motivo no pedido, vale o que ele acabou de dizer na conversa.
+    let reason = params["reason"].string ?? (params["command"] == .null || said.isEmpty ? nil : said)
     let target: String
     let summary: String
     switch spec.kind {
@@ -374,7 +399,7 @@ actor CodexDriver: ProviderDriver {
           target: Self.clip(SecretRedactor.redact(target), 300),
           summary: text.summary,
           idempotencyKey: key, userInitiated: false, background: false, requestedAt: clock(),
-          detail: text.detail)))
+          detail: text.detail, reason: command == nil ? nil : reason.map { Self.clip(SecretRedactor.redact($0), 300) })))
   }
 
   /// Chave de idempotência com espaço de nomes (provedor + thread). O id do JSON-RPC
@@ -801,4 +826,43 @@ actor CodexDriver: ProviderDriver {
   private static func clip(_ text: String, _ limit: Int) -> String {
     text.count > limit ? String(text.prefix(limit)) + "…" : text
   }
+}
+
+/// O Codex escreve recados para o próprio aplicativo no meio da resposta, em linhas como
+/// `::nome{...}`. Eles não são para a pessoa. Dentro de um bloco de código nada é tirado.
+struct CodexDirectives {
+  private var held = "", line = "", inCode = false
+
+  mutating func feed(_ text: String) -> String {
+    var out = ""
+    for character in text {
+      if character == "\n" {
+        if held.isEmpty { out.append(character) } else if !Self.isWhole(held) { out += held + "\n" }
+        if line.hasPrefix("```") { inCode.toggle() }
+        held = ""; line = ""
+        continue
+      }
+      let starts = line.isEmpty && character == ":" && !inCode
+      if line.count < 3 { line.append(character) }
+      if starts { held = ":" }
+      else if held.isEmpty { out.append(character) }
+      else {
+        held.append(character)
+        if !Self.mayBe(held) { out += held; held = "" }
+      }
+    }
+    return out
+  }
+  mutating func flush() -> String {
+    defer { self = CodexDirectives() }
+    return Self.isWhole(held) ? "" : held
+  }
+  static func clean(_ text: String) -> String {
+    var filter = CodexDirectives()
+    let body = filter.feed(text)
+    return body + filter.flush()
+  }
+
+  private static func mayBe(_ text: String) -> Bool { text.count < 4_000 && text.wholeMatch(of: /::?|::[a-z][\w-]*(?:\{.*)?/) != nil }
+  private static func isWhole(_ text: String) -> Bool { text.wholeMatch(of: /::[a-z][\w-]*\{.*\}\s*/) != nil }
 }

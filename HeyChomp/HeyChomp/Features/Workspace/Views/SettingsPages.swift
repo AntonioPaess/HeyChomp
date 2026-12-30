@@ -17,6 +17,7 @@ struct GeneralSettingsPage: View {
                 PageCard(title: en ? "On your Mac" : "No seu Mac", spacing: 8) { VStack(spacing: 0) {
                     PageToggle(title: en ? "Open on the screen with the pointer" : "Abrir na tela onde está o cursor", isOn: Binding(get: { notch.followsPointerScreen }, set: { notch.followsPointerScreen = $0 })).pageLine(first: true)
                     PageToggle(title: en ? "Chomp beside the pointer" : "Chomp ao lado do cursor", isOn: $preferences.cursorCompanion).pageLine()
+                    PhoneLinkSetting(en: en).pageLine()
                     PageSetting(title: en ? "Language" : "Idioma") {
                         Picker(en ? "Language" : "Idioma", selection: $preferences.language) { ForEach(CompanionIntroductionLanguage.allCases) { Text(verbatim: $0.name).tag($0) } }.labelsHidden().frame(width: 160)
                     }.pageLine()
@@ -97,7 +98,10 @@ struct AppearanceSettingsPage: View {
         // Uma chave só: quem já tinha parado só os personagens continua com ela ligada.
         let still = Binding(get: { preferences.reduceMotion || !preferences.characterMotion }, set: { preferences.reduceMotion = $0; preferences.characterMotion = !$0 })
         PageCard(title: en ? "Appearance" : "Aparência", spacing: 8) { VStack(spacing: 0) {
-            PageToggle(title: en ? "Reduce motion" : "Reduzir movimento", detail: en ? "Still characters, screens without animation" : "Personagens parados e telas sem animação", isOn: still).pageLine(first: true)
+            PageSetting(title: en ? "Light or dark" : "Claro ou escuro") {
+                Picker(en ? "Light or dark" : "Claro ou escuro", selection: $preferences.appearance) { ForEach(AppAppearance.allCases) { Text(verbatim: $0.title(en)).tag($0) } }.labelsHidden().frame(width: 160)
+            }.pageLine(first: true)
+            PageToggle(title: en ? "Reduce motion" : "Reduzir movimento", detail: en ? "Still characters, screens without animation" : "Personagens parados e telas sem animação", isOn: still).pageLine()
             PageToggle(title: en ? "Compact active timer" : "Timer ativo compacto", isOn: $preferences.compactTimer).pageLine()
             PageToggle(title: en ? "Glass in windows and panels" : "Vidro nas janelas e nos painéis", isOn: $preferences.windowGlass).pageLine()
             PageToggle(title: en ? "Glass in the open widget" : "Vidro no widget aberto", isOn: $preferences.islandGlass).pageLine()
@@ -130,7 +134,7 @@ struct AlertsSettingsPage: View {
             }
             // O dia inteiro numa fita: aceso é quando ninguém avisa.
             VStack(spacing: 8) {
-                HStack(spacing: 3) { ForEach(0..<24, id: \.self) { at in RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(asleep.contains(at) ? 0.85 : 0.10)) } }.frame(minHeight: 32, maxHeight: 64)
+                HStack(spacing: 3) { ForEach(0..<24, id: \.self) { at in RoundedRectangle(cornerRadius: 4).fill(CompanionStyle.edge.opacity(asleep.contains(at) ? 0.85 : 0.10)) } }.frame(minHeight: 32, maxHeight: 64)
                 HStack { ForEach([0, 6, 12, 18], id: \.self) { Text(verbatim: "\($0)h").frame(maxWidth: .infinity, alignment: .leading) } }.font(.system(size: 11)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
             }.frame(maxHeight: .infinity).accessibilityHidden(true)
             Text(verbatim: calendar.quietStart == calendar.quietEnd ? (en ? "Same hour on both: alerts at any time." : "Mesma hora nos dois: avisos a qualquer momento.") : (en ? "Reminders wait until the end of the silence." : "Os lembretes esperam o fim do silêncio.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
@@ -152,7 +156,7 @@ struct AlertsSettingsPage: View {
                     Spacer(minLength: 0)
                     Stepper(en ? "Remind after" : "Avisar depois de", value: $nudges.thresholdMinutes, in: 20...120, step: 5).labelsHidden().disabled(!nudges.enabled)
                 }.opacity(nudges.enabled ? 1 : 0.5).frame(maxHeight: .infinity)
-                Text(en ? "Rita only reads how long since your last key or click. A 5-minute pause counts as a break." : "A Rita só lê há quanto tempo foi a última tecla ou clique. Uma pausa de 5 minutos conta como intervalo.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+                Text(en ? "Rita only reads how long since your last key or click. A 5-minute pause counts as a break, and so does walking with your iPhone linked." : "A Rita só lê há quanto tempo foi a última tecla ou clique. Uma pausa de 5 minutos conta como intervalo, e andar também, com o iPhone ligado.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).dashCard()
             PageCard(title: en ? "Task notifications" : "Avisos de tarefas", spacing: 8) {
                 VStack(spacing: 0) { ForEach([(CompanionNotificationModule.calendar, en ? "Calendar" : "Agenda"), (.files, en ? "Files" : "Arquivos"), (.downloads, "Downloads")], id: \.0) { module, name in

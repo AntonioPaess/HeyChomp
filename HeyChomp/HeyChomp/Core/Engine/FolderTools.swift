@@ -4,11 +4,19 @@ import AppKit
 /// turno em que a pasta foi liberada; gravar e abrir passam pela permissão do app como as demais.
 struct FolderTools: ToolProvider {
   static let maxFile = 2_000_000
-  static let maxText = 200_000
+  static let maxText = 2_000_000
   let base: (any ToolProvider)?
   let root: URL
   var open: @MainActor @Sendable (URL) -> Bool = { NSWorkspace.shared.open($0) }
+  /// Onde fica a cópia do arquivo antes de cada edição; `nil` não guarda.
+  var before: URL?
+  /// Quanto de um arquivo vai em cada leitura; o resto se pede a partir da linha.
+  static let page = 24_000
+  static let maxBefore = 300
   var trash: @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+
+  /// Quem escreve o código, quando este bot só coordena. Vazio: ele mesmo escreve.
+  var makers: [String] = []
 
   var executor: any ToolExecutor { Runner(base: base?.executor, tools: self) }
   func executor(for request: RouteRequest) -> any ToolExecutor {
@@ -35,6 +43,8 @@ struct FolderTools: ToolProvider {
       ]), effect: effect)
   }
   private static let path = ("path", "string", "Caminho dentro da pasta do projeto.")
+  /// Aparece em cima do cartão de permissão.
+  private static let reason = ("reason", "string", "Por que você precisa disto agora, em uma frase simples para quem não programa. Preencha sempre.")
 
   static let all: [EngineToolSpec] = [
     tool("list_files", "Lista uma pasta do projeto.", nil,
@@ -45,22 +55,28 @@ struct FolderTools: ToolProvider {
       "Cria um arquivo de texto no projeto, com as pastas que faltarem. Se já existir, só troca com replace true, e o antigo vai para o Lixo.",
       .write,
       [path, ("content", "string", "O texto inteiro do arquivo."),
-       ("replace", "boolean", "Trocar o arquivo que já existe.")], required: ["path", "content"]),
+       ("replace", "boolean", "Trocar o arquivo que já existe."), reason], required: ["path", "content"]),
     tool("edit_file", "Troca um trecho de um arquivo de texto do projeto. O trecho antigo precisa aparecer uma vez só.",
       .write,
       [path, ("old_text", "string", "O trecho exato que está no arquivo."),
-       ("new_text", "string", "O trecho novo.")], required: ["path", "old_text", "new_text"]),
-    tool("open_file", "Abre um arquivo do projeto na tela do usuário, no app padrão.", .write, [path], required: ["path"]),
+       ("new_text", "string", "O trecho novo."), reason], required: ["path", "old_text", "new_text"]),
+    tool("open_file", "Abre um arquivo do projeto na tela do usuário, no app padrão.", .write, [path, reason], required: ["path"]),
     tool("move_file", "Move ou muda o nome de um arquivo ou pasta do projeto. Não passa por cima do que já existe.", .write,
-      [path, ("new_path", "string", "O caminho novo, com o nome, dentro da pasta do projeto.")], required: ["path", "new_path"]),
-    tool("make_folder", "Cria uma pasta no projeto.", .write, [path], required: ["path"]),
+      [path, ("new_path", "string", "O caminho novo, com o nome, dentro da pasta do projeto."), reason], required: ["path", "new_path"]),
+    tool("make_folder", "Cria uma pasta no projeto.", .write, [path, reason], required: ["path"]),
     tool("delete_file", "Manda um arquivo do projeto para o Lixo do Mac, de onde a pessoa pode recuperar.", .delete,
-      [path, ("folder", "boolean", "true quando é uma pasta: vai inteira, com tudo dentro.")], required: ["path"]),
+      [path, ("folder", "boolean", "true quando é uma pasta: vai inteira, com tudo dentro."), reason], required: ["path"]),
     tool("run_command", "Roda um comando do Terminal (zsh) na pasta do projeto e devolve a saída: testes, compilação, git, instalar dependências. Não responde a perguntas do comando, e nada continua rodando depois.", .shell,
-      [("command", "string", "O comando inteiro."), ("reason", "string", "Para que serve, em uma frase simples para quem não programa."),
+      [("command", "string", "O comando inteiro."), reason,
        ("seconds", "number", "Tempo máximo; sem isso, \(Int(ProjectCommand.standard)). No máximo \(Int(ProjectCommand.longest)).")], required: ["command", "reason"]),
   ]
   static let names = Set(all.map(\.name))
+
+  /// O porquê escrito por quem pediu, para o cartão.
+  static func reason(_ arguments: [String: JSONValue]) -> String? {
+    let text = SecretRedactor.redact(arguments["reason"]?.plainText ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    return text.isEmpty ? nil : String(text.prefix(300))
+  }
 
   /// O que o cartão de permissão mostra, em vez dos argumentos crus.
   static func summary(_ name: String, _ arguments: [String: JSONValue]) -> String? {
@@ -72,12 +88,20 @@ struct FolderTools: ToolProvider {
     case "move_file": return "Mover \(text("path"))\npara \(text("new_path"))"
     case "make_folder": return "Criar a pasta \(text("path"))"
     case "delete_file": return "Mandar para o Lixo \(arguments["folder"] == .bool(true) ? "a pasta inteira " : "")\(text("path"))"
-    case "run_command": return "\(text("command"))\n\nPara: \(text("reason"))"
+    case "run_command": return text("command")
     default: return nil
     }
   }
 
   struct Refusal: Error { let text: String }
+
+  /// Quem coordena cuida do quadro e dos documentos; o código é de quem recebe a tarefa.
+  func handsOff(_ name: String, _ arguments: [String: JSONValue]) -> String? {
+    guard !makers.isEmpty, ["write_file", "edit_file", "move_file", "delete_file"].contains(name) else { return nil }
+    let path = arguments["path"]?.plainText ?? ""
+    guard !["md", "txt"].contains((path as NSString).pathExtension.lowercased()) else { return nil }
+    return "Nada mudou: escrever o código é de \(makers.joined(separator: " ou ")), e não seu. Termine a resposta agora com uma linha @\(makers[0]): e o pedido completo, com o que você já descobriu."
+  }
 
   /// O caminho real, com os atalhos resolvidos: nada fora da pasta, nem por "..", nem por link.
   func resolve(_ path: String, writing: Bool = false) throws -> URL {
@@ -127,6 +151,30 @@ struct FolderTools: ToolProvider {
     return text
   }
 
+  /// Guarda o arquivo como está. As cópias mais antigas saem quando passam do teto.
+  private func keep(_ url: URL) throws -> String? {
+    guard let before else { return nil }
+    let files = FileManager.default
+    let stamp = Date().formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits).\(second: .twoDigits)", locale: Locale(identifier: "en_US_POSIX"), timeZone: .current, calendar: Calendar(identifier: .gregorian)))
+    let copy = before.appendingPathComponent("\(stamp) \(UUID().uuidString.prefix(4)) \(url.lastPathComponent)")
+    do {
+      try files.createDirectory(at: before, withIntermediateDirectories: true)
+      try files.copyItem(at: url, to: copy)
+    } catch { throw Refusal(text: "Não consegui guardar uma cópia do arquivo antes de editar. Nada mudou.") }
+    // O nome começa pela data: ordem alfabética é ordem de chegada.
+    let kept = ((try? files.contentsOfDirectory(at: before, includingPropertiesForKeys: nil)) ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+    for old in kept.dropLast(Self.maxBefore) { try? files.removeItem(at: old) }
+    return copy.path
+  }
+
+  /// O trecho com as linhas quebradas de qualquer jeito: quem pede escreve "\n", e o arquivo pode ter a quebra do Windows.
+  private static func places(of old: String, in text: NSString) -> [NSRange] {
+    let pattern = NSRegularExpression.escapedPattern(for: plain(old)).replacingOccurrences(of: "\n", with: "\r?\n")
+    guard let search = try? NSRegularExpression(pattern: pattern) else { return [] }
+    return search.matches(in: text as String, range: NSRange(location: 0, length: text.length)).map(\.range)
+  }
+  private static func plain(_ text: String) -> String { text.replacingOccurrences(of: "\r\n", with: "\n") }
+
   private static let runs: Set<String> = [
     "app", "command", "tool", "sh", "zsh", "bash", "pkg", "mpkg", "dmg", "scpt", "scptd", "applescript", "workflow",
     "terminal", "webloc", "inetloc", "fileloc", "url", "mobileconfig", "jar", "action", "shortcut", "prefpane",
@@ -142,20 +190,20 @@ struct FolderTools: ToolProvider {
       let url = try resolve(path)
       let items = try files.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey])
         .sorted { $0.lastPathComponent < $1.lastPathComponent }
-      let lines = items.prefix(200).map {
+      let lines = items.prefix(1_000).map {
         $0.lastPathComponent + ((try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true ? "/" : "")
       }
-      return done(lines.isEmpty ? "Pasta vazia." : lines.joined(separator: "\n") + (items.count > 200 ? "\n… mais \(items.count - 200)" : ""))
+      return done(lines.isEmpty ? "Pasta vazia." : lines.joined(separator: "\n") + (items.count > 1_000 ? "\n… mais \(items.count - 1_000)" : ""))
     case "read_project_file":
-      let lines = try load(resolve(path)).split(separator: "\n", omittingEmptySubsequences: false)
+      let lines = try Self.plain(load(resolve(path))).split(separator: "\n", omittingEmptySubsequences: false)
       var first = 1
       if case .number(let value)? = arguments["from"], value.isFinite { first = Int(min(max(value, 1), 1_000_000)) }
       var out = "", at = first
       for line in lines.dropFirst(first - 1) {
-        guard out.count + line.count < 4_500 else { break }
+        guard out.count + line.count < Self.page else { break }
         out += line + "\n"; at += 1
       }
-      if at == first, at <= lines.count { out = String(lines[at - 1].prefix(4_500)); at += 1 }
+      if at == first, at <= lines.count { out = String(lines[at - 1].prefix(Self.page)); at += 1 }
       return done(out + (at <= lines.count ? "[Continua: peça from \(at), de \(lines.count) linhas.]" : ""))
     case "write_file":
       guard let content = arguments["content"]?.plainText else { throw Refusal(text: "Falta o texto em content.") }
@@ -178,14 +226,18 @@ struct FolderTools: ToolProvider {
       let url = try resolve(path, writing: true)
       let old = arguments["old_text"]?.plainText ?? "", new = arguments["new_text"]?.plainText ?? ""
       guard !old.isEmpty else { throw Refusal(text: "Falta o trecho em old_text.") }
-      let text = try load(url), found = text.components(separatedBy: old).count - 1
+      let text = try load(url) as NSString, places = Self.places(of: old, in: text), found = places.count
       guard found == 1 else {
         throw Refusal(text: found == 0 ? "O trecho não está no arquivo. Nada mudou." : "O trecho aparece \(found) vezes. Nada mudou; mande um trecho maior.")
       }
       let mode = (try? files.attributesOfItem(atPath: url.path))?[.posixPermissions]
-      try Data(text.replacingOccurrences(of: old, with: new).utf8).write(to: url, options: .atomic)
+      let copy = try keep(url)
+      // A quebra é a do trecho que sai; trecho de uma linha segue o resto do arquivo.
+      let place = text.substring(with: places[0]), windows = (place.contains("\n") || place.contains("\r\n") ? place : text as String).contains("\r\n")
+      let entering = windows ? Self.plain(new).replacingOccurrences(of: "\n", with: "\r\n") : Self.plain(new)
+      try Data(text.replacingCharacters(in: places[0], with: entering).utf8).write(to: url, options: .atomic)
       if let mode { try? files.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path) }
-      return done("Arquivo alterado.")
+      return done("Arquivo alterado." + (copy.map { " Como era antes: \($0)" } ?? ""))
     case "open_file":
       let url = try resolve(path)
       let values = try? url.resourceValues(forKeys: [.isRegularFileKey])
@@ -238,6 +290,7 @@ struct FolderTools: ToolProvider {
         return await base?.execute(name, arguments: arguments, agent: agent, userText: userText)
           ?? ToolOutcome(text: "Ferramenta desconhecida: \(name).", confirmed: false)
       }
+      if let refusal = tools.handsOff(name, arguments) { return ToolOutcome(text: refusal, confirmed: false) }
       do { return try await tools.run(name, arguments) }
       catch let refusal as Refusal { return ToolOutcome(text: refusal.text, confirmed: false) }
       catch { return ToolOutcome(text: "Não deu certo: \(error.localizedDescription)", confirmed: false) }

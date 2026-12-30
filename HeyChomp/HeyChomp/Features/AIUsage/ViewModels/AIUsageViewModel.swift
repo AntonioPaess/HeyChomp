@@ -54,6 +54,8 @@ import Foundation
     private var readRevision = 0
     private var monitorTask: Task<Void, Never>?
     private let analyticsReader = AIAnalyticsReader()
+    /// Contas prontas para o iPhone, presas a esta leitura.
+    let phonePanes = UsageMemo()
     private let defaults: UserDefaults
     private let read: @Sendable (AIProvider) -> LocalTokenUsage?
     init(defaults: UserDefaults = .standard, readClaude: @escaping @Sendable () async throws -> ClaudeLimitsReport? = {

@@ -27,20 +27,20 @@ import Foundation
   /// O calendário aceita a ordem e não grava: o app não pode dizer que deu certo.
   var ignoresChanges = false
   var following: [Bool] = []
-  private func make(_ id: String, _ title: String, _ start: Date, _ end: Date, _ whole: Bool, _ calendarID: String) -> CalendarEventSummary {
+  private func make(_ id: String, _ title: String, _ start: Date, _ end: Date, _ whole: Bool, _ calendarID: String, _ alert: Int? = nil) -> CalendarEventSummary {
     CalendarEventSummary(
       id: id, title: title, startDate: start, endDate: end, calendarID: calendarID,
-      calendarTitle: calendarID == "one" ? "Work" : "Home", isAllDay: whole, url: nil)
+      calendarTitle: calendarID == "one" ? "Work" : "Home", isAllDay: whole, url: nil, alerts: alert.map { [$0] } ?? [])
   }
   func create(_ draft: CalendarDraft, calendarID: String) throws -> String {
     let id = "new-\(events.count)"
-    if !ignoresChanges { events.append(make(id, draft.title, draft.start, draft.end, draft.isAllDay, calendarID)) }
+    if !ignoresChanges { events.append(make(id, draft.title, draft.start, draft.end, draft.isAllDay, calendarID, draft.alert)) }
     return id
   }
   func update(_ event: CalendarEventSummary, _ change: CalendarChange, following: Bool) throws {
     self.following.append(following)
     guard !ignoresChanges, let at = events.firstIndex(where: { $0.id == event.id }) else { return }
-    events[at] = make(event.id, change.title ?? event.title, change.start ?? event.startDate, change.end ?? event.endDate, change.isAllDay ?? event.isAllDay, event.calendarID)
+    events[at] = make(event.id, change.title ?? event.title, change.start ?? event.startDate, change.end ?? event.endDate, change.isAllDay ?? event.isAllDay, event.calendarID, change.alert ?? event.alerts.first)
   }
   func delete(_ event: CalendarEventSummary, following: Bool) throws {
     self.following.append(following)

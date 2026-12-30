@@ -27,7 +27,7 @@ App em SwiftUI, com dados e ações reais do aparelho. O que ainda não existe a
 
 ## Abrir e rodar
 
-Xcode 26 ou mais recente. Alvos: iOS 17, watchOS 10 e Swift 6 com concorrência estrita. Esquemas: **HeyChompMobile** (app, widgets, testes) e **HeyChompWatch**.
+Xcode 26 ou mais recente. Alvos: iOS 26 (a fala usa o SpeechAnalyzer e a equipe, o modelo da Apple), watchOS 10 e Swift 6 com concorrência estrita. Esquemas: **HeyChompMobile** (app, widgets, testes) e **HeyChompWatch**.
 
 ```bash
 cd HeyChomp/iOS && xcodebuild -project HeyChompMobile.xcodeproj -scheme HeyChompMobile -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath /tmp/heychomp-ios-dd test

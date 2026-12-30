@@ -7,11 +7,19 @@ struct OnboardingView: View {
     @Environment(AppModel.self) private var app
     @Environment(AccountViewModel.self) private var account
     @Environment(AppRouter.self) private var router
-    @State private var step = Step.welcome
+    @State private var step = Self.first
     @State private var opened: Agent?
     @State private var projectName = ""
     @State private var document: LegalDocument?
+    @State private var showsStory = false
     @FocusState private var isTyping: Bool
+
+    private static var first: Step {
+        #if DEBUG
+        if LaunchOptions.opensTalk { return .talk }
+        #endif
+        return .welcome
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,13 +27,14 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case .welcome: welcome
-                case .talk: TalkStep(next: next)
+                case .talk: TalkStep(next: next) { showsStory = true }
                 default: page
                 }
             }
             .id(step).transition(.opacity)
         }
         .screen()
+        .overlay { if showsStory { BlackHoleStoryView { showsStory = false; next() } } }
         .sheet(item: $opened) { AgentCardSheet(agent: $0) }
         .sheet(item: $document) { document in if let url = document.url { SafariPage(url: url).ignoresSafeArea() } }
     }
@@ -144,7 +153,7 @@ struct OnboardingView: View {
         case .access:
             heading(tr("Você decide o acesso.", "You decide the access."), tr("Libere o que quiser agora. Dá para mudar depois.", "Allow what you want now. You can change it later."))
             VStack(spacing: 2) { AccessRows(includesAlerts: true) }.card()
-            Text(tr("Calendário, Saúde e finanças ficam guardados neste iPhone. Para responder, a equipe usa o modelo da Apple: no aparelho ou no Private Cloud Compute, a nuvem privada dela, com os dados que o pedido precisa. Os do app Saúde não vão para a nuvem.", "Calendar, Health and finances stay on this iPhone. To answer, the team uses Apple's model: on the device or in Private Cloud Compute, Apple's private cloud, with the data the request needs. Health data never goes to the cloud.")).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            Text(tr("Seus dados ficam neste iPhone e, com o iCloud ligado, no seu iCloud, menos os de Saúde. Para responder, a equipe usa o modelo da Apple: no aparelho ou no Private Cloud Compute, a nuvem privada dela, com os dados que o pedido precisa. Os do app Saúde não vão para a nuvem.", "Your data stays on this iPhone and, with iCloud on, in your iCloud, except Health. To answer, the team uses Apple's model: on the device or in Private Cloud Compute, Apple's private cloud, with the data the request needs. Health data never goes to the cloud.")).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         case .likes:
             HStack(alignment: .top, spacing: 12) {
                 Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 56)
@@ -159,7 +168,7 @@ struct OnboardingView: View {
         case .project:
             heading(tr("Quer um grupo para um projeto?", "Want a group for a project?"), tr("Dentro dele você cria bots com nome, rosto e trabalho.", "Inside it you create bots with a name, a face and a job."))
             TextField(tr("Nome do projeto", "Project name"), text: $projectName).font(.title3).focused($isTyping)
-                .padding(18).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.card))
+                .padding(18).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.glass))
         case .widgets:
             heading(tr("Veja a equipe sem abrir o app.", "See the team without opening the app."))
             HStack(spacing: 12) { AgentAvatar(agent: .gantt, size: 60); AgentAvatar(agent: .rita, size: 60); AgentAvatar(agent: .elinor, size: 60); AgentAvatar(agent: .chomp, size: 60) }
@@ -209,14 +218,19 @@ struct OnboardingView: View {
     }
 }
 
-/// Segure para falar, ou escreva. O pedido roda de verdade e fica na conversa com o Chomp.
+
 private struct TalkStep: View {
     let next: () -> Void
+    let onStory: () -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(\.isSceneCaptured) private var isShared
     @State private var speech = SpeechInput()
     @State private var typed = ""
     @State private var writes = false
-    @State private var isHolding = false
+    /// Volta sozinho a `false` quando o sistema toma o toque, como no pedido de permissão.
+    @GestureState private var isHolding = false
+    @State private var hint: String?
     @FocusState private var isTyping: Bool
 
     private var messages: [ChatMessage] { app.conversation(.agent(.chomp)).messages }
@@ -225,18 +239,19 @@ private struct TalkStep: View {
         VStack(spacing: 18) {
             if messages.isEmpty {
                 Text(writes ? tr("Escreva para mim.", "Write to me.") : tr("Segure o botão\ne fale comigo.", "Hold the button\nand talk to me.")).font(.title.weight(.light)).multilineTextAlignment(.center).padding(.top, 34)
-                Text(tr("Diga: “Me lembra de beber água a cada 2 horas”", "Say: “Remind me to drink water every 2 hours”")).multilineTextAlignment(.center)
+                Text(writes ? tr("Pergunte: “Como funcionam os buracos negros?”", "Ask: “How do black holes work?”") : tr("Diga: “Como funcionam os buracos negros?”", "Say: “How do black holes work?”")).multilineTextAlignment(.center)
                 Text(tr("funciona até sem internet", "works even offline")).font(.footnote).foregroundStyle(Palette.muted)
                 if !speech.transcript.isEmpty { Text("“\(speech.transcript)”").font(.title3).multilineTextAlignment(.center) }
                 if case .failed(let reason) = speech.phase { Text(reason).font(.subheadline).foregroundStyle(Palette.destructive).multilineTextAlignment(.center) }
+                else if isShared, !writes { Text(SpeechInput.sharedNotice).font(.subheadline).foregroundStyle(Palette.warning).multilineTextAlignment(.center) }
                 Spacer()
                 if writes {
                     HStack {
-                        TextField(tr("Me lembra de beber água a cada 2 horas", "Remind me to drink water every 2 hours"), text: $typed, axis: .vertical).focused($isTyping).submitLabel(.send)
-                        Button { send(typed) } label: { Image(systemName: "arrow.up").font(.body.weight(.semibold)).foregroundStyle(.black).frame(width: 38, height: 38).background(Circle().fill(Palette.ink)) }
+                        TextField(tr("Como funcionam os buracos negros?", "How do black holes work?"), text: $typed, axis: .vertical).focused($isTyping).submitLabel(.send)
+                        Button { send(typed, spoken: false) } label: { Image(systemName: "arrow.up").font(.body.weight(.semibold)).foregroundStyle(.black).frame(width: 38, height: 38).background(Circle().fill(Palette.ink)) }
                             .buttonStyle(.hapticPlain).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel(tr("Enviar", "Send"))
                     }
-                    .padding(12).background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.card))
+                    .padding(12).background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.glass))
                 } else { holdButton }
                 HStack(spacing: 24) {
                     Button(writes ? tr("Prefiro falar", "I'd rather talk") : tr("Prefiro escrever", "I'd rather type")) { writes.toggle(); isTyping = writes }
@@ -258,33 +273,82 @@ private struct TalkStep: View {
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 14)
+        .onChange(of: isHolding) { _, holds in if holds { begin() } else { release() } }
+        .onChange(of: speech.phase) { _, phase in if phase == .listening { Haptics.press() } }
+        .task {
+            // Pede antes do primeiro toque: assim o aviso do sistema não toma o dedo do botão.
+            if !SpeechInput.isAllowed, !SpeechInput.wasDenied { _ = await SpeechInput.requestAccess() }
+            StorySound.prepare(calm: calm)
+            await SpeechText.prepare()
+        }
         .onDisappear { speech.stop() }
     }
 
+    private var isListening: Bool { speech.phase == .listening }
+
     private var holdButton: some View {
-        ZStack {
-            Circle().fill(Palette.accent.opacity(0.14)).frame(width: 190 + 40 * speech.level, height: 190 + 40 * speech.level)
-            Circle().fill(Palette.accent).frame(width: 142, height: 142)
-            Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 84)
+        VStack(spacing: 10) {
+            ZStack {
+                Circle().fill(Palette.accent.opacity(isListening ? 0.24 : 0.12)).frame(width: 176, height: 176).scaleEffect(isListening ? 1.12 + 0.3 * speech.level : 1)
+                Circle().stroke(Palette.accent, lineWidth: isListening ? 4 : 0).frame(width: 176, height: 176).scaleEffect(isListening ? 1.12 + 0.3 * speech.level : 1)
+                Circle().fill(Palette.accent).frame(width: 142, height: 142)
+                Image(decorative: Agent.chomp.figure).resizable().scaledToFit().frame(width: 84)
+            }
+            .scaleEffect(isHolding ? 1.08 : 1)
+            .animation(.spring(duration: 0.25), value: isHolding).animation(.easeOut(duration: 0.12), value: speech.level).animation(.easeOut(duration: 0.2), value: speech.phase)
+            .frame(height: 240).contentShape(Circle())
+            .gesture(DragGesture(minimumDistance: 0).updating($isHolding) { _, holds, _ in holds = true })
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(status(now: context.date)).font(.headline).monospacedDigit().foregroundStyle(isListening ? Palette.accent : Palette.muted)
+            }
         }
-        .frame(height: 230)
-        .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
-            guard !isHolding else { return }
-            isHolding = true; Haptics.tap()
-            Task { await speech.start(); if !isHolding { speech.stop() } }
-        }.onEnded { _ in
-            isHolding = false
-            let text = speech.stop()
-            if !text.isEmpty { send(text) }
-        })
-        .accessibilityElement().accessibilityLabel(speech.phase == .listening ? tr("Enviar", "Send") : tr("Falar com o Chomp", "Talk to Chomp")).accessibilityAddTraits(.isButton)
-        .accessibilityAction {
-            if speech.phase == .listening { let text = speech.stop(); if !text.isEmpty { send(text) } } else { Task { await speech.start() } }
+        .accessibilityElement(children: .ignore).accessibilityLabel(isListening ? tr("Enviar", "Send") : tr("Falar com o Chomp", "Talk to Chomp")).accessibilityAddTraits(.isButton)
+        .accessibilityAction { if isListening { release() } else { begin() } }
+    }
+
+    private func status(now: Date) -> String {
+        switch speech.phase {
+        case .opening: return tr("Abrindo o microfone", "Opening the microphone")
+        case .listening:
+            let seconds = speech.startedAt.map { max(0, Int(now.timeIntervalSince($0))) } ?? 0
+            return tr("Ouvindo", "Listening") + " · 0:\(String(format: "%02d", min(59, seconds)))"
+        case .closing: return tr("Entendendo", "Understanding")
+        case .idle, .failed: return hint ?? tr("Segure para falar", "Hold to talk")
         }
     }
 
-    private func send(_ text: String) {
+    private func begin() {
+        hint = nil
+        Haptics.tap()
+        let asks = !SpeechInput.isAllowed
+        Task {
+            await speech.start()
+            // O pedido de permissão tirou o dedo do botão: fica pronto para a próxima.
+            if asks, isListening, !isHolding { speech.stop(); hint = tr("Pronto. Agora segure e fale.", "Ready. Now hold and talk.") }
+        }
+    }
+
+    private func release() {
+        guard isListening else {
+            // Soltou antes de abrir.
+            if speech.phase == .opening, SpeechInput.isAllowed { speech.stop(); hint = tr("Segure até sentir vibrar e fale", "Hold until it vibrates, then talk") }
+            return
+        }
+        Haptics.tap()
+        Task {
+            let text = await speech.finishListening()
+            if !text.isEmpty { send(text, spoken: true) }
+        }
+    }
+
+    private func send(_ text: String, spoken: Bool) {
         isTyping = false
+        if BlackHoleStory.answers(text) {
+            typed = ""
+            // Espera o teclado descer: a foto que o buraco suga é da tela inteira.
+            Task { if !spoken { try? await Task.sleep(for: .milliseconds(450)) }; onStory() }
+            return
+        }
         app.send(text, to: .agent(.chomp))
     }
 }
@@ -298,7 +362,7 @@ private struct AgentCardSheet: View {
             Text(agent.name).font(.title2)
             Text(tr("Cuida de \(TeamBrain.job(agent)).", "Takes care of \(TeamBrain.job(agent)).")).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         }
-        .padding(28).presentationDetents([.height(320)]).presentationDragIndicator(.visible).presentationBackground(Color(hex: 0x1C1C1E))
+        .padding(28).presentationDetents([.height(320)]).presentationDragIndicator(.visible).presentationBackground(Palette.sheet)
     }
 }
 

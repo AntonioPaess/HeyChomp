@@ -25,7 +25,7 @@ struct EngineModelPicker: View {
       }
       .font(.system(size: 12)).foregroundStyle(CompanionStyle.ink)
       .padding(.horizontal, 10).frame(height: 26)
-      .background(Color.white.opacity(open ? 0.16 : 0.10), in: SoftRect())
+      .background(CompanionStyle.edge.opacity(open ? 0.16 : 0.10), in: SoftRect())
       .contentShape(SoftRect())
     }
     .buttonStyle(PressScale())
@@ -127,7 +127,7 @@ struct EngineModelPanel: View {
         if current { Circle().fill(CompanionStyle.accent).frame(width: 6, height: 6).accessibilityHidden(true) }
       }
       .padding(.horizontal, 10).frame(height: 32)
-      .background(Color.white.opacity(shelf == item ? 0.10 : 0), in: SoftRect())
+      .background(CompanionStyle.edge.opacity(shelf == item ? 0.10 : 0), in: SoftRect())
       .contentShape(SoftRect())
     }
     .buttonStyle(.plain)
@@ -267,7 +267,7 @@ private struct RowHover: ViewModifier {
   @State private var inside = false
   func body(content: Content) -> some View {
     content
-      .background(Color.white.opacity(inside ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+      .background(CompanionStyle.edge.opacity(inside ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
       .contentShape(Rectangle())
       .onHover { inside = $0 }
   }

@@ -3,7 +3,7 @@ import SwiftUI
 enum AppSection: String, CaseIterable, Identifiable {
     case overview = "Overview", calendar = "Calendar", focus = "Timers", activation = "Activation", appearance = "Appearance", dynamicIsland = "Dynamic Island", aiLimits = "AI agents", audio = "Audio", clipboard = "Clipboard", system = "System", keepAwake = "Keep awake", displayPower = "Display & power"
     var id: String { rawValue }
-    case desktop = "Windows", files = "Files", capture = "Capture", agentRoom = "Ada’s room", team = "Team", settings = "Settings", projects = "Projects"
+    case desktop = "Windows", files = "Files", capture = "Capture", agentRoom = "Ada’s room", team = "Team", settings = "Settings", projects = "Projects", vault = "Vault"
     // Each teammate's own board, opened from their group in the sidebar.
     case chompBoard = "Chomp's board", ritaBoard = "Rita's board", adaBoard = "Ada's board", ganttBoard = "Gantt's board", elinorBoard = "Elinor's board", toniBoard = "Toni's board"
     static func board(_ persona: LocalChatPersona) -> Self {
@@ -29,6 +29,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .team: return "Equipe"
         case .projects: return "Projetos"
         case .settings: return "Ajustes"
+        case .vault: return "Cofre"
         case .agentRoom: return "Conversas"
         case .calendar: return "Agenda"
         case .focus: return "Timers e Keep Awake"
@@ -88,7 +89,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .aiLimits: .ada
         case .calendar: .gantt
         case .settings: .sig
-        case .overview, .team, .projects, .agentRoom, .activation, .appearance, .dynamicIsland: nil
+        case .overview, .team, .projects, .vault, .agentRoom, .activation, .appearance, .dynamicIsland: nil
         default: boardPersona
         }
     }
@@ -98,6 +99,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .overview: "sun.max"
         case .team: "person.2"
         case .projects: "briefcase"
+        case .vault: "lock"
         case .settings: "gearshape"
         case .calendar: "calendar"
         case .focus: "timer"
@@ -126,5 +128,6 @@ final class WorkspaceViewModel: ObservableObject {
 
 extension Notification.Name {
     /// Posted by ⌘, so the main window shows Ferramentas > Ajustes.
+    static let openWorkspaceChats = Notification.Name("HeyChomp.openWorkspaceChats")
     static let openWorkspaceSettings = Notification.Name("HeyChomp.openWorkspaceSettings")
 }

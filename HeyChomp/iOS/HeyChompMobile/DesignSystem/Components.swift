@@ -1,12 +1,12 @@
 import SwiftUI
 
 extension View {
-    /// Cartão padrão: cinza quase preto, contorno finíssimo.
-    func card(padding: CGFloat = 16, stroke: Color = Palette.hairline) -> some View {
+    /// Cartão padrão, de vidro. `stroke` só quando o cartão pede a pessoa.
+    func card(padding: CGFloat = 16, stroke: Color? = nil) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).fill(Palette.card))
-            .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).strokeBorder(stroke, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).fill(Palette.glass))
+            .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).strokeBorder(stroke.map(AnyShapeStyle.init) ?? AnyShapeStyle(Palette.rim), lineWidth: 1))
     }
 
     /// Tela preta com rolagem e respiro lateral.
@@ -25,6 +25,23 @@ struct ScreenScroll<Content: View>: View {
                 .padding(.horizontal, Metrics.screenPadding)
                 .padding(.vertical, 12)
         }
+        .screen()
+    }
+}
+
+/// Lista do sistema com a cara do app: é ela que dá o gesto de deslizar.
+struct CardList<Content: View>: View {
+    var gap: CGFloat = 6
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        List {
+            Group(content: content)
+                .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: gap, leading: Metrics.screenPadding, bottom: gap, trailing: Metrics.screenPadding))
+        }
+        .listStyle(.plain).scrollContentBackground(.hidden).environment(\.defaultMinListRowHeight, 0)
+        .contentMargins(.vertical, 6, for: .scrollContent)
         .screen()
     }
 }
@@ -153,11 +170,12 @@ struct AgentHeader: View {
 /// Barra "Pergunte ao..." que abre a conversa.
 struct AskBar: View {
     let agent: Agent
+    @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
 
     var body: some View {
         HStack(spacing: 0) {
-            Button { router.push(.chat(.agent(agent))) } label: {
+            Button { router.push(.chat(app.latest(agent))) } label: {
                 Text(agent.askPrompt).font(.body).foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 16).padding(.vertical, 15).contentShape(Rectangle())
             }
@@ -167,71 +185,13 @@ struct AskBar: View {
             .accessibilityLabel(tr("Falar com \(agent.name)", "Talk to \(agent.name)"))
         }
         .buttonStyle(.hapticPlain)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.card))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.hairline))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.glass))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.rim))
     }
 }
 
-/// Rosto de um bot criado pela pessoa.
-struct BotFace: View {
-    var color: UInt32
-    var trait: Bot.Trait
-    var size: CGFloat = 40
-
+extension BotFace {
     init(_ bot: Bot, size: CGFloat = 40) { self.init(color: bot.color, trait: bot.trait, size: size) }
-    init(color: UInt32, trait: Bot.Trait, size: CGFloat = 40) { self.color = color; self.trait = trait; self.size = size }
-
-    private var tint: Color { Color(hex: color) }
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            UnevenRoundedRectangle(topLeadingRadius: size * 0.4, bottomLeadingRadius: size * 0.26, bottomTrailingRadius: size * 0.26, topTrailingRadius: size * 0.4, style: .continuous)
-                .fill(Color(hex: 0x2A2A2E))
-                .strokeBorder(tint, lineWidth: max(1.5, size / 40))
-                .frame(width: size * 0.84, height: size * 0.72)
-            HStack(spacing: size * 0.12) { eye; eye }.padding(.bottom, size * 0.3)
-            Canvas { context, area in draw(in: &context, side: area.width) }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
-
-    private var eye: some View { Ellipse().fill(Color(hex: 0xF2EBDD)).frame(width: size * 0.1, height: size * 0.15) }
-
-    private func draw(in context: inout GraphicsContext, side: CGFloat) {
-        let u = side / 100
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * u, y: y * u) }
-        func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x * u, y: y * u, width: w * u, height: h * u) }
-        let ink = GraphicsContext.Shading.color(tint)
-        switch trait {
-        case .glasses:
-            var path = Path()
-            path.addEllipse(in: rect(26, 53, 20, 20)); path.addEllipse(in: rect(54, 53, 20, 20))
-            path.move(to: point(46, 63)); path.addLine(to: point(54, 63))
-            context.stroke(path, with: ink, lineWidth: 3.5 * u)
-        case .headphones:
-            var band = Path(); band.addArc(center: point(50, 58), radius: 36 * u, startAngle: .degrees(190), endAngle: .degrees(350), clockwise: false)
-            context.stroke(band, with: ink, lineWidth: 6 * u)
-            context.fill(Path(roundedRect: rect(6, 50, 14, 24), cornerRadius: 6 * u), with: ink)
-            context.fill(Path(roundedRect: rect(80, 50, 14, 24), cornerRadius: 6 * u), with: ink)
-        case .cap:
-            var path = Path(); path.move(to: point(22, 38)); path.addQuadCurve(to: point(50, 14), control: point(22, 14)); path.addQuadCurve(to: point(78, 38), control: point(78, 14)); path.closeSubpath()
-            context.fill(path, with: ink)
-            context.fill(Path(roundedRect: rect(48, 34, 44, 6), cornerRadius: 3 * u), with: ink)
-        case .sprout:
-            var stem = Path(); stem.move(to: point(50, 32)); stem.addLine(to: point(50, 18)); context.stroke(stem, with: ink, lineWidth: 3 * u)
-            var leaves = Path()
-            leaves.move(to: point(50, 20)); leaves.addQuadCurve(to: point(32, 5), control: point(33, 20)); leaves.addQuadCurve(to: point(50, 20), control: point(50, 5))
-            leaves.move(to: point(50, 23)); leaves.addQuadCurve(to: point(67, 9), control: point(66, 23)); leaves.addQuadCurve(to: point(50, 23), control: point(50, 9))
-            context.fill(leaves, with: ink)
-        case .tie:
-            var path = Path(); path.move(to: point(45, 76)); path.addLines([point(55, 76), point(53, 82), point(57, 96), point(50, 100), point(43, 96), point(47, 82)]); path.closeSubpath()
-            context.fill(path, with: ink)
-        case .pencil:
-            var path = Path(); path.move(to: point(66, 94)); path.addLines([point(70, 83), point(90, 63), point(97, 70), point(77, 90)]); path.closeSubpath()
-            context.fill(path, with: ink)
-        }
-    }
 }
 
 /// Rosto de quem fala: agente ou bot.
@@ -242,7 +202,7 @@ struct SpeakerFace: View {
 
     var body: some View {
         switch kind {
-        case .agent(let agent): AgentAvatar(agent: agent, size: size)
+        case .agent(let agent), .chat(let agent, _): AgentAvatar(agent: agent, size: size)
         case .bot(let id):
             if let bot = app.bot(id) { BotFace(bot, size: size) } else { Image(systemName: "questionmark").frame(width: size, height: size) }
         case .team: pair(AnyView(AgentAvatar(agent: .chomp, size: size * 0.66, showsRing: false)), AnyView(AgentAvatar(agent: .rita, size: size * 0.66, showsRing: false)))

@@ -242,14 +242,14 @@ extension LogicTests {
       let step = CompletedStep(
         tool: "mail.send", summary: "enviou o rascunho", idempotencyKey: "k1", hadEffect: true)
       let usage = ProviderFailure(cause: .usageLimit, message: "usage limit", resetsAt: nil)
-      let codexDriver = ScriptedDriver(.codex, [[.stepCompleted(step), .failed(usage)]])
+      let codexDriver = ScriptedDriver(.codex, [[.text("Já anexei o "), .stepCompleted(step), .failed(usage)]])
       let claudeDriver = ScriptedDriver(.claudeCode, [[.finished("feito")]])
       let runner = makeRunner([codexDriver, claudeDriver])
       let transcript = [TranscriptEntry(id: "m1", role: "user", text: "manda o relatório", date: Self.t0)]
       let events = await collect(
         runner.run(request(), plan: FallbackPlan(primary: codex, backups: [claude]), transcript: transcript))
       let handoff = claudeDriver.inputs.first?.handoff ?? ""
-      #expect(handoff.contains("k1"))
+      #expect(handoff.contains("k1") && handoff.contains("Já anexei o"))
       #expect(handoff.contains("Não repita passos com efeito"))
       #expect(events.last == .finished("feito", .done))
       #expect(events.contains(.switched(from: codex, to: claude, cause: .usageLimit)))
@@ -410,6 +410,8 @@ extension LogicTests {
       #expect(driver.inputs.map(\.userText) == ["envie o relatório", "Continue: anexar o PDF"])
       #expect(events.last == .finished("parte 2", .done))
       #expect(await judge.calls == 2)
+      // Quem continua sabe o que foi pedido e o que já respondeu.
+      #expect(driver.inputs.last?.history.map(\.text) == ["envie o relatório", "parte 1"])
 
       // Juiz que sempre pede para continuar: no máximo 2 continuações.
       let stubborn = SequenceJudge([#"{"verdict":"continue","missing":"mais"}"#])
@@ -418,7 +420,7 @@ extension LogicTests {
       let loopEvents = await collect(
         loopRunner.run(request(), plan: FallbackPlan(primary: codex, backups: []), transcript: []))
       #expect(looping.inputs.count == 3)
-      #expect(loopEvents.last == .finished("de novo", .continue))
+      #expect(loopEvents.last == .finished("de novo\n\n" + tr("Conferi, e ainda falta: mais", "I checked, and this is still missing: mais"), .continue))
     }
 
     @Test("G31.36c ferramenta liberada sem confirmação não se repete na continuação")

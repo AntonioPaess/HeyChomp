@@ -65,7 +65,7 @@ struct MenuBarView: View {
                 toolPage.fixedSize(horizontal: false, vertical: true).environment(\.pageFit, PageFit(width: 300))
             }
         }.padding(10).frame(width: 320).foregroundStyle(CompanionStyle.ink)
-            .background { Color(white: 0.085) }.preferredColorScheme(preferences.appearance.colorScheme)
+            .background { CompanionStyle.surface }.preferredColorScheme(preferences.appearance.colorScheme)
             .environment(\.workspaceGlass, true).environment(\.surfaceGlassEnabled, preferences.windowGlass).environment(\.islandReduceMotion, preferences.usesReducedMotion).focusEffectDisabled()
             .environment(\.companionMotionEnabled, preferences.characterMotion)
     }
@@ -203,7 +203,7 @@ struct RitaNudgeRow: View {
         if let nudge = nudges.nudge, bubble {
             HStack(spacing: 10) {
                 HStack(spacing: 8) {
-                    Text("You've been sitting for \(nudge.minutes) min").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Text("\(nudge.minutes) min at the Mac without a break").font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     Spacer(minLength: 4)
                     Button("Stand up") { nudges.standUp() }.buttonStyle(.plain).modifier(ChompPill(primary: true))
                     Button("Later") { nudges.later() }.buttonStyle(.plain).modifier(ChompPill())
@@ -224,7 +224,7 @@ struct RitaNudgeRow: View {
                 // Rita peeks over the card in the full layout, so her avatar only shows when compact.
                 if compact { AvatarView(persona: .rita, size: 24, speaking: true) }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("You've been sitting for \(nudge.minutes) min").font(WorkspaceTypography.body.weight(.semibold))
+                    Text("\(nudge.minutes) min at the Mac without a break").font(WorkspaceTypography.body.weight(.semibold))
                     if !compact {
                         Text("No break since \(nudge.since.formatted(date: .omitted, time: .shortened))")
                             .font(.system(size: 12)).foregroundStyle(CompanionStyle.ink.opacity(0.8))
@@ -272,7 +272,7 @@ private struct MenuAgentRow: View {
             trailing
         }
         .padding(.horizontal, 8).frame(height: detail == nil ? 32 : 42)
-        .background(hovered ? Color.white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(hovered ? CompanionStyle.edge.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .onHover { hovered = $0 }
     }
 }
@@ -322,7 +322,7 @@ private struct MenuRow: View {
             }
             .padding(.leading, indent ? 18 : 8).padding(.trailing, 8).frame(height: 28)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(hovered ? Color.white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(hovered ? CompanionStyle.edge.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(Rectangle())
         }.buttonStyle(.plain).onHover { hovered = $0 }
     }

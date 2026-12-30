@@ -12,7 +12,7 @@ final class LocalMCPServer: @unchecked Sendable {
     case reject(Int)
   }
 
-  static let maxBody = 1_048_576
+  static let maxBody = 8 * 1_048_576
   static let maxHeader = 16_384
   static let path = "/mcp"
 

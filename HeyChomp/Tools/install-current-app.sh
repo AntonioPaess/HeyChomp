@@ -63,5 +63,10 @@ for old_bundle in \
     fi
 done
 "$register" -f "$destination"
+# Cada cópia anterior passa de 100 MB: ficam só as três mais novas.
+/bin/ls -dt /private/tmp/heychomp-previous-app.* 2>/dev/null | /usr/bin/tail -n +4 | while IFS= read -r old; do
+    [[ "$(/bin/ls -A "$old")" == HeyChomp.app ]] && /bin/rm -rf "$old"
+done || true
+/bin/bash "$tool_root/Tools/limpar-compilacoes.sh" || true
 echo "Installed and registered $destination"
 echo 'Launch with Tools/launch-current-app.sh; never execute Contents/MacOS/HeyChomp directly.'

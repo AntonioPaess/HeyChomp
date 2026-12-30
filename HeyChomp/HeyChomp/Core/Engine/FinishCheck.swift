@@ -15,6 +15,17 @@ struct FinishResult: Codable, Sendable, Equatable {
 /// Implementations should honor cancellation; `FinishCheck.run` enforces its deadline even if they do not.
 protocol FinishJudge: Sendable {
   func judge(prompt: String) async throws -> String
+  /// Vale a pena conferir esta resposta?
+  func checks(_ request: RouteRequest, model: ModelRef, answer: String, steps: [CompletedStep]) -> Bool
+  /// `model` é quem respondeu; `spent` recebe o gasto da conferência.
+  func judge(prompt: String, after model: ModelRef, spent: @Sendable @escaping (ModelRef, TurnSpend) -> Void) async throws -> String
+}
+
+extension FinishJudge {
+  func checks(_ request: RouteRequest, model: ModelRef, answer: String, steps: [CompletedStep]) -> Bool { true }
+  func judge(prompt: String, after model: ModelRef, spent: @Sendable @escaping (ModelRef, TurnSpend) -> Void) async throws -> String {
+    try await judge(prompt: prompt)
+  }
 }
 
 enum FinishCheck {
@@ -22,6 +33,17 @@ enum FinishCheck {
   static let maxAnswer = 4_000
   static let maxSteps = 40
   static let maxStepLine = 160
+
+  /// Conversa comum não é conferida: só quando houve trabalho, ou quando a resposta diz que fez ou promete fazer.
+  static func isWork(answer: String, steps: [CompletedStep]) -> Bool {
+    let text = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.hasPrefix("{"), !text.hasPrefix("[") else { return false }
+    if steps.contains(where: \.hadEffect) { return true }
+    let plain = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+    return plain.range(
+      of: #"\b(terminei|conclui|finalizei|corrigi|criei|apaguei|movi|enviei|agendei|marquei|instalei|atualizei|rodei|implementei|ajustei|salvei|(ja|agora) vou|vou (fazer|criar|corrigir|rodar|verificar|comecar|continuar)|i(?:'ve| have)? (finished|completed|fixed|created|deleted|moved|sent|scheduled|installed|updated|implemented|saved)|i'll (now|start|create|fix|run|check|continue))\b"#,
+      options: .regularExpression) != nil
+  }
 
   private static func clip(_ text: String, _ limit: Int) -> String {
     String(text.prefix(limit))
@@ -100,6 +122,8 @@ enum FinishCheck {
 
   static func run(
     request: String, answer: String, steps: [CompletedStep], judge: any FinishJudge,
+    after model: ModelRef = ModelRef(provider: .claudeCode, model: "default", account: nil),
+    spent: @Sendable @escaping (ModelRef, TurnSpend) -> Void = { _, _ in },
     timeout: Duration = .seconds(30)
   ) async -> FinishResult {
     let text = prompt(request: request, answer: answer, steps: steps)
@@ -108,7 +132,7 @@ enum FinishCheck {
       await withCheckedContinuation { (continuation: CheckedContinuation<FinishResult, Never>) in
       race.install(continuation)
       let judgeTask = Task {
-        let result = (try? await judge.judge(prompt: text)).map { parse($0) }
+        let result = (try? await judge.judge(prompt: text, after: model, spent: spent)).map { parse($0) }
         race.finish(result ?? FinishResult(verdict: .done, missing: nil))
       }
       let timer = Task {

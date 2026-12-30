@@ -145,6 +145,58 @@ final class SpeechAnalyzerAudioFeed: @unchecked Sendable {
     }
 }
 
+/// O texto que aparece enquanto a pessoa fala. É um analisador à parte de propósito: medido em português, o
+/// resultado rápido erra mais, e no mesmo analisador ele piora também o texto final.
+@available(macOS 26.0, *)
+@MainActor
+final class LiveTranscript {
+    let input: AsyncStream<AnalyzerInput>.Continuation
+    var feed: SpeechAnalyzerAudioFeed?
+    private(set) var text = ""
+    private let stream: AsyncStream<AnalyzerInput>
+    private let locale: Locale
+    private let onText: @MainActor (String) -> Void
+    private var words = SpeechTranscriptAccumulator()
+    private var work: Task<Void, Never>?
+    private var analyzer: SpeechAnalyzer?
+
+    init(locale: Locale, onText: @escaping @MainActor (String) -> Void) {
+        (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
+        self.locale = locale; self.onText = onText
+    }
+
+    /// Só usa o idioma que já está no Mac. Se algo falhar aqui, o ditado segue com o texto do fim.
+    func start(in format: AVAudioFormat) {
+        work = Task { [weak self, stream, locale] in
+            guard let known = await SpeechTranscriber.supportedLocale(equivalentTo: locale),
+                  await SpeechTranscriber.installedLocales.contains(where: { $0.identifier(.bcp47) == known.identifier(.bcp47) }),
+                  !Task.isCancelled else { return }
+            let module = SpeechTranscriber(locale: known, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
+            let analyzer = SpeechAnalyzer(modules: [module])
+            self?.analyzer = analyzer
+            do {
+                try await analyzer.prepareToAnalyze(in: format)
+                try await analyzer.start(inputSequence: stream)
+                for try await result in module.results { self?.take(String(result.text.characters), isFinal: result.isFinal) }
+            } catch {}
+        }
+    }
+
+    private func take(_ piece: String, isFinal: Bool) {
+        guard feed != nil else { return }
+        text = words.ingestTranscriberSegment(text: piece, isVolatile: !isFinal, at: 0).combinedText
+        if !text.isEmpty { onText(text) }
+    }
+
+    /// Fechou o som: daqui em diante vale o texto preciso.
+    func finish() {
+        feed?.finish(); feed = nil
+        if let analyzer { Task { await analyzer.cancelAndFinishNow() } }
+        analyzer = nil
+    }
+    func cancel() { finish(); input.finish(); work?.cancel(); work = nil }
+}
+
 /// Native macOS 26+ continuous speech pipeline powered by `SpeechAnalyzer`,
 /// `SpeechTranscriber` (long-form, on this Mac, with volatile real-time streaming).
 @available(macOS 26.0, *)
@@ -155,6 +207,7 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
     private var feed: SpeechAnalyzerAudioFeed?
     private var analyzer: SpeechAnalyzer?
     private var transcriberTask: Task<Void, Never>?
+    private var live: LiveTranscript?
     /// `SpeechAnalyzer` stops the process when it receives audio in any other format.
     private var targetFormat: AVAudioFormat?
     private var analyzerStartTask: Task<Void, Never>?
@@ -236,6 +289,14 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
         self.accumulator.reset()
 
         let (inputStream, inputContinuation) = AsyncStream<AnalyzerInput>.makeStream()
+        let live = LiveTranscript(locale: requestedLocale) { [weak self] text in
+            guard self?.generation == token else { return }
+            receive(.recognition(text: text, final: false))
+        }
+        self.live = live
+        let liveFeed = SpeechAnalyzerAudioFeed(continuation: live.input, inputFormat: naturalFormat, targetFormat: targetFormat) { @Sendable _ in }
+        live.feed = liveFeed
+        live.start(in: targetFormat)
         let feed = SpeechAnalyzerAudioFeed(
             continuation: inputContinuation,
             inputFormat: naturalFormat,
@@ -250,6 +311,7 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
 
         input.installTap(onBus: 0, bufferSize: 1024, format: naturalFormat) { @Sendable buffer, _ in
             feed.append(buffer)
+            liveFeed.append(buffer)
         }
         hasTap = true
 
@@ -286,13 +348,15 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
                     self.latestSnapshot = snapshot
                     self.streamContinuation?.yield(snapshot)
                     let combined = snapshot.combinedText
-                    if !combined.isEmpty {
+                    // O preciso só fala no fim; enquanto isso a tela segue o texto ao vivo.
+                    if !combined.isEmpty, live.text.isEmpty {
                         receive(.recognition(text: combined, final: false))
                     }
                 }
                 // The stream ends only after `finish()`: this is the complete transcript.
                 guard let self, self.generation == token, !Task.isCancelled else { return }
-                receive(.recognition(text: self.latestSnapshot.combinedText, final: true))
+                let precise = self.latestSnapshot.combinedText
+                receive(.recognition(text: precise.isEmpty ? live.text : precise, final: true))
             } catch {
                 guard let self, self.generation == token, !Task.isCancelled else { return }
                 receive(.failure(error.localizedDescription))
@@ -333,6 +397,7 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
         stopInput()
         feed?.finish()
         feed = nil
+        live?.finish()
         let currentAnalyzer = analyzer
         let token = generation
         Task { @MainActor [weak self] in
@@ -350,6 +415,7 @@ final class SpeechAnalyzerPipeline: VoiceCapturing {
         stopInput()
         feed?.finish()
         feed = nil
+        live?.cancel(); live = nil
         transcriberTask?.cancel()
         transcriberTask = nil
         analyzerStartTask?.cancel()

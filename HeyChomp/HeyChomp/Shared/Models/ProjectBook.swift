@@ -30,20 +30,22 @@ struct BotLook: Codable, Equatable, Sendable {
 }
 
 enum BotJob: String, Codable, CaseIterable, Sendable {
-    case developer, architecture, product, design, content, research
+    case developer, architecture, product, design, quality, review, content, research
     func title(_ en: Bool) -> String {
         switch self {
         case .developer: en ? "Developer" : "Desenvolvedor"
         case .architecture: en ? "Architecture" : "Arquitetura"
         case .product: en ? "Product" : "Produto"
         case .design: "Design"
+        case .quality: en ? "Quality" : "Qualidade"
+        case .review: en ? "Reviewer" : "Revisor"
         case .content: en ? "Content" : "Conteúdo"
         case .research: en ? "Research" : "Pesquisa"
         }
     }
     /// O traço sugerido pela função; a pessoa pode trocar.
     var trait: BotLook.Trait {
-        switch self { case .developer: .glasses; case .architecture: .cap; case .product: .tie; case .design: .pencil; case .content: .phones; case .research: .sprout }
+        switch self { case .developer: .glasses; case .architecture: .cap; case .product: .tie; case .design: .pencil; case .quality: .sprout; case .review: .glasses; case .content: .phones; case .research: .sprout }
     }
 }
 
@@ -57,6 +59,22 @@ struct ProjectBot: Identifiable, Codable, Equatable, Sendable {
     /// `nil` é o Automático.
     var model: ModelRef?
     var access = AccessLevel.askAlways
+    /// A função escrita pela pessoa. Vazia, vale a da lista (`job`).
+    var role: String?
+    /// A quem ele passa tarefa (ids; `anyone` é qualquer colega). `nil` segue a função.
+    var passesTo: [String]?
+    /// O colega cuja IA ele não pode usar; "" é tanto faz. `nil` segue a função.
+    var differsFrom: String?
+    /// Espera a pessoa permitir antes de passar a tarefa adiante.
+    var asksFirst: Bool?
+    static let anyone = "*"
+    /// A função da lista; quem tem função própria não tem uma.
+    var duty: BotJob? { role == nil ? job : nil }
+    func title(_ en: Bool) -> String { role ?? job.title(en) }
+    /// Testa ou revisa o trabalho dos outros.
+    var checks: Bool { duty == .quality || duty == .review }
+    /// Faz o que é entregue: código, tela ou texto. Vale também para quem tem função própria.
+    var makes: Bool { [.developer, .design, .content].contains(job) }
 }
 
 /// Um pedido que um bot atendeu: o que foi pedido, quem respondeu e o que consumiu.
@@ -141,6 +159,8 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
     var id = UUID().uuidString
     var name = ""
     var about = ""
+    /// O que vale para todos os bots, escrito pela pessoa ou trazido pelo modelo. Ausente antes da 203.
+    var rules: String?
     var folder: String?
     var bots: [ProjectBot] = []
     /// O acesso com que cada bot novo começa.
@@ -150,22 +170,70 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
     /// Do mais novo para o mais antigo. Ausente nos projetos criados antes da 143.
     var runs: [BotRun]?
     var history: [BotRun] { runs ?? [] }
+    /// O último bilhete de cada bot: o que fez e o que falta. Só neste Mac.
+    struct Note: Codable, Equatable, Sendable { var date: Date; var text: String }
+    var notes: [String: Note]?
+    /// Com quem planeja, quem faz e quem testa, a equipe trabalha em sprint.
+    var sprints: Bool { Set(bots.compactMap(\.duty)).isSuperset(of: [.product, .developer, .quality]) }
+    func bot(_ duty: BotJob) -> ProjectBot? { bots.first { $0.duty == duty } }
+
+    /// Quem pode receber tarefa deste bot. Perguntar é livre; tarefa só anda por aqui.
+    func receivers(of bot: ProjectBot) -> [ProjectBot] {
+        let open = chosenReceivers(of: bot)
+        // Norma da função: o que quem testa ou revisa achou passa por quem decide, não vai direto a quem fez.
+        guard !open.isEmpty, let judge = judge(for: bot) else { return open }
+        return open.filter { !$0.makes && $0.id != judge.id } + [judge]
+    }
+    /// Quem decide o que fazer com os achados deste bot. Só quem testa ou revisa tem um.
+    func judge(for bot: ProjectBot) -> ProjectBot? { bot.checks ? triager : nil }
+    /// A arquitetura; sem ela, quem planeja.
+    var triager: ProjectBot? { self.bot(.architecture) ?? self.bot(.product) }
+    private func chosenReceivers(of bot: ProjectBot) -> [ProjectBot] {
+        let others = bots.filter { $0.id != bot.id }
+        if let chosen = bot.passesTo { return chosen.contains(ProjectBot.anyone) ? others : others.filter { chosen.contains($0.id) } }
+        guard sprints, let duty = bot.duty else { return others }
+        let flow: [BotJob]
+        switch duty {
+        case .product: flow = self.bot(.architecture) == nil ? [.design, .developer] : [.architecture]
+        case .architecture: flow = [.design, .developer, .review, .product]
+        case .design: flow = [.developer]
+        case .developer: flow = [.quality, .review]
+        case .quality: flow = [.developer, .review, self.bot(.architecture) == nil ? .product : .architecture]
+        case .review: flow = [.design, .developer, self.bot(.architecture) == nil ? .product : .architecture]
+        case .content, .research: return others
+        }
+        // Quem está fora do ritmo da sprint (pesquisa, conteúdo, função própria) pode ser chamado por todos.
+        let paced: Set<BotJob> = [.product, .architecture, .design, .developer, .quality, .review]
+        return others.filter { other in other.duty.map { flow.contains($0) || !paced.contains($0) } ?? true }
+    }
+
+    /// O colega cuja IA este bot evita. Na sprint, quem testa ou revisa não usa a IA de quem fez.
+    func rival(of bot: ProjectBot) -> ProjectBot? {
+        if let chosen = bot.differsFrom { return bots.first { $0.id == chosen && $0.id != bot.id } }
+        return sprints && bot.checks ? self.bot(.developer) : nil
+    }
     /// Só o que a tela de edição muda. Bots, atividade e consumo continuam os de agora.
     mutating func edit(from form: Project) {
-        name = form.name; about = form.about; folder = form.folder; access = form.access; monthlyLimit = form.monthlyLimit
+        name = form.name; about = form.about; rules = form.rules; folder = form.folder; access = form.access; monthlyLimit = form.monthlyLimit
     }
 }
 
 /// Uma fala dentro de um grupo.
 struct GroupMessage: Identifiable, Codable, Equatable, Sendable {
     enum Author: Codable, Equatable, Hashable, Sendable { case you, team(LocalChatPersona), bot(String) }
-    enum Kind: Codable, Equatable, Sendable { case said, passed(to: Author), summary, failed }
+    enum Kind: Codable, Equatable, Sendable { case said, passed(to: Author), asked(to: Author), summary, failed }
     var id = UUID().uuidString
     var author: Author
     var text: String
     var date: Date
     var kind = Kind.said
+    /// Quem esta fala marca: a pessoa, que recebe um aviso, ou um colega.
+    var calls: Author? = nil
     var attachments: [ChatAttachment]? = nil
+    /// Usou dados de saúde: fica só neste Mac.
+    var stays: Bool? = nil
+    /// O modelo que respondeu, quando a fala veio do iPhone.
+    var by: String? = nil
 }
 
 struct ProjectBook: Codable, Equatable, Sendable {
@@ -187,39 +255,4 @@ struct ProjectBook: Codable, Equatable, Sendable {
     var messages: [String: [GroupMessage]] = [:]
     /// O que a equipe fixa fez, do mais novo para o mais antigo. Ausente antes da 145.
     var team: [BotRun]?
-}
-
-/// Quem foi chamado com @ em um texto. Nomes compostos ("@Dev Bot") valem inteiros.
-enum GroupMention {
-    static func called(in text: String, among names: [String]) -> [String] {
-        var rest = text[...], found: [String] = []
-        let longest = names.sorted { $0.count > $1.count }
-        while let at = rest.firstIndex(of: "@") {
-            rest = rest[rest.index(after: at)...]
-            guard opens(text, at), let name = longest.first(where: { rest.range(of: $0, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
-            if !found.contains(name) { found.append(name) }
-        }
-        return found
-    }
-    /// "ana@rita.com" é um endereço, não uma menção.
-    private static func opens(_ text: String, _ at: String.Index) -> Bool {
-        guard at > text.startIndex else { return true }
-        let before = text[text.index(before: at)]
-        return !before.isLetter && !before.isNumber && !"._-+".contains(before)
-    }
-    struct Token: Equatable { var range: NSRange; var query: String }
-    /// A menção que está sendo escrita onde está o cursor, com o @ incluído no trecho.
-    static func token(in text: String, caret: Int, among names: [String]) -> Token? {
-        guard let cursor = Range(NSRange(location: caret, length: 0), in: text)?.lowerBound,
-              let at = text[..<cursor].lastIndex(of: "@"), opens(text, at) else { return nil }
-        let query = String(text[text.index(after: at)..<cursor])
-        guard query.isEmpty || names.contains(where: { $0.count > query.count && matches($0, query) }) else { return nil }
-        return Token(range: NSRange(at..<cursor, in: text), query: query)
-    }
-    /// Começo do nome ou de uma das palavras dele.
-    static func matches(_ name: String, _ query: String) -> Bool {
-        let options: String.CompareOptions = [.anchored, .caseInsensitive, .diacriticInsensitive]
-        return query.isEmpty || name.range(of: query, options: options) != nil
-            || name.split(separator: " ").contains { $0.range(of: query, options: options) != nil }
-    }
 }

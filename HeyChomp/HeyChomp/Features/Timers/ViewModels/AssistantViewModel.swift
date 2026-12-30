@@ -20,6 +20,8 @@ final class AssistantViewModel: ObservableObject {
     @Published private(set) var autoStartBreaks = true
     @Published private(set) var completedSessions = 0
     @Published private(set) var focusLog = FocusLog()
+    /// O foco que está rodando no iPhone.
+    @Published private(set) var phoneFocus: CloudFocus?
     @Published private(set) var cycleSessions = 0
     @Published private(set) var lastAction = "Ready when you are"
     @Published private(set) var impactCount = 0
@@ -32,6 +34,7 @@ final class AssistantViewModel: ObservableObject {
     private let now: () -> Date
     private let schedulesTimer: Bool
     private var endDate: Date?
+    private var pausedAt: Date?
     private var refreshTimer: Timer?
 
     init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init, schedulesTimer: Bool = true) {
@@ -45,13 +48,27 @@ final class AssistantViewModel: ObservableObject {
         longBreakMinutes = Self.savedChoice("longBreakMinutes", choices: Self.longBreakLengths, fallback: 15, defaults: defaults)
         sessionsPerCycle = Self.savedChoice("sessionsPerCycle", choices: Self.roundCounts, fallback: 4, defaults: defaults)
         autoStartBreaks = defaults.object(forKey: "pomodoro.autoStartBreaks") as? Bool ?? true
-        focusLog = FocusLog(minutes: defaults.dictionary(forKey: FocusLog.key) as? [String: Int] ?? [:])
+        focusLog = FocusLog(minutes: defaults.dictionary(forKey: FocusLog.key) as? [String: Int] ?? [:], elsewhere: defaults.dictionary(forKey: Self.elsewhereKey) as? [String: Int] ?? [:])
         completedSessions = max(0, defaults.integer(forKey: "pomodoro.completedSessions"))
         cycleSessions = min(max(0, defaults.integer(forKey: "pomodoro.cycleSessions")), sessionsPerCycle)
         interval = PomodoroInterval(rawValue: defaults.string(forKey: "pomodoro.interval") ?? "") ?? .focus
         remainingSeconds = intervalDuration
         restorePomodoro()
         clockObservation = utilityClock.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+    }
+
+    private static let elsewhereKey = "pomodoro.focusElsewhere"
+    /// O foco deste Mac, para os outros aparelhos. Pausa não conta como foco.
+    var shared: CloudFocus? {
+        guard interval == .focus, hasActiveSession else { return nil }
+        let left = isRunning ? max(0, endDate?.timeIntervalSince(now()) ?? 0) : remainingSeconds
+        // Pausado, o início andaria com o relógio: vale a hora em que a pausa começou.
+        let start = (isRunning ? endDate : pausedAt).map { $0.addingTimeInterval(-(isRunning ? intervalDuration : intervalDuration - left)) } ?? now()
+        return CloudFocus(on: "Mac", start: start, ends: isRunning ? endDate : nil, left: isRunning ? nil : left, minutes: Int(intervalDuration / 60))
+    }
+    func take(elsewhere minutes: [String: Int], running: CloudFocus?) {
+        if focusLog.elsewhere != minutes { focusLog.elsewhere = minutes; defaults.set(minutes, forKey: Self.elsewhereKey) }
+        if phoneFocus != running { phoneFocus = running }
     }
 
     var isRunning: Bool { pomodoroPhase == .focusing }
@@ -161,6 +178,7 @@ final class AssistantViewModel: ObservableObject {
         // An elapsed focus interval may have just started an automatic break.
         guard isRunning else { return }
         stopTimer()
+        pausedAt = now()
         pomodoroPhase = .paused
         lastAction = "\(interval.title) paused"
         persistPomodoro()
@@ -223,6 +241,7 @@ final class AssistantViewModel: ObservableObject {
             }
         case .paused:
             remainingSeconds = min(max(defaults.double(forKey: "pomodoro.remainingSeconds"), 0), intervalDuration)
+            pausedAt = now()
             pomodoroPhase = .paused
         case .completed:
             remainingSeconds = 0

@@ -63,13 +63,13 @@ struct ProjectsPage: View {
         }
         .confirmationDialog(en ? "Delete “\(deleting?.name ?? "")”?" : "Apagar “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button(en ? "Delete project" : "Apagar projeto", role: .destructive) { if let deleting { model.delete(deleting) } }
-        } message: { Text(en ? "Its bots and group conversation go with it. The files in the folder stay." : "Os bots e a conversa do grupo vão junto. Os arquivos da pasta ficam.") }
+        } message: { Text(en ? "Its bots and group conversation go with it" + (CloudSync.mac?.isOn == true ? ", here and on your iPhone" : "") + ". The files in the folder stay." : "Os bots e a conversa do grupo vão junto" + (CloudSync.mac?.isOn == true ? ", aqui e no iPhone" : "") + ". Os arquivos da pasta ficam.") }
     }
 
     // MARK: Lista
 
     private func square(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.system(size: 13)).frame(width: 32, height: 32).background(Color.white.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 13)).frame(width: 32, height: 32).background(CompanionStyle.edge.opacity(0.08), in: SoftRect()).contentShape(SoftRect()) }
             .buttonStyle(PressScale()).help(label).accessibilityLabel(label)
     }
 
@@ -84,7 +84,7 @@ struct ProjectsPage: View {
                         let on = model.selected == project.id
                         Button { model.selected = project.id } label: {
                             Text(verbatim: String(project.name.prefix(1)).uppercased()).font(.system(size: 15, weight: .medium)).frame(width: 40, height: 40)
-                                .background(Color.white.opacity(on ? 0.16 : 0.05), in: SoftRect()).foregroundStyle(on ? CompanionStyle.ink : CompanionStyle.muted).contentShape(SoftRect())
+                                .background(CompanionStyle.edge.opacity(on ? 0.16 : 0.05), in: SoftRect()).foregroundStyle(on ? CompanionStyle.ink : CompanionStyle.muted).contentShape(SoftRect())
                         }.buttonStyle(PressScale()).focusEffectDisabled().help(project.name).accessibilityLabel(project.name).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                     }
                 }
@@ -105,7 +105,7 @@ struct ProjectsPage: View {
             }.scrollIndicators(.hidden)
             Text(en ? "Each project is a closed box: files, access and memory stay inside. The fixed team sees all of them." : "Cada projeto é uma caixa fechada: arquivos, acessos e memória ficam lá dentro. A equipe fixa enxerga todos.")
                 .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .padding(14).frame(maxHeight: .infinity, alignment: .top).dashCard()
     }
@@ -114,13 +114,13 @@ struct ProjectsPage: View {
         let on = model.selected == project.id, busy = project.bots.filter { if case .working = model.state($0) { true } else { false } }.count
         return Button { model.selected = project.id } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Circle().fill(busy > 0 ? CompanionStyle.accent : Color.white.opacity(0.3)).frame(width: 7, height: 7).offset(y: -1)
+                Circle().fill(busy > 0 ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.3)).frame(width: 7, height: 7).offset(y: -1)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: project.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
                     Text(verbatim: Self.count(project.bots.count, en) + (busy > 0 ? (en ? " · \(busy) working" : " · \(busy) trabalhando") : "")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-            }.padding(.horizontal, 12).frame(height: 56).background(Color.white.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+            }.padding(.horizontal, 12).frame(height: 56).background(CompanionStyle.edge.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(PressScale()).focusEffectDisabled().accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             .contextMenu { Button(en ? "Edit…" : "Editar…") { sheet = .project(project) }; Button(en ? "Delete…" : "Apagar…", role: .destructive) { deleting = project } }
     }
@@ -140,10 +140,17 @@ struct ProjectsPage: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Menu {
                             Button(en ? "Edit project…" : "Editar projeto…") { sheet = .project(project) }
+                            if project.rules == nil, let rules = (project.isStudy ? ProjectTemplate.thesis : .app).rules(en), project.bots.contains(where: { $0.duty == .developer }) {
+                                Button(en ? "Add the ready-made rules" : "Pôr as regras prontas") { var copy = project; copy.rules = rules; model.save(copy); sheet = .project(copy) }
+                            }
+                            if project.bots.contains(where: { $0.duty == .developer }) {
+                                let missing = (project.isStudy ? ProjectTemplate.thesis : .app).missing(in: project, en)
+                                if !missing.isEmpty { Button((en ? "Complete the team: " : "Completar a equipe: ") + missing.map(\.name).joined(separator: ", ")) { for bot in missing { model.save(bot, in: project.id, entry: en ? "joined the project" : "entrou no projeto") } } }
+                            }
                             if let folder = project.folder { Button(en ? "Show folder in Finder" : "Mostrar pasta no Finder") { open(folder) } }
                             Divider()
                             Button(en ? "Delete project…" : "Apagar projeto…", role: .destructive) { deleting = project }
-                        } label: { Image(systemName: "ellipsis").font(.system(size: 13)).frame(width: 34, height: 34).background(Color.white.opacity(0.08), in: SoftRect()) }
+                        } label: { Image(systemName: "ellipsis").font(.system(size: 13)).frame(width: 34, height: 34).background(CompanionStyle.edge.opacity(0.08), in: SoftRect()) }
                             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel(en ? "More" : "Mais")
                         Button(en ? "Open group" : "Abrir o grupo") { openGroup(project.id) }.buttonStyle(IslandActionStyle(height: 34)).fixedSize()
                         Button(en ? "New bot" : "Novo bot") { sheet = .bot(fresh(project), project) }.buttonStyle(IslandActionStyle(primary: true, height: 34)).fixedSize()
@@ -163,7 +170,7 @@ struct ProjectsPage: View {
                     }
                     PageRow(height: max(250, area.size.height - 92 - grid.total - PageGrid.gap)) {
                         activity(project)
-                        ProjectUsageCard(model: model, usage: model.usage(project), names: Dictionary(project.bots.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }), limit: project.monthlyLimit, en: en) { sheet = .project(project) }.frame(width: max(290, min(440, area.size.width * 0.5)))
+                        ProjectUsageCard(model: model, usage: model.usage(project), names: Dictionary(project.bots.map { ($0.id, $0.name) } + [(LocalChatPersona.ada.rawValue, LocalChatPersona.ada.title)], uniquingKeysWith: { a, _ in a }), limit: project.monthlyLimit, en: en) { sheet = .project(project) }.frame(width: max(290, min(440, area.size.width * 0.5)))
                     }
                 }
             }.scrollIndicators(.hidden)
@@ -174,12 +181,12 @@ struct ProjectsPage: View {
     private func folder(_ project: Project) -> some View {
         Button {
             if let folder = project.folder { open(folder) }
-            else if let folder = ProjectEditor.pickFolder(en) { var copy = project; copy.folder = folder; model.save(copy) }
+            else { ProjectEditor.pickFolder(en) { var copy = project; copy.folder = $0; model.save(copy) } }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: project.folder == nil ? "folder.badge.plus" : "folder").font(.system(size: 12))
                 Text(verbatim: project.folder.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? (en ? "Choose folder" : "Escolher pasta")).lineLimit(1).truncationMode(.middle)
-            }.font(.system(size: 12)).padding(.horizontal, 9).frame(height: 26).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous)).contentShape(Rectangle())
+            }.font(.system(size: 12)).padding(.horizontal, 9).frame(height: 26).background(CompanionStyle.edge.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(PressScale()).help(project.folder == nil ? (en ? "The bots work inside this folder" : "Os bots trabalham dentro desta pasta") : (en ? "Open in Finder" : "Abrir no Finder"))
             .alert(en ? "Folder not found" : "Pasta não encontrada", isPresented: Binding(get: { lostFolder != nil }, set: { if !$0 { lostFolder = nil } })) { Button("OK") {} } message: {
                 Text(verbatim: (lostFolder ?? "") + (en ? "\nIt was moved or deleted. Choose another in Edit project." : "\nEla foi movida ou apagada. Escolha outra em Editar projeto."))
@@ -197,15 +204,15 @@ struct ProjectsPage: View {
                 Text(verbatim: bot.name).font(.system(size: grid.small ? 13 : 16, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).padding(.top, grid.small ? 2 : 6)
                 let mark = state.active ? CompanionStyle.accent : state == .waiting ? CompanionStyle.ink : CompanionStyle.muted
                 if grid.small {
-                    Text(verbatim: state == .free ? bot.job.title(en) : state.text(en)).font(.system(size: 11)).foregroundStyle(mark).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(verbatim: state == .free ? bot.title(en) : state.text(en)).font(.system(size: 11)).foregroundStyle(mark).lineLimit(1).minimumScaleFactor(0.85)
                 } else {
-                    Text(verbatim: bot.job.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(verbatim: bot.title(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 4)
                     Text(verbatim: state.text(en)).font(.system(size: 12)).foregroundStyle(mark).lineLimit(1)
-                        .padding(.horizontal, 10).frame(height: 24).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .padding(.horizontal, 10).frame(height: 24).background(CompanionStyle.edge.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
             }.padding(grid.small ? 10 : 14).frame(maxWidth: .infinity, maxHeight: .infinity).dashCard().contentShape(Rectangle())
-        }.buttonStyle(PressScale()).focusEffectDisabled().accessibilityLabel("\(bot.name), \(bot.job.title(en)), \(state.text(en))")
+        }.buttonStyle(PressScale()).focusEffectDisabled().accessibilityLabel("\(bot.name), \(bot.title(en)), \(state.text(en))")
             .contextMenu { Button(en ? "What it has done" : "O que ele já fez") { sheet = .history(bot, project) }; Button(en ? "Edit…" : "Editar…") { sheet = .bot(bot, project) }; Button(en ? "Remove bot" : "Remover bot", role: .destructive) { model.delete(bot, in: project.id) } }
     }
 
@@ -216,10 +223,12 @@ struct ProjectsPage: View {
                 Image(systemName: "plus").font(.system(size: small ? 15 : 20, weight: .light)).frame(width: small ? 34 : 48, height: small ? 34 : 48).background(CompanionStyle.accent, in: SoftRect()).foregroundStyle(CompanionStyle.accentOnFill)
                 Text(en ? "New bot" : "Novo bot").font(.system(size: small ? 12 : 14, weight: .medium))
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [5, 5])) }.contentShape(Rectangle())
+                .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [5, 5])) }.contentShape(Rectangle())
         }.buttonStyle(PressScale()).focusEffectDisabled()
     }
 
+    /// Poucas linhas de cada vez: a lista inteira passava do cartão.
+    @State private var shownEntries = 6
     private func activity(_ project: Project) -> some View {
         PageCard(title: en ? "Activity" : "Atividade") {
             if project.entries.isEmpty {
@@ -227,12 +236,15 @@ struct ProjectsPage: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        ForEach(project.entries) { entry in
+                        ForEach(project.entries.prefix(shownEntries)) { entry in
                             let author = project.bots.first { $0.id == entry.bot }
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
                                 Text(verbatim: Self.when(entry.date, en)).font(.system(size: 12)).monospacedDigit().foregroundStyle(CompanionStyle.muted).frame(width: 46, alignment: .leading)
-                                (Text(verbatim: author.map { $0.name + " " } ?? "").fontWeight(.medium) + Text(verbatim: entry.text)).fixedSize(horizontal: false, vertical: true)
+                                (Text(verbatim: author.map { $0.name + " " } ?? "").fontWeight(.medium) + Text(verbatim: entry.text)).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                             }.accessibilityElement(children: .combine)
+                        }
+                        if project.entries.count > shownEntries {
+                            Button(en ? "See more (\(project.entries.count - shownEntries))" : "Ver mais (\(project.entries.count - shownEntries))") { shownEntries += 20 }.buttonStyle(IslandActionStyle()).fixedSize()
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.scrollIndicators(.hidden)

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @MainActor private final class MeasuredGroup: GroupTurnRunning {
+  func confirm(_ request: ActionRequest) async -> Bool { true }
   var use = GroupUse()
   private(set) var turns = 0
   func groupTurn(_ turn: GroupTurn, watch: @escaping @MainActor (GroupStep) -> Void) async throws -> String {
@@ -139,6 +140,23 @@ extension LogicTests {
         #expect(bots.isEmpty == (template == .blank))
         #expect(Set(bots.map(\.name)).count == bots.count && bots.allSatisfy { !$0.brief.isEmpty && $0.access == .readAllowed })
       }
+    }
+
+    @Test("Modelos de app e de TCC: regras da equipe, revisor que passa a quem decide, e a lista certa para o que fica para depois", arguments: [true, false])
+    func rules(en: Bool) throws {
+      for (template, list) in [(ProjectTemplate.app, "BUG_REPORT.md"), (.thesis, "PENDENCIAS.md")] {
+        let rules = try #require(template.rules(en))
+        var project = Project(name: "X", rules: rules, folder: "/tmp/x", bots: template.bots(en, access: .askAlways))
+        #expect(rules.contains(list) && rules.contains("10. "))
+        let checker = try #require(project.bot(.review)), judge = try #require(project.bot(.architecture))
+        #expect(project.judge(for: checker) == judge && !project.receivers(of: checker).contains { $0.makes })
+        #expect(TeamTriage.norm(for: judge, in: project)?.contains(list) == true)
+        #expect(project.bots.allSatisfy { GroupWorker.instructions($0, in: project, from: nil).contains(rules) })
+        project.rules = nil
+        #expect(!GroupWorker.instructions(judge, in: project, from: nil).contains("Regras deste projeto"))
+        #expect(template.missing(in: project, en).isEmpty)
+      }
+      #expect(ProjectTemplate.idea.rules(en) == nil)
     }
 
     @Test("G33.134 os cartões encolhem com a equipe e nunca passam da largura")

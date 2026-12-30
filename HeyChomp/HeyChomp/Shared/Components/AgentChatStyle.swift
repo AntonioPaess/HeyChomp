@@ -23,6 +23,7 @@ struct AgentChatBackground: View {
 struct AgentChatBubble: View {
     let message: CodingMessage
     var isStreaming = false
+    var shops = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.islandPreview) private var preview
     @Environment(\.islandReduceMotion) private var reduceMotion
@@ -33,19 +34,14 @@ struct AgentChatBubble: View {
             HStack(alignment: .bottom, spacing: 8) {
                 if message.role == .user {
                     Spacer(minLength: 42)
-                    Text(verbatim: message.text)
-                        .font(.system(size: 14))
-                        .foregroundStyle(CompanionStyle.ink)
-                        .lineSpacing(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                    OwnWords(text: message.text)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         // Your words: a quiet glass pill on the right (no colour fill).
-                        .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .background(CompanionStyle.edge.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         .overlay {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7)
+                                .strokeBorder(CompanionStyle.edge.opacity(0.10), lineWidth: 0.7)
                         }
                         .frame(maxWidth: 520, alignment: .trailing)
                         
@@ -63,7 +59,7 @@ struct AgentChatBubble: View {
                                     .foregroundStyle(AdaRoomTheme.assistantTextColor(for: scheme).opacity(0.88))
                                     .textSelection(.enabled)
                             } else {
-                                AgentMarkdownView(markdown: disclosure.visibleReply)
+                                AgentMarkdownView(markdown: disclosure.visibleReply, shops: shops)
                             }
                         }
                         // The reply is plain, readable text, like a document (no bubble).
@@ -76,29 +72,6 @@ struct AgentChatBubble: View {
             .transition(.opacity.combined(with: .scale(scale: 0.97)))
 
         }
-    }
-}
-
-struct AgentTypingDots: View {
-    @Environment(\.islandPreview) private var preview
-    @Environment(\.islandReduceMotion) private var reduced
-    @State private var phase = false
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<3, id: \.self) { index in
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.9), Color.white.opacity(0.5)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 5.5, height: 5.5)
-                    .scaleEffect(phase ? 1.25 : 0.65)
-                    .animation(preview || reduced ? nil : .easeInOut(duration: 0.45).repeatForever().delay(Double(index) * 0.14), value: phase)
-            }
-        }.padding(.horizontal, 2).padding(.vertical, 4).onAppear { if !preview && !reduced { phase = true } }
     }
 }
 

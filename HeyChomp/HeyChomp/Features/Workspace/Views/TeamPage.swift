@@ -42,7 +42,7 @@ struct TeamPage: View {
                 }.frame(height: 28)
             }
             .padding(18).frame(maxWidth: .infinity).frame(height: cardHeight).dashCard()
-            .overlay { if hovered == person { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.24), lineWidth: 1) } }
+            .overlay { if hovered == person { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.24), lineWidth: 1) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScale()).focusEffectDisabled().onHover { hovered = $0 ? person : hovered == person ? nil : hovered }
@@ -55,7 +55,7 @@ struct TeamPage: View {
             if work != nil { Circle().fill(CompanionStyle.accent).frame(width: 6, height: 6) }
             Text(verbatim: asks ? (en ? "Waiting for you" : "Esperando você") : work?.detail ?? (en ? "Free" : "Livre")).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
                 .foregroundStyle(work != nil && !asks ? CompanionStyle.accent : asks ? CompanionStyle.ink : CompanionStyle.muted)
-        }.padding(.horizontal, 10).frame(height: 24).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous)).frame(maxWidth: 210)
+        }.padding(.horizontal, 10).frame(height: 24).background(CompanionStyle.edge.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous)).frame(maxWidth: 210)
     }
 
     /// Uma linha verdadeira por pessoa; sem dado, diz o que falta.

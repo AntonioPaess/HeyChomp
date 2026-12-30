@@ -107,7 +107,7 @@ struct CompanionWorkspaceHome: View {
                         VStack(spacing: 0) {
                             Text(later.startDate.formatted(.dateTime.weekday(.abbreviated).locale(locale)).uppercased()).font(.system(size: 9, weight: .medium)).tracking(1).foregroundStyle(CompanionStyle.accent)
                             Text(later.startDate.formatted(.dateTime.day().locale(locale))).font(.system(size: 20, weight: .light))
-                        }.frame(width: 44, height: 46).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }.frame(width: 44, height: 46).background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(later.title).font(.system(size: 13)).lineLimit(1)
                             Text(later.startDate.formatted(.dateTime.hour().minute().locale(locale))).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
@@ -182,7 +182,7 @@ struct CompanionWorkspaceHome: View {
             let recent = Array(conversations.prefix(3))
             if !prepared && recent.isEmpty {
                 ForEach(0..<3, id: \.self) { _ in
-                    HStack(spacing: 12) { Circle().fill(Color.white.opacity(0.07)).frame(width: 38, height: 38); SkeletonLines(lines: 2, height: 8) }
+                    HStack(spacing: 12) { Circle().fill(CompanionStyle.edge.opacity(0.07)).frame(width: 38, height: 38); SkeletonLines(lines: 2, height: 8) }
                 }
             } else if recent.isEmpty {
                 Text(en ? "No messages yet. Ask Chomp anything below." : "Nenhuma mensagem ainda. Peça qualquer coisa ao Chomp aqui embaixo.")
@@ -579,12 +579,12 @@ struct CompanionTeamPage: View {
             .frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 6)
             .background {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.white.opacity(isOn ? 0.05 : 0))
+                    .fill(CompanionStyle.edge.opacity(isOn ? 0.05 : 0))
                     .background(HeyCardSurface(radius: 16))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(isOn ? Color.white.opacity(0.35) : .clear, lineWidth: 1.5)
+                    .strokeBorder(isOn ? CompanionStyle.edge.opacity(0.35) : .clear, lineWidth: 1.5)
             }
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .scaleEffect(isOn && moving ? 1.02 : 1)
@@ -601,7 +601,7 @@ struct CompanionTeamPage: View {
         return VStack(spacing: 16) {
             VStack(spacing: 10) {
                 ZStack {
-                    Circle().fill(RadialGradient(colors: [Color.white.opacity(0.12), Color.white.opacity(0.03), .clear], center: UnitPoint(x: 0.5, y: 0.6), startRadius: 0, endRadius: 70))
+                    Circle().fill(RadialGradient(colors: [CompanionStyle.edge.opacity(0.12), CompanionStyle.edge.opacity(0.03), .clear], center: UnitPoint(x: 0.5, y: 0.6), startRadius: 0, endRadius: 70))
                         .overlay { Circle().strokeBorder(tint.opacity(0.4), lineWidth: 1) }
                         .frame(width: 118, height: 118)
                     ForEach([selected], id: \.self) { person in
@@ -641,7 +641,7 @@ struct CompanionTeamPage: View {
                     ForEach(Array(profile.abilities.enumerated()), id: \.offset) { index, ability in
                         HStack(spacing: 12) {
                             Image(systemName: ability.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(CompanionStyle.ink)
-                                .frame(width: 30, height: 30).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .frame(width: 30, height: 30).background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             Text(ability.text).font(.system(size: 13))
                             Spacer(minLength: 0)
                         }
@@ -817,6 +817,19 @@ struct AgentBoard: View {
     @Environment(\.locale) private var locale
     private var en: Bool { locale.language.languageCode?.identifier == "en" }
 
+    /// Fecha o grupo que estiver aberto: ele ficaria na frente da conversa pedida.
+    private func openTalk(_ id: String) {
+        ProjectsViewModel.shared.openGroup = nil; notch.agentRoom.localChat.select(id); notch.agentRoom.page = .chat; go(.agentRoom)
+    }
+    /// Um pedido pronto vai para uma conversa nova, já enviado.
+    private func ask(_ text: String, _ person: LocalChatPersona) {
+        Task {
+            let room = notch.agentRoom.localChat
+            guard let id = await room.create(person) else { notch.agentRoom.page = .chat; go(.agentRoom); return }
+            room.drafts[id] = text; room.send(to: id); openTalk(id)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if persona != .elinor, persona != .rita { askBar }
@@ -824,12 +837,11 @@ struct AgentBoard: View {
             case .sig: ChompBoard(go: go, en: en)
             case .rita: RitaBoard(nudges: notch.ritaNudges, health: health, en: en); askBar
             case .gantt: GanttBoard(calendar: notch.calendar, files: notch.files, clipboard: notch.clipboard, journal: journal, en: en, locale: locale, go: go)
-            case .ada: AdaBoard(chat: notch.agentRoom.localChat, en: en, locale: locale, go: go, open: { id in
-                notch.agentRoom.localChat.select(id); notch.agentRoom.page = .chat; go(.agentRoom) })
+            case .ada: AdaBoard(chat: notch.agentRoom.localChat, en: en, locale: locale, go: go, open: openTalk, ask: { ask($0, .ada) })
             case .elinor:
                 ElinorBoard(finance: finance, en: en, remind: remindTomorrow) { ElinorAICosts(en: en, locale: locale, go: go) }
                 askBar
-            case .toni: ToniBoard(en: en)
+            case .toni: ToniBoard(chat: notch.agentRoom.localChat, en: en, ask: { ask($0, .toni) }, open: openTalk)
             }
         }
     }
@@ -1025,69 +1037,6 @@ struct GanttBoard: View {
     }
 }
 
-// Ada — code: a terminal of live AI work (Warp, Zed) and her code conversations.
-private struct AdaBoard: View {
-    @ObservedObject var chat: LocalChatViewModel
-    let en: Bool
-    let locale: Locale
-    let go: (AppSection) -> Void
-    let open: (String) -> Void
-    @EnvironmentObject private var aiUsage: AIUsageViewModel
-    private var work: [AIWork] { Array(aiUsage.analytics.work.sorted { $0.lastSeen > $1.lastSeen }.prefix(6)) }
-
-    var body: some View {
-        let now = Date(), active = work.filter { $0.isCurrent(at: now) }.count
-        HStack(spacing: 10) {
-            BoardTile(label: en ? "Active now" : "Ativas agora", value: "\(active)", tint: CompanionStyle.wash(.ada))
-            BoardTile(label: en ? "Projects" : "Projetos", value: "\(Set(work.map(\.project)).count)", tint: CompanionStyle.wash(.ada))
-            BoardTile(label: en ? "Code chats" : "Conversas de código", value: "\(chat.conversations.filter { $0.persona == .ada }.count)", tint: CompanionStyle.wash(.ada))
-        }
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                ForEach([0.5, 0.35, 0.2], id: \.self) { Circle().fill(Color.white.opacity($0)).frame(width: 9, height: 9) }
-                Text(verbatim: "ada: ai work").font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.5)).padding(.leading, 6)
-            }.padding(.bottom, 4)
-            if work.isEmpty {
-                Text(verbatim: en ? "$ no AI sessions on this Mac yet" : "$ nenhuma sessão de IA neste Mac ainda").foregroundStyle(.white.opacity(0.6))
-            } else {
-                ForEach(work) { item in
-                    let live = item.isCurrent(at: now)
-                    HStack(spacing: 10) {
-                        Text(verbatim: live ? "●" : "○").foregroundStyle(live ? CompanionStyle.accent : .white.opacity(0.35))
-                        Text(verbatim: item.provider.title.lowercased()).foregroundStyle(CompanionStyle.accent)
-                        Text(verbatim: item.project).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
-                        Spacer(minLength: 6)
-                        Text(verbatim: item.model).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
-                        Text(verbatim: item.elapsed(at: now)).foregroundStyle(.white.opacity(0.6)).monospacedDigit()
-                    }
-                }
-            }
-        }
-        .font(.system(size: 12, design: .monospaced))
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(red: 0.08, green: 0.09, blue: 0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5) }
-        AdaGitHubCard(model: chat.github, en: en)
-        ToolGroup(title: LocalizedStringKey(en ? "Code conversations" : "Conversas de código")) {
-            let items = Array(chat.conversations.filter { $0.persona == .ada }.sorted { $0.updatedAt > $1.updatedAt }.prefix(4))
-            if items.isEmpty {
-                OwnerSays(persona: .ada, text: LocalizedStringKey(en ? "Show me some code and we'll start here." : "Me mostre um código e a gente começa por aqui."), compact: true)
-            } else {
-                ForEach(items) { item in
-                    Button { open(item.id) } label: {
-                        HStack {
-                            Text(verbatim: item.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                            Spacer()
-                            Text(item.updatedAt.formatted(.dateTime.hour().minute().locale(locale))).font(.system(size: 10).monospacedDigit()).foregroundStyle(CompanionStyle.muted)
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                }
-            }
-        }
-        BoardLink(section: .aiLimits, en: en, go: go).heyCard(padding: 10, radius: 14)
-    }
-}
-
 // Chomp — the orchestrator's command centre: who he routed work to, the handoffs,
 // what is running, the automations and the permissions each teammate relies on
 // (herdr, Vorssaint's permissions page). Not a copy of Hoje.
@@ -1209,7 +1158,7 @@ struct ChompBoard: View {
                         }
                         Text(verbatim: runs.first { $0.bot == person.rawValue }?.request ?? person.boardRole(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(1)
                         GeometryReader { area in
-                            RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.1))
+                            RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity(0.1))
                                 .overlay(alignment: .leading) { if answers > 0 { RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.accent).frame(width: max(4, area.size.width * Double(answers) / Double(top))) } }
                         }.frame(height: 4).accessibilityHidden(true)
                     }
@@ -1326,10 +1275,14 @@ private struct RitaBoard: View {
     var body: some View {
         let room = PageGrid.body(pageHeight, below: 98) - PageGrid.gap
         VStack(spacing: PageGrid.gap) {
-            hero.frame(height: health.snapshot == nil ? max(230, room * 0.54) : 230).cascade(1)
-            if let snapshot = health.snapshot { HealthBoard(model: health, snapshot: snapshot, en: en).cascade(2) }
-            PageRow(height: health.snapshot == nil ? max(176, room * 0.46) : 200) { month; breaks }.cascade(3)
-            if health.snapshot == nil { Text(en ? "Sleep, workouts and heart are on your iPhone, from Apple Health. Coming to the Mac." : "Sono, treinos e coração estão no iPhone, lidos do Apple Saúde. No Mac, em breve.")
+            if health.snapshot != nil, !health.teamUses { HealthInvite(model: health, en: en).cascade(0) }
+            if let snapshot = health.snapshot { HealthBoard(model: health, snapshot: snapshot, en: en).cascade(1) }
+            hero.frame(height: health.snapshot == nil ? max(230, room * 0.54) : 230).cascade(2)
+            PageRow(height: health.snapshot == nil ? max(176, room * 0.46) : 262) {
+                if let snapshot = health.snapshot { TrainingCalendar(workouts: snapshot.workouts, en: en) } else { month }
+                breaks
+            }.cascade(3)
+            if health.snapshot == nil { Text(en ? "Sleep, workouts and heart are on your iPhone, from Apple Health. To see them here, link your iPhone in Settings, General, and turn on health there." : "Sono, treinos e coração estão no iPhone, lidos do Apple Saúde. Para ver aqui, ligue o iPhone em Ajustes, Geral, e ative a saúde nele.")
                 .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading) }
         }
     }
@@ -1350,7 +1303,7 @@ private struct RitaBoard: View {
                     if active { Button(en ? "End" : "Encerrar") { assistant.resetPomodoro() }.buttonStyle(IslandActionStyle(height: 34)) }
                 }.fixedSize()
             }.frame(width: 250, alignment: .leading)
-            WeekBars(days: week, locale: locale, lit: .white, width: 40)
+            WeekBars(days: week, locale: locale, lit: CompanionStyle.ink, width: 40)
         }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).dashCard()
     }
 
@@ -1362,7 +1315,7 @@ private struct RitaBoard: View {
                     HStack(spacing: 4) {
                         ForEach(0..<7, id: \.self) { at in
                             let day = days[week * 7 + at]
-                            RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(day.minutes == 0 ? 0.07 : 0.2 + 0.75 * Double(day.minutes) / top))
+                            RoundedRectangle(cornerRadius: 4).fill(CompanionStyle.edge.opacity(day.minutes == 0 ? 0.07 : 0.2 + 0.75 * Double(day.minutes) / top))
                                 .help(day.date.formatted(.dateTime.day().month(.abbreviated).locale(locale)) + " · " + TodayNumbers.duration(day.minutes))
                         }
                     }
@@ -1381,54 +1334,14 @@ private struct RitaBoard: View {
                 Spacer(minLength: 0)
                 Stepper(en ? "Remind after" : "Avisar depois de", value: $nudges.thresholdMinutes, in: 20...120, step: 5).labelsHidden().disabled(!nudges.enabled)
             }.opacity(nudges.enabled ? 1 : 0.5).frame(maxHeight: .infinity)
-            Text(en ? "A 5-minute pause counts as a break." : "Uma pausa de 5 minutos já conta.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+            Text(en ? "A 5-minute pause counts. Walking too, with your iPhone linked." : "Uma pausa de 5 minutos conta. Andar também, com o iPhone ligado.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
         }
     }
 }
 
-// Toni: personal assistant. He fills everything in and opens the right app; the person sends or calls.
-private struct ToniBoard: View {
-    let en: Bool
-    @State private var place = ""
-    @State private var message = ""
-    @State private var phone = ""
-    @Environment(\.openURL) private var openURL
+func hint(_ text: String) -> Text { Text(verbatim: text).foregroundColor(CompanionStyle.muted) }
 
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            card(en ? "Find a place" : "Achar um lugar", en ? "Restaurant, store or address, in Maps." : "Restaurante, loja ou endereço, no Mapas.") {
-                TextField("", text: $place, prompt: hint(en ? "Italian near me" : "Italiano perto de mim")).accessibilityLabel(en ? "Place" : "Lugar").onSubmit { open(AssistantLinks.place(place)) }
-                Button(en ? "Search in Maps" : "Procurar no Mapas") { open(AssistantLinks.place(place)) }.buttonStyle(FinanceButton(primary: true)).disabled(AssistantLinks.place(place) == nil)
-            }
-            card(en ? "Write or call" : "Escrever ou ligar", en ? "WhatsApp opens with the text ready. You press send." : "O WhatsApp abre com o texto pronto. Quem envia é você.") {
-                TextField("", text: $phone, prompt: hint(en ? "Number with country code (optional)" : "Número com DDI e DDD (opcional)")).accessibilityLabel(en ? "Number" : "Número")
-                TextField("", text: $message, prompt: hint(en ? "Message" : "Mensagem"), axis: .vertical).accessibilityLabel(en ? "Message" : "Mensagem").lineLimit(2...5)
-                HStack(spacing: 8) {
-                    Button(en ? "Open WhatsApp" : "Abrir o WhatsApp") { open(AssistantLinks.whatsApp(message, phone: phone)) }.buttonStyle(FinanceButton(primary: true)).disabled(AssistantLinks.whatsApp(message, phone: phone) == nil)
-                    Button(en ? "Call" : "Ligar") { open(AssistantLinks.call(phone)) }.buttonStyle(FinanceButton()).disabled(AssistantLinks.call(phone) == nil)
-                }
-            }
-        }.fixedSize(horizontal: false, vertical: true)
-        ComingSoon(title: en ? "Ordering, booking and buying" : "Pedir comida, reservar e comprar", detail: en ? "When it arrives, Toni will ask before every payment, call or message." : "Quando chegar, o Toni pergunta antes de cada pagamento, ligação ou mensagem.", symbol: "bag", en: en)
-    }
-
-    private func open(_ url: URL?) { if let url { openURL(url) } }
-
-    private func card(_ title: String, _ detail: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: title).font(.system(size: 15, weight: .medium))
-                Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
-            }
-            content()
-        }
-        .textFieldStyle(BoardFieldStyle()).padding(22).frame(maxWidth: .infinity, minHeight: 210, maxHeight: .infinity, alignment: .topLeading).glassPanel(radius: 24)
-    }
-}
-
-private func hint(_ text: String) -> Text { Text(verbatim: text).foregroundColor(CompanionStyle.muted) }
-
-private struct BoardFieldStyle: TextFieldStyle {
+struct BoardFieldStyle: TextFieldStyle {
     func _body(configuration: TextField<Self._Label>) -> some View {
         configuration.textFieldStyle(.plain).font(.system(size: 13)).padding(.horizontal, 12).padding(.vertical, 10)
             .background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 11, style: .continuous))

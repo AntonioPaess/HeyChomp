@@ -49,6 +49,10 @@ struct UnavailableModel: Equatable, Sendable {
 @MainActor final class EngineChatGenerator: LocalChatGenerating {
   static var expiredNotice: String { tr("Pedido expirou sem resposta.", "The request expired without an answer.") }
 
+  static func switchNotice(_ from: ModelRef, _ cause: FailureCause, _ to: ModelRef) -> String {
+    tr("\(TurnRunner.name(from)) não respondeu (\(causeText(cause))). Quem respondeu foi \(TurnRunner.name(to)).", "\(TurnRunner.name(from)) didn't answer (\(causeText(cause))). \(TurnRunner.name(to)) answered instead.")
+  }
+
   static var noProvider: String { tr("Nenhum provedor pronto. Abra Provedores.", "No provider ready. Open AI models in Settings.") }
 
   let host: any EngineChatHosting
@@ -94,11 +98,14 @@ struct UnavailableModel: Equatable, Sendable {
     let github = persona == .ada ? await GitHubTools.live?.ready() == true : false
     return AdaAgentInstructions.make(persona: persona, githubConnected: github)
       + "\n" + CompanionSpecialistInstructions.make(persona, language: coordinator?.responseLanguage)
+      + "\n" + AdaAgentInstructions.plainReply
       + "\nAgora: \(Date().formatted(.iso8601.timeZone(separator: .colon))), fuso \(TimeZone.current.identifier)."
       + (persona == .ada
         ? "\nPara ler commits, issues, mudanças de um PR ou arquivos de um repositório, use github_read. Conectar é na página da Ada, botão Conectar GitHub." : "")
       + (persona == .sig
-        ? "\nQuando o pedido for da área de um especialista, passe a ele com ask_agent em vez de responder de cabeça, e junte as respostas numa só. Se o pedido tiver duas áreas, chame os dois; se um depender do outro, leve o resultado do primeiro no pedido do segundo." : "")
+        ? "\nQuando o pedido for da área de um especialista, passe a ele com ask_agent em vez de responder de cabeça, e junte as respostas numa só. Se o pedido tiver duas áreas, chame os dois; se um depender do outro, leve o resultado do primeiro no pedido do segundo. Quem decide o especialista é o assunto, não o nome que o usuário disse: se ele citar a pessoa errada (treino ou sono com a Ada, dinheiro com o Gantt), chame quem cuida daquilo e corrija em uma frase curta, sem sermão." : "")
+      + (![.sig, .rita].contains(persona)
+        ? "\nSaúde, sono e treinos são da Rita, e você não alcança esses dados. Se perguntarem isso a você, diga em uma frase que é com ela." : "")
       // Nome e gostos vêm da apresentação, que avisa que vão para a IA conectada.
       + AboutPerson(.standard).instruction + DisplayUnits(defaults: .standard).instruction
       + "\nDados do app (agenda, tarefas, gastos, saúde) não vêm nesta mensagem. Quando precisar deles,"
@@ -150,6 +157,7 @@ struct UnavailableModel: Equatable, Sendable {
       use.seconds = Date().timeIntervalSince(since)
       Self.record?(use, persona, history[last].text, answer, failed, reports.isEmpty ? nil : reports, conversation ?? history.first?.id)
     }
+    var left: (model: ModelRef, cause: FailureCause)?, took: ModelRef?
     var notes: [String] = []
     if !held.isEmpty { notes.append(Self.heldNotice(held)) }
     var final: String?
@@ -171,7 +179,9 @@ struct UnavailableModel: Equatable, Sendable {
         onSnapshot(text)
         onGesture?(.answering)
       case .switched(let from, let to, let cause):
-        notes.append(tr("\(TurnRunner.name(from)) não respondeu (\(Self.causeText(cause))). Quem respondeu foi \(TurnRunner.name(to)).", "\(TurnRunner.name(from)) didn't answer (\(Self.causeText(cause))). \(TurnRunner.name(to)) answered instead."))
+        // Várias trocas no mesmo pedido viram uma linha: quem a pessoa escolheu, por que saiu e quem respondeu.
+        let first = left ?? (model: from, cause: cause)
+        left = first; took = to
       case .waiting(let reason, _):
         onSnapshot(reason)
       case .tool(let use): onGesture?(use.map { WorkGesture(tool: $0.name, agent: $0.agent) } ?? .thinking)
@@ -205,6 +215,7 @@ struct UnavailableModel: Equatable, Sendable {
     report(tidy?(final) ?? final, failed: false)
     let helpers = host.takeHelpers()
     answeredBy = current.map { TurnRunner.name($0) + (helpers.isEmpty ? "" : ", com \(helpers.formatted(.list(type: .and).locale(AppLanguage.locale)))") }
+    if let left, let took, took != left.model { notes.append(Self.switchNotice(left.model, left.cause, took)) }
     if final.utf8.count > Self.maxAnswerBytes { notes.append(Self.cutNotice) }
     let answer = Self.clip(final)
     return notes.isEmpty ? answer : answer + "\n\n" + notes.joined(separator: "\n")

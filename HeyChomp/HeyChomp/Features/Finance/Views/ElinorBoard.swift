@@ -29,7 +29,6 @@ struct ElinorBoard<Extra: View>: View {
     @State private var tab: Tab
     @Environment(\.pageHeight) private var pageHeight
     @State private var sheet: FinanceSheet?
-    @State private var picksFile = false
     @State private var notice: (text: String, failed: Bool)?
 
     init(finance: FinanceViewModel, en: Bool, tab: Tab = .summary, remind: @escaping (String) -> Date?, @ViewBuilder aiCosts: () -> Extra) {
@@ -45,17 +44,14 @@ struct ElinorBoard<Extra: View>: View {
             if let notice { NoticeLine(text: notice.text, failed: notice.failed) }
             switch tab {
             case .summary: if finance.book.isEmpty { start } else { SummaryTab(finance: finance, summary: summary, en: en, sheet: $sheet, tab: $tab, cancel: cancel) }
-            case .spending: SpendingTab(finance: finance, summary: summary, en: en, sheet: $sheet, importFile: { picksFile = true }); aiCosts
+            case .spending: SpendingTab(finance: finance, summary: summary, en: en, sheet: $sheet, importFile: { pickFile() }); aiCosts
             case .commitments: CommitmentsTab(finance: finance, summary: summary, en: en, sheet: $sheet)
-            case .accounts: AccountsTab(finance: finance, en: en, sheet: $sheet, importFile: { picksFile = true })
+            case .accounts: AccountsTab(finance: finance, en: en, sheet: $sheet, importFile: { pickFile() })
             case .worth: WorthTab(finance: finance, summary: summary, en: en, sheet: $sheet, tab: $tab)
             }
             Text(en ? "Elinor only reads. She doesn't pay, transfer or ask for a bank password. Direct bank connection: coming."
                     : "A Elinor só lê. Não faz Pix, não paga e não pede senha de banco. Conexão direta com o banco: em breve.")
                 .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
-        }
-        .fileImporter(isPresented: $picksFile, allowedContentTypes: [UTType(filenameExtension: "ofx") ?? .data, .commaSeparatedText, .plainText]) { picked in
-            if case .success(let file) = picked { open(file) }
         }
         .dropDestination(for: URL.self) { files, _ in
             guard let file = files.first(where: \.isFileURL) else { return false }
@@ -75,16 +71,20 @@ struct ElinorBoard<Extra: View>: View {
                     : "Exporte em OFX ou CSV pelo app ou site do banco. A Elinor soma, separa por categoria e mostra quanto dá para gastar. O arquivo não sai deste Mac.")
                 .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).frame(maxWidth: 480).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                Button(en ? "Choose file" : "Escolher arquivo") { picksFile = true }.buttonStyle(IslandActionStyle(primary: true, height: 34))
+                Button(en ? "Choose file" : "Escolher arquivo") { pickFile() }.buttonStyle(IslandActionStyle(primary: true, height: 34))
                 Button(en ? "Add by hand" : "Cadastrar à mão") { sheet = .account(MoneyAccount(name: "", updatedAt: .now)) }.buttonStyle(IslandActionStyle(height: 34))
                 Button(en ? "Just my bills" : "Só as contas a pagar") { tab = .commitments }.buttonStyle(IslandActionStyle(height: 34))
             }.fixedSize().padding(.top, 4)
         }
         .padding(24).frame(maxWidth: .infinity, minHeight: max(340, PageGrid.body(pageHeight) - 170))
-        .background(Color(red: 0.079, green: 0.079, blue: 0.086), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [6, 6])) }
+        .background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [6, 6])) }
     }
 
+    private func pickFile() {
+        let types: [UTType] = [UTType(filenameExtension: "ofx") ?? .data, .commaSeparatedText, .plainText]
+        FilePanel.show(FileAsk(types: types.map(\.identifier))) { if let file = $0.first { open(file) } }
+    }
     private func open(_ file: URL) {
         notice = nil
         do { sheet = .statement(try finance.readStatement(file)) }
@@ -239,7 +239,7 @@ private struct SplitBar: View {
             .font(.system(size: 12)).lineLimit(1)
         }
     }
-    private func shade(_ index: Int) -> Color { .white.opacity([1, 0.62, 0.38, 0.24][min(index, 3)]) }
+    private func shade(_ index: Int) -> Color { CompanionStyle.edge.opacity([1, 0.62, 0.38, 0.24][min(index, 3)]) }
 }
 
 private struct SpendRing: View {
@@ -318,8 +318,8 @@ private struct SummaryTab<Tab: Hashable>: View {
         let points = summary.projection
         return VStack(alignment: .leading, spacing: 8) {
             Chart {
-                ForEach(points) { AreaMark(x: .value("d", $0.date), y: .value("R$", Money.double($0.balance))).interpolationMethod(.stepEnd).foregroundStyle(Color.white.opacity(0.07)) }
-                ForEach(points) { LineMark(x: .value("d", $0.date), y: .value("R$", Money.double($0.balance))).interpolationMethod(.stepEnd).foregroundStyle(Color.white.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1.5)) }
+                ForEach(points) { AreaMark(x: .value("d", $0.date), y: .value("R$", Money.double($0.balance))).interpolationMethod(.stepEnd).foregroundStyle(CompanionStyle.edge.opacity(0.07)) }
+                ForEach(points) { LineMark(x: .value("d", $0.date), y: .value("R$", Money.double($0.balance))).interpolationMethod(.stepEnd).foregroundStyle(CompanionStyle.edge.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1.5)) }
                 if let last = points.last { PointMark(x: .value("d", last.date), y: .value("R$", Money.double(last.balance))).foregroundStyle(CompanionStyle.accent).symbolSize(70) }
             }
             .chartYScale(domain: .automatic(includesZero: true)).chartYAxis(.hidden).chartXAxis(.hidden).padding(.trailing, 6).frame(height: 84)
@@ -368,14 +368,14 @@ private struct SummaryTab<Tab: Hashable>: View {
                         HStack(spacing: 12) {
                             Text(verbatim: item.category.title(en)).foregroundStyle(index == 0 ? CompanionStyle.ink : CompanionStyle.muted).lineLimit(1).frame(width: 92, alignment: .leading)
                             GeometryReader { area in
-                                RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(index == 0 ? 0.92 : 0.26)).frame(width: max(4, area.size.width * Money.double(item.spent) / top)).frame(maxHeight: .infinity)
+                                RoundedRectangle(cornerRadius: 3).fill(CompanionStyle.edge.opacity(index == 0 ? 0.92 : 0.26)).frame(width: max(4, area.size.width * Money.double(item.spent) / top)).frame(maxHeight: .infinity)
                             }.frame(height: 8).opacity(hides ? 0 : 1)
                             Text(verbatim: money(item.spent)).monospacedDigit().frame(width: 72, alignment: .trailing)
                         }.frame(minHeight: 24, maxHeight: .infinity)
                     }
                 }.frame(maxHeight: .infinity)
                 if let budget = summary.monthlyBudget {
-                    let left = budget - total
+                    let left = budget - summary.spentInPlan(inMonthOf: .now)
                     Text(verbatim: left < 0 ? (en ? "\(money(-left)) over your plan of \(money(budget))." : "Passou \(money(-left)) do plano de \(money(budget)).")
                                             : (en ? "\(money(left)) left in your plan of \(money(budget))." : "Ainda cabem \(money(left)) no plano de \(money(budget)).")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 }
@@ -431,7 +431,7 @@ private struct SpendingTab: View {
             HStack(spacing: 24) {
                 SpendRing(items: items, caption: en ? "spent" : "gastos", width: 200)
                 if let budget = summary.monthlyBudget {
-                    let left = budget - items.reduce(0) { $0 + $1.spent }
+                    let left = budget - summary.spentInPlan(inMonthOf: month)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: left < 0 ? (en ? "Over the plan" : "Passou do plano") : (en ? "Left in the plan" : "Ainda cabem no plano")).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted)
                         Text(verbatim: Money.text(abs(left))).font(.system(size: 34, weight: .thin)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(left < 0 ? CompanionStyle.negative : CompanionStyle.ink)
@@ -571,10 +571,10 @@ private struct CommitmentsTab: View {
                 }
             }
             HStack(spacing: 8) {
-                Button(en ? "Add a bill" : "Nova conta a pagar") { sheet = .commitment(Commitment(title: "", amount: 0, firstDue: .now)) }.buttonStyle(FinanceButton())
-                Spacer()
+                Button { sheet = .commitment(Commitment(title: "", amount: 0, firstDue: .now)) } label: { Text(en ? "Add a bill" : "Nova conta").lineLimit(1).fixedSize() }.buttonStyle(FinanceButton())
+                Spacer(minLength: 0)
                 Button { sheet = .salary } label: {
-                    Text(verbatim: finance.book.salary.map { (en ? "Salary " : "Salário ") + "+\(Money.text($0.amount))" } ?? (en ? "Add salary" : "Informar salário"))
+                    Text(verbatim: finance.book.salary.map { (en ? "Salary " : "Salário ") + "+\(Money.text($0.amount))" } ?? (en ? "Add salary" : "Informar salário")).lineLimit(1).fixedSize()
                 }.buttonStyle(FinanceButton(primary: finance.book.salary == nil))
             }
             .padding(.top, 10)
@@ -595,7 +595,7 @@ private struct CommitmentsTab: View {
                         Spacer()
                         Text(verbatim: Money.text(item.amount) + (en ? "/mo" : "/mês")).font(.system(size: 13)).monospacedDigit()
                     }
-                    HStack(spacing: 2) { ForEach(0..<item.total, id: \.self) { RoundedRectangle(cornerRadius: 2).fill(.white.opacity($0 < item.current ? 0.95 : 0.18)).frame(height: 4) } }.accessibilityHidden(true)
+                    HStack(spacing: 2) { ForEach(0..<item.total, id: \.self) { RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity($0 < item.current ? 0.95 : 0.18)).frame(height: 4) } }.accessibilityHidden(true)
                 }
             }
         }
@@ -640,8 +640,8 @@ private struct AccountsTab: View {
                 Button(en ? "Import statement" : "Importar extrato", action: importFile).buttonStyle(FinanceButton(primary: true))
                 Button(en ? "Add by hand" : "Cadastrar à mão") { sheet = .account(MoneyAccount(name: "", updatedAt: .now)) }.buttonStyle(FinanceButton())
             }.padding(.vertical, 10)
-            Text(en ? "Takes OFX and CSV files exported by your bank; you can also drop the file on this page. Importing the same statement again adds nothing twice. What you add here stays on this Mac and does not sync with the iPhone yet."
-                    : "Aceita OFX e CSV exportados pelo banco; também dá para soltar o arquivo nesta página. Importar o mesmo extrato de novo não duplica nada. O que você cadastra aqui fica neste Mac e ainda não passa para o iPhone.")
+            Text(en ? "Takes OFX and CSV files exported by your bank; you can also drop the file on this page. Importing the same statement again adds nothing twice. With iCloud on, what you add here also shows on the iPhone."
+                    : "Aceita OFX e CSV exportados pelo banco; também dá para soltar o arquivo nesta página. Importar o mesmo extrato de novo não duplica nada. Com o iCloud ligado, o que você cadastra aqui aparece também no iPhone.")
                 .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
         }
         .financeCard()
@@ -695,7 +695,7 @@ private struct WorthTab<Tab: Hashable>: View {
                         BarMark(x: .value("m", FinanceDay.month(flow.month, en)), y: .value("R$", Money.double(flow.income)), width: 14).foregroundStyle(by: .value("t", names[0])).position(by: .value("t", names[0])).cornerRadius(3)
                         BarMark(x: .value("m", FinanceDay.month(flow.month, en)), y: .value("R$", Money.double(flow.spent)), width: 14).foregroundStyle(by: .value("t", names[1])).position(by: .value("t", names[1])).cornerRadius(3)
                     }
-                    .chartForegroundStyleScale([names[0]: Color.white.opacity(0.95), names[1]: Color.white.opacity(0.4)])
+                    .chartForegroundStyleScale([names[0]: CompanionStyle.edge.opacity(0.95), names[1]: CompanionStyle.edge.opacity(0.4)])
                     .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisGridLine().foregroundStyle(CompanionStyle.edge.opacity(0.08)); AxisValueLabel() } }
                     .chartXAxis { AxisMarks { _ in AxisValueLabel() } }
                     .chartLegend(position: .top, alignment: .leading, spacing: 14).frame(height: 200)
@@ -709,7 +709,7 @@ private struct WorthTab<Tab: Hashable>: View {
                         VStack(alignment: .leading, spacing: 7) {
                             HStack { Text(verbatim: goal.name).font(.system(size: 13)); Spacer(); Text(verbatim: "\(Int(goal.progress * 100))%").font(.system(size: 13)).monospacedDigit() }
                             GeometryReader { area in
-                                RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity(0.14)).overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.95)).frame(width: area.size.width * goal.progress) }
+                                RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity(0.14)).overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity(0.95)).frame(width: area.size.width * goal.progress) }
                             }.frame(height: 5)
                             Text(verbatim: "\(Money.text(goal.saved)) \(en ? "of" : "de") \(Money.text(goal.target))").font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
                         }.contentShape(Rectangle())

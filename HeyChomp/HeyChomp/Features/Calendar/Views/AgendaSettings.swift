@@ -19,7 +19,7 @@ struct AgendaSettings: View {
             if alerts { alertSettings } else { calendarList }
         }
         .padding(16).frame(width: 340).foregroundStyle(CompanionStyle.ink)
-        .background(Color(white: 0.09))
+        .background(CompanionStyle.surface)
     }
 
     // MARK: Calendários

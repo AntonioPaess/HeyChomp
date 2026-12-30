@@ -12,6 +12,8 @@ struct JournalLine: Codable, Identifiable, Hashable, Sendable {
     var text: String
     var day: Date
     var done = false
+    /// Levada para outro dia pelo iPhone: a de hoje é outra linha.
+    var moved: Bool?
 }
 
 /// The journal the person writes, saved in the app's folder on this Mac.
@@ -21,11 +23,14 @@ final class JournalViewModel: ObservableObject {
 
     @Published private(set) var lines: [JournalLine] = []
     @Published private(set) var saveFailed = false
+    /// O arquivo existe e não abriu: o que está na tela não vale para comparar com o iCloud.
+    private(set) var isUnreadable = false
     private let url: URL
 
     init(url: URL = PersonalData.directory.appendingPathComponent("Journal/journal.json")) {
         self.url = url
-        guard let data = try? Data(contentsOf: url) else { return }
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        guard let data = try? Data(contentsOf: url) else { isUnreadable = true; return }
         if let saved = try? JSONDecoder().decode([JournalLine].self, from: data) { lines = saved }
         else { try? data.write(to: url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date.now.timeIntervalSince1970)).json"), options: .atomic) }
     }
@@ -35,7 +40,7 @@ final class JournalViewModel: ObservableObject {
     /// Open tasks from earlier days, to finish or bring to today.
     func leftovers(before day: Date = .now) -> [JournalLine] {
         let start = Calendar.current.startOfDay(for: day)
-        return lines.filter { $0.kind == .task && !$0.done && $0.day < start }
+        return lines.filter { $0.kind == .task && !$0.done && $0.moved != true && $0.day < start }
     }
 
     func add(_ text: String, kind: JournalLine.Kind, day: Date = .now) {
@@ -46,6 +51,14 @@ final class JournalViewModel: ObservableObject {
     func toggle(_ id: UUID) { edit(id) { $0.done.toggle() } }
     func bringToToday(_ id: UUID) { edit(id) { $0.day = .now } }
     func remove(_ id: UUID) { lines.removeAll { $0.id == id }; save() }
+
+    var notes: [CloudNote] { lines.map { CloudNote(id: $0.id, kind: $0.kind.rawValue, text: $0.text, day: $0.day, state: $0.moved == true ? .migrated : $0.done ? .done : .open) } }
+    func take(_ notes: [CloudNote]) -> Bool {
+        let new = notes.map { JournalLine(id: $0.id, kind: .init(rawValue: $0.kind) ?? .note, text: $0.text, day: $0.day, done: $0.state == .done, moved: $0.state == .migrated ? true : nil) }
+        guard new != lines else { return true }
+        lines = new; save()
+        return !saveFailed
+    }
 
     private func edit(_ id: UUID, _ change: (inout JournalLine) -> Void) {
         guard let index = lines.firstIndex(where: { $0.id == id }) else { return }

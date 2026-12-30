@@ -64,7 +64,6 @@ struct NotchWidgetView: View {
         .clipShape(shape)
         .contentShape(shape)
         .overlay { if !nativeCanvas, !compact { shape.stroke(Color.white.opacity(0.13), lineWidth: 1) } }
-        .animation(preferences.usesReducedMotion ? nil : .easeOut(duration: 0.15), value: notch.isPointerHovering)
     }
     private var shape: AnyShape { notch.geometry.floating ? AnyShape(FloatingPanelShape()) : AnyShape(NotchPanelShape()) }
 
@@ -104,7 +103,6 @@ struct NotchWidgetView: View {
             AgentRingAvatar(persona: pageOwner, size: 24)
             Text(pageTitle).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 8)
-            if notch.presentation != .tools { IslandIconButton(symbol: "square.grid.2x2", label: "All tools") { notch.showTools() } }
             IslandMenuButton(notch: notch, en: en)
             IslandIconButton(symbol: "xmark", label: "Close") { notch.hide() }
         }.frame(height: 28)

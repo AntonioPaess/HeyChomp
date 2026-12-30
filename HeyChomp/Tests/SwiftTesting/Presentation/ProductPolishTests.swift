@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import SwiftUI
 import Testing
 
 extension LogicTests {
@@ -65,6 +66,37 @@ extension LogicTests {
                 #expect(CompanionConversationRouting.destination(for: "Qual a função dessa classe de despesa?", current: persona, history: []) == persona)
             }
             #expect(CompanionConversationRouting.destination(for: "Ada, explica esse algoritmo", current: .rita, history: []) == .ada)
+        }
+        @Test("Pergunta de treino fica com a Rita: tempo de exercício não é clima")
+        func healthStays() {
+            let ask = "Ritinha, mes passado eu tive exatas 29hrs e 48min de treino/exercicio. Desse tempo quanto realmente foi treino de força ?"
+            #expect(VoiceWeatherQuery.parse(ask) == nil)
+            #expect(CompanionConversationRouting.destination(for: ask, current: .rita, history: []) == .rita)
+            for text in ["Quanto tempo eu dormi?", "Qual meu tempo de treino na semana?", "Quanto tempo falta para a reunião?"] {
+                #expect(VoiceWeatherQuery.parse(text) == nil && CompanionConversationRouting.destination(for: text, current: .rita, history: []) == .rita)
+            }
+            for text in ["Como está o tempo em Recife?", "Previsão do tempo para amanhã", "Vai chover na hora do meu treino?", "Qual o tempo hoje?"] { #expect(VoiceWeatherQuery.parse(text) != nil) }
+        }
+        @Test("A cena do samurai é rara e não muda de uma redesenhada para outra")
+        func skitIsRare() {
+            let start = Date(timeIntervalSinceReferenceDate: 820_000_000), all = (0..<3000).map { WaitSkit.pick(start.addingTimeInterval(Double($0) * 7.3)) }
+            let played = all.compactMap { $0 }
+            #expect((350...650).contains(played.count) && played.contains(.cut) && played.contains(.duel))
+            #expect(WaitSkit.pick(start) == WaitSkit.pick(start))
+        }
+        @Test("Cada um da equipe tem a cena dele, e o bot passa pelas três")
+        @MainActor func everyoneHasAScene() throws {
+            let ink = SceneInk.mac
+            func frame(_ cast: SceneCast, _ time: Double) throws -> Data {
+                let view = Canvas { g, _ in SceneBrush.team(g, cast, ink: ink, at: time) }.frame(width: TeamScene.size.width, height: TeamScene.size.height)
+                return try #require(ImageRenderer(content: view).cgImage?.dataProvider?.data as Data?)
+            }
+            let team = try LocalChatPersona.allCases.map { try frame(SceneCast($0), SceneBrush.still) }
+            #expect(Set(team).count == LocalChatPersona.allCases.count)
+            for persona in LocalChatPersona.allCases { #expect(try Set([1, 3, 5, 7].map { try frame(SceneCast(persona), $0) }).count == 4, "\(persona) parou") }
+            let bot = SceneCast(BotLook(), id: "um-bot")
+            #expect(try Set((0..<3).map { try frame(bot, SceneBrush.still + Double($0) * SceneBrush.loop) }).count == 3)
+            #expect(bot == SceneCast(BotLook(), id: "um-bot"))
         }
         @Test("G30.03 · Selected source and accessible editor text take priority over noisy screen OCR")
         func sourcePriority() {

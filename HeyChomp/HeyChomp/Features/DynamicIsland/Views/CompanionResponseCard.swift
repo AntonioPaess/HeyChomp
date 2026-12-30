@@ -105,9 +105,14 @@ struct CompanionResponseCard: View {
     @ViewBuilder private var replyContent: some View {
         if needsScreenPermission { ScreenPermissionHelp(language: language, retry: retryScreen, isRetrying: isRetryingScreen) }
         else {
-            Text((try? AttributedString(markdown: response.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(response.text))
-                .font(.system(size: 13)).foregroundStyle(CompanionStyle.ink.opacity(0.9))
-                .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(ReplyTable.split(response.text).enumerated()), id: \.offset) { _, piece in
+                    switch piece {
+                    case .text(let text): Text(ReplyTable.shown(text)).font(.system(size: 13)).foregroundStyle(CompanionStyle.ink.opacity(0.9)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                    case .table(let table): ReplyTableView(table: table, size: 13, ink: CompanionStyle.ink.opacity(0.9), muted: CompanionStyle.muted, line: CompanionStyle.separator, fill: CompanionStyle.surface)
+                    }
+                }
+            }
         }
     }
 }

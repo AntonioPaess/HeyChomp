@@ -31,6 +31,33 @@ extension LogicTests {
       #expect(opened.urls.map(\.lastPathComponent) == ["teste.txt"])
     }
 
+    @Test("G33.230 arquivo com quebra do Windows: lê inteiro por partes, edita várias linhas, mantém a quebra e guarda o de antes")
+    func windowsLines() async throws {
+      let root = try folder(), before = root.deletingLastPathComponent().appendingPathComponent("antes")
+      defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+      let tools = FolderTools(base: nil, root: root, before: before)
+      let file = root.appendingPathComponent("a.swift")
+      let original = (1...4_000).map { "linha \($0)" }.joined(separator: "\r\n")
+      try Data(original.utf8).write(to: file)
+      let first = await run(tools, "read_project_file", ["path": .string("a.swift")])
+      #expect(first.text.hasPrefix("linha 1\nlinha 2\n") && first.text.contains("de 4000 linhas"))
+      #expect(await run(tools, "read_project_file", ["path": .string("a.swift"), "from": .number(3_999)]).text == "linha 3999\nlinha 4000\n")
+      let edit = await run(tools, "edit_file", ["path": .string("a.swift"), "old_text": .string("linha 2\nlinha 3\n"), "new_text": .string("nova\n$1 e \\n\nlinha 3\n")])
+      #expect(edit.confirmed == true)
+      let now = try String(decoding: Data(contentsOf: file), as: UTF8.self)
+      #expect(Data(now.utf8) == Data(("linha 1\r\nnova\r\n$1 e \\n\r\nlinha 3\r\n" + (4...4_000).map { "linha \($0)" }.joined(separator: "\r\n")).utf8))
+      let kept = try FileManager.default.contentsOfDirectory(at: before, includingPropertiesForKeys: nil)
+      #expect(try kept.count == 1 && Data(contentsOf: kept[0]) == Data(original.utf8) && edit.text.contains(kept[0].lastPathComponent))
+      // Quebra do Unix continua do Unix, mesmo que o trecho venha com a do Windows.
+      try Data("a\nb\nc".utf8).write(to: file)
+      #expect(await run(tools, "edit_file", ["path": .string("a.swift"), "old_text": .string("a\r\nb"), "new_text": .string("a\r\nB")]).confirmed == true)
+      #expect(try Data(contentsOf: file) == Data("a\nB\nc".utf8))
+      // Sem conseguir guardar a cópia, nada muda.
+      let blocked = FolderTools(base: nil, root: root, before: file.appendingPathComponent("x"))
+      #expect(await run(blocked, "edit_file", ["path": .string("a.swift"), "old_text": .string("B"), "new_text": .string("D")]).confirmed == false)
+      #expect(try Data(contentsOf: file) == Data("a\nB\nc".utf8))
+    }
+
     @Test("G33.149 não troca arquivo sem pedir, não edita trecho repetido, não abre o que roda")
     func careful() async throws {
       let root = try folder(), opened = Opened()
@@ -70,6 +97,16 @@ extension LogicTests {
       #expect(has(".git") && files.fileExists(atPath: bin.path) && FolderTools.all.first { $0.name == "delete_file" }?.effect == .delete)
     }
 
+    @Test("G33.250 quem coordena escreve só documento: o código volta com a ordem de passar")
+    func coordinatorHandsOff() async throws {
+      let root = try folder(); defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+      let tools = FolderTools(base: nil, root: root, makers: ["Dev", "Designer"])
+      let code = await run(tools, "write_file", ["path": .string("App.swift"), "content": .string("x")])
+      #expect(code.confirmed == false && code.text.contains("@Dev:") && !FileManager.default.fileExists(atPath: root.appendingPathComponent("App.swift").path))
+      #expect(await run(tools, "write_file", ["path": .string("SPRINT.md"), "content": .string("x")]).confirmed != false)
+      #expect(await run(FolderTools(base: nil, root: root), "write_file", ["path": .string("App.swift"), "content": .string("x")]).confirmed != false)
+    }
+
     @Test("G33.157 roda na pasta do projeto, devolve a saída e o código, e corta no tempo sem deixar nada rodando")
     func commands() async throws {
       let root = try folder(); defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
@@ -82,7 +119,7 @@ extension LogicTests {
       #expect(await go("exit 3") == "Terminou com erro (código 3).\nSem saída.")
       #expect(await go("read nome; echo fim").contains("fim"))
       let long = await go("seq 1 20000")
-      #expect(long.contains("\n1\n2\n") && long.contains("linhas cortadas") && long.hasSuffix("20000") && long.count < 5_000)
+      #expect(long.contains("\n1\n2\n") && long.contains("linhas cortadas") && long.hasSuffix("20000") && long.count < 25_000)
       let start = Date(), slow = await go("(sleep 4; touch depois.txt) & sleep 30", 1)
       #expect(slow.hasPrefix("Parado: passou de 1 segundos") && Date().timeIntervalSince(start) < 5)
       let back = await go("(sleep 3; touch depois.txt) & echo ok")
@@ -91,13 +128,15 @@ extension LogicTests {
       #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("depois.txt").path))
     }
 
-    @Test("G33.158 comando sempre pergunta, mesmo em Liberado, e o cartão mostra o comando inteiro")
+    @Test("G33.158 comando pergunta até a pessoa liberar o bot, e o cartão mostra o comando inteiro")
     func commandAsks() {
       let request = ActionRequest(agent: agent, tool: "run_command", kind: .shell, target: "ls", summary: "ls", idempotencyKey: "k", userInitiated: false, background: false, requestedAt: .now)
       for level in [AccessLevel.askAlways, .readAllowed, .allowed] {
-        #expect(SimpleActionPolicy().decide(request, state: GateState(levels: [agent.id: level], standingGrants: [], completedKeys: [])) == .ask)
+        #expect(SimpleActionPolicy().decide(request, state: GateState(levels: [agent.id: level], standingGrants: [], completedKeys: [])) == (level == .allowed ? .allow : .ask))
       }
-      #expect(FolderTools.summary("run_command", ["command": .string("npm test"), "reason": .string("Rodar os testes")]) == "npm test\n\nPara: Rodar os testes")
+      #expect(FolderTools.summary("run_command", ["command": .string("npm test"), "reason": .string("Rodar os testes")]) == "npm test")
+      #expect(FolderTools.reason(["reason": .string("  Rodar\nos testes ")]) == "Rodar os testes")
+      #expect(FolderTools.reason([:]) == nil)
       #expect(EnginePermissionCard.toolTitle("run_command", english: false) == "comandos no Terminal")
     }
 

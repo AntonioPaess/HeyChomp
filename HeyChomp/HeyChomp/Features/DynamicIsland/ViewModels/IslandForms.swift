@@ -208,7 +208,7 @@ enum IslandMetrics {
     /// O cartão inteiro do pedido aberto e, com mais de um, a linha "mais N".
     static func approvals(_ snapshot: IslandSnapshot, open: String? = nil) -> CGFloat {
         let card: CGFloat = switch snapshot.approvals.first(where: { $0.id == open }) ?? snapshot.approvals.first {
-        case .engine(let request): request.detail == nil ? 214 + CGFloat(min(3, request.summary.count / 62)) * 17 : 344
+        case .engine(let request): EnginePermissionCard.stage + (request.detail == nil ? 214 + CGFloat(min(3, request.summary.count / 62)) * 17 : 344) + (EnginePermissionCard.why(request, english: false).map { 30 + CGFloat($0.count / 48) * 17 } ?? 0)
         case .system: 150
         case nil: 0
         }
@@ -270,5 +270,12 @@ enum FloatingPlacement {
         origin.x = min(max(origin.x, area.minX + 8), max(area.minX + 8, area.maxX - size.width - 8))
         origin.y = min(max(origin.y, area.minY + 8), max(area.minY + 8, area.maxY - size.height - 6))
         return CGRect(origin: origin, size: size)
+    }
+    /// Altura que uma página tem sem o painel sair do lugar. Pouco demais, ela sobe só o que falta.
+    static func room(under top: CGPoint, area: CGRect) -> CGFloat { max(360, top.y - area.minY - 8) }
+    /// O painel já aberto muda de página e continua com o mesmo canto de cima.
+    static func held(top: CGPoint, size: CGSize, area: CGRect) -> CGRect {
+        CGRect(x: min(max(top.x, area.minX + 8), max(area.minX + 8, area.maxX - size.width - 8)),
+               y: min(max(top.y - size.height, area.minY + 8), max(area.minY + 8, area.maxY - size.height - 6)), width: size.width, height: size.height)
     }
 }

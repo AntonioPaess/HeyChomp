@@ -17,6 +17,8 @@ struct FocusTimer: Codable, Hashable, Sendable {
     /// Preenchido só enquanto está pausado.
     var pausedRemaining: TimeInterval?
     var sessions: [Session] = []
+    /// Minutos feitos no Mac, por dia ("2026-12-27"). Não entram em `sessions`.
+    var elsewhere: [String: Int]?
 
     static let choices = [15, 25, 50, 90]
 
@@ -82,7 +84,8 @@ struct FocusTimer: Codable, Hashable, Sendable {
     func minutes(on day: Date, now: Date, calendar: Calendar = .current) -> Int {
         var seconds = sessions(on: day, calendar: calendar).reduce(0) { $0 + $1.seconds }
         if let startedAt, calendar.isDate(startedAt, inSameDayAs: day) { seconds += total - remaining(at: now) }
-        return Int(seconds / 60)
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        return Int(seconds / 60) + (elsewhere?[String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)] ?? 0)
     }
 }
 
@@ -109,6 +112,14 @@ enum Clock {
         if calendar.isDate(date, inSameDayAs: now) { return tr("em \(span(minutes: max(1, Int(date.timeIntervalSince(now) / 60))))", "in \(span(minutes: max(1, Int(date.timeIntervalSince(now) / 60))))") }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) { return tr("amanhã", "tomorrow") }
         return day(date)
+    }
+
+    /// "agora", "há 4 min", "14:32", "qui 10 dez"
+    static func ago(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        let minutes = Int(now.timeIntervalSince(date) / 60)
+        if minutes < 1 { return tr("agora", "now") }
+        if minutes < 60 { return tr("há \(minutes) min", "\(minutes) min ago") }
+        return calendar.isDate(date, inSameDayAs: now) ? time(date) : day(date)
     }
 
     static func day(_ date: Date) -> String {

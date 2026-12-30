@@ -18,6 +18,7 @@ struct AccountSettingsView: View {
     @State private var exporting = false
     @State private var exportStatus: String?
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         PageRow(height: height) {
@@ -32,7 +33,7 @@ struct AccountSettingsView: View {
                         }
                     }.accessibilityElement(children: .combine)
                 }
-                PageSetting(title: en ? "What to call you" : "Como te chamar") { TextField(en ? "Your name" : "Seu nome", text: $userName, prompt: Text(en ? "Your name" : "Seu nome").foregroundStyle(CompanionStyle.muted)).textFieldStyle(.plain).padding(.horizontal, 10).frame(width: 160, height: 28).background(Color.white.opacity(0.06), in: SoftRect()) }
+                PageSetting(title: en ? "What to call you" : "Como te chamar") { TextField(en ? "Your name" : "Seu nome", text: $userName, prompt: Text(en ? "Your name" : "Seu nome").foregroundStyle(CompanionStyle.muted)).textFieldStyle(.plain).padding(.horizontal, 10).frame(width: 160, height: 28).background(CompanionStyle.edge.opacity(0.06), in: SoftRect()) }
                 PageSetting(title: en ? "What the team knows about you" : "O que a equipe sabe de você") {
                     Button(en ? "Change…" : "Mudar…") { about = AboutPerson(.standard); editingAbout = true }.buttonStyle(IslandActionStyle(height: 28))
                         .popover(isPresented: $editingAbout, arrowEdge: .bottom) {
@@ -51,13 +52,14 @@ struct AccountSettingsView: View {
                     }.sheet(isPresented: $confirmingDeletion) { DeleteAccountSheet(en: en, model: model) }
                 } else if let model, model.isAvailable {
                     SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName, .email] } onCompletion: { model.finishSignIn($0) }
-                        .signInWithAppleButtonStyle(.white).frame(width: 210, height: 32)
+                        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black).id(scheme).frame(width: 210, height: 32)
                 }
             }
             PageCard(title: en ? "Privacy and data" : "Privacidade e dados", spacing: 8) { VStack(spacing: 0) {
                 PageSetting(title: en ? "Download my data" : "Baixar meus dados", detail: exportStatus ?? (en ? "A .zip with what is saved on this Mac. Passwords and keys stay out." : "Um .zip com o que está salvo neste Mac. Senhas e chaves ficam de fora.")) {
                     Button(exporting ? (en ? "Preparing…" : "Preparando…") : (en ? "Download…" : "Baixar…"), action: export).buttonStyle(IslandActionStyle(height: 28)).disabled(exporting)
                 }.pageLine(first: true)
+                if let cloud = CloudSync.mac { CloudSetting(en: en, cloud: cloud).pageLine() }
                 ForEach(LegalDocument.allCases) { document in
                     PageSetting(title: document.title(english: en)) {
                         if let url = document.url { Button(en ? "Open" : "Abrir") { openURL(url) }.buttonStyle(IslandActionStyle(height: 28)) }
@@ -84,10 +86,9 @@ struct AccountSettingsView: View {
     }
 
     private func export() {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.zip]
-        panel.nameFieldStringValue = PersonalDataExport.suggestedName()
-        guard panel.runModal() == .OK, let destination = panel.url else { return }
+        FilePanel.show(FileAsk(save: true, types: [UTType.zip.identifier], name: PersonalDataExport.suggestedName())) { if let destination = $0.first { export(to: destination) } }
+    }
+    private func export(to destination: URL) {
         exporting = true; exportStatus = nil
         Task {
             let result = await Task.detached { Result { try PersonalDataExport.write(to: destination) } }.value

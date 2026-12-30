@@ -13,11 +13,16 @@ struct GitHubTools: ToolProvider {
   static let disconnected =
     "O GitHub não está conectado. Diga ao usuário para abrir a página da Ada e clicar em Conectar GitHub. Nunca peça o token na conversa."
 
-  private static func serves(_ agent: AgentRef) -> Bool { agent.role == .ada || agent.role == .bot }
+  /// Agentes que a pessoa liberou no Cofre além da Ada.
+  @MainActor static var open: Set<String> = []
+  private static func serves(_ agent: AgentRef) async -> Bool {
+    if agent.role == .ada || agent.role == .bot { return true }
+    return await open.contains(agent.id)
+  }
 
   func specs(for agent: AgentRef) async -> [EngineToolSpec] {
     let others = await base.specs(for: agent)
-    return Self.serves(agent) ? others + Self.all : others
+    return await Self.serves(agent) ? others + Self.all : others
   }
   var executor: any ToolExecutor { Executor(base: base.executor, source: source) }
   func executor(for request: RouteRequest) -> any ToolExecutor {
@@ -72,7 +77,7 @@ struct GitHubTools: ToolProvider {
       guard GitHubTools.names.contains(name) else {
         return await base.execute(name, arguments: arguments, agent: agent, userText: userText)
       }
-      guard GitHubTools.serves(agent) else { return ToolOutcome(text: "O GitHub é com a Ada.", confirmed: false) }
+      guard await GitHubTools.serves(agent) else { return ToolOutcome(text: "O GitHub é com a Ada.", confirmed: false) }
       guard let github = await source(), await github.ready() else {
         return ToolOutcome(text: GitHubTools.disconnected, confirmed: false)
       }

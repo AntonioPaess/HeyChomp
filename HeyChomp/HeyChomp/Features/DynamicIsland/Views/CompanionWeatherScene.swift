@@ -115,7 +115,7 @@ struct CompanionWeatherScene: View {
                     }
                     Text(observation.regionEstimate ? (en ? "Regional reference · conditions vary locally" : "Referência regional · varia conforme a cidade") : mood == .hot && !observation.isDay ? (en ? "Warm night, even for me." : "Noite quente até para mim.") : mood.caption(english: en)).font(.callout.weight(.medium)).lineLimit(2)
                     HStack {
-                        Text("Open-Meteo · \(en ? "Estimate" : "Estimativa")").font(.system(size: 10))
+                        WeatherSource(isApple: observation.isApple, en: en)
                         Spacer()
                         Text(timestamp)
                             .font(.system(size: 10)).monospacedDigit()
@@ -440,5 +440,16 @@ private struct WeatherPanelVisibility: NSViewRepresentable {
         func stop() { changed = nil; removeObservers() }
         private func removeObservers() { generation += 1; observers.forEach { NotificationCenter.default.removeObserver($0) }; observers.removeAll() }
         isolated deinit { removeObservers() }
+    }
+}
+
+/// De onde veio o dado. A Apple pede a marca e o link das fontes à vista.
+struct WeatherSource: View {
+    let isApple: Bool, en: Bool
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(verbatim: isApple ? AppleForecast.brand : "Open-Meteo · " + (en ? "Estimate" : "Estimativa"))
+            if isApple { Link(en ? "Data sources" : "Fontes dos dados", destination: AppleForecast.sources).underline().foregroundStyle(.secondary).focusEffectDisabled() }
+        }.font(.system(size: 10))
     }
 }

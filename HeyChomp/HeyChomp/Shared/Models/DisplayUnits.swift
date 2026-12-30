@@ -75,6 +75,9 @@ struct DisplayUnits {
     var degreeSymbol: String { measure == .imperial ? "°F" : "°C" }
     var degreeName: String { measure == .imperial ? "Fahrenheit" : "Celsius" }
 
+    func weight(_ kilograms: Double) -> (value: Double, unit: String) { measure == .imperial ? (kilograms * 2.204_622_6, "lb") : (kilograms, "kg") }
+    func distance(_ kilometers: Double) -> (value: Double, unit: String) { measure == .imperial ? (kilometers / 1.609_344, "mi") : (kilometers, "km") }
+
     /// Vai nas instruções da equipe, para a resposta sair na unidade certa.
     var instruction: String {
         "\nUse \(measure == .metric ? "medidas métricas (kg, km, °C)" : "medidas imperiais (libra, onça, milha, °F)") e, ao estimar preços, \(currency.title(false)). Não converta valores de extratos nem os que a pessoa já deu em outra unidade."

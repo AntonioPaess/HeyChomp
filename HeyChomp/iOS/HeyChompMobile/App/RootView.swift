@@ -20,22 +20,28 @@ struct RootView: View {
         .sheet(item: $router.sheet) { sheet in
             Group {
                 switch sheet {
-                case .newProject: NewProjectView()
-                case .newBot(let project): NewBotView(projectID: project)
+                case .newProject: ProjectForm()
+                case .editProject(let id): ProjectForm(editing: app.project(id))
+                case .newBot(let project): BotForm(projectID: project)
+                case .editBot(let id, let project): BotForm(projectID: project, editing: app.bot(id))
                 case .request(let id): RequestSheet(id: id)
                 }
             }
             .buttonStyle(.haptic)
         }
-        .fullScreenCover(item: $router.voice) { kind in VoiceView(kind: kind).buttonStyle(.haptic) }
+        .fullScreenCover(item: $router.voice) { kind in TalkView(kind: kind).buttonStyle(.haptic) }
         .alert(tr("Não salvou", "Not saved"), isPresented: Binding(get: { app.saveProblem != nil }, set: { if !$0 { app.saveProblem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(app.saveProblem ?? "") }
         .onOpenURL { url in if app.profile.finishedOnboarding { router.open(url) } }
         .onChange(of: phase, initial: true) { _, phase in
+            if phase == .background { AwayRefresh.plan(); Task { await app.finishCloud() } }
             guard phase == .active else { return }
             Task { await app.refresh() }
         }
+        .task(id: phase) { if phase == .active { await app.keepUp() } }
+        .task(id: phase) { if phase == .active { await app.keepDesk() } }
+        .task(id: phase) { if phase == .active { await app.keepTalks() } }
         // Fecha a sessão na hora certa com o app aberto.
         .task(id: app.focus.endsAt) {
             guard let end = app.focus.endsAt else { return }
@@ -63,6 +69,10 @@ struct RootView: View {
         case .deleteAccount: DeleteAccountView()
         case .appIcon: AppIconPickerView(viewModel: AppIconPickerViewModel(service: SystemAppIconService()))
         case .mac: MacView()
+        case .usage: UsageView()
+        case .vault: VaultView()
+        case .awake: AwakeView()
+        case .usageGroup(let id): UsageGroupView(id: id)
         }
     }
 }
@@ -92,7 +102,7 @@ private struct MainTabs: View {
                     .accessibilityAddTraits(router.tab == tab ? [.isSelected, .isTabBar] : .isTabBar)
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: 0x1A1A1D)))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.bubble))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.hairline))
             .padding(.horizontal, 14).padding(.top, 8)
             .background(Palette.page.ignoresSafeArea())

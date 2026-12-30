@@ -1,4 +1,6 @@
 import AppKit
+import AVFoundation
+import UniformTypeIdentifiers
 import SwiftUI
 import Testing
 
@@ -16,6 +18,7 @@ private struct Room {
 }
 
 @MainActor private final class SilentEngine: ProjectEngine {
+  func stop(_ bot: String, in group: String) {}
     var sent: [(text: String, to: [AgentRef])] = []
     func send(_ text: String, group: String, to: [AgentRef]) { sent.append((text, to)) }
     func stop(_ group: String) {}
@@ -59,6 +62,79 @@ extension LogicTests {
             #expect([ProviderID.claudeCode, .codex, .antigravity].allSatisfy(TurnAttachments.seesImages))
             #expect(EngineHost.isBlind(request(nil), []))
             #expect(EngineHost.isBlind(request(ModelRef(provider: .ollama, model: "llama", account: nil)), []))
+        }
+
+        /// Um vídeo de verdade, sem som, com uma cor por segundo.
+        private func movie(_ url: URL, seconds: Int) async throws {
+            let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+            let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 180])
+            let frames = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 320, kCVPixelBufferHeightKey as String: 180])
+            writer.add(input); try #require(writer.startWriting()); writer.startSession(atSourceTime: .zero)
+            for second in 0...seconds {
+                while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+                var made: CVPixelBuffer?; CVPixelBufferCreate(nil, 320, 180, kCVPixelFormatType_32BGRA, nil, &made)
+                let buffer = try #require(made); CVPixelBufferLockBaseAddress(buffer, [])
+                memset(CVPixelBufferGetBaseAddress(buffer), Int32(second * 20 % 255), CVPixelBufferGetDataSize(buffer)); CVPixelBufferUnlockBaseAddress(buffer, [])
+                frames.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(second), timescale: 1))
+            }
+            input.markAsFinished(); await writer.finishWriting(); try #require(writer.status == .completed)
+        }
+
+        @Test("Vídeo vira folha de quadros com os tempos; os dois arquivos guardados somem juntos")
+        func video() async throws {
+            let room = Room(); defer { room.clean() }
+            let url = room.folder.appendingPathComponent("tela.mov"); try await movie(url, seconds: 9)
+            #expect(CompanionDocument.attachable.contains { UTType(filenameExtension: "mov")?.conforms(to: $0) == true })
+            let clip = try await CompanionDocument.load(url, language: "pt-BR")
+            let sheet = try #require(clip.image.flatMap(NSBitmapImageRep.init(data:)))
+            #expect(clip.kind == .video && sheet.pixelsWide == 320 * 3 + 12 && sheet.pixelsHigh == 180 * 3 + 12 && clip.plainText.contains("9 quadros") && clip.plainText.contains("Sem fala"))
+            let saved = try room.store.save([clip]), turn = room.store.load(saved)
+            #expect(turn.images.count == 1 && turn.texts.first?.body == clip.plainText)
+            room.store.remove(saved)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: room.store.directory.path).isEmpty)
+        }
+
+        @Test("Pasta vai como lista e texto dos pequenos; oculto e dependência ficam fora, segredo é tapado")
+        func folder() async throws {
+            let room = Room(); defer { room.clean() }
+            let home = room.folder.appendingPathComponent("projeto")
+            func put(_ path: String, _ text: String) throws { let url = home.appendingPathComponent(path); try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true); try text.write(to: url, atomically: true, encoding: .utf8) }
+            try put("src/app.swift", "let nome = 1"); try put(".env", "SENHA=1"); try put("node_modules/x/a.js", "nada"); try put("chave.txt", "sk-ant-api03-" + String(repeating: "a", count: 90)); try put("grande.txt", String(repeating: "x", count: 50_000))
+            let pack = try await CompanionDocument.load(home, language: "pt-BR")
+            #expect(pack.plainText.contains("src/app.swift") && pack.plainText.contains("let nome = 1") && pack.plainText.contains("grande.txt") && !pack.plainText.contains("xxxx"))
+            #expect(!pack.plainText.contains("SENHA") && !pack.plainText.contains("node_modules") && !pack.plainText.contains("aaaaaaaaaaaa") && pack.truncated)
+            #expect(throws: AttachmentFailure.self) { try CompanionDocument.folder(room.folder.appendingPathComponent("nao-existe")) }
+        }
+
+        @Test("A conversa mostra a imagem e o vídeo que o bot criou, e nada de fora da pasta")
+        func media() throws {
+            let room = Room(); defer { room.clean() }
+            let home = room.folder.appendingPathComponent("projeto"); try FileManager.default.createDirectory(at: home.appendingPathComponent("arte final"), withIntermediateDirectories: true)
+            for name in ["capa.png", "arte final/teste 1.mp4", "nota.txt"] { try Data([1]).write(to: home.appendingPathComponent(name)) }
+            try Data([1]).write(to: room.folder.appendingPathComponent("fora.png"))
+            let text = "Fiz **capa.png** e `arte final/teste 1.mp4`. Veja ![capa](capa.png), nota.txt, sumiu.png, ../fora.png, `\(room.folder.path)/fora.png` e https://site.com/a.png."
+            let found = ReplyMedia.find(text, in: home.path)
+            #expect(found.map(\.url.lastPathComponent) == ["capa.png", "teste 1.mp4"] && found.map(\.isVideo) == [false, true])
+        }
+
+        @Test("Tempo do trabalho não zera ao sair da tela, e a conta mostra os segundos")
+        func clock() {
+            let room = Room(); defer { room.clean() }
+            var now = Date(timeIntervalSince1970: 1_000)
+            let model = ProjectsViewModel(url: room.folder.appendingPathComponent("projects.json"), store: room.store, now: { now })
+            model.setWriting(.bot("dev"), in: "g"); let start = now
+            now += 200; model.setWriting(.bot("dev"), in: "g")
+            #expect(model.since["g"] == start)
+            model.setLane("qa", .bot("qa"), in: "g"); model.setWriting(.bot("cto"), in: "g")
+            #expect(model.since["g"] == now && model.since["g/qa"] == now)
+            model.setWriting(nil, in: "g"); #expect(model.since.isEmpty)
+            #expect([42, 60, 200, 3600, 3900].map(WorkPhraseText.span) == ["42 s", "1 min", "3 min 20 s", "1 h", "1 h 5 min"])
+        }
+
+        @Test("Tabela copiada: sem as marcas do texto, uma coluna por tabulação")
+        func copiesTable() {
+            let table = ReplyTable(header: ["Bot", "**Função**"], rows: [["`QA`", "Testa"], ["Dev", "Faz"]])
+            #expect(table.copied == "Bot\tFunção\nQA\tTesta\nDev\tFaz")
         }
 
         @Test("G33.114 grupo guarda o anexo, manda só o arquivo se não houver texto e respeita o limite")

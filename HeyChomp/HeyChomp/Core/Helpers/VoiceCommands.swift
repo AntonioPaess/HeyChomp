@@ -15,6 +15,15 @@ enum FocusVoiceParser {
     static let startVerbs = ["start", "begin", "iniciar", "inicia", "inicie", "comecar", "comeca", "comece"]
     static let focusWords = ["focar", "focus", "foco", "pomodoro", "pomodor"]
 
+    /// "Abre o Safari, entra no YouTube e procura um vídeo": mais de um passo é trabalho para a IA, que abre pelo app.
+    static func steps(_ transcript: String) -> FocusVoiceCommand? {
+        let original = SearchVoiceParser.requestText(transcript)
+        let text = original.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
+        guard text.count <= 500, !SearchVoiceParser.hasNegatedIntent(text),
+              text.range(of: #"^(?:(?:please|por favor|(?:voce |tu )?(?:pode|consegue)|can you|could you|me)[, ]+)*(?:open|launch|abrir|abra|abre)\s+.*(?:,|\s(?:e|and|then|depois)\s)"#, options: .regularExpression) != nil else { return nil }
+        return .ask(question: original)
+    }
+
     static func parse(_ transcript: String) -> FocusVoiceCommand? {
         // Parse search before interpreting words inside its query as actions.
         let original = SearchVoiceParser.requestText(transcript)
@@ -176,7 +185,42 @@ private struct BrowserSearchFailure: LocalizedError {
 // Resolve exact installed app names/bundle aliases; transcripts are never
 // evaluated as shell code, URLs, scripts, or search queries.
 @MainActor enum LocalAppLauncher {
+    /// Sites que a pessoa chama pelo nome, como se fossem apps. O app instalado vem primeiro.
+    static let sites = ["youtube": "https://www.youtube.com", "gmail": "https://mail.google.com", "google": "https://www.google.com", "netflix": "https://www.netflix.com", "instagram": "https://www.instagram.com", "github": "https://github.com", "chatgpt": "https://chatgpt.com"]
+
+    /// Só endereços comuns da web: nada de arquivo, script ou senha dentro do endereço.
+    nonisolated static func link(_ text: String) -> URL? {
+        let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty, raw.count <= 2_000, raw.rangeOfCharacter(from: .controlCharacters) == nil, SecretRedactor.redact(raw) == raw,
+              let url = URL(string: raw.contains("://") ? raw : "https://" + raw), ["http", "https"].contains(url.scheme?.lowercased()),
+              let host = url.host(), host.contains("."), url.user() == nil, url.password() == nil else { return nil }
+        return url
+    }
+
+    /// Abre o endereço no app pedido, ou no navegador da pessoa.
+    static func open(_ link: URL, in app: String?) async throws -> String {
+        guard let app else {
+            guard NSWorkspace.shared.open(link) else { throw BrowserSearchFailure() }
+            return link.host() ?? link.absoluteString
+        }
+        let url = try find(app), configuration = NSWorkspace.OpenConfiguration(); configuration.activates = true
+        _ = try await NSWorkspace.shared.open([link], withApplicationAt: url, configuration: configuration)
+        return "\(link.host() ?? "") · \(url.deletingPathExtension().lastPathComponent)"
+    }
+
     static func open(_ spokenName: String) async throws -> String {
+        let url: URL
+        do { url = try find(spokenName) } catch {
+            let name = spokenName.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US")).trimmingCharacters(in: .whitespaces)
+            if let site = sites[name].flatMap(URL.init(string:)), NSWorkspace.shared.open(site) { return spokenName }
+            throw error
+        }
+        let configuration = NSWorkspace.OpenConfiguration(); configuration.activates = true
+        let app = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+        return app.localizedName ?? url.deletingPathExtension().lastPathComponent
+    }
+
+    private static func find(_ spokenName: String) throws -> URL {
         let aliases = ["chatgpt": "com.openai.codex", "chat gpt": "com.openai.codex", "codex": "com.openai.codex", "whatsapp": "net.whatsapp.WhatsApp", "safari": "com.apple.Safari", "chrome": "com.google.Chrome", "google chrome": "com.google.Chrome", "finder": "com.apple.finder", "calendario": "com.apple.iCal", "calendar": "com.apple.iCal", "music": "com.apple.Music", "musica": "com.apple.Music"]
         func normalized(_ name: String) -> String { name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US")) }
         let name = normalized(spokenName)
@@ -192,9 +236,7 @@ private struct BrowserSearchFailure: LocalizedError {
         }
         if matches.isEmpty, let id = aliases[name], let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { matches.insert(url) }
         guard matches.count == 1, let url = matches.first else { throw AppLaunchFailure(name: spokenName, ambiguous: matches.count > 1) }
-        let configuration = NSWorkspace.OpenConfiguration(); configuration.activates = true
-        let app = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
-        return app.localizedName ?? url.deletingPathExtension().lastPathComponent
+        return url
     }
 }
 private struct AppLaunchFailure: LocalizedError {

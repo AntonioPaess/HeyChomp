@@ -45,7 +45,7 @@ struct SystemPage: View {
         if fit.column {
             VStack(spacing: 0) {
                 HStack(spacing: 0) { graphics; rule; network }.frame(height: 86)
-                Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1).padding(.horizontal, 16)
+                Rectangle().fill(CompanionStyle.edge.opacity(0.07)).frame(height: 1).padding(.horizontal, 16)
                 HStack(spacing: 0) { battery; rule; power }.frame(height: 86)
             }.dashCard(radius: 18)
         } else { HStack(spacing: 0) { graphics; rule; network; rule; battery; rule; power }.frame(height: fit.widget ? 86 : 94).dashCard(radius: fit.widget ? 18 : 24) }
@@ -62,7 +62,7 @@ struct SystemPage: View {
     private var power: some View {
             tile(en ? "Power" : "Energia", value: reading.watts.map { $0.formatted(.number.precision(.fractionLength(1)).locale(locale)) + " W" }, note: reading.batteryHealth.map { (en ? "battery health " : "saúde da bateria ") + (percent($0) ?? "") })
     }
-    private var rule: some View { Rectangle().fill(Color.white.opacity(0.07)).frame(width: 1).padding(.vertical, 18) }
+    private var rule: some View { Rectangle().fill(CompanionStyle.edge.opacity(0.07)).frame(width: 1).padding(.vertical, 18) }
     private var memory: some View {
         PageCard(title: en ? "Memory" : "Memória", spacing: 6) {
             if reading.memoryTotal > 0 {
@@ -134,7 +134,7 @@ struct LoadMatrix: View {
                     let level = column < first ? 0 : max(1, Int((shown[column - first] / 100 * Double(rows)).rounded()))
                     for row in 0..<rows {
                         let box = CGRect(x: CGFloat(column) * pitch, y: size.height - CGFloat(row + 1) * pitch, width: pitch - gap, height: pitch - gap)
-                        let color: Color = row >= level ? .white.opacity(0.06) : column - first == lit ? CompanionStyle.accent : .white.opacity(0.42)
+                        let color: Color = row >= level ? CompanionStyle.edge.opacity(0.06) : column - first == lit ? CompanionStyle.accent : CompanionStyle.edge.opacity(0.42)
                         context.fill(Path(roundedRect: box, cornerRadius: pitch * 0.18), with: .color(color))
                     }
                 }
@@ -150,7 +150,7 @@ struct SegmentBar: View {
     let progress: Double
     var count = 32
     var body: some View {
-        HStack(spacing: 3) { ForEach(0..<count, id: \.self) { index in RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(Double(index) + 0.5 < progress * Double(count) ? 0.8 : 0.1)) } }.accessibilityHidden(true)
+        HStack(spacing: 3) { ForEach(0..<count, id: \.self) { index in RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.edge.opacity(Double(index) + 0.5 < progress * Double(count) ? 0.8 : 0.1)) } }.accessibilityHidden(true)
     }
 }
 
@@ -165,7 +165,7 @@ struct TickGauge<Label: View>: View {
                 for tick in 0...44 {
                     let part = Double(tick) / 44, angle = Double.pi * (1 + part)
                     func at(_ r: CGFloat) -> CGPoint { CGPoint(x: center.x + r * cos(angle), y: center.y + r * sin(angle)) }
-                    context.stroke(Path { $0.move(to: at(radius - 14)); $0.addLine(to: at(radius - 2)) }, with: .color(.white.opacity(part <= progress ? 0.85 : 0.14)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    context.stroke(Path { $0.move(to: at(radius - 14)); $0.addLine(to: at(radius - 2)) }, with: .color(CompanionStyle.edge.opacity(part <= progress ? 0.85 : 0.14)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 }
             }.accessibilityHidden(true)
             VStack(spacing: 0) { label }.frame(width: radius * 1.5).position(x: center.x, y: center.y - 28)

@@ -3,6 +3,9 @@ import Foundation
 // Adapted from Coucou's direct assistant identity/language/compact Markdown
 // pattern, plus its ServiceTool → configured GitHub integration. See notices.
 enum AdaAgentInstructions {
+    /// Vale para todos os chats: a pessoa lê frases, não dados.
+    static let plainReply = "Write every reply to the person as natural sentences. Never print raw JSON, tool arguments or tool names as a reply: call the tool instead. Show JSON or code only when the person asks for it or when the code itself is the subject."
+
     static func make(persona: LocalChatPersona, githubConnected: Bool) -> String {
         if persona != .ada { return CompanionSpecialistInstructions.make(persona) }
         let identity = persona == .ada

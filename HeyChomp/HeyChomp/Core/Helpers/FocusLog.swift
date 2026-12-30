@@ -6,6 +6,8 @@ struct FocusLog: Equatable, Sendable {
     struct Day: Identifiable, Equatable, Sendable { let date: Date; let minutes: Int; var id: Date { date } }
 
     private(set) var minutes: [String: Int] = [:]
+    /// Os minutos feitos no iPhone, que chegam pelo iCloud.
+    var elsewhere: [String: Int] = [:]
 
     mutating func add(minutes value: Int, on date: Date, calendar: Calendar = .current) {
         guard value > 0 else { return }
@@ -14,7 +16,7 @@ struct FocusLog: Equatable, Sendable {
 
     func lastDays(_ count: Int, until end: Date = .now, calendar: Calendar = .current) -> [Day] {
         (0..<count).reversed().compactMap { back in
-            calendar.date(byAdding: .day, value: -back, to: calendar.startOfDay(for: end)).map { Day(date: $0, minutes: minutes[FinanceSummary.dayKey($0, calendar)] ?? 0) }
+            calendar.date(byAdding: .day, value: -back, to: calendar.startOfDay(for: end)).map { Day(date: $0, minutes: (minutes[FinanceSummary.dayKey($0, calendar)] ?? 0) + (elsewhere[FinanceSummary.dayKey($0, calendar)] ?? 0)) }
         }
     }
 }

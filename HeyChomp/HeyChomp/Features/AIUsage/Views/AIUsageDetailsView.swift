@@ -5,7 +5,6 @@ struct AIUsageDetailsView: View {
     @EnvironmentObject private var codex: CodexUsageViewModel
     @EnvironmentObject private var usage: AIUsageViewModel
     @State private var editingProvider: AIProvider?
-    @State private var importing = false
     @State private var importError: String?
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -39,9 +38,12 @@ struct AIUsageDetailsView: View {
             await usage.refreshPricing(providers: AIProvider.allCases.filter { usage.isEnabled($0, codexEnabled: codex.enabled) })
         }
         .sheet(item: $editingProvider) { provider in UsageSettingsView(provider: provider).environmentObject(usage) }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+    }
+    private func importReport() {
+        FilePanel.show(FileAsk(types: [UTType.json.identifier])) { urls in
+            guard let url = urls.first else { return }
             do {
-                let url = try result.get(), scoped = url.startAccessingSecurityScopedResource()
+                let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 guard size < 65_536 else { throw CodexUsageError.invalidResponse }
@@ -81,7 +83,7 @@ struct AIUsageDetailsView: View {
                     }
                 }
                 HStack {
-                    Button("Import limits report") { importing = true }
+                    Button("Import limits report") { importReport() }
                         .buttonStyle(CompanionButtonStyle()).focusEffectDisabled()
                     if usage.claudeReport != nil {
                         Button("Remove report") { usage.clearClaudeReport() }.buttonStyle(.plain).font(.caption).focusEffectDisabled()
@@ -221,12 +223,8 @@ private struct UsageSettingsView: View {
     @State private var kind = SpendKind.subscription
     @State private var date = Date.now
     @State private var invalid = false
-    @State private var importingCharges = false
     @State private var pendingCharges: [RecordedCharge] = []
     @State private var chargeMessage: String?
-    @State private var exportDocument = ChargeDocument(data: Data())
-    @State private var exportType: UTType = .json
-    @State private var exporting = false
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack { ProviderMark(provider: provider); Text("\(provider.title) spending").font(.title3.weight(.semibold)); Spacer(); Button("Done") { dismiss() }.buttonStyle(CompanionButtonStyle()) }
@@ -258,10 +256,10 @@ private struct UsageSettingsView: View {
                     }.buttonStyle(CompanionButtonStyle())
                     Text("Use charges from your invoice or subscription. Imported charges stay separate from API estimates.").font(.caption).foregroundStyle(CompanionStyle.muted)
                     HStack {
-                        Button("Import CSV / JSON") { importingCharges = true }.buttonStyle(CompanionButtonStyle())
-                        Button("Template") { exportDocument = ChargeDocument(data: Data(ChargeFile.csvTemplate.utf8)); exportType = .commaSeparatedText; exporting = true }.buttonStyle(.plain)
+                        Button("Import CSV / JSON") { importCharges() }.buttonStyle(CompanionButtonStyle())
+                        Button("Template") { export(Data(ChargeFile.csvTemplate.utf8), .commaSeparatedText) }.buttonStyle(.plain)
                         Button("Export") {
-                            do { exportDocument = ChargeDocument(data: try ChargeFile.export(usage.ledger.charges)); exportType = .json; exporting = true }
+                            do { export(try ChargeFile.export(usage.ledger.charges), .json) }
                             catch { chargeMessage = error.localizedDescription }
                         }.buttonStyle(.plain).disabled(usage.ledger.charges.isEmpty)
                     }
@@ -298,25 +296,31 @@ private struct UsageSettingsView: View {
                 }.textFieldStyle(.roundedBorder)
             }
         }.padding(24).frame(width: 520, height: 650).background(CompanionStyle.background).foregroundStyle(CompanionStyle.ink)
-            .fileImporter(isPresented: $importingCharges, allowedContentTypes: [.json, .commaSeparatedText]) { result in
-                do {
-                    let url = try result.get(), scoped = url.startAccessingSecurityScopedResource()
-                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 2_097_152 else { throw UsageImportError("Choose a charge file smaller than 2 MB.") }
-                    let charges = try ChargeFile.decode(Data(contentsOf: url), csv: url.pathExtension.lowercased() == "csv", source: url.lastPathComponent)
-                    pendingCharges = try ChargeFile.additions(charges, existing: usage.ledger.charges)
-                    chargeMessage = pendingCharges.isEmpty ? "All of these charges are already recorded." : "Nothing saved yet. Review the charges below."
-                } catch { pendingCharges = []; chargeMessage = error.localizedDescription }
-            }
-            .fileExporter(isPresented: $exporting, document: exportDocument, contentType: exportType, defaultFilename: exportType == .json ? "HeyChomp-charges" : "HeyChomp-charge-template") { result in
-                if case .failure(let error) = result { chargeMessage = error.localizedDescription }
-            }
             .onAppear {
                 let prices = usage.ledger.prices[provider]
                 input = prices?.inputUSD.map { "\($0)" } ?? ""; output = prices?.outputUSD.map { "\($0)" } ?? ""
                 cacheRead = prices?.cachedInputUSD.map { "\($0)" } ?? ""; cacheWrite = prices?.cacheCreationUSD.map { "\($0)" } ?? ""
                 exchange = usage.ledger.customExchangeRate == true ? usage.ledger.usdToBRL.map { "\($0)" } ?? "" : ""
             }
+    }
+    private func importCharges() {
+        FilePanel.show(FileAsk(types: [UTType.json.identifier, UTType.commaSeparatedText.identifier])) { urls in
+            guard let url = urls.first else { return }
+            do {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 2_097_152 else { throw UsageImportError("Choose a charge file smaller than 2 MB.") }
+                let charges = try ChargeFile.decode(Data(contentsOf: url), csv: url.pathExtension.lowercased() == "csv", source: url.lastPathComponent)
+                pendingCharges = try ChargeFile.additions(charges, existing: usage.ledger.charges)
+                chargeMessage = pendingCharges.isEmpty ? "All of these charges are already recorded." : "Nothing saved yet. Review the charges below."
+            } catch { pendingCharges = []; chargeMessage = error.localizedDescription }
+        }
+    }
+    private func export(_ data: Data, _ type: UTType) {
+        FilePanel.show(FileAsk(save: true, types: [type.identifier], name: type == .json ? "HeyChomp-charges.json" : "HeyChomp-charge-template.csv")) { urls in
+            guard let url = urls.first else { return }
+            do { try data.write(to: url, options: .atomic) } catch { chargeMessage = error.localizedDescription }
+        }
     }
     private func rateField(_ name: String, text: Binding<String>) -> some View { HStack { Text(name).font(.callout); Spacer(); TextField("Optional", text: text).frame(width: 160) } }
     private func decimal(_ text: String) -> Decimal? {
@@ -332,10 +336,3 @@ private struct UsageSettingsView: View {
     }
 }
 
-private struct ChargeDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.json, .commaSeparatedText] }
-    let data: Data
-    init(data: Data) { self.data = data }
-    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
-}

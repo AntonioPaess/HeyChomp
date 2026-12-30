@@ -11,6 +11,7 @@ enum AgentMarkdownBlock {
     /// prefix: "•" for unordered, "1." / "2." etc for ordered; indent: nesting level (0-based)
     case listItem(prefix: String, text: String, indent: Int)
     case quote(text: String)
+    case table(ReplyTable)
     case rule
 }
 
@@ -38,6 +39,8 @@ enum AgentMarkdown {
                 i += 1
                 continue
             }
+
+            if let (table, next) = ReplyTable.read(lines, at: i) { blocks.append(.table(table)); i = next; continue }
 
             // ATX heading — MUST have space after the #s
             if line.hasPrefix("#") {
@@ -102,7 +105,7 @@ enum AgentMarkdown {
             while i < lines.count {
                 let next = lines[i]
                 let nextStripped = next.trimmingCharacters(in: .whitespaces)
-                if nextStripped.isEmpty { break }
+                if nextStripped.isEmpty || ReplyTable.read(lines, at: i) != nil { break }
                 if next.hasPrefix("#") { break }
                 if next.hasPrefix("```") { break }
                 if nextStripped.hasPrefix("> ") || nextStripped == ">" { break }

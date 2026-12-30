@@ -22,7 +22,7 @@ struct IslandHomePanel: View {
                 if notch.homeTabs.count == 1 { HStack(spacing: 4) { Text(en ? "Now" : "Agora").font(.system(size: 20, weight: .light)); Spacer(); corner } }
                 now
                 shortcuts
-                Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+                Rectangle().fill(CompanionStyle.edge.opacity(0.08)).frame(height: 1)
                 IslandQuickChat(notch: notch, chat: notch.agentRoom.localChat, en: en)
             }
             else {
@@ -51,7 +51,7 @@ struct IslandHomePanel: View {
                         if tab == .approvals, !state.approvals.isEmpty { Text(verbatim: "\(state.approvals.count)").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(CompanionStyle.accent) }
                     }
                     .padding(.horizontal, 11).frame(height: 28)
-                    .background(selected ? Color.white.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(selected ? CompanionStyle.edge.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
             }
@@ -134,7 +134,7 @@ struct IslandShortcut: View {
                 Text(LocalizedStringKey(action.rawValue)).font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 4).opacity(hovering ? 1 : 0)
             }
                 .frame(maxWidth: .infinity).frame(height: 34)
-                .background(Color.white.opacity(hovering ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous)).contentShape(Rectangle())
+                .background(CompanionStyle.edge.opacity(hovering ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(.plain).onHover { hovering = $0 }
             .help(Text(LocalizedStringKey(action.rawValue))).accessibilityLabel(Text(LocalizedStringKey(action.rawValue)))
     }
@@ -160,7 +160,7 @@ private struct IslandAwakeRow: View {
     let en: Bool
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "cup.and.saucer").font(.system(size: 13)).frame(width: 26, height: 26).background(Color.white.opacity(0.08), in: Circle())
+            Image(systemName: "cup.and.saucer").font(.system(size: 13)).frame(width: 26, height: 26).background(CompanionStyle.edge.opacity(0.08), in: Circle())
             Text(verbatim: "Keep Awake").font(.system(size: 13, weight: .medium))
             Spacer(minLength: 8)
             if !controller.missing.isEmpty { Text(verbatim: AwakeCondition.waiting(controller.missing, english: en)).font(.system(size: 12)).foregroundStyle(.orange).lineLimit(1) }
@@ -180,7 +180,7 @@ struct IslandIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(tint ?? (hovering ? CompanionStyle.ink : CompanionStyle.muted))
-                .frame(width: 28, height: 28).background(Color.white.opacity(hovering ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous)).contentShape(Rectangle())
+                .frame(width: 28, height: 28).background(CompanionStyle.edge.opacity(hovering ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(.plain).onHover { hovering = $0 }.help(Text(LocalizedStringKey(label))).accessibilityLabel(Text(LocalizedStringKey(label)))
     }
 }
@@ -214,7 +214,7 @@ struct IslandAskField: View {
             else { Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).foregroundStyle(CompanionStyle.accentOnFill).frame(width: 26, height: 26).background(CompanionStyle.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous)) }.buttonStyle(.plain).accessibilityLabel(en ? "Send" : "Enviar") }
         }
         .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 7).frame(minHeight: 40)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .background(CompanionStyle.edge.opacity(0.08), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
     private func send() { let value = text; text = ""; notch.ask(value) }
 }
@@ -272,7 +272,7 @@ struct IslandQuickChat: View {
                 ForEach(Self.order, id: \.self) { persona in
                     let selected = chat.selected?.persona == persona
                     Button { notch.openPersona(persona) } label: {
-                        AgentPortrait(persona: persona, size: 28).background(Color.white.opacity(0.06), in: Circle())
+                        AgentPortrait(persona: persona, size: 28).background(CompanionStyle.edge.opacity(0.06), in: Circle())
                             .overlay { Circle().strokeBorder(selected ? CompanionStyle.agent(persona) : .clear, lineWidth: 1.5) }.opacity(selected ? 1 : 0.6)
                     }.buttonStyle(.plain).help(persona.title).accessibilityLabel(persona.title)
                 }
@@ -292,6 +292,45 @@ private struct TrailingIcon: LabelStyle {
 
 // MARK: Ouvindo e resposta
 
+/// A chamada que começou no atalho.
+struct IslandCall: View {
+    @ObservedObject var call = LiveCall.shared
+    let en: Bool
+    let animates: Bool
+
+    static func status(_ call: LiveCall, _ en: Bool) -> String {
+        guard call.stage == .open else { return en ? "Calling…" : "Chamando…" }
+        return switch call.mood {
+        case .permission: en ? "Waiting for your answer on screen" : "Esperando sua resposta na tela"
+        case .working: en ? "Looking into it" : "Vendo isso"
+        case .speaking: en ? "Speaking" : "Falando"
+        case .listening: call.phone != nil ? (en ? "On your iPhone" : "No seu iPhone") : call.muted ? (en ? "Microphone off" : "Microfone desligado") : call.caption.isEmpty ? (en ? "You can talk" : "Pode falar") : (en ? "Listening" : "Ouvindo")
+        }
+    }
+    private var trouble: String? { if case .failed(let reason) = call.stage { reason } else { nil } }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            IslandActor(persona: call.persona, animation: call.stage != .open ? .hello : call.mood == .speaking ? .proud : call.mood == .working ? .searching : call.mood == .permission ? .question : .listening, size: 88, animates: animates)
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 8) {
+                    Text(verbatim: trouble == nil ? "\(call.name) · \(Self.status(call, en))" : (en ? "The call ended" : "A chamada caiu")).font(.system(size: 15, weight: .medium)).lineLimit(1)
+                    if trouble == nil { CallWave(meter: call.meter, bright: call.mood == .speaking, still: !animates).scaleEffect(0.8) }
+                }.frame(height: 26)
+                Text(verbatim: trouble ?? call.notice ?? (call.caption.isEmpty ? (call.stage == .open ? (en ? "Hang up when you're done." : "Desligue quando terminar.") : " ") : call.caption.trimmingCharacters(in: .whitespacesAndNewlines)))
+                    .font(.system(size: 13)).foregroundStyle(trouble == nil && !call.captionIsPerson && !call.caption.isEmpty ? CompanionStyle.ink : CompanionStyle.muted)
+                    .lineLimit(trouble == nil ? 2 : 4).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(spacing: 6) {
+                if trouble == nil {
+                    Button(en ? "Hang up" : "Desligar") { call.hangUp() }.buttonStyle(IslandActionStyle(primary: true))
+                    if call.stage == .open { Button(call.muted ? (en ? "Unmute" : "Ligar mic") : (en ? "Mute" : "Mudo")) { call.toggleMute() }.buttonStyle(IslandActionStyle()) }
+                } else { Button(en ? "Close" : "Fechar") { call.dismiss() }.buttonStyle(IslandActionStyle()) }
+            }.fixedSize()
+        }
+    }
+}
+
 /// A ilha vira um microfone: a onda de verdade, o texto ao vivo e como terminar.
 struct IslandListeningView: View {
     let notch: NotchWidgetViewModel
@@ -301,6 +340,9 @@ struct IslandListeningView: View {
     private var en: Bool { activation.voiceLanguage.hasPrefix("en") }
     private var speaking: Bool { notch.spatialAssistant.overlay.voiceSynthesizer.isSpeaking }
     var body: some View {
+        if notch.callIsHere { IslandCall(en: en, animates: animates).padding(.horizontal, IslandMetrics.inset + 10).frame(maxHeight: .infinity) } else { listening }
+    }
+    private var listening: some View {
         HStack(alignment: .center, spacing: 12) {
             IslandActor(persona: .sig, animation: CompanionAnimation.resolve(voice: activation.companionVoicePhase, mood: activation.commandAcknowledged ? .understood : .idle, listening: activation.isListening), size: 88, animates: animates)
             VStack(alignment: .leading, spacing: 7) {

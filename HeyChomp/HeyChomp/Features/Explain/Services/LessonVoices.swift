@@ -1,28 +1,5 @@
 import AVFoundation
 
-/// As falas de uma aula, já gravadas na memória: 24 kHz, um canal, sem silêncio nas pontas.
-struct LessonTake: Sendable {
-    static let rate = 24_000.0
-    var lines: [[Float]]
-    /// O grito de cada um ao ser sugado. Falta de grito não atrapalha a aula.
-    var shouts: [LocalChatPersona: [Float]] = [:]
-    var online = false
-    var durations: [Double] { lines.map { Double($0.count) / Self.rate } }
-
-    static func trimmed(_ samples: [Float]) -> [Float] {
-        guard let first = samples.firstIndex(where: { abs($0) > 0.008 }), let last = samples.lastIndex(where: { abs($0) > 0.008 }) else { return [] }
-        return Array(samples[max(0, first - 480)...min(samples.count - 1, last + 1200)])
-    }
-    static func resampled(_ samples: [Float], from rate: Double) -> [Float] {
-        guard rate != Self.rate, rate > 0, samples.count > 1 else { return samples }
-        let step = rate / Self.rate
-        return (0..<Int(Double(samples.count - 1) / step)).map { i in
-            let at = Double(i) * step, k = Int(at), f = Float(at - Double(k))
-            return samples[k] * (1 - f) + samples[k + 1] * f
-        }
-    }
-}
-
 /// Grava as falas antes de a aula começar. Nada toca aqui.
 @MainActor enum LessonVoices {
     nonisolated static let limit: Duration = .seconds(14)

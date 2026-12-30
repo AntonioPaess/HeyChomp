@@ -43,8 +43,8 @@ struct RepeatedCharge: Identifiable, Hashable, Sendable {
     var months: Int
     var category = MoneyCategory.other
     var id: String { key }
-    /// Aluguel, luz e internet se repetem porque a pessoa mora ali: perguntar se ainda usa não ajuda.
-    var canBeForgotten: Bool { category != .home }
+    /// Aluguel, luz, mercado e transporte se repetem porque a pessoa vive ali: perguntar se ainda usa não ajuda.
+    var canBeForgotten: Bool { ![.home, .groceries, .restaurants, .transport].contains(category) }
 }
 
 /// Compra parcelada, lida de "Parcela 3/10" no extrato.
@@ -151,6 +151,8 @@ struct FinanceSummary: Sendable {
 
     var spentThisMonth: Decimal { spending(inMonthOf: now).reduce(0) { $0 + $1.spent } }
     var monthlyBudget: Decimal? { book.budgets.isEmpty ? nil : book.budgets.values.reduce(0, +) }
+    /// O gasto só das categorias que têm limite: é ele que se compara com `monthlyBudget`.
+    func spentInPlan(inMonthOf date: Date) -> Decimal { spending(inMonthOf: date).filter { $0.budget != nil }.reduce(0) { $0 + $1.spent } }
     var spentToday: Decimal { spent(on: today) }
 
     func spent(on day: Date) -> Decimal {
