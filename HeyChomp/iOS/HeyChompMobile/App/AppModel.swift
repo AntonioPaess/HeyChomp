@@ -767,14 +767,66 @@ final class AppModel {
 
     // MARK: Apagar
 
-    /// Apaga tudo o que o app guardou neste iPhone. O que está no Calendário, nos Lembretes e na Saúde continua lá.
-    func eraseEverything() throws {
+    /// Em que pé está a exclusão. A tela só diz que apagou em `.done`.
+    enum Erasure: Equatable {
+        enum Failure: Error, Equatable {
+            case cloud(CloudProblem), device
+            var message: String {
+                switch self {
+                case .cloud(.offline): tr("Sem conexão com o iCloud. Seus dados continuam neste iPhone. Confira a internet e tente de novo.", "No connection to iCloud. Your data is still on this iPhone. Check your internet and try again.")
+                case .cloud: tr("Não consegui apagar tudo do iCloud. Seus dados continuam neste iPhone. Tente de novo.", "I couldn't delete everything from iCloud. Your data is still on this iPhone. Try again.")
+                case .device: tr("Não consegui apagar tudo deste iPhone. Tente de novo.", "I couldn't delete everything from this iPhone. Try again.")
+                }
+            }
+        }
+        case idle, working, failed(Failure)
+        /// `cloudLeft`: sem conta do iCloud neste iPhone, uma cópia antiga pode continuar lá.
+        case done(cloudLeft: Bool)
+    }
+    private(set) var erasure = Erasure.idle
+    @ObservationIgnored private var erasing: Task<Void, any Error>?
+
+    /// Apaga do iCloud, espera ele confirmar e só então apaga deste iPhone: numa falha, nada some daqui e dá
+    /// para tentar de novo. Pedir outra vez no meio espera a mesma exclusão.
+    func eraseEverything() async throws {
+        if let erasing { return try await erasing.value }
+        erasure = .working
+        let work = Task {
+            defer { erasing = nil }
+            do { erasure = .done(cloudLeft: try await eraseCloud()) } catch {
+                erasure = .failed(error as? Erasure.Failure ?? .device)
+                throw error
+            }
+        }
+        erasing = work
+        try await work.value
+    }
+
+    /// Verdadeiro quando não havia conta do iCloud para apagar, como no Mac.
+    private func eraseCloud() async throws -> Bool {
+        var cloudLeft = false
+        stopSharing()
+        if usesCloud, await !cloud.turnOff(erasing: true) {
+            let problem = cloud.problem ?? .other
+            guard problem == .noAccount else { throw Erasure.Failure.cloud(problem) }
+            cloudLeft = true
+        }
+        do { try eraseDevice() } catch { throw Erasure.Failure.device }
+        return cloudLeft
+    }
+
+    /// Desliga antes de esvaziar: apagar daqui não pode virar "apagar no Mac".
+    private func stopSharing() {
         cancelReply()
-        erased = true
-        // Desliga antes de esvaziar: apagar daqui não pode virar "apagar no Mac".
         cloud.stop()
         waitingTexts = [:]; macWork = [:]; macNow = nil; macPower = nil; powerWish = nil; saidHere = [:]; fresh = []; desk.reset(); talks.reset(); life.reset()
-        if usesCloud { Task { await cloud.turnOff(erasing: true) } }
+    }
+
+    /// Só a parte deste iPhone. O que está no Calendário, nos Lembretes e na Saúde continua lá.
+    func eraseDevice() throws {
+        // De novo: uma conferência pode ter trazido algo enquanto o iCloud apagava.
+        stopSharing()
+        erased = true
         unread = []
         // A tela de confirmação ainda está aberta: a apresentação só volta em `restartOnboarding`.
         var empty = TeamArchive()
@@ -795,7 +847,7 @@ final class AppModel {
     private static let erasedKey = "apagadoEm"
     private static var erasedAt: Date? { UserDefaults.standard.object(forKey: erasedKey) as? Date }
 
-    func restartOnboarding() { profile.finishedOnboarding = false; erased = false }
+    func restartOnboarding() { profile.finishedOnboarding = false; erased = false; erasure = .idle }
 
     private static let exportURL = URL.temporaryDirectory.appending(path: tr("HeyChomp-meus-dados.json", "HeyChomp-my-data.json"))
 

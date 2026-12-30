@@ -17,7 +17,7 @@ struct HeyChompMobileApp: App {
         #else
         let app = AppModel(), router = AppRouter()
         #endif
-        var account = AccountViewModel(erase: { try app.eraseEverything() })
+        var account = AccountViewModel(erase: { try await app.eraseEverything() })
         #if DEBUG
         LaunchOptions.apply(to: app, router: router)
         if let state = LaunchOptions.reviewAccount { account = ReviewAccount.viewModel(state) }

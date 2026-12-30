@@ -144,10 +144,24 @@ struct PrivateCloud: CloudStore {
 
     /// Tudo o que o app tem no iCloud da pessoa: projetos, pedidos, conversas, finanças, diário e foco.
     func erase() async throws {
-        for zone in ([Self.projects, Self.asks, Self.talks, Self.life] + CloudRing.all.map(\.place) + CloudRing.old + [CloudRing.quietName]).map({ CKRecordZone.ID(zoneName: $0) }) {
-            do { _ = try await database.modifyRecordZones(saving: [], deleting: [zone]).deleteResults[zone]?.get() }
+        let zones = ([Self.projects, Self.asks, Self.talks, Self.life] + CloudRing.all.map(\.place) + CloudRing.old + [CloudRing.quietName]).map { CKRecordZone.ID(zoneName: $0) }
+        try await Self.erase(zones, delete: { _ = try await database.modifyRecordZones(saving: [], deleting: [$0]).deleteResults[$0]?.get() },
+                             status: { try await CKContainer(identifier: Self.container).accountStatus() })
+    }
+
+    /// `noAccount` libera apagar o aparelho sem o iCloud. Por isso só sai daqui quando o próprio iCloud diz que
+    /// não há conta: indisponível, restrita ou sem resposta é uma falha, e nada some.
+    static func erase(_ zones: [CKRecordZone.ID], delete: (CKRecordZone.ID) async throws -> Void, status: () async throws -> CKAccountStatus) async throws {
+        for zone in zones {
+            do { try await delete(zone) }
             catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {}
-            catch { throw Self.translate(error) }
+            catch {
+                let problem = Self.translate(error)
+                guard problem == .noAccount else { throw problem }
+                let account: CKAccountStatus
+                do { account = try await status() } catch { throw Self.translate(error) == .offline ? CloudProblem.offline : .other }
+                throw account == .noAccount ? CloudProblem.noAccount : .other
+            }
         }
     }
 

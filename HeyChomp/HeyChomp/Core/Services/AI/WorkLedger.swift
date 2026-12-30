@@ -171,7 +171,7 @@ struct TeamTask: Codable, Identifiable, Equatable, Sendable {
   }
   private func save() {
     // Explicação, comentários e PR podem ter mudado na tela enquanto trabalhavam.
-    if let shown = ledger.task(task.id) { task.explained = shown.explained; task.comments = shown.comments; task.pull = task.pull ?? shown.pull }
+    if let shown = ledger.task(task.id) { task.explained = shown.explained; task.comments = shown.comments; if let known = shown.pull, task.pull == nil || task.pull?.url == known.url { task.pull = known } }
     ledger.save(task)
   }
   func end() {

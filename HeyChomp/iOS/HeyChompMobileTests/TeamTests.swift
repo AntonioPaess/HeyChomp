@@ -1,7 +1,9 @@
 import AVFoundation
+import CloudKit
 import Foundation
 import Network
 import Testing
+import WebKit
 @testable import HeyChompMobile
 
 @Suite("Foco")
@@ -129,7 +131,7 @@ struct TeamTests {
     @Test("Aprovar anota no diário uma vez, desfazer tira")
     func approve() async throws {
         let app = AppModel(folder: "teste-\(UUID().uuidString)-")
-        defer { try? app.eraseEverything() }
+        defer { try? app.eraseDevice() }
         let action = ProposedAction(agent: .gantt, kind: .journal, title: "Comprar pão")
         app.archive.conversations = [Conversation(kind: .agent(.gantt), messages: [ChatMessage(speaker: .agent(.gantt), text: "ok", date: .now, actions: [action])])]
         #expect(app.waiting.count == 1)
@@ -144,7 +146,7 @@ struct TeamTests {
     @Test("Duas aprovações ao mesmo tempo executam uma vez")
     func approveTogether() async {
         let app = AppModel(folder: "teste-\(UUID().uuidString)-")
-        defer { try? app.eraseEverything() }
+        defer { try? app.eraseDevice() }
         let action = ProposedAction(agent: .gantt, kind: .journal, title: "Comprar pão")
         app.archive.conversations = [Conversation(kind: .agent(.gantt), messages: [ChatMessage(speaker: .agent(.gantt), text: "ok", date: .now, actions: [action])])]
         async let first: Void = app.decide(action.id, allow: true)
@@ -160,7 +162,7 @@ struct TeamTests {
         let url = JSONFile<TeamArchive>(folder + "equipe").url, original = try Data(contentsOf: url)
         try files.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
         let app = AppModel(folder: folder)
-        defer { try? app.eraseEverything() }
+        defer { try? app.eraseDevice() }
         #expect(app.saveProblem != nil)
         app.archive.journal = []
         try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
@@ -171,7 +173,7 @@ struct TeamTests {
     @Test("Negar não executa nada")
     func deny() async {
         let app = AppModel(folder: "teste-\(UUID().uuidString)-")
-        defer { try? app.eraseEverything() }
+        defer { try? app.eraseDevice() }
         let action = ProposedAction(agent: .elinor, kind: .bill, title: "Luz", date: .now, amount: 10)
         app.archive.conversations = [Conversation(kind: .agent(.elinor), messages: [ChatMessage(speaker: .agent(.elinor), text: "ok", date: .now, actions: [action])])]
         await app.decide(action.id, allow: false)
@@ -186,7 +188,7 @@ struct TeamTests {
         first.changeFocus { $0.dailyGoal = 90 }
         let second = AppModel(folder: folder)
         #expect(second.userName == "Alex" && second.focus.dailyGoal == 90)
-        try second.eraseEverything()
+        try second.eraseDevice()
         #expect(!FileManager.default.fileExists(atPath: JSONFile<TeamArchive>(folder + "equipe").url.path))
         #expect(AppModel(folder: folder).userName.isEmpty)
     }
@@ -211,7 +213,7 @@ struct TeamTests {
         #expect(app.project(project.id)?.bots.count == 4 && app.conversation(.bot(other.id)).messages.count == 1)
         app.deleteProject(project.id)
         #expect(app.archive.projects.isEmpty && app.archive.conversations.map(\.kind) == [.team])
-        try app.eraseEverything()
+        try app.eraseDevice()
     }
 
     @Test("A resposta da pessoa vale mesmo se o iOS ainda disser que nunca perguntou")
@@ -584,7 +586,7 @@ struct EnergyTests {
         // A conversa vai junto no pedido seguinte; em particular ela mora aqui.
         app.send("faz o commit", to: kind)
         #expect(app.macWork[kind]?.ask.history.count == 2 && app.macWork[kind]?.ask.history.last?.who == nil)
-        try app.eraseEverything()
+        try app.eraseDevice()
         UserDefaults.standard.removeObject(forKey: "cloud.off")
     }
 
@@ -601,7 +603,7 @@ struct EnergyTests {
         #expect(app.macWork.isEmpty && app.conversation(kind).messages.isEmpty && !mac.names.contains { $0.hasPrefix("ask-") })
         app.choose(kind, here: true, model: nil)
         #expect(!app.runsOnMac(kind) && app.canUseMac(kind))
-        try app.eraseEverything()
+        try app.eraseDevice()
         UserDefaults.standard.removeObject(forKey: "cloud.off")
     }
 
@@ -613,7 +615,7 @@ struct EnergyTests {
         for kind in [Conversation.Kind.bot(UUID()), .project(UUID()), .agent(.ada), .team, .chat(.elinor, UUID())] { #expect(AppModel.kind(at: AppModel.address(kind)) == kind) }
         #expect(MacModels.groups(app.cloud.offer?.models ?? []).map(\.name).prefix(3) == ["Claude Code", "Codex", "Antigravity"])
         #expect(MacModels.groups(app.cloud.offer?.models ?? []).flatMap(\.choices).count == app.cloud.offer?.models.count)
-        try app.eraseEverything()
+        try app.eraseDevice()
         UserDefaults.standard.removeObject(forKey: "cloud.off")
     }
 }
@@ -636,7 +638,7 @@ struct EnergyTests {
         app.archive.journal.append(JournalEntry(kind: .task, text: "do iPhone", day: .now)); app.finance.salary = Salary(amount: 10, day: 5)
         await app.syncCloud(); await mac.sync()
         #expect(LifeBook.notes(here, after: []).count == 2 && LifeBook.book(here, after: book).salary?.day == 5 && LifeBook.book(here, after: book).accounts == [account])
-        try app.eraseEverything()
+        try app.eraseDevice()
         #expect(app.finance.accounts.isEmpty && app.life.base.isEmpty)
         await mac.sync()
         #expect(LifeBook.book(here, after: book).accounts == [account])
@@ -656,7 +658,7 @@ struct EnergyTests {
     private func sent(_ mac: ReviewMac) async throws -> [CloudLine] {
         try await mac.changes(since: nil).items.filter { $0.key.hasPrefix("line-") }.values.compactMap { try? JSONDecoder().decode(CloudLine.self, from: $0.body) }.sorted { $0.date < $1.date }
     }
-    private func leave(_ app: AppModel) throws { try app.eraseEverything(); UserDefaults.standard.removeObject(forKey: "cloud.off") }
+    private func leave(_ app: AppModel) throws { try app.eraseDevice(); UserDefaults.standard.removeObject(forKey: "cloud.off") }
 
     @Test("O que o Mac começou aparece aqui, e a permissão respondida no iPhone ou no Watch volta para ele") func macOrigin() async throws {
         let (app, mac) = await room(), group = Conversation.Kind.project(UUID(uuidString: ReviewMac.project)!)
@@ -836,9 +838,181 @@ struct EnergyTests {
         let sent = try #require(app.cloudProjects([changed]))
         #expect(app.takeCloud(sent, removing: []) && app.cloudProjects(sent) == sent)
         #expect(app.takeCloud([], removing: [mac.id]) && app.archive.projects.map(\.name) == ["Pronto"])
-        try app.eraseEverything()
+        try app.eraseDevice()
         #expect(!app.cloud.isOn)
         UserDefaults.standard.removeObject(forKey: "cloud.off")
+    }
+}
+
+/// Um iCloud de ensaio que só termina de apagar quando o teste deixa, e falha quando ele pede.
+private actor HeldCloud: CloudStore {
+    let inner = ReviewMac(pace: 0.01)
+    private(set) var erases = 0, sent: [Data] = []
+    private var failures: [CloudProblem], isHeld: Bool
+    /// O que o CloudKit responde ao apagar e o que ele diz da conta: passa pela mesma regra do app de verdade.
+    private var refusal: (code: CKError.Code, status: CKAccountStatus?)?
+    init(held: Bool = false, failures: [CloudProblem] = [], refusal: (CKError.Code, CKAccountStatus?)? = nil) { isHeld = held; self.failures = failures; self.refusal = refusal }
+    func release() { isHeld = false }
+    func recover() { refusal = nil }
+    func account() async throws -> String { try await inner.account() }
+    func changes(since token: Data?) async throws -> CloudNews { try await inner.changes(since: token) }
+    func save(_ items: [String: CloudItem], removing: [String]) async throws -> [String: Data] {
+        sent += items.values.map(\.body)
+        return try await inner.save(items, removing: removing)
+    }
+    func erase() async throws {
+        erases += 1
+        while isHeld { try? await Task.sleep(for: .milliseconds(5)) }
+        if !failures.isEmpty { throw failures.removeFirst() }
+        if let refusal {
+            try await PrivateCloud.erase([CKRecordZone.ID(zoneName: PrivateCloud.projects)], delete: { _ in throw CKError(refusal.code) },
+                                         status: { if let status = refusal.status { status } else { throw CKError(.networkUnavailable) } })
+        }
+        try await inner.erase()
+    }
+}
+
+/// Uma conta Apple de ensaio, que anota se o login foi revogado ou esquecido.
+private final class FakeLogin: AppleAccountStoring, AppleLoginRevoking, AppleAuthorizing, @unchecked Sendable {
+    nonisolated(unsafe) var saved: AppleAccount? = AppleAccount(userID: "ana", name: "Ana", email: nil)
+    var revokes = 0
+    nonisolated func load() -> AppleAccount? { saved }
+    nonisolated func save(_ account: AppleAccount) { saved = account }
+    nonisolated func clear() { saved = nil }
+    func revoke(code: String) async { revokes += 1 }
+    func confirm(userID: String) async -> AppleAuthorization { AppleAuthorization(userID: userID, code: "ensaio") }
+    func isStillAuthorized(userID: String) async -> Bool { true }
+}
+
+@MainActor @Suite("Apagar tudo") struct EraseTests {
+    private func room(_ store: HeldCloud) async -> (app: AppModel, file: URL) {
+        let folder = "teste-\(UUID().uuidString)-", app = AppModel(folder: folder, store: store)
+        app.serveCloud(); app.serveDesk(); app.serveTalks(); app.serveLife()
+        app.cloud.turnOn()
+        app.userName = "Alex"
+        await app.syncCloud()
+        return (app, JSONFile<TeamArchive>(folder + "equipe").url)
+    }
+    private func until(_ done: () async -> Bool) async { for _ in 0..<400 { if await done() { return }; try? await Task.sleep(for: .milliseconds(5)) } }
+    private func leave(_ app: AppModel) { try? app.eraseDevice(); UserDefaults.standard.removeObject(forKey: "cloud.off") }
+
+    @Test("Só diz que apagou depois que o iCloud confirma, e até lá mostra que está apagando") func waits() async throws {
+        let store = HeldCloud(held: true), (app, file) = await room(store)
+        defer { leave(app) }
+        #expect(app.erasure == .idle)
+        var finished = false
+        let work = Task { try await app.eraseEverything(); finished = true }
+        await until { await store.erases == 1 }
+        #expect(app.erasure == .working && !finished)
+        #expect(app.userName == "Alex" && FileManager.default.fileExists(atPath: file.path))
+        await store.release()
+        try await work.value
+        #expect(app.erasure == .done(cloudLeft: false) && store.inner.names.isEmpty)
+        #expect(app.userName.isEmpty && !FileManager.default.fileExists(atPath: file.path) && !app.cloud.isOn)
+    }
+
+    @Test("Pedir duas vezes apaga uma vez só, e as duas esperam o mesmo fim") func once() async throws {
+        let store = HeldCloud(held: true), (app, _) = await room(store)
+        defer { leave(app) }
+        var ends = 0
+        let first = Task { try await app.eraseEverything(); ends += 1 }, second = Task { try await app.eraseEverything(); ends += 1 }
+        await until { await store.erases > 0 }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await store.erases == 1 && ends == 0)
+        await store.release()
+        try await first.value; try await second.value
+        #expect(await store.erases == 1 && ends == 2)
+    }
+
+    @Test("Se o iCloud falha, avisa, não diz que apagou e nada some do iPhone", arguments: [CloudProblem.offline, .other]) func fails(_ problem: CloudProblem) async throws {
+        let store = HeldCloud(failures: [problem]), (app, file) = await room(store)
+        defer { leave(app) }
+        await #expect(throws: AppModel.Erasure.Failure.cloud(problem)) { try await app.eraseEverything() }
+        #expect(app.erasure == .failed(.cloud(problem)))
+        #expect(app.userName == "Alex" && FileManager.default.fileExists(atPath: file.path) && !store.inner.names.isEmpty)
+        // Parado: o que ainda não saiu do iCloud não volta a ser mandado.
+        await app.syncCloud()
+        #expect(!app.cloud.isOn)
+    }
+
+    @Test("Tentar de novo depois da falha conclui, e só então diz que apagou") func retries() async throws {
+        let store = HeldCloud(failures: [.offline, .offline]), (app, file) = await room(store)
+        defer { leave(app) }
+        for _ in 0..<2 {
+            try? await app.eraseEverything()
+            #expect(app.erasure == .failed(.cloud(.offline)) && FileManager.default.fileExists(atPath: file.path))
+        }
+        try await app.eraseEverything()
+        #expect(await store.erases == 3)
+        #expect(app.erasure == .done(cloudLeft: false) && store.inner.names.isEmpty && !FileManager.default.fileExists(atPath: file.path))
+        app.restartOnboarding()
+        #expect(app.erasure == .idle && !app.profile.finishedOnboarding)
+    }
+
+    @Test("Sem conta do iCloud apaga o iPhone e avisa que a cópia pode continuar lá") func signedOut() async throws {
+        let store = HeldCloud(failures: [.noAccount]), (app, file) = await room(store)
+        defer { leave(app) }
+        try await app.eraseEverything()
+        #expect(app.erasure == .done(cloudLeft: true) && !FileManager.default.fileExists(atPath: file.path))
+    }
+
+    /// O erro ao apagar, o que o iCloud diz da conta (`nil`: nem isso respondeu) e o problema que a tela recebe.
+    struct Doubt: Sendable, CustomTestStringConvertible {
+        var code: CKError.Code, status: CKAccountStatus?, problem: CloudProblem
+        var testDescription: String { "erro \(code.rawValue), conta \(status.map { "\($0.rawValue)" } ?? "sem resposta")" }
+        static let all = [
+            Doubt(code: .accountTemporarilyUnavailable, status: .temporarilyUnavailable, problem: .other),
+            Doubt(code: .managedAccountRestricted, status: .restricted, problem: .other),
+            Doubt(code: .notAuthenticated, status: .available, problem: .other),
+            Doubt(code: .notAuthenticated, status: .restricted, problem: .other),
+            Doubt(code: .notAuthenticated, status: .couldNotDetermine, problem: .other),
+            Doubt(code: .notAuthenticated, status: nil, problem: .offline)
+        ]
+    }
+
+    @Test("Conta indisponível, restrita ou incerta não é falta de conta: nada some do iPhone, e tentar de novo conclui", arguments: Doubt.all) func doubtful(_ doubt: Doubt) async throws {
+        let store = HeldCloud(refusal: (doubt.code, doubt.status)), (app, file) = await room(store)
+        defer { leave(app) }
+        try? await app.eraseEverything()
+        #expect(app.erasure == .failed(.cloud(doubt.problem)))
+        #expect(app.userName == "Alex" && FileManager.default.fileExists(atPath: file.path) && !store.inner.names.isEmpty)
+        await store.recover()
+        try await app.eraseEverything()
+        #expect(app.erasure == .done(cloudLeft: false) && store.inner.names.isEmpty && !FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test("Sem conta comprovada pelo iCloud, conclui e avisa da cópia", arguments: [CKError.Code.notAuthenticated, .accountTemporarilyUnavailable]) func provenSignedOut(_ code: CKError.Code) async throws {
+        let store = HeldCloud(refusal: (code, .noAccount)), (app, file) = await room(store)
+        defer { leave(app) }
+        try await app.eraseEverything()
+        #expect(app.erasure == .done(cloudLeft: true) && app.userName.isEmpty && !FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test("Com conta Apple, a dúvida sobre o iCloud não revoga o login; ao concluir, revoga uma vez") func keepsLogin() async throws {
+        let store = HeldCloud(refusal: (.accountTemporarilyUnavailable, .temporarilyUnavailable)), (app, file) = await room(store), login = FakeLogin()
+        defer { leave(app) }
+        let account = AccountViewModel(isAvailable: true, store: login, authorizer: login, revoker: login, erase: { try await app.eraseEverything() })
+        await account.delete()
+        #expect(account.issue == .erase && account.deletion == nil && account.account != nil && login.saved != nil && login.revokes == 0)
+        #expect(app.erasure == .failed(.cloud(.other)) && FileManager.default.fileExists(atPath: file.path))
+        await store.recover()
+        await account.delete()
+        #expect(account.deletion == .deleted && account.account == nil && login.saved == nil && login.revokes == 1)
+        #expect(app.erasure == .done(cloudLeft: false))
+    }
+
+    @Test("Conversa de saúde não vai ao iCloud ao apagar, com falha ou não") func health() async throws {
+        let store = HeldCloud(failures: [.offline]), (app, _) = await room(store), kind = Conversation.Kind.agent(.chomp)
+        defer { leave(app) }
+        app.append(ChatMessage(speaker: .person, text: "como dormi?", date: .now), to: kind)
+        app.append(ChatMessage(speaker: .agent(.chomp), text: "Você dormiu 5h17.", date: .now, helper: .rita), to: kind)
+        await app.syncCloud()
+        try? await app.eraseEverything()
+        await app.syncCloud()
+        try await app.eraseEverything()
+        let sent = await store.sent
+        #expect(!sent.contains { String(decoding: $0, as: UTF8.self).contains("5h17") })
+        #expect(app.archive.conversations.isEmpty && store.inner.names.isEmpty)
     }
 }
 
@@ -848,5 +1022,358 @@ struct EnergyTests {
         let app = AppModel(folder: "teste-\(UUID().uuidString)-", store: ReviewMac(pace: 0.01))
         _ = await app.takePush(rang: false)
         _ = await app.takePush()
+    }
+}
+
+@MainActor @Suite("Chamada no iPhone") struct PhoneCallTests {
+    private enum FakeError: Error { case staleOffer, staleAccept, current }
+
+    @MainActor private final class FakeCallSound: CallSound {
+        var onLevel: ((_ person: Double, _ voice: Double) -> Void)?
+        var onDrop: (() -> Void)? {
+            didSet { if let onDrop { capturedDrop = onDrop } }
+        }
+        private(set) var capturedDrop: (() -> Void)?
+        var onOffer: (() async throws -> String)?
+        var onAccept: ((String) async throws -> Void)?
+        private(set) var offerCalls = 0
+        private(set) var acceptCalls = 0
+        private(set) var closeCalls = 0
+        private(set) var mutedStates: [Bool] = []
+
+        func offer() async throws -> String {
+            offerCalls += 1
+            if let onOffer { return try await onOffer() }
+            return "oferta-simulada"
+        }
+
+        func accept(_ answer: String) async throws {
+            acceptCalls += 1
+            if let onAccept { try await onAccept(answer) }
+        }
+
+        func mute(_ on: Bool) { mutedStates.append(on) }
+        func close() { closeCalls += 1 }
+    }
+
+    /// Conta os pedidos de microfone da página verdadeira. O pedido é trocado por um som mudo: nenhum microfone abre.
+    @MainActor private final class CaptureCounter: NSObject, WKScriptMessageHandler {
+        static let name = "capture"
+        private(set) var tries = 0
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { tries += 1 }
+
+        func audio() -> LiveCallAudio {
+            LiveCallAudio { setup in
+                let fake = """
+                Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => {
+                  webkit.messageHandlers.\(Self.name).postMessage(1);
+                  return new AudioContext().createMediaStreamDestination().stream;
+                } } });
+                """
+                setup.userContentController.addUserScript(WKUserScript(source: fake, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                setup.userContentController.add(self, name: Self.name)
+            }
+        }
+        /// Desligar tira quem recebe as mensagens da página. Volta a escutar para ver uma tentativa atrasada.
+        func listenAgain(to audio: LiveCallAudio) {
+            let controller = audio.view.configuration.userContentController
+            controller.removeScriptMessageHandler(forName: Self.name)
+            controller.add(self, name: Self.name)
+        }
+    }
+
+    /// A permissão do sistema, que só responde quando o teste mandar.
+    @MainActor private final class PendingPermission {
+        private var waiting: CheckedContinuation<Bool, Never>?
+        var isAsked: Bool { waiting != nil }
+        func ask() async -> Bool { await withCheckedContinuation { waiting = $0 } }
+        func reply(_ yes: Bool) { waiting?.resume(returning: yes); waiting = nil }
+    }
+
+    private func makeDesk() -> (CloudDesk, ReviewMac) {
+        let mac = ReviewMac(pace: 0.02)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("phone-call-\(UUID().uuidString).json")
+        return (CloudDesk(store: mac, url: url), mac)
+    }
+
+    private func waitUntil(timeoutMs: Int = 4000, _ condition: @MainActor () -> Bool) async -> Bool {
+        let steps = max(1, timeoutMs / 20)
+        for _ in 0..<steps {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return condition()
+    }
+
+    @Test("Erro antigo não derruba chamada nova")
+    func staleErrorsDoNotDropNewCall() async throws {
+        let (desk, _) = makeDesk()
+        let call = PhoneCall()
+
+        // Parte A: erro tardio em offer() e onDrop tardio da chamada antiga
+        var offerContinuation: CheckedContinuation<String, any Error>?
+        let firstSound = FakeCallSound()
+        firstSound.onOffer = {
+            try await withCheckedThrowingContinuation { offerContinuation = $0 }
+        }
+        let firstTask = Task { await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: firstSound) }
+        #expect(await waitUntil { firstSound.offerCalls == 1 && offerContinuation != nil })
+
+        call.end()
+
+        let secondSound = FakeCallSound()
+        await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: secondSound)
+        #expect(await waitUntil { call.stage == .open })
+
+        offerContinuation?.resume(throwing: FakeError.staleOffer)
+        await firstTask.value
+        firstSound.capturedDrop?()
+        try? await Task.sleep(for: .milliseconds(40))
+
+        #expect(call.stage == .open)
+        #expect(secondSound.closeCalls == 0)
+        #expect(call.sound === secondSound)
+
+        // Parte B: erro tardio em accept(_:) da chamada antiga
+        call.end()
+        var acceptContinuation: CheckedContinuation<Void, any Error>?
+        let thirdSound = FakeCallSound()
+        thirdSound.onAccept = { _ in
+            try await withCheckedThrowingContinuation { acceptContinuation = $0 }
+        }
+        await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: thirdSound)
+        #expect(await waitUntil { thirdSound.acceptCalls == 1 && acceptContinuation != nil })
+
+        call.end()
+
+        let fourthSound = FakeCallSound()
+        await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: fourthSound)
+        #expect(await waitUntil { call.stage == .open })
+
+        acceptContinuation?.resume(throwing: FakeError.staleAccept)
+        try? await Task.sleep(for: .milliseconds(60))
+
+        #expect(call.stage == .open)
+        #expect(fourthSound.closeCalls == 0)
+        #expect(call.sound === fourthSound)
+
+        call.end()
+    }
+
+    @Test("Cancelamento durante preparação impede áudio tardio")
+    func cancelDuringPreparationPreventsLateAudio() async {
+        let (desk, _) = makeDesk()
+        let call = PhoneCall()
+
+        // Subcaso A: end() durante a preparação
+        let soundA = FakeCallSound()
+        let taskA = Task { await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: soundA) }
+        try? await Task.sleep(for: .milliseconds(30))
+        call.end()
+        await taskA.value
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(soundA.offerCalls == 0)
+        #expect(call.stage == .idle)
+        #expect(call.sound == nil)
+
+        // Subcaso B: cancelamento da Task durante a preparação
+        let soundB = FakeCallSound()
+        let taskB = Task { await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: soundB) }
+        try? await Task.sleep(for: .milliseconds(30))
+        taskB.cancel()
+        await taskB.value
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(soundB.offerCalls == 0)
+        #expect(call.stage == .idle)
+        #expect(call.sound == nil)
+    }
+
+    @Test("Permissão que chega depois de desligar não abre o microfone")
+    func latePermissionDoesNotCapture() async {
+        let (desk, _) = makeDesk()
+        let call = PhoneCall()
+        let oldCount = CaptureCounter(), oldPermission = PendingPermission()
+        let old = oldCount.audio()
+        old.allowed = { await oldPermission.ask() }
+        let oldTask = Task { await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: old) }
+        #expect(await waitUntil { oldPermission.isAsked })
+
+        call.end()
+        oldCount.listenAgain(to: old)
+
+        // A chamada seguinte já está esperando a permissão dela quando a antiga é respondida.
+        let newCount = CaptureCounter(), newPermission = PendingPermission()
+        let live = newCount.audio()
+        live.allowed = { await newPermission.ask() }
+        let next = FakeCallSound()
+        next.onOffer = { try await live.offer() }
+        let nextTask = Task { await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: next) }
+        #expect(await waitUntil { newPermission.isAsked })
+
+        oldPermission.reply(true)
+        await oldTask.value
+        try? await Task.sleep(for: .milliseconds(500))
+        #expect(oldCount.tries == 0)
+        #expect(newCount.tries == 0)
+        #expect(call.stage == .calling)
+        #expect(call.sound === next)
+        #expect(next.closeCalls == 0)
+
+        newPermission.reply(true)
+        await nextTask.value
+        #expect(await waitUntil { call.stage == .open })
+        #expect(newCount.tries == 1)
+        #expect(oldCount.tries == 0)
+        call.end()
+        live.close()
+    }
+
+    @Test("Tarefa cancelada com a permissão pendente não abre o microfone")
+    func cancelledTaskWithPendingPermissionDoesNotCapture() async {
+        let (desk, _) = makeDesk()
+        let call = PhoneCall()
+        let count = CaptureCounter(), permission = PendingPermission()
+        let sound = count.audio()
+        sound.allowed = { await permission.ask() }
+        let task = Task { await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: sound) }
+        #expect(await waitUntil { permission.isAsked })
+
+        task.cancel()
+        permission.reply(true)
+        await task.value
+        #expect(count.tries == 0)
+        #expect(call.stage == .idle)
+        #expect(call.sound == nil)
+    }
+
+    @Test("Desligar com a página carregando não abre o microfone")
+    func closeWhileLoadingDoesNotCapture() async {
+        let count = CaptureCounter()
+        let sound = count.audio()
+        sound.allowed = { true }
+        let offer = Task { try await sound.offer() }
+        #expect(await waitUntil { sound.view.isLoading })
+        sound.close()
+        count.listenAgain(to: sound)
+        await #expect(throws: CancellationError.self) { try await offer.value }
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(count.tries == 0)
+    }
+
+    @Test("Cancelamento repetido é seguro")
+    func repeatedEndIsSafe() async {
+        let (desk, _) = makeDesk()
+        let call = PhoneCall()
+
+        call.end()
+        call.end()
+        #expect(call.stage == .idle)
+
+        var offerContinuation: CheckedContinuation<String, any Error>?
+        let sound = FakeCallSound()
+        sound.onOffer = {
+            try await withCheckedThrowingContinuation { offerContinuation = $0 }
+        }
+        let task = Task { await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: sound) }
+        #expect(await waitUntil { sound.offerCalls == 1 && offerContinuation != nil })
+
+        call.end()
+        call.end()
+        call.end()
+
+        #expect(call.stage == .idle)
+        #expect(call.sound == nil)
+        #expect(sound.closeCalls == 1)
+
+        offerContinuation?.resume(throwing: FakeError.staleOffer)
+        await task.value
+        #expect(call.stage == .idle)
+        #expect(call.sound == nil)
+    }
+
+    @Test("Erro atual continua visível")
+    func currentErrorRemainsVisible() async {
+        let (desk, _) = makeDesk()
+        let call = PhoneCall()
+
+        // A: erro de microfone
+        let micSound = FakeCallSound()
+        micSound.onOffer = { throw LiveCallAudio.Trouble.microphone }
+        await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: micSound)
+        if case .failed(let reason) = call.stage {
+            #expect(reason.lowercased().contains("microfone") || reason.lowercased().contains("microphone"))
+        } else {
+            Issue.record("Esperava falha de microfone, recebeu \(call.stage)")
+        }
+        #expect(micSound.closeCalls == 1)
+
+        // B: erro genérico em offer()
+        let offerFailSound = FakeCallSound()
+        offerFailSound.onOffer = { throw FakeError.current }
+        await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: offerFailSound)
+        if case .failed(let reason) = call.stage {
+            #expect(!reason.isEmpty)
+        } else {
+            Issue.record("Esperava falha em offer, recebeu \(call.stage)")
+        }
+
+        // C: erro em accept(_:)
+        let acceptFailSound = FakeCallSound()
+        acceptFailSound.onAccept = { _ in throw FakeError.current }
+        await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: acceptFailSound)
+        #expect(await waitUntil {
+            if case .failed = call.stage { return true }
+            return false
+        })
+
+        // D: queda da conexão na chamada aberta
+        let dropSound = FakeCallSound()
+        await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: dropSound)
+        #expect(await waitUntil { call.stage == .open })
+        dropSound.onDrop?()
+        if case .failed(let reason) = call.stage {
+            #expect(!reason.isEmpty)
+        } else {
+            Issue.record("Esperava falha por queda de conexão, recebeu \(call.stage)")
+        }
+    }
+
+    @Test("Nova chamada funciona depois de cancelamento e erro")
+    func newCallWorksAfterCancelAndFailure() async {
+        let (desk, _) = makeDesk()
+        let call = PhoneCall()
+
+        // 1. Falha anterior
+        let badSound = FakeCallSound()
+        badSound.onOffer = { throw FakeError.current }
+        await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: badSound)
+        if case .failed = call.stage {} else { Issue.record("Esperava falha inicial") }
+
+        // 2. Cancelamento durante preparação
+        let canceledSound = FakeCallSound()
+        let cancelTask = Task { await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: canceledSound) }
+        try? await Task.sleep(for: .milliseconds(30))
+        call.end()
+        await cancelTask.value
+        #expect(canceledSound.offerCalls == 0)
+        #expect(call.stage == .idle)
+
+        // 3. Nova chamada abre e funciona normalmente
+        let goodSound = FakeCallSound()
+        await call.start(.agent(.chomp), talk: "agent/chomp", desk: desk, sound: goodSound)
+        #expect(await waitUntil { call.stage == .open })
+        #expect(call.startedAt != nil)
+        #expect(goodSound.offerCalls == 1)
+        #expect(goodSound.acceptCalls == 1)
+        #expect(call.sound === goodSound)
+
+        call.toggleMute()
+        #expect(call.muted && goodSound.mutedStates == [true])
+        call.said("Oi", person: false)
+        #expect(call.caption == "Oi")
+
+        call.end()
+        #expect(call.stage == .idle)
+        #expect(goodSound.closeCalls == 1)
     }
 }
