@@ -253,6 +253,8 @@ enum GroupHandoff {
   private final class Request {
     let known: Set<String>, most: Int
     var passes = 0, questions = 0, reviews = 0
+    /// Voltas de correção desta tarefa, e o que o usuário pediu.
+    var rounds = 0, asked = ""
     var opened: [String: String] = [:]
     var recorder: TaskRecorder?
     init(known: Set<String>, most: Int) { self.known = known; self.most = most }
@@ -269,12 +271,13 @@ enum GroupHandoff {
       await recover(project.id, group: group, by: queue[0].member)
       request.recorder = await TaskRecorder.start(project.folder, project: project.id, group: group, title: text.isEmpty ? tr("revisão do PR", "pull request review") : text, ledger: ledger)
     }
+    request.asked = text
     defer { request.recorder?.end() }
     var last: ProjectsViewModel.Member?
     while !Task.isCancelled {
       // O primeiro pedido vai antes do que chegou logo atrás dele.
       let written = last == nil && !queue.isEmpty ? [] : takeMail(group, last: last)
-      if !written.isEmpty { queue.insert(contentsOf: written, at: 0); request.passes = 0; request.questions = 0 }
+      if !written.isEmpty { queue.insert(contentsOf: written, at: 0); request.passes = 0; request.questions = 0; request.rounds = 0 }
       guard !queue.isEmpty else { break }
       let job = queue.removeFirst()
       last = job.member
@@ -305,6 +308,8 @@ enum GroupHandoff {
     // Projeto ou bot apagado no meio: não responde por quem não existe mais.
     guard var turn = await turn(job, group: group, desk: desk.map { ($0.path, $0.with) }) else { return outcome }
     turn.hear = { [weak self] in self?.hear(job.member, in: group) }
+    let sorts = sorts(job, in: group)
+    if sorts { turn.instructions += "\n" + TeamTriage.now(asked: request.asked, round: request.rounds) }
     let author = job.member.author
     func show(_ author: GroupMessage.Author) { if let desk { model.setLane(desk.lane, author, in: group) } else { model.setWriting(author, in: group) } }
     show(author)
@@ -349,10 +354,17 @@ enum GroupHandoff {
         } else {
           let receivers = Set(project.receivers(of: bot).map(\.id))
           split.asks.forEach { ask($0.name, $0.request) }
+          var findings: [String] = []
           for (name, request) in split.passes {
             guard let colleague = colleague(name) else { continue }
+            // Achado de quem testa ou revisa não vai direto a quem fez: quem decide faz a triagem antes.
+            if project.judge(for: bot) != nil, project.bots.first(where: { $0.id == colleague.id })?.makes == true { findings.append(request); continue }
             // Fora da regra, a tarefa não muda de dono: vira pergunta.
             if receivers.contains(colleague.id) { next.append(Job(member: colleague, text: request, from: job.member)) } else { ask(name, request) }
+          }
+          if !findings.isEmpty, let judge = project.judge(for: bot).flatMap({ judge in colleagues.first { $0.id == judge.id } }) {
+            let text = findings.joined(separator: "\n")
+            if let at = next.firstIndex(where: { $0.member.id == judge.id }) { next[at].text += "\n" + text } else { next.append(Job(member: judge, text: text, from: job.member)) }
           }
         }
       }
@@ -368,7 +380,7 @@ enum GroupHandoff {
       case .review(let opener):
         let target = model.project(group)?.bot(.architecture).flatMap { bot in model.members(of: group).first { $0.id == bot.id } } ?? opener
         say(tr("parecer do PR para conferir", "pull request review to check"), by: author, .passed(to: target.author), in: group)
-        let text = tr("Parecer da Ada sobre o PR:\n\(said)\n\nVeja o que é válido. O que precisar mudar, passe a quem cuida disso. Se nada precisar, diga ao usuário que o PR pode ser juntado.", "Ada's review of the pull request:\n\(said)\n\nDecide what is valid. Hand what must change to whoever owns it. If nothing must change, tell the user the pull request can be merged.")
+        let text = tr("Parecer da Ada sobre o PR:\n\(said)\n\nFaça a triagem. O que for para corrigir agora, passe a quem cuida disso. Se nada precisar, diga ao usuário que o PR pode ser juntado.", "Ada's review of the pull request:\n\(said)\n\nDecide what is valid. Hand what must change to whoever owns it. If nothing must change, tell the user the pull request can be merged.")
         // Se ele já ia receber algo, recebe tudo de uma vez: um turno só.
         outcome.next.append(Job(member: target, text: text, from: job.member, joins: true))
       case .task, .reply: break
@@ -389,6 +401,16 @@ enum GroupHandoff {
         outcome.first.append(one)
         model.setState(.free, for: job.member.ref.id); model.setDoing(nil, for: job.member.ref.id)
         return outcome
+      }
+      // Mais uma volta de correção. Depois da segunda, quem decide se vale outra é a pessoa.
+      if sorts, let project = model.project(group) {
+        let fixes = next.filter { pass in project.bots.first { $0.id == pass.member.id }?.makes == true }
+        if !fixes.isEmpty {
+          if request.rounds >= TeamTriage.rounds {
+            next.removeAll { pass in fixes.contains { $0.member.id == pass.member.id } }
+            say(TeamTriage.question(fixes.map(\.text).joined(separator: "\n"), rounds: request.rounds), by: author, .said, calls: .you, in: group)
+          } else { request.rounds += 1 }
+        }
       }
       for pass in next {
         guard request.passes < request.most else {
@@ -724,8 +746,10 @@ enum GroupHandoff {
       "O que você faz, nas palavras do usuário: \(bot.brief.isEmpty ? "não descrito; siga a sua função" : bot.brief)",
     ]
     if !project.about.isEmpty { lines.append("Sobre o projeto: \(project.about)") }
+    if let rules = project.rules, !rules.isEmpty { lines.append("Regras deste projeto, que valem para todos e acima da sua função:\n\(rules)") }
     lines.append((desk?.path ?? project.folder).map { "Pasta do projeto: \($0). Trabalhe só nela. Para criar, editar, abrir, mover ou apagar arquivos use write_file, edit_file, open_file, move_file, make_folder e delete_file, com o caminho dentro da pasta: o app mostra o pedido e a pessoa permite. Para testar, compilar, usar git ou instalar algo, use run_command. Antes de cada comando que pede permissão, diga o porquê em uma frase simples, para quem não programa: o que você quer descobrir ou mudar, e se altera algo. O mesmo vale para o campo de justificativa do pedido. Junte leituras parecidas em um comando só. Compilação e outros arquivos grandes vão sempre para a mesma pasta temporária, reaproveitada; apague o que criou nela ao terminar. Faça em vez de mandar colar comandos no Terminal, mesmo que antes na conversa alguém tenha dito que não dava. Só diga que não conseguiu depois de tentar." }
       ?? "O projeto não tem pasta escolhida: você não enxerga arquivos. Se precisar, peça ao usuário para escolher uma em Projetos.")
+    if project.folder != nil { lines.append("Imagem ou vídeo que você criar aparece na conversa: salve na pasta e escreva o caminho do arquivo na resposta.") }
     if let desk {
       lines.append("Você está trabalhando ao mesmo tempo que \(desk.with.joined(separator: " e ")). A pasta acima é uma cópia só sua; o app junta as partes na pasta do projeto quando todos terminarem. Use caminhos relativos e ignore os caminhos da pasta original que aparecerem na conversa ou nos arquivos. Não faça commit, não troque de branch e não crie worktree. Fique nos arquivos da sua parte. Rode só os testes da sua parte: o teste completo vem depois de juntar. Dependências instaladas não vieram na cópia. Arquivo que o Git ignora só volta se for texto (.md, .txt, .csv, .srt).")
     }
@@ -750,6 +774,7 @@ enum GroupHandoff {
     lines.append("Em trabalho com mais de uma parte, guarde o bilhete com work_note ao terminar cada uma: se a sua IA cair, quem assumir continua dali.")
     if let note = project.notes?[bot.id] { lines.append("O seu bilhete de \(note.date.formatted(.iso8601)), do último trabalho. Confira o estado dos arquivos antes de confiar nele:\n\(note.text)") }
     if project.sprints { lines.append(sprint(bot, in: project)) }
+    if let norm = TeamTriage.norm(for: bot, in: project) { lines.append(norm) }
     lines.append(AdaAgentInstructions.plainReply)
     if let from, asked { lines.append("Isto é uma pergunta de \(from), seu colega. Responda em poucas linhas. Não assuma, não refaça e não passe a tarefa: ela continua com \(from).") }
     else if let from { lines.append("Este pedido veio de \(from), seu colega, e não direto do usuário.") }
@@ -778,7 +803,7 @@ enum GroupHandoff {
     let po = name(.product) ?? "", dev = name(.developer) ?? "", qa = name(.quality) ?? ""
     let builds = [name(.architecture).map { "\($0) decide como fazer" }, name(.design).map { "\($0) descreve a tela, se a tarefa muda uma" }].compactMap { $0 }
     var lines = [
-      "Esta equipe trabalha em sprint, como em uma empresa. Ordem: \(([ "\(po) planeja e o usuário aprova" ] + builds + ["\(dev) faz", "\(qa) testa"] + (name(.architecture).map { ["\($0) revisa"] } ?? []) + ["\(po) fecha"]).joined(separator: "; ")). Pule quem não tem o que fazer na tarefa.",
+      "Esta equipe trabalha em sprint, como em uma empresa. Ordem: \(([ "\(po) planeja e o usuário aprova" ] + builds + ["\(dev) faz", "\(qa) testa"] + ((name(.review) ?? name(.architecture)).map { ["\($0) revisa"] } ?? []) + ["\(po) fecha"]).joined(separator: "; ")). Pule quem não tem o que fazer na tarefa.",
       project.folder == nil ? "Sem pasta, o quadro da sprint fica na própria conversa."
         : "O quadro é o arquivo SPRINT.md na pasta do projeto: a meta e as tarefas, cada uma com critério de pronto, responsável e estado (a fazer, fazendo, em teste, pronta). Leia antes de começar e mude só o que você fez.",
     ]
@@ -786,13 +811,15 @@ enum GroupHandoff {
     case .product:
       lines.append("A sua parte: em pedido novo, escreva a meta e até cinco tarefas pequenas, mostre ao usuário e PARE para ele aprovar, sem chamar ninguém. Aprovado, passe a primeira tarefa a \(name(.architecture) ?? dev). Tarefa pronta e revisada: passe a próxima. Na última, feche a sprint: o que ficou pronto, o que não foi testado e o que o usuário precisa decidir.")
     case .architecture:
-      lines.append("A sua parte: antes do código, diga em poucas linhas quais arquivos mudar, o caminho mais simples e os riscos, e passe a \(name(.design).map { "\($0) se a tela muda, ou direto a " } ?? "")\(dev). Você decide o que é da tela e o que é do código. Depois do teste, veja se saiu como combinado: o que importa volta para \(dev); se estiver certo, passe a \(po). Quando há PR, quem revisa o código é a Ada: você recebe o parecer dela, decide o que vale e passa a quem cuida.")
+      lines.append("A sua parte: antes do código, diga em poucas linhas quais arquivos mudar, o caminho mais simples e os riscos, e passe a \(name(.design).map { "\($0) se a tela muda, ou direto a " } ?? "")\(dev). Você decide o que é da tela e o que é do código. Depois do teste, veja se saiu como combinado e, se estiver certo, passe a \(name(.review).map { "\($0), que revisa o código" } ?? po). Quando há PR, quem revisa o código é a Ada: você recebe o parecer dela, decide o que vale e passa a quem cuida.")
     case .design:
       lines.append("A sua parte: leia como o app já é, descreva a tela da tarefa com os textos exatos e passe a \(dev).")
     case .developer:
-      lines.append("A sua parte: só a tarefa que recebeu. Mude os arquivos, rode o que der para testar e passe a \(qa) dizendo o que mudou e como conferir.")
+      lines.append("A sua parte: só a tarefa que recebeu. Mude os arquivos, rode os testes da parte que você mudou (quem roda todos é \(qa)) e passe a \(qa) dizendo o que mudou e como conferir. Pedido de correção: arrume só o que veio nele e devolva a quem achou o defeito.")
     case .quality:
-      lines.append("A sua parte: rode os testes de verdade e tente quebrar a tarefa pelo critério de pronto. Falhou: devolva a \(dev) com os passos para repetir. Se a mesma falha voltar duas vezes, pare e conte ao usuário. Passou: passe a \(name(.architecture) ?? po) dizendo o que viu funcionar e o que não deu para testar.")
+      lines.append("A sua parte: rode os testes de verdade e tente quebrar a tarefa pelo critério de pronto. Falhou: passe a \(name(.architecture) ?? dev) com os passos para repetir. Passou: passe a \(name(.review) ?? name(.architecture) ?? po) dizendo o que viu funcionar e o que não deu para testar.")
+    case .review:
+      lines.append("A sua parte: leia a mudança inteira e procure defeito de verdade, citando arquivo e linha. Não reescreva nem comente gosto. Não repita os testes que \(qa) já rodou. Sem defeito que impeça, diga que está aprovado e siga a sua descrição.")
     case .content, .research, nil:
       lines.append(bot.passesTo?.isEmpty == false ? "Você entra quando a tarefa chegar a você: faça a sua parte e passe adiante." : "Você entra quando um colega ou o usuário chamar, e devolve o resultado a quem pediu.")
     }
@@ -801,8 +828,17 @@ enum GroupHandoff {
       let next = project.receivers(of: bot).map(\.name)
       lines.append(next.isEmpty ? "O usuário escolheu que você não passa tarefa: isso vale sobre a ordem acima." : "O usuário escolheu a quem você passa tarefa, e isso vale sobre a ordem acima: \(next.joined(separator: ", ")).")
     }
+    lines.append("Se o usuário encerrou a tarefa na conversa, ela acabou para todos: não passe adiante nem comece outra rodada.")
     lines.append("Commit, push e publicação só quando o usuário pedir, ou quando a sua descrição, escrita por ele, disser que isso é com você.")
     return lines.joined(separator: "\n")
+  }
+
+  /// Quem decide recebeu achados de quem testa ou revisa, ou o parecer da Ada.
+  private func sorts(_ job: Job, in group: String) -> Bool {
+    guard let project = model.project(group), let bot = project.bots.first(where: { $0.id == job.member.id }), bot.id == project.triager?.id, let from = job.from else { return false }
+    if case .question = job.kind { return false }
+    if case .team = from.author { return bot.duty == .architecture }
+    return project.bots.first { $0.id == from.id }?.checks == true
   }
 
   /// Quem falou por último na rodada; `nil` para quem começa.
@@ -839,7 +875,7 @@ extension BotJob {
   /// O tipo de trabalho que decide o modelo no Automático.
   var work: WorkKind {
     switch self {
-    case .developer, .quality: .code
+    case .developer, .quality, .review: .code
     case .architecture: .hard
     case .research: .research
     case .content: .writing

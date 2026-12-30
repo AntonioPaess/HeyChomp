@@ -27,6 +27,22 @@ import Testing
         #expect(ProjectScript.entries(nil, from: now).allSatisfy { $0.stage == .team })
     }
 
+    @Test func oWidgetMostraORostoDoBotEOQueOMacDisseAgora() throws {
+        let qa = Bot(name: "QA", job: "", color: 0xB98BF5, trait: .sprout), old = Date.now.addingTimeInterval(-600)
+        func line(_ who: String, _ name: String, _ text: String?) -> CloudBoard.Row { .init(id: name, who: who, name: name, text: text, date: old) }
+        var board = CloudBoard(mac: "m", date: old, awake: false, asked: 0, handed: 0, delivered: [], running: [line("sig", "Chomp", nil)], latest: [line(qa.id.uuidString, "QA", "Rodei `swift test`\n**tudo** certo")], routines: [], people: [], bots: [])
+        let first = SnapshotRow.mac(board, nil) { $0 == qa.id ? qa : nil }
+        #expect(first.latest[0].bot?.name == "QA" && first.latest[0].agent == nil && first.latest[0].detail == "Rodei swift test tudo certo")
+        #expect(!first.working[0].detail.isEmpty && first.at == old)
+        // O recado de agora vale mais que o resumo antigo: o Chomp já parou e quem trabalha é o QA.
+        let now = MacNow(mac: "m", name: "Mac", date: .now, works: [.init(who: qa.id.uuidString, name: "QA", talk: "t", text: "pedido", step: "lendo arquivos", since: .now)])
+        let live = SnapshotRow.mac(board, now) { $0 == qa.id ? qa : nil }
+        #expect(live.working.map(\.title) == ["QA"] && live.working[0].detail == "lendo arquivos" && live.at == now.date)
+        board.date = .now.addingTimeInterval(60)
+        #expect(SnapshotRow.mac(board, now) { _ in nil }.working.map(\.title) == ["Chomp"])
+        #expect((Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String]) == [AwayRefresh.id])
+    }
+
     @Test func aCenaVemDoPedidoEUmaFormaNovaViraPorta() throws {
         #expect(PermitScene(tool: "trash", kind: "delete", target: "/Users/a/nota.txt") == PermitScene(.hole, "nota.txt"))
         #expect(PermitScene(tool: "create_event", kind: "write", target: "Dentista").shape == .gate)

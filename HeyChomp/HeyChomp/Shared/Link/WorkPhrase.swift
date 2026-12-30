@@ -44,7 +44,11 @@ struct WorkPhraseText: View {
         .accessibilityElement(children: .ignore).accessibilityLabel(prefix + step)
     }
 
-    static func span(_ seconds: Int) -> String { seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min" }
+    static func span(_ seconds: Int) -> String { 
+        if seconds < 60 { return "\(seconds) s" }
+        let rest = seconds < 3600 ? (seconds % 60, "s") : (seconds % 3600 / 60, "min")
+        return (seconds < 3600 ? "\(seconds / 60) min" : "\(seconds / 3600) h") + (rest.0 == 0 ? "" : " \(rest.0) \(rest.1)")
+    }
 }
 
 private struct Shine: View {

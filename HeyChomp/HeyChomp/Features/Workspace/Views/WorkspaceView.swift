@@ -1035,7 +1035,6 @@ struct DashTopBar: View {
                     .font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).padding(20)
             }
         }
-        .background(.black).environment(\.colorScheme, .dark).preferredColorScheme(.dark)
         .task { await loadWeather() }
     }
 

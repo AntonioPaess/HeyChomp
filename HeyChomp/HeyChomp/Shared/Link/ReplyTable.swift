@@ -52,6 +52,10 @@ struct ReplyTable: Equatable, Sendable {
         return column > 0 && !filled.isEmpty && filled.allSatisfy { $0.range(of: #"^(R\$|US\$|€|[-+−~≈])?\s*\d[\d.,:h%]*(\s*\p{L}{1,5}\.?(/\p{L}+)?|\s*%)?$"#, options: .regularExpression) != nil }
     }
 
+    /// Uma linha para colar em planilha: colunas separadas por tabulação, sem as marcas do texto.
+    static func line(_ cells: [String]) -> String { cells.map { plain($0).replacingOccurrences(of: "\t", with: " ") }.joined(separator: "\t") }
+    var copied: String { ([header] + rows).map(Self.line).joined(separator: "\n") }
+
     static func plain(_ cell: String) -> String { String(shown(cell).characters) }
     static func shown(_ cell: String) -> AttributedString { (try? AttributedString(markdown: cell, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(cell) }
 }
@@ -72,6 +76,29 @@ struct ReplyTableView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(line, lineWidth: 1) }
         .accessibilityElement(children: .contain)
+        #if os(macOS)
+        // A seleção com o mouse não atravessa células: o botão deixa claro que dá para copiar.
+        .overlay(alignment: .topTrailing) {
+            if hovered || copied {
+                Button { Self.put(table.copied); copied = true; Task { try? await Task.sleep(for: .seconds(1.5)); copied = false } } label: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 11)).foregroundStyle(muted).frame(width: 24, height: 24)
+                        .background(fill, in: RoundedRectangle(cornerRadius: 7, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(line, lineWidth: 1) }.contentShape(Rectangle())
+                }.buttonStyle(.plain).padding(4).help(tr("Copiar tabela", "Copy table")).accessibilityLabel(tr("Copiar tabela", "Copy table"))
+            }
+        }
+        .onHover { hovered = $0 }
+        #endif
+    }
+    #if os(macOS)
+    @State private var hovered = false
+    @State private var copied = false
+    #endif
+    private static func put(_ text: String) {
+        #if os(macOS)
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+        #elseif os(iOS)
+        UIPasteboard.general.string = text
+        #endif
     }
 
     private func grid(wraps: Bool) -> some View {
@@ -96,7 +123,12 @@ struct ReplyTableView: View {
                     .frame(maxWidth: wraps ? .infinity : nil, alignment: numeric[column] ? .trailing : .leading)
                     .padding(.horizontal, 12).padding(.vertical, isHeader ? 8 : 9)
                     .gridColumnAlignment(numeric[column] ? .trailing : .leading)
-                    .textSelection(.enabled)
+                    .contentShape(Rectangle())
+                    .contextMenu {
+                        Button(tr("Copiar célula", "Copy cell")) { Self.put(ReplyTable.plain(cells[column])) }
+                        Button(tr("Copiar linha", "Copy row")) { Self.put(ReplyTable.line(cells)) }
+                        Button(tr("Copiar tabela", "Copy table")) { Self.put(table.copied) }
+                    }
             }
         }
     }

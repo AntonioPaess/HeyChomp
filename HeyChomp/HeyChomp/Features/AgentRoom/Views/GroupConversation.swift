@@ -153,48 +153,16 @@ struct GroupConversation: View {
 
     // MARK: Falas
 
-    @ViewBuilder private func message(_ message: GroupMessage) -> some View {
-        switch message.kind {
-        case .passed(let to), .asked(let to):
-            let asked = message.kind == .asked(to: to)
-            HStack(spacing: 8) {
-                face(message.author, size: 20); Image(systemName: "arrow.right").font(.system(size: 10)); face(to, size: 20)
-                Text(verbatim: "\(who(message.author)) \(asked ? (en ? "asked" : "perguntou a") : (en ? "handed to" : "passou para")) \(who(to)): \(message.text)").lineLimit(2)
-            }.font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity).accessibilityElement(children: .combine)
-        case .summary:
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) { face(message.author, size: 22); Text(verbatim: "\(who(message.author)) · " + (en ? "summary" : "resumo")).font(.system(size: 13, weight: .medium)) }
-                AgentMarkdownView(markdown: message.text, shops: [.team(.toni), .team(.sig)].contains(message.author))
-                MessageBar(id: message.id, text: message.text, reader: reader(message)).padding(.leading, -8)
-            }.padding(16).frame(maxWidth: .infinity, alignment: .leading).dashCard()
-        case .failed:
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "exclamationmark.circle").font(.system(size: 12))
-                Text(verbatim: "\(who(message.author)): \(message.text)").font(.system(size: 13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            }.foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
-        case .said:
-            if message.author == .you {
-                VStack(alignment: .trailing, spacing: 6) {
-                if let files = message.attachments { MessageAttachments(items: files) }
-                OwnWords(text: message.text).padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(CompanionStyle.edge.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).frame(maxWidth: 520, alignment: .trailing)
-                MessageBar(id: message.id, text: message.text, date: message.date)
-                }.frame(maxWidth: .infinity, alignment: .trailing)
-            } else {
-                HStack(alignment: .top, spacing: 12) {
-                    face(message.author, size: 34)
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) { Text(verbatim: who(message.author)).font(.system(size: 13, weight: .medium)); Text(verbatim: ProjectsPage.when(message.date, en)).font(.system(size: 11)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
-                            if let to = message.calls { Text(verbatim: to == .you ? (en ? "for you" : "para você") : (en ? "for " : "para ") + who(to)).font(.system(size: 11, weight: .medium)).foregroundStyle(to == .you ? CompanionStyle.accent : CompanionStyle.muted) }
-                        }
-                        AgentMarkdownView(markdown: message.text, shops: [.team(.toni), .team(.sig)].contains(message.author))
-                        MessageBar(id: message.id, text: message.text, note: message.by, reader: reader(message)).padding(.leading, -8)
-                    }
-                    Spacer(minLength: 0)
-                }.accessibilityElement(children: .contain)
-            }
-        }
+    /// A fala é uma tela à parte, que só se refaz quando ela mesma muda: escrever no campo não redesenha a conversa.
+    private func message(_ message: GroupMessage) -> some View {
+        var other: GroupMessage.Author? = message.calls
+        if case .passed(let to) = message.kind { other = to }; if case .asked(let to) = message.kind { other = to }
+        var folder: String?
+        if case .bot = message.author { folder = home?.folder }
+        return GroupMessageRow(message: message, name: who(message.author), look: look(message.author), otherName: other.map(who) ?? "", otherLook: other.map(look) ?? nil,
+                               folder: folder, busy: folder != nil && busy, reader: reader(message), en: en).equatable()
     }
+    private func look(_ author: GroupMessage.Author) -> BotLook? { if case .bot(let id) = author { model.project(group)?.bots.first { $0.id == id }?.look } else { nil } }
     /// Os bots de projeto usam a voz do Chomp. A voz é pela internet: saúde e bot com IA privada não vão para ela.
     private func reader(_ message: GroupMessage) -> LocalChatPersona? {
         guard message.stays != true else { return nil }
@@ -202,19 +170,21 @@ struct GroupConversation: View {
         if case .bot(let id) = message.author, let ai = model.project(group)?.bots.first(where: { $0.id == id })?.model, ModelRouter.privateProviders.contains(ai.provider) { return nil }
         return .sig
     }
-    private func writing(_ author: GroupMessage.Author) -> some View {
-        HStack(spacing: 12) { if let who = cast(author) { TeamScene(cast: who, scale: 0.8, ink: .mac, calm: !animates) }; WorkPhraseText(step: (model.gestures[group] ?? .thinking).title(en), since: startedAt, prefix: who(author) + " · ", showsTime: true).font(.system(size: 13)) }
-            .onAppear { startedAt = .now }.id(author)
-    }
+    private func writing(_ author: GroupMessage.Author) -> some View { line(author, at: group) }
     /// Dois ao mesmo tempo: cada um com o seu passo e o seu botão de parar.
     private func together(_ lane: ProjectsViewModel.Lane) -> some View {
         HStack(spacing: 12) {
-            if let who = cast(lane.author) { TeamScene(cast: who, scale: 0.8, ink: .mac, calm: !animates) }
-            WorkPhraseText(step: (model.gestures[group + "/" + lane.id] ?? .thinking).title(en), since: startedAt, prefix: who(lane.author) + " · ", showsTime: true).font(.system(size: 13))
+            line(lane.author, at: group + "/" + lane.id)
             Spacer(minLength: 8)
             Button(en ? "Stop" : "Parar") { model.stop(lane.id, in: group) }.buttonStyle(IslandActionStyle()).fixedSize()
                 .accessibilityLabel((en ? "Stop " : "Parar ") + (members.first { $0.id == lane.id }?.name ?? ""))
-        }.onAppear { if lane.id == model.lanes[group]?.first?.id { startedAt = .now } }
+        }
+    }
+    private func line(_ author: GroupMessage.Author, at place: String) -> some View {
+        HStack(spacing: 12) {
+            if let scene = cast(author) { TeamScene(cast: scene, scale: 0.8, ink: .mac, calm: !animates) }
+            WorkPhraseText(step: (model.gestures[place] ?? .thinking).title(en), since: model.since[place] ?? .now, prefix: who(author) + " · ", showsTime: true).font(.system(size: 13))
+        }.id(author)
     }
     private func fix(_ task: TeamTask) {
         let bots = model.project(task.project)?.bots ?? []
@@ -229,7 +199,6 @@ struct GroupConversation: View {
         }
     }
     private func who(_ author: GroupMessage.Author) -> String { author == .you ? (en ? "You" : "Você") : members.first { $0.author == author }?.name ?? (en ? "Removed bot" : "Bot removido") }
-    @State private var startedAt = Date.now
     private var busy: Bool { model.writing[group] != nil }
     @ViewBuilder private func face(_ author: GroupMessage.Author, size: CGFloat) -> some View {
         switch author {
@@ -286,8 +255,9 @@ struct GroupConversation: View {
         }.background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 0.75) }
     }
+    /// O projeto dos bots daqui, também numa conversa particular.
+    private var home: Project? { model.project(group) ?? model.book.projects.first { project in members.contains { member in project.bots.contains { $0.id == member.id } } } }
     private func attach(_ item: PastedAttachment) {
-        guard !busy else { return }
         Task { await model.attach(to: group) { try await item.load(SpatialAssistantCoordinator.activeInstance?.responseLanguage ?? "pt-BR") } }
     }
 
@@ -312,7 +282,18 @@ struct GroupConversation: View {
                         if now == nil, closed != nil, GroupMention.token(in: draft, caret: caret, among: members.map(\.name)) == nil { closed = nil }
                     }
                 HStack(spacing: 10) {
-                    AttachButton(types: CompanionDocument.attachable, en: en) { attach(.file($0)) }
+                    AttachButton(types: CompanionDocument.attachable, en: en, add: { attach(.file($0)) }) {
+                        Menu(en ? "Access" : "Modo de permissão") {
+                            if isBoard { ForEach(members) { member in if case .team(let person) = member.author { Menu(member.name) { PersonaAccessMenu(persona: person, en: en) } } } }
+                            else if let home = home { ForEach(home.bots.filter { bot in members.contains { $0.id == bot.id } }) { bot in
+                                Menu(bot.name) {
+                                    ForEach([AccessLevel.askAlways, .readAllowed, .allowed], id: \.self) { level in
+                                        Toggle(level.name(en), isOn: Binding(get: { bot.access == level }, set: { on in if on { var copy = bot; copy.access = level; model.save(copy, in: home.id, entry: nil) } }))
+                                    }
+                                }
+                            } }
+                        }
+                    }
                     Text(verbatim: model.ready ? busy ? (en ? "You can write while they work" : "Pode escrever enquanto trabalham") : (isBoard ? (en ? "Chomp hands it out" : "O Chomp distribui") : (en ? "With @, answers who you call" : "Com @, responde quem você chamar")) : (en ? "Turn on the agent engine in Settings, AI models, for groups to answer." : "Para os grupos responderem, ligue o motor de agentes em Ajustes, Modelos de IA.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     if model.ready, !members.isEmpty { LiveCallButton(name: name, en: en, isHere: { $0.isIn(group: group) }, press: { $0.press(group: group) }) }
@@ -334,4 +315,67 @@ struct GroupConversation: View {
             && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.attachments[group]?.isEmpty == false)
     }
     private func send() { if model.send(draft, in: group) { model.drafts[group] = "" } }
+}
+
+/// Uma fala do grupo, só com valores.
+private struct GroupMessageRow: View, Equatable {
+    let message: GroupMessage
+    let name: String, look: BotLook?
+    /// Para quem ela foi passada, ou quem ela marca.
+    let otherName: String, otherLook: BotLook?
+    let folder: String?
+    let busy: Bool
+    let reader: LocalChatPersona?
+    let en: Bool
+
+    @ViewBuilder var body: some View {
+        switch message.kind {
+        case .passed(let to), .asked(let to):
+            let asked = message.kind == .asked(to: to)
+            HStack(spacing: 8) {
+                face(message.author, look, size: 20); Image(systemName: "arrow.right").font(.system(size: 10)); face(to, otherLook, size: 20)
+                Text(verbatim: "\(name) \(asked ? (en ? "asked" : "perguntou a") : (en ? "handed to" : "passou para")) \(otherName): \(message.text)").lineLimit(2)
+            }.font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+        case .summary:
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { face(message.author, look, size: 22); Text(verbatim: "\(name) · " + (en ? "summary" : "resumo")).font(.system(size: 13, weight: .medium)) }
+                AgentMarkdownView(markdown: message.text, shops: [.team(.toni), .team(.sig)].contains(message.author))
+                MessageBar(id: message.id, text: message.text, reader: reader).padding(.leading, -8)
+            }.padding(16).frame(maxWidth: .infinity, alignment: .leading).dashCard()
+        case .failed:
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.circle").font(.system(size: 12))
+                Text(verbatim: "\(name): \(message.text)").font(.system(size: 13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }.foregroundStyle(CompanionStyle.muted).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+        case .said:
+            if message.author == .you {
+                VStack(alignment: .trailing, spacing: 6) {
+                if let files = message.attachments { MessageAttachments(items: files) }
+                OwnWords(text: message.text).padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(CompanionStyle.edge.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).frame(maxWidth: 520, alignment: .trailing)
+                MessageBar(id: message.id, text: message.text, date: message.date)
+                }.frame(maxWidth: .infinity, alignment: .trailing)
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    face(message.author, look, size: 34)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) { Text(verbatim: name).font(.system(size: 13, weight: .medium)); Text(verbatim: ProjectsPage.when(message.date, en)).font(.system(size: 11)).monospacedDigit().foregroundStyle(CompanionStyle.muted)
+                            if let to = message.calls { Text(verbatim: to == .you ? (en ? "for you" : "para você") : (en ? "for " : "para ") + otherName).font(.system(size: 11, weight: .medium)).foregroundStyle(to == .you ? CompanionStyle.accent : CompanionStyle.muted) }
+                        }
+                        AgentMarkdownView(markdown: message.text, shops: [.team(.toni), .team(.sig)].contains(message.author))
+                        if let folder { ReplyMediaView(text: message.text, folder: folder, busy: busy, en: en) }
+                        MessageBar(id: message.id, text: message.text, note: message.by, reader: reader).padding(.leading, -8)
+                    }
+                    Spacer(minLength: 0)
+                }.accessibilityElement(children: .contain)
+            }
+        }
+    }
+    @ViewBuilder private func face(_ author: GroupMessage.Author, _ look: BotLook?, size: CGFloat) -> some View {
+        switch author {
+        case .team(let person): AgentRingAvatar(persona: person, size: size)
+        case .bot: BotRingAvatar(look: look ?? BotLook(), size: size)
+        case .you: EmptyView()
+        }
+    }
 }

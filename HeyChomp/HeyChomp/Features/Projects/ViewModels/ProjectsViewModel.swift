@@ -326,12 +326,19 @@ import Foundation
         guard let project = project(id), let limit = project.monthlyLimit, usage(project).brl >= limit else { return nil }
         return tr("O projeto chegou ao limite de \(DisplayUnits().round(limit, from: .brl)) deste mês. Para continuar agora, aumente o limite em Editar projeto.", "The project reached this month's limit of \(DisplayUnits().round(limit, from: .brl)). To go on now, raise the limit in Edit project.")
     }
-    func setWriting(_ author: GroupMessage.Author?, in group: String) { writing[group] = author; if author == nil { lanes[group] = nil } }
+    /// Desde quando quem está na vez trabalha, por grupo e por raia. Fica aqui e não na tela: sair e voltar não zera a conta.
+    private(set) var since: [String: Date] = [:]
+    func setWriting(_ author: GroupMessage.Author?, in group: String) {
+        if author == nil { since = since.filter { $0.key != group && !$0.key.hasPrefix(group + "/") } } else if writing[group] != author || since[group] == nil { since[group] = now() }
+        writing[group] = author; if author == nil { lanes[group] = nil }
+    }
     /// Quem trabalha ao mesmo tempo em um grupo: o bot da vez e quem fala por ela agora, que pode ser um colega respondendo a uma pergunta.
     struct Lane: Equatable, Identifiable { var id: String; var author: GroupMessage.Author }
     @Published private(set) var lanes: [String: [Lane]] = [:]
     func setLane(_ id: String, _ author: GroupMessage.Author?, in group: String) {
         var list = lanes[group] ?? []
+        let key = group + "/" + id
+        if author == nil { since[key] = nil } else if since[key] == nil || list.first(where: { $0.id == id })?.author != author { since[key] = now() }
         if let author { if let at = list.firstIndex(where: { $0.id == id }) { list[at].author = author } else { list.append(Lane(id: id, author: author)) } }
         else { list.removeAll { $0.id == id }; gestures[group + "/" + id] = nil }
         lanes[group] = list.isEmpty ? nil : list

@@ -43,7 +43,7 @@ struct LocalChatPrompt: View {
                 headerBar
                 transcript
                 if !compact { recoverySections }
-                let attached = working ? [] : chat.attachments[conversation.id] ?? [], reading = chat.attaching[conversation.id] ?? 0
+                let attached = chat.attachments[conversation.id] ?? [], reading = chat.attaching[conversation.id] ?? 0
                 if !attached.isEmpty || reading > 0 {
                     let strip = AttachmentStrip(documents: attached, loading: reading, en: en) { chat.removeAttachment(at: $0, from: conversation.id) }
                     Group {
@@ -63,7 +63,7 @@ struct LocalChatPrompt: View {
         .frame(maxHeight: compact ? .infinity : nil)
         .padding(.bottom, 10)
         .dropDestination(for: URL.self) { urls, _ in
-            guard !working, !urls.isEmpty else { return false }
+            guard !urls.isEmpty else { return false }
             for url in urls { Task { await chat.attach(url, to: conversation.id) } }
             return true
         }
@@ -231,7 +231,7 @@ struct LocalChatPrompt: View {
         }
         ForEach(Array((chat.waiting[conversation.id] ?? []).enumerated()), id: \.offset) { index, text in
             VStack(alignment: .trailing, spacing: 4) {
-                Text(verbatim: text).font(.system(size: compact ? 12.5 : 14)).foregroundStyle(CompanionStyle.muted).padding(.horizontal, 14).padding(.vertical, 10)
+                Text(verbatim: text + (chat.waitingFiles(index, in: conversation.id).map { "\n" + $0 } ?? "")).font(.system(size: compact ? 12.5 : 14)).foregroundStyle(CompanionStyle.muted).padding(.horizontal, 14).padding(.vertical, 10)
                     .background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 Button(en ? "Goes when this reply ends · take back" : "Vai quando esta resposta acabar · tirar") { chat.takeBack(index, in: conversation.id) }
                     .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
@@ -321,7 +321,9 @@ struct LocalChatPrompt: View {
                     .frame(minHeight: 30)
             }
             HStack(spacing: 10) {
-                AttachButton(types: chat.usesEngine ? CompanionDocument.attachable : CompanionDocument.readable, en: en) { url in Task { await chat.attach(url, to: conversation.id) } }.disabled(working)
+                AttachButton(types: chat.usesEngine ? CompanionDocument.attachable : CompanionDocument.readable, en: en, add: { url in Task { await chat.attach(url, to: conversation.id) } }) {
+                    if chat.usesEngine { Menu(en ? "Access" : "Modo de permissão") { PersonaAccessMenu(persona: conversation.persona, en: en) } }
+                }
                 if chat.usesEngine && !preview {
                     Spacer(minLength: 8)
                     EngineModelPicker(chat: chat, conversationID: conversation.id)

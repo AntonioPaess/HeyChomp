@@ -658,8 +658,8 @@ final class AppModel {
             value.aiLimits = usage.limits.sorted { $0.used > $1.used }.prefix(4).map { SnapshotGauge(title: $0.title, part: $0.used) }
         }
         if let board {
-            func row(_ item: CloudBoard.Row) -> SnapshotRow { SnapshotRow(title: item.name, detail: (item.text ?? "").replacingOccurrences(of: "\n", with: " ").prefix(90).description, agent: Agent(rawValue: item.who)) }
-            value.working = board.running.prefix(4).map(row); value.latest = board.latest.prefix(3).map(row); value.macAt = board.date
+            let news = SnapshotRow.mac(board, macNow, bot: { self.bot($0) })
+            value.working = news.working; value.latest = news.latest; value.macAt = news.at
         }
         value.permits = permits()
         value.projects = archive.projects.prefix(4).map { SnapshotRow(title: $0.name, detail: $0.bots.count == 1 ? "1 bot" : "\($0.bots.count) bots") }

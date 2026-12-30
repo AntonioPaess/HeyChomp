@@ -176,6 +176,28 @@ extension MacContractsTests {
             #expect(model.waiting.isEmpty && model.selected?.messages.filter { $0.role == .user }.map(\.text) == ["Primeira", "Segunda"])
             }
         }
+        @Test("Arquivo entra durante a resposta: vai com a mensagem que espera, e volta para o campo se a resposta parar")
+        func filesDuringReply() async throws {
+            let isolated = try TestDefaults(); defer { isolated.cleanup() }
+            let engine = IntegrationLocalEngine(), store = MemoryLocalChatStore(), gate = IntegrationGate()
+            engine.gate = gate
+            let model = LocalChatViewModel(generator: engine, store: store, defaults: isolated.value)
+            func file(_ name: String) -> CompanionDocument { CompanionDocument(name: name, pages: ["texto"], truncated: false) }
+            try await withLocalChatResources([model], gates: [gate]) {
+            let a = try #require(await model.create())
+            model.select(a); model.draft = "Primeira"; model.send(to: a)
+            try await IntegrationWait.until { gate.entered }
+            await model.attach(to: a) { file("nota.txt") }
+            #expect(model.attachments[a]?.map(\.name) == ["nota.txt"])
+            model.draft = "Segunda"; model.send(to: a)
+            #expect(model.attachments[a] == nil && model.waitingFiles(0, in: a) == "nota.txt")
+            model.takeBack(0, in: a)
+            #expect(model.attachments[a]?.map(\.name) == ["nota.txt"] && model.draft == "Segunda" && model.waitingFiles(0, in: a) == nil)
+            gate.release()
+            try await IntegrationWait.until { model.generatingID == nil }
+            #expect(model.attachments[a]?.map(\.name) == ["nota.txt"], "o fim da resposta não apaga o que ainda não foi")
+            }
+        }
         @Test("G18.05 — restauração e falha/retry preservam o draft")
         func restoreAndFailure() async throws {
             let isolated = try TestDefaults(); defer { isolated.cleanup() }

@@ -68,6 +68,8 @@ struct SnapshotRow: Codable, Hashable, Sendable {
     var title: String
     var detail = ""
     var agent: Agent?
+    /// Quando quem fez é um bot de projeto: o rosto é o dele, e não o do Chomp.
+    var bot: SnapshotTeam.Bot?
 }
 
 struct SnapshotTeam: Codable, Hashable, Sendable, Identifiable {

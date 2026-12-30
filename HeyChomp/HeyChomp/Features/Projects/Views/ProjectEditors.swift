@@ -58,16 +58,25 @@ struct ProjectEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             SheetHeading(title: isNew ? (en ? "New project" : "Novo projeto") : (en ? "Edit project" : "Editar projeto"),
-                         detail: en ? "The bots you add later only see what is inside it. A Terminal command can reach the rest of the Mac, so it always asks you first." : "Os bots que você criar depois só enxergam o que está dentro dele. Um comando do Terminal alcança o resto do Mac, por isso sempre pergunta antes.", en: en) { dismiss() }
+                         detail: en ? "The bots you add later only see what is inside it. Terminal commands that reach outside it ask you first." : "Os bots que você criar depois só enxergam o que está dentro dele. Comando do Terminal que sai da pasta pergunta antes.", en: en) { dismiss() }
             if isNew {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(en ? "Start from" : "Começar de").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
-                    PageChoices(values: ProjectTemplate.allCases, selection: $template, columns: 3, height: 34) { $0.title(en) }
+                    PageChoices(values: ProjectTemplate.allCases, selection: $template, columns: 4, height: 34) { $0.title(en) }
+                        // Trocar de modelo troca as regras, menos as que a pessoa escreveu.
+                        .onChange(of: template) { old, now in if project.rules == nil || project.rules == old.rules(en) { project.rules = now.rules(en) } }
                     team
                 }
             }
             FormField(title: en ? "Name" : "Nome") { TextField(en ? "Company X" : "Empresa X", text: $project.name).textFieldStyle(.plain) }
             FormField(title: en ? "What it is" : "Sobre o que é") { TextField(en ? "Delivery app" : "App de entregas", text: $project.about).textFieldStyle(.plain) }
+            FormField(title: en ? "Rules for the whole team" : "Regras para a equipe toda", height: 92) {
+                TextEditor(text: Binding(get: { project.rules ?? "" }, set: { project.rules = $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }))
+                    .font(.system(size: 13)).scrollContentBackground(.hidden).padding(.leading, -5).padding(.vertical, 8).frame(height: 92)
+                    .overlay(alignment: .topLeading) {
+                        if project.rules == nil { Text(en ? "What every bot must follow, one per line." : "O que todos os bots precisam seguir, uma por linha.").foregroundStyle(CompanionStyle.muted).padding(.vertical, 8).allowsHitTesting(false) }
+                    }
+            }
             HStack(alignment: .top, spacing: 14) {
                 FormField(title: en ? "Folder" : "Pasta") {
                     Button { pick() } label: {
@@ -119,7 +128,8 @@ struct ProjectEditor: View {
                         }.help(bot.brief).accessibilityElement(children: .combine).accessibilityHint(bot.brief)
                     }
                 }
-                Text(en ? "They work in sprints: plan, your approval, build, test and review." : "Trabalham em sprint: plano, sua aprovação, construção, teste e revisão.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+                Text(template == .thesis ? (en ? "Sources, drafts and a demanding examiner. What it finds goes through the Advisor." : "Fontes, rascunhos e uma banca exigente. O que ela acha passa pela Orientação.")
+                     : (en ? "They work in sprints: plan, your approval, build, test and review." : "Trabalham em sprint: plano, sua aprovação, construção, teste e revisão.")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(CompanionStyle.edge.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         } else {
             VStack(alignment: .leading, spacing: 10) {
@@ -141,11 +151,11 @@ struct ProjectEditor: View {
         guard !clean.isEmpty, clean.allSatisfy({ $0.isASCII && $0.isNumber || $0 == "." }), clean.filter({ $0 == "." }).count <= 1, let value = Decimal(string: clean, locale: Locale(identifier: "en_US_POSIX")), value > 0 else { return nil }
         return value
     }
-    private func pick() { if let folder = Self.pickFolder(en) { project.folder = folder } }
-    static func pickFolder(_ en: Bool) -> String? {
+    private func pick() { Self.pickFolder(en) { project.folder = $0 } }
+    static func pickFolder(_ en: Bool, _ done: @escaping (String) -> Void) {
         let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true
         panel.prompt = en ? "Choose" : "Escolher"
-        return panel.runModal() == .OK ? panel.url?.path : nil
+        FilePanel.show(panel) { if let path = panel.url?.path { done(path) } }
     }
 }
 
@@ -159,6 +169,8 @@ struct BotEditor: View {
     let save: (ProjectBot) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var pickedTrait = false
+    /// Ferramentas com “Sempre para este bot”.
+    @State private var always: [String] = []
     private var isNew: Bool { !project.bots.contains { $0.id == bot.id } }
     private var name: String { bot.name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var taken: Bool { project.bots.contains { $0.id != bot.id && $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame } }
@@ -172,7 +184,7 @@ struct BotEditor: View {
                 fields
             }.fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .center, spacing: 12) {
-                Text(en ? "Spending, sending, deleting, publishing and Terminal commands always ask. A bot can't change its own access." : "Gastar, enviar, apagar, publicar e rodar comandos sempre perguntam. O bot não muda o próprio acesso.")
+                Text(en ? "Spending always asks. Sending, deleting and publishing ask until you choose “Always” on the card. A bot can't change its own access." : "Gastar sempre pergunta. Enviar, apagar e publicar perguntam até você escolher “Sempre” no cartão. O bot não muda o próprio acesso.")
                     .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 Button(en ? "Cancel" : "Cancelar") { dismiss() }.buttonStyle(IslandActionStyle(height: 36)).keyboardShortcut(.cancelAction)
                 Button(isNew ? (en ? "Create bot" : "Criar bot") : (en ? "Save" : "Salvar")) { bot.name = name; bot.role = bot.role?.trimmingCharacters(in: .whitespacesAndNewlines); save(bot); dismiss() }
@@ -181,6 +193,7 @@ struct BotEditor: View {
         }
         .padding(26).frame(width: 860).background(CompanionStyle.background).foregroundStyle(CompanionStyle.ink)
         .onAppear { if isNew { bot.look.trait = bot.job.trait } }
+        .task { always = await EngineHost.shared.standingGrants()[bot.id] ?? [] }
     }
 
     private var preview: some View {
@@ -238,6 +251,13 @@ struct BotEditor: View {
                 Text(en ? "Access" : "Acesso").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
                 AccessPicker(level: $bot.access, en: en)
                 Text(verbatim: bot.access.explained(en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                if !always.isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(verbatim: (en ? "Always allowed: " : "Sempre permitido: ") + Array(Set(always.map { EnginePermissionCard.toolTitle($0, english: en) })).sorted().joined(separator: ", "))
+                            .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+                        Button(en ? "Ask again" : "Voltar a perguntar") { Task { await EngineHost.shared.revokeGrants(bot.id); always = [] } }.buttonStyle(IslandActionStyle()).fixedSize()
+                    }
+                }
             }
             if !others.isEmpty { rules }
         }

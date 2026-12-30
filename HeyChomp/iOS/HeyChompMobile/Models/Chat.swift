@@ -157,7 +157,7 @@ struct Bot: Codable, Identifiable, Hashable, Sendable {
 
     /// As mesmas funções do Mac.
     enum Role: String, Codable, CaseIterable, Identifiable, Sendable {
-        case developer, architecture, product, design, quality, content, research
+        case developer, architecture, product, design, quality, review, content, research
         var id: Self { self }
         var title: String {
             switch self {
@@ -166,12 +166,13 @@ struct Bot: Codable, Identifiable, Hashable, Sendable {
             case .product: tr("Produto", "Product")
             case .design: "Design"
             case .quality: tr("Qualidade", "Quality")
+            case .review: tr("Revisor", "Reviewer")
             case .content: tr("Conteúdo", "Content")
             case .research: tr("Pesquisa", "Research")
             }
         }
         var trait: Trait {
-            switch self { case .developer: .glasses; case .architecture: .cap; case .product: .tie; case .design: .pencil; case .quality: .sprout; case .content, .research: .headphones }
+            switch self { case .developer: .glasses; case .architecture: .cap; case .product: .tie; case .design: .pencil; case .quality: .sprout; case .review: .glasses; case .content, .research: .headphones }
         }
     }
 

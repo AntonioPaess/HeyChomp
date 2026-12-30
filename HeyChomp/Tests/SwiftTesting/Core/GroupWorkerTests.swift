@@ -169,16 +169,64 @@ extension LogicTests {
       var project = Project(name: "App", bots: team); project.folder = "/tmp/x"
       model.save(project)
       #expect(project.sprints)
-      runner.script = ["PO": ["Plano. Posso começar?", "@CTO: tarefa 1", "Sprint fechada."], "CTO": ["@Designer: a tela", "@PO: revisado"], "Designer": ["@Dev: a tela é assim"],
+      runner.script = ["PO": ["Plano. Posso começar?", "@CTO: tarefa 1", "Sprint fechada."], "CTO": ["@Designer: a tela", "**Corrigir agora**\n@Dev: arrume", "@PO: revisado"], "Designer": ["@Dev: a tela é assim"],
                        "Dev": ["@QA: pronto", "@QA: corrigi"], "QA": ["@Dev: falhou", "@CTO: passou"]]
       model.send("quero um login", in: project.id); await worker.finish(project.id)
       // O plano espera a aprovação.
       #expect(runner.turns.map(\.agent.id) == ["PO"])
       model.send("aprovado", in: project.id); await worker.finish(project.id)
-      #expect(runner.turns.dropFirst().map(\.agent.id) == ["PO", "CTO", "Designer", "Dev", "QA", "Dev", "QA", "CTO", "PO"])
+      #expect(runner.turns.dropFirst().map(\.agent.id) == ["PO", "CTO", "Designer", "Dev", "QA", "CTO", "Dev", "QA", "CTO", "PO"])
       #expect(model.messages(project.id).last?.text == "Sprint fechada.")
       #expect(runner.turns.allSatisfy { $0.instructions.contains("SPRINT.md") })
       #expect(runner.turns[0].instructions.contains("PARE para ele aprovar") && !runner.turns[4].instructions.contains("PARE para ele aprovar"))
+    }
+
+    /// CTO, Dev, QA e Revisor, com ids iguais aos nomes.
+    private func reviewers(_ model: ProjectsViewModel) -> Project {
+      let project = Project(name: "App", folder: "/tmp/x", bots: [
+        ProjectBot(id: "CTO", name: "CTO", job: .architecture, brief: "Decide"), ProjectBot(id: "Dev", name: "Dev", job: .developer, brief: "Faz"),
+        ProjectBot(id: "QA", name: "QA", job: .quality, brief: "Testa"), ProjectBot(id: "Revisor", name: "Revisor", job: .review, brief: "Revisa", passesTo: ["Dev"]),
+      ])
+      model.save(project)
+      return project
+    }
+
+    @Test("Triagem: o achado do Revisor vai ao CTO mesmo que ele chame o Dev; o que é raro vira anotação e a tarefa acaba")
+    func triage() async throws {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = reviewers(model)
+      #expect(project.receivers(of: project.bots[3]).map(\.id) == ["CTO"] && project.rival(of: project.bots[3]) == nil)
+      runner.script = ["Revisor": ["Achei.\n@Dev: envia para a develop pelo endereço de push", "Achei.\n@Dev: nome com ẞ escapa"],
+                       "CTO": ["**Corrigir agora**: quebra o critério.\n@Dev: confira todo endereço", "**Anotar**: raro. Está no BUG_REPORT.md. Tarefa aceita."],
+                       "Dev": ["Corrigi.\n@Revisor: confira só isso"]]
+      model.send("@Revisor revise a entrega", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.map(\.agent.id) == ["Revisor", "CTO", "Dev", "Revisor", "CTO"])
+      #expect(runner.turns[0].instructions.contains("nunca direto a quem fez") && runner.turns[1].text == "envia para a develop pelo endereço de push")
+      #expect(runner.turns[1].instructions.contains("Chegaram achados") && runner.turns[1].instructions.contains("revise a entrega") && !runner.turns[1].instructions.contains("já voltou"))
+      #expect(runner.turns[4].instructions.contains("já voltou para correção uma vez") && runner.turns[1].instructions.contains("BUG_REPORT.md"))
+      #expect(!runner.turns[2].instructions.contains("Norma da sua função"))
+      #expect(model.messages(project.id).last?.kind != .failed && model.writing.isEmpty)
+    }
+
+    @Test("Triagem: na terceira volta o app pergunta à pessoa em vez de seguir")
+    func triageAsks() async throws {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = reviewers(model)
+      runner.script = ["QA": Array(repeating: "@CTO: falhou", count: 9), "CTO": Array(repeating: "@Dev: arrume o login", count: 9), "Dev": Array(repeating: "@QA: pronto", count: 9)]
+      model.send("@QA teste", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.filter { $0.agent.id == "Dev" }.count == TeamTriage.rounds && runner.turns.last?.agent.id == "CTO")
+      let last = try #require(model.messages(project.id).last)
+      #expect(last.calls == .you && last.text.contains("arrume o login"))
+      // A resposta dela abre outra conta.
+      model.send("corrija mais uma vez", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.filter { $0.agent.id == "Dev" }.count > TeamTriage.rounds)
+    }
+
+    @Test("Sem quem decida, o achado grave volta direto a quem fez")
+    func noJudge() {
+      let project = Project(name: "App", bots: [ProjectBot(id: "Dev", name: "Dev", job: .developer, brief: ""), ProjectBot(id: "QA", name: "QA", job: .quality, brief: "")])
+      #expect(project.receivers(of: project.bots[1]).map(\.id) == ["Dev"] && project.judge(for: project.bots[1]) == nil)
+      #expect(TeamTriage.norm(for: project.bots[1], in: project)?.contains("Só o que é grave volta") == true)
     }
 
     @Test("G33.162 completar a equipe põe só quem falta e não mexe em quem já está")
@@ -187,7 +235,7 @@ extension LogicTests {
       var project = Project(name: "HeyChomp", bots: mine, access: .readAllowed)
       #expect(!project.sprints)
       let missing = ProjectTemplate.app.missing(in: project, false)
-      #expect(missing.map(\.name) == ["Designer", "QA"] && missing.allSatisfy { $0.access == .readAllowed })
+      #expect(missing.map(\.name) == ["Designer", "QA", "Revisor"] && missing.allSatisfy { $0.access == .readAllowed })
       project.bots += missing
       #expect(project.sprints && ProjectTemplate.app.missing(in: project, false).isEmpty)
     }
@@ -329,16 +377,16 @@ extension LogicTests {
     func chosenPath() {
       let (model, _, _, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
       let project = team(model) { bots in
-        var reviewer = ProjectBot(id: "Revisor", name: "Revisor"); reviewer.role = "Revisão de código"; reviewer.passesTo = ["QA", "Dev"]; reviewer.differsFrom = "Dev"
+        var reviewer = ProjectBot(id: "Olho", name: "Olho"); reviewer.role = "Revisão de código"; reviewer.passesTo = ["QA", "Dev"]; reviewer.differsFrom = "Dev"
         bots.append(reviewer)
-        for at in bots.indices where bots[at].name == "Dev" { bots[at].passesTo = ["Revisor"] }
+        for at in bots.indices where bots[at].name == "Dev" { bots[at].passesTo = ["Olho"] }
       }
       func bot(_ name: String) -> ProjectBot { project.bots.first { $0.name == name }! }
-      #expect(project.receivers(of: bot("Dev")).map(\.name) == ["Revisor"])
-      #expect(GroupWorker.sprint(bot("Dev"), in: project).contains("vale sobre a ordem acima: Revisor."))
-      let review = GroupWorker.sprint(bot("Revisor"), in: project)
+      #expect(project.receivers(of: bot("Dev")).map(\.name) == ["Olho"])
+      #expect(GroupWorker.sprint(bot("Dev"), in: project).contains("vale sobre a ordem acima: Olho."))
+      let review = GroupWorker.sprint(bot("Olho"), in: project)
       #expect(review.contains("passe adiante") && review.contains("Dev, QA"))
-      #expect(project.rival(of: bot("Revisor"))?.name == "Dev")
+      #expect(project.rival(of: bot("Olho"))?.name == "Dev")
       #expect(!GroupWorker.sprint(bot("QA"), in: project).contains("vale sobre a ordem acima"))
     }
 
@@ -347,18 +395,18 @@ extension LogicTests {
       let (model, _, _, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
       var project = team(model)
       func to(_ name: String) -> Set<String> { Set(project.receivers(of: project.bots.first { $0.id == name }!).map(\.id)) }
-      #expect(to("PO") == ["CTO"] && to("CTO") == ["Designer", "Dev", "PO"] && to("Designer") == ["Dev"] && to("Dev") == ["QA"] && to("QA") == ["Dev", "CTO"])
+      #expect(to("PO") == ["CTO"] && to("CTO") == ["Designer", "Dev", "Revisor", "PO"] && to("Designer") == ["Dev"] && to("Dev") == ["QA", "Revisor"] && to("QA") == ["Revisor", "CTO"] && to("Revisor") == ["CTO"])
       #expect(project.rival(of: project.bots.first { $0.id == "QA" }!)?.id == "Dev")
       // Função própria entra no projeto sem virar parte da sprint, e a escolha da pessoa vale sobre a da função.
       project.bots.append(ProjectBot(id: "adv", name: "Advogada", role: "Direito digital"))
-      #expect(to("Dev") == ["QA", "adv"] && to("adv").count == 5)
+      #expect(to("Dev") == ["QA", "Revisor", "adv"] && to("adv").count == 6)
       project.bots[project.bots.firstIndex { $0.id == "Dev" }!].passesTo = []
       #expect(to("Dev").isEmpty)
       project.bots[project.bots.firstIndex { $0.id == "Dev" }!].passesTo = [ProjectBot.anyone]
-      #expect(to("Dev").count == 5)
+      #expect(to("Dev").count == 6)
       // Trocar a função de quem testa desfaz a sprint: volta a valer qualquer colega.
       project.bots[project.bots.firstIndex { $0.id == "QA" }!].role = "Revisora"
-      #expect(!project.sprints && to("PO").count == 5)
+      #expect(!project.sprints && to("PO").count == 6)
     }
 
     @Test("G33.171 projeto salvo antes das regras abre igual")
@@ -498,7 +546,7 @@ extension LogicTests {
 
     @Test("G33.110 bot de projeto não ganha permissão para sempre; voltar para Só perguntar tira a que havia")
     func access() async {
-      #expect(EnginePermissionCard.choices(for: .write, bot: true) == [.once, .deny])
+      #expect(EnginePermissionCard.choices(for: .write) == [.once, .always, .deny])
       let gate = ActionGate(policy: SimpleActionPolicy(), state: GateState(levels: [:], standingGrants: ["dev|shell"], completedKeys: []), now: { .now })
       await gate.setLevel(.allowed, for: "dev"); await gate.setLevel(.askAlways, for: "dev")
       #expect(await gate.snapshot().standingGrants.isEmpty)

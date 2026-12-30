@@ -35,7 +35,7 @@ struct RootView: View {
         } message: { Text(app.saveProblem ?? "") }
         .onOpenURL { url in if app.profile.finishedOnboarding { router.open(url) } }
         .onChange(of: phase, initial: true) { _, phase in
-            if phase == .background { Task { await app.finishCloud() } }
+            if phase == .background { AwayRefresh.plan(); Task { await app.finishCloud() } }
             guard phase == .active else { return }
             Task { await app.refresh() }
         }

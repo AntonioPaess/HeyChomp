@@ -28,6 +28,15 @@ struct LocalChatMessageFocus: Equatable {
     @Published private(set) var submitted: [String: UUID] = [:]
     @Published private(set) var failures: [String: UUID] = [:]
     @Published private(set) var attachments: [String: [CompanionDocument]] = [:]
+    /// Os arquivos do pedido em andamento: voltam para o campo se a resposta não vier.
+    private var flying: [String: [CompanionDocument]] = [:]
+    /// Os arquivos de cada mensagem que espera a vez, na ordem de `waiting`.
+    private var parked: [String: [[CompanionDocument]]] = [:]
+    func waitingFiles(_ index: Int, in id: String) -> String? {
+        guard let files = parked[id], files.indices.contains(index), !files[index].isEmpty else { return nil }
+        return files[index].map(\.name).joined(separator: " · ")
+    }
+    private func land(_ id: String) { if let back = flying.removeValue(forKey: id), !back.isEmpty { attachments[id] = back + (attachments[id] ?? []) } }
     /// Arquivos ainda sendo lidos ou transcritos, por conversa.
     @Published private(set) var attaching: [String: Int] = [:]
     private let files: AttachmentStore
@@ -331,7 +340,7 @@ struct LocalChatMessageFocus: Equatable {
         files.remove(conversations.filter { ids.contains($0.id) }.flatMap { $0.messages.flatMap { $0.attachments ?? [] } })
         conversations.removeAll { ids.contains($0.id) }
         for id in ids {
-            drafts[id] = nil; attachments[id] = nil; submitted[id] = nil; failures[id] = nil; states[id] = nil
+            drafts[id] = nil; attachments[id] = nil; flying[id] = nil; parked[id] = nil; waiting[id] = nil; submitted[id] = nil; failures[id] = nil; states[id] = nil
             screenSelections[id] = nil; engineChoice[id] = nil
         }
         saveEngineChoice()
@@ -343,7 +352,7 @@ struct LocalChatMessageFocus: Equatable {
     }
     func attach(to id: String, _ load: () async throws -> CompanionDocument) async {
         let limit = usesEngine ? CompanionDocument.limit : 2
-        guard generatingID != id, conversations.contains(where: { $0.id == id }) else { return }
+        guard conversations.contains(where: { $0.id == id }) else { return }
         guard (attachments[id]?.count ?? 0) + (attaching[id] ?? 0) < limit else { notice = AttachmentFailure.tooMany(limit).localizedDescription; return }
         attaching[id, default: 0] += 1
         defer { attaching[id] = (attaching[id] ?? 1) > 1 ? attaching[id]! - 1 : nil }
@@ -374,18 +383,27 @@ struct LocalChatMessageFocus: Equatable {
         send(to: id, screenRetry: question)
     }
     func send(to id: String) { if generatingID == nil { send(to: id, screenRetry: nil) } else { wait(to: id) } }
-    var canWait: Bool { generatingID != nil && selectedID.map { !(drafts[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attaching[$0] == nil } ?? false }
+    var canWait: Bool { generatingID != nil && selectedID.map { (!(drafts[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || bareFiles($0)) && attaching[$0] == nil } ?? false }
     private func wait(to id: String) {
-        let text = (drafts[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard id == selectedID, !text.isEmpty else { return }
+        var text = (drafts[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty, bareFiles(id) { text = CompanionDocument.bareRequest }
+        guard id == selectedID, !text.isEmpty, attaching[id] == nil else { return }
         guard text.utf8.count <= LocalChatContext.maximumPromptBytes else { notice = LocalChatError.inputTooLong.localizedDescription; return }
-        waiting[id, default: []].append(text); drafts[id] = ""; submitted[id] = UUID()
+        waiting[id, default: []].append(text); parked[id, default: []].append(attachments.removeValue(forKey: id) ?? []); drafts[id] = ""; submitted[id] = UUID()
     }
     /// Volta para o campo o que ainda não foi.
     func takeBack(_ index: Int, in id: String) {
         guard waiting[id]?.indices.contains(index) == true, let text = waiting[id]?.remove(at: index) else { return }
         if waiting[id]?.isEmpty == true { waiting[id] = nil }
+        let files = unpark(index, in: id)
+        if !files.isEmpty { attachments[id, default: []] += files }
+        if text == CompanionDocument.bareRequest, !files.isEmpty { return }
         drafts[id] = [drafts[id] ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+    private func unpark(_ index: Int, in id: String) -> [CompanionDocument] {
+        guard parked[id]?.indices.contains(index) == true, let files = parked[id]?.remove(at: index) else { return [] }
+        if parked[id]?.isEmpty == true { parked[id] = nil }
+        return files
     }
     private func sendWaiting(after done: String) {
         guard generatingID == nil else { return }
@@ -394,7 +412,8 @@ struct LocalChatMessageFocus: Equatable {
         guard let id = waiting[done] == nil ? waiting.keys.sorted().first : done, let text = waiting[id]?.first else { return }
         waiting[id]?.removeFirst()
         if waiting[id]?.isEmpty == true { waiting[id] = nil }
-        if !send(to: id, screenRetry: nil, forwarded: (text, [])) { drafts[id] = [drafts[id] ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n") }
+        let files = unpark(0, in: id)
+        if !send(to: id, screenRetry: nil, forwarded: (text, files)) { if !files.isEmpty { attachments[id, default: []] += files }; drafts[id] = [drafts[id] ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n") }
     }
     /// `forwarded`: pedido que veio de outra conversa. Não passa pelo rascunho nem pelos anexos daqui.
     @discardableResult
@@ -438,7 +457,8 @@ struct LocalChatMessageFocus: Equatable {
         conversations[index].messages.append(reply); conversations[index].updatedAt = .now
         if screenRetry == nil {
             if history.count == 1 { conversations[index].title = String((text == CompanionDocument.bareRequest ? documents.first?.name ?? text : text).prefix(70)) }
-            if forwarded == nil { drafts[id] = "" }
+            flying[id] = documents
+            if forwarded == nil { drafts[id] = ""; attachments[id] = nil }
             submitted[id] = UUID()
         }
         notice = nil; states[id] = .working; generatingID = id; gestureHold.begin()
@@ -477,7 +497,7 @@ struct LocalChatMessageFocus: Equatable {
                 }
                 try Task.checkCancellation()
                 guard runID == run else { return }
-                if screenRetry == nil, forwarded == nil { attachments[id] = nil }
+                flying[id] = nil
                 guard !final.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, final.utf8.count <= 16_384 else { throw LocalChatError.emptyResponse }
                 flush(); replace(reply.id, in: id, text: final)
                 keepHere(reply.id, in: id, since: began)
@@ -503,7 +523,7 @@ struct LocalChatMessageFocus: Equatable {
                     } else {
                         conversations[index].messages.removeAll { $0.id == reply.id || $0.id == user.id }
                         if (drafts[id] ?? "").isEmpty { drafts[id] = text }
-                        if let forwarded, attachments[id]?.isEmpty ?? true { attachments[id] = forwarded.documents.isEmpty ? nil : forwarded.documents }
+                        land(id)
                     }
                     states[id] = Task.isCancelled || error is CancellationError ? .interrupted : .failed
                     if states[id] == .failed { failures[id] = UUID() }
@@ -588,7 +608,7 @@ struct LocalChatMessageFocus: Equatable {
                 if let item = conversations[index].messages.firstIndex(where: { $0.id == turn.reply.id }) { conversations[index].messages[item] = previousReply }
             } else {
                 conversations[index].messages.removeAll { $0.id == turn.user.id || $0.id == turn.reply.id }
-                files.remove(turn.user.attachments ?? [])
+                files.remove(turn.user.attachments ?? []); land(turn.chat)
                 if (drafts[turn.chat] ?? "").isEmpty { drafts[turn.chat] = turn.user.text }
             }
             states[turn.chat] = timedOut ? .failed : .interrupted

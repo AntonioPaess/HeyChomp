@@ -142,6 +142,23 @@ extension LogicTests {
       }
     }
 
+    @Test("Modelos de app e de TCC: regras da equipe, revisor que passa a quem decide, e a lista certa para o que fica para depois", arguments: [true, false])
+    func rules(en: Bool) throws {
+      for (template, list) in [(ProjectTemplate.app, "BUG_REPORT.md"), (.thesis, "PENDENCIAS.md")] {
+        let rules = try #require(template.rules(en))
+        var project = Project(name: "X", rules: rules, folder: "/tmp/x", bots: template.bots(en, access: .askAlways))
+        #expect(rules.contains(list) && rules.contains("10. "))
+        let checker = try #require(project.bot(.review)), judge = try #require(project.bot(.architecture))
+        #expect(project.judge(for: checker) == judge && !project.receivers(of: checker).contains { $0.makes })
+        #expect(TeamTriage.norm(for: judge, in: project)?.contains(list) == true)
+        #expect(project.bots.allSatisfy { GroupWorker.instructions($0, in: project, from: nil).contains(rules) })
+        project.rules = nil
+        #expect(!GroupWorker.instructions(judge, in: project, from: nil).contains("Regras deste projeto"))
+        #expect(template.missing(in: project, en).isEmpty)
+      }
+      #expect(ProjectTemplate.idea.rules(en) == nil)
+    }
+
     @Test("G33.134 os cartões encolhem com a equipe e nunca passam da largura")
     func grid() {
       for slots in 1...24 {

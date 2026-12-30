@@ -254,8 +254,10 @@ struct CompanionDocument: Sendable {
             let panel = NSSavePanel(); panel.nameFieldStringValue = representation.name
             panel.allowedContentTypes = UTType(filenameExtension: (representation.name as NSString).pathExtension).map { [$0] } ?? []
             panel.canCreateDirectories = true
-            guard panel.runModal() == .OK, let destination = panel.url else { return }
-            try representation.data.write(to: destination, options: .atomic); issue = nil
+            FilePanel.show(panel) { [weak self] in
+                guard let destination = panel.url else { return }
+                do { try representation.data.write(to: destination, options: .atomic); self?.issue = nil } catch { self?.report(error) }
+            }
         }
         catch { report(error) }
     }

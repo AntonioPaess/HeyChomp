@@ -207,7 +207,7 @@ struct CompanionArtifactShelf: View {
     private func importDocument() {
         let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.pdf, .plainText, .sourceCode, .json, .commaSeparatedText]
-        if panel.runModal() == .OK, let url = panel.url { Task { do { _ = try await library.importDocument(url) } catch { library.report(error) } } }
+        FilePanel.show(panel) { if let url = panel.url { Task { do { _ = try await library.importDocument(url) } catch { library.report(error) } } } }
     }
     private func kindTitle(_ kind: CompanionArtifact.Kind?) -> String {
         switch kind {

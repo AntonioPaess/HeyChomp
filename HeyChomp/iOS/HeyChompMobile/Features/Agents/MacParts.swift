@@ -173,3 +173,22 @@ struct ProvidersCard: View {
         }
     }
 }
+
+extension SnapshotRow {
+    /// O que o widget Equipe mostra. O recado de agora do Mac vale mais que o resumo de minutos atrás.
+    static func mac(_ board: CloudBoard, _ now: MacNow?, bot find: (UUID) -> Bot?) -> (working: [SnapshotRow], latest: [SnapshotRow], at: Date) {
+        func row(_ who: String, _ name: String, _ text: String?, _ empty: String) -> SnapshotRow {
+            let bot = UUID(uuidString: who).flatMap(find)
+            return SnapshotRow(title: name, detail: plain(text) ?? empty, agent: Agent(rawValue: who), bot: bot.map { .init(id: $0.id, name: $0.name, color: $0.color, trait: $0.trait) })
+        }
+        let doing = tr("trabalhando agora", "working now"), done = tr("terminou", "finished")
+        let live = now.flatMap { $0.date > board.date ? $0 : nil }
+        let working = live.map { $0.works.map { row($0.who, $0.name, $0.step ?? $0.text, doing) } } ?? board.running.map { row($0.who, $0.name, $0.text, doing) }
+        return (Array(working.prefix(4)), board.latest.prefix(3).map { row($0.who, $0.name, $0.text, done) }, live?.date ?? board.date)
+    }
+    /// Uma linha de widget não desenha as marcas do texto: crase, asterisco e título saem.
+    static func plain(_ text: String?) -> String? {
+        let flat = (text ?? "").replacingOccurrences(of: "[`*#]+", with: "", options: .regularExpression).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return flat.isEmpty ? nil : String(flat.prefix(90))
+    }
+}

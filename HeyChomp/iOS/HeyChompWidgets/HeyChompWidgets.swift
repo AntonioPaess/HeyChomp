@@ -261,6 +261,17 @@ struct TeamWidget: Widget {
     }
 }
 
+/// O rosto de quem fez: alguém da equipe, o bot do projeto, ou o Mac quando o iPhone não conhece quem foi.
+private struct RowFace: View {
+    let row: SnapshotRow
+    let size: CGFloat
+    var body: some View {
+        if let agent = row.agent { AgentAvatar(agent: agent, size: size) }
+        else if let bot = row.bot { BotFace(color: bot.color, trait: bot.trait, size: size) }
+        else { Image(systemName: "desktopcomputer").font(.system(size: size * 0.5)).foregroundStyle(Palette.muted).frame(width: size, height: size) }
+    }
+}
+
 private struct TeamContent: View {
     let entry: SnapshotEntry
     @Environment(\.widgetFamily) private var family
@@ -279,7 +290,7 @@ private struct TeamContent: View {
             VStack(alignment: .leading) { AgentAvatar(agent: .chomp, size: 34); Spacer(); NeedsApp(text: tr("Ligue o HeyChomp do Mac no app.", "Link HeyChomp on your Mac in the app.")) }.frame(maxWidth: .infinity, alignment: .leading)
         } else if family == .systemSmall {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: -8) { ForEach(Array((working.isEmpty ? latest : working).prefix(3).enumerated()), id: \.offset) { AgentAvatar(agent: $1.agent ?? .chomp, size: 34) } }
+                HStack(spacing: -8) { ForEach(Array((working.isEmpty ? latest : working).prefix(3).enumerated()), id: \.offset) { RowFace(row: $1, size: 34) } }
                 Spacer()
                 Text(count).font(.footnote).foregroundStyle(working.isEmpty ? Palette.muted : Palette.accent)
                 Text((working.first ?? latest.first)?.detail ?? "").font(.subheadline).lineLimit(2)
@@ -290,7 +301,7 @@ private struct TeamContent: View {
                 HStack { Text(count).font(.subheadline.weight(.medium)); Spacer(); seen }
                 ForEach(Array((working.isEmpty ? latest : working).prefix(2).enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 10) {
-                        AgentAvatar(agent: row.agent ?? .chomp, size: 32)
+                        RowFace(row: row, size: 32)
                         VStack(alignment: .leading, spacing: 0) { Text(row.title).font(.subheadline); Text(row.detail).font(.caption).foregroundStyle(Palette.muted).lineLimit(1) }
                         Spacer(minLength: 0)
                         if !working.isEmpty { Circle().fill(Palette.accent).frame(width: 7, height: 7) }

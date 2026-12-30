@@ -30,7 +30,7 @@ enum StarterTeam: String, CaseIterable, Identifiable {
         case .content: [
             (tr("Pesquisador", "Researcher"), .research, tr("Levanta perguntas e ângulos sobre o tema e avisa o que precisa ser conferido em uma fonte.", "Raises questions and angles on the topic and flags what must be checked against a source.")),
             (tr("Redator", "Writer"), .content, tr("Escreve no meu tom, com três começos diferentes e um texto pronto.", "Writes in my voice, with three different openings and one finished text.")),
-            (tr("Revisor", "Reviewer"), .quality, tr("Corta o que não tem prova e lista as correções antes de eu publicar.", "Cuts what has no proof and lists the corrections before I publish.")),
+            (tr("Revisor", "Reviewer"), .review, tr("Corta o que não tem prova e lista as correções antes de eu publicar.", "Cuts what has no proof and lists the corrections before I publish.")),
         ]
         case .idea: [
             (tr("Mercado", "Market"), .research, tr("Lista o que preciso descobrir sobre clientes, preços e concorrentes, e como descobrir.", "Lists what I need to learn about customers, prices and competitors, and how to learn it.")),

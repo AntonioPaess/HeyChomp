@@ -102,7 +102,7 @@ struct VaultPage: View {
 
     private func export(_ item: VaultItem) {
         let panel = NSSavePanel(); panel.nameFieldStringValue = item.detail
-        if panel.runModal() == .OK, let url = panel.url { _ = vault.export(item, to: url) }
+        FilePanel.show(panel) { if let url = panel.url { _ = vault.export(item, to: url) } }
     }
 
     private func words(_ problem: VaultError) -> String {

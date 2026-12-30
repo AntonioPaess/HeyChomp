@@ -17,7 +17,7 @@ struct SelectableText: NSViewRepresentable {
     func updateNSView(_ view: SelectableTextView, context: Context) {
         view.whole = whole; view.en = en
         guard view.key != key else { return }
-        view.key = key
+        view.key = key; view.sizes = [:]
         view.textStorage?.setAttributedString(text)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: SelectableTextView, context: Context) -> CGSize? {
@@ -46,7 +46,16 @@ final class SelectableTextView: NSTextView, NSTextViewDelegate {
         view.delegate = view
         return view
     }
+    /// O SwiftUI pergunta o tamanho muitas vezes por atualização, e refazer as linhas a cada vez prendia a conversa longa.
+    var sizes: [CGFloat: CGSize] = [:]
     func size(for width: CGFloat) -> CGSize {
+        if let known = sizes[width] { return known }
+        let size = measure(width)
+        if sizes.count > 12 { sizes = [:] }
+        sizes[width] = size
+        return size
+    }
+    private func measure(_ width: CGFloat) -> CGSize {
         room.size = CGSize(width: width, height: .greatestFiniteMagnitude)
         ruler.ensureLayout(for: room)
         let used = ruler.usedRect(for: room)

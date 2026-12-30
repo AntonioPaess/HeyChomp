@@ -3,7 +3,8 @@
 <plist version="1.0"><dict>
 	<key>CFBundleURLTypes</key>
 	<array><dict><key>CFBundleURLName</key><string>com.heychomp.ios</string><key>CFBundleURLSchemes</key><array><string>heychomp</string></array></dict></array>
-	<key>UIBackgroundModes</key><array><string>remote-notification</string><string>audio</string></array>
+	<key>UIBackgroundModes</key><array><string>remote-notification</string><string>fetch</string><string>audio</string></array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.heychomp.ios.atualizar</string></array>
 	<key>NSBonjourServices</key><array><string>_heychomp._tcp</string></array>
 	<key>NSLocalNetworkUsageDescription</key><string>Para conversar com o HeyChomp do seu Mac, na mesma rede Wi-Fi, depois que você ligar os dois.</string>
 	<key>NSCameraUsageDescription</key><string>Para ler o código que liga este iPhone ao seu Mac.</string>

@@ -140,8 +140,11 @@ struct ProjectsPage: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Menu {
                             Button(en ? "Edit project…" : "Editar projeto…") { sheet = .project(project) }
+                            if project.rules == nil, let rules = (project.isStudy ? ProjectTemplate.thesis : .app).rules(en), project.bots.contains(where: { $0.duty == .developer }) {
+                                Button(en ? "Add the ready-made rules" : "Pôr as regras prontas") { var copy = project; copy.rules = rules; model.save(copy); sheet = .project(copy) }
+                            }
                             if project.bots.contains(where: { $0.duty == .developer }) {
-                                let missing = ProjectTemplate.app.missing(in: project, en)
+                                let missing = (project.isStudy ? ProjectTemplate.thesis : .app).missing(in: project, en)
                                 if !missing.isEmpty { Button((en ? "Complete the team: " : "Completar a equipe: ") + missing.map(\.name).joined(separator: ", ")) { for bot in missing { model.save(bot, in: project.id, entry: en ? "joined the project" : "entrou no projeto") } } }
                             }
                             if let folder = project.folder { Button(en ? "Show folder in Finder" : "Mostrar pasta no Finder") { open(folder) } }
@@ -178,7 +181,7 @@ struct ProjectsPage: View {
     private func folder(_ project: Project) -> some View {
         Button {
             if let folder = project.folder { open(folder) }
-            else if let folder = ProjectEditor.pickFolder(en) { var copy = project; copy.folder = folder; model.save(copy) }
+            else { ProjectEditor.pickFolder(en) { var copy = project; copy.folder = $0; model.save(copy) } }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: project.folder == nil ? "folder.badge.plus" : "folder").font(.system(size: 12))
@@ -224,6 +227,8 @@ struct ProjectsPage: View {
         }.buttonStyle(PressScale()).focusEffectDisabled()
     }
 
+    /// Poucas linhas de cada vez: a lista inteira passava do cartão.
+    @State private var shownEntries = 6
     private func activity(_ project: Project) -> some View {
         PageCard(title: en ? "Activity" : "Atividade") {
             if project.entries.isEmpty {
@@ -231,12 +236,15 @@ struct ProjectsPage: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        ForEach(project.entries) { entry in
+                        ForEach(project.entries.prefix(shownEntries)) { entry in
                             let author = project.bots.first { $0.id == entry.bot }
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
                                 Text(verbatim: Self.when(entry.date, en)).font(.system(size: 12)).monospacedDigit().foregroundStyle(CompanionStyle.muted).frame(width: 46, alignment: .leading)
-                                (Text(verbatim: author.map { $0.name + " " } ?? "").fontWeight(.medium) + Text(verbatim: entry.text)).fixedSize(horizontal: false, vertical: true)
+                                (Text(verbatim: author.map { $0.name + " " } ?? "").fontWeight(.medium) + Text(verbatim: entry.text)).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                             }.accessibilityElement(children: .combine)
+                        }
+                        if project.entries.count > shownEntries {
+                            Button(en ? "See more (\(project.entries.count - shownEntries))" : "Ver mais (\(project.entries.count - shownEntries))") { shownEntries += 20 }.buttonStyle(IslandActionStyle()).fixedSize()
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.scrollIndicators(.hidden)

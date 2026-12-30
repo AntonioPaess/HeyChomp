@@ -31,13 +31,13 @@ enum LocalChatPersona: String, Codable, CaseIterable, Sendable {
 
 /// Arquivo que foi junto com uma mensagem. O conteúdo fica no `AttachmentStore`.
 struct ChatAttachment: Codable, Equatable, Hashable, Sendable {
-    enum Kind: String, Codable, Sendable { case document, image, audio }
+    enum Kind: String, Codable, Sendable { case document, image, audio, video }
     var name: String
     var kind: Kind
     var file: String
     /// Anexado com uma IA privada escolhida: não segue sozinho para uma de fora.
     var onlyPrivate: Bool? = nil
-    var symbol: String { switch kind { case .document: "doc.text"; case .image: "photo"; case .audio: "waveform" } }
+    var symbol: String { switch kind { case .document: "doc.text"; case .image: "photo"; case .audio: "waveform"; case .video: "film" } }
 }
 
 struct LocalChatMessage: Identifiable, Codable, Equatable, Sendable {

@@ -24,9 +24,8 @@ struct EnginePermissionCard: View {
   static let stage: CGFloat = 104 + 12
 
   /// Gasto sempre pergunta: não oferece "Sempre para este bot".
-  /// Bot de projeto também não: o acesso dele se escolhe no projeto.
-  static func choices(for kind: ActionKind, bot: Bool = false) -> [Choice] {
-    kind == .spend || bot ? [.once, .deny] : [.once, .always, .deny]
+  static func choices(for kind: ActionKind) -> [Choice] {
+    kind == .spend ? [.once, .deny] : [.once, .always, .deny]
   }
 
   /// Nome de quem pede: alguém da equipe fixa ou um bot de projeto.
@@ -138,7 +137,7 @@ struct EnginePermissionCard: View {
   private var english: Bool { locale.language.languageCode?.identifier == "en" }
   private var toolName: String { Self.toolTitle(request.tool, english: english) }
   private var agentName: String { Self.name(of: request.agent) }
-  private var offered: [Choice] { Self.choices(for: request.kind, bot: request.agent.role == .bot) }
+  private var offered: [Choice] { Self.choices(for: request.kind) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -225,9 +224,16 @@ struct EnginePermissionCard: View {
       return (english ? "Scroll to the end to be able to allow it." : "Role até o fim para poder permitir.") + left
     }
     guard offered.contains(.always) else { return nil }
+    let place = request.agent.role == .bot ? (english ? "in Projects, on the bot's sheet" : "em Projetos, na ficha do bot") : (english ? "in Settings" : "em Ajustes")
+    // Comando é a permissão mais larga: apagar e enviar também são comandos.
+    if request.kind == .shell {
+      return english
+        ? "“Always” lets \(agentName) run any command without asking, including ones that delete or send. You can revoke it \(place)."
+        : "“Sempre” deixa \(agentName) rodar qualquer comando sem perguntar, até os que apagam ou enviam. Dá para tirar \(place)."
+    }
     return english
-      ? "“Always” lets \(agentName) use \(toolName) without asking. You can revoke it in Settings."
-      : "“Sempre” libera \(toolName) para \(agentName) sem perguntar. Dá para revogar em Ajustes."
+      ? "“Always” lets \(agentName) use \(toolName) without asking. You can revoke it \(place)."
+      : "“Sempre” libera \(toolName) para \(agentName) sem perguntar. Dá para tirar \(place)."
   }
 
   private var buttons: some View {

@@ -30,7 +30,7 @@ struct BotLook: Codable, Equatable, Sendable {
 }
 
 enum BotJob: String, Codable, CaseIterable, Sendable {
-    case developer, architecture, product, design, quality, content, research
+    case developer, architecture, product, design, quality, review, content, research
     func title(_ en: Bool) -> String {
         switch self {
         case .developer: en ? "Developer" : "Desenvolvedor"
@@ -38,13 +38,14 @@ enum BotJob: String, Codable, CaseIterable, Sendable {
         case .product: en ? "Product" : "Produto"
         case .design: "Design"
         case .quality: en ? "Quality" : "Qualidade"
+        case .review: en ? "Reviewer" : "Revisor"
         case .content: en ? "Content" : "Conteúdo"
         case .research: en ? "Research" : "Pesquisa"
         }
     }
     /// O traço sugerido pela função; a pessoa pode trocar.
     var trait: BotLook.Trait {
-        switch self { case .developer: .glasses; case .architecture: .cap; case .product: .tie; case .design: .pencil; case .quality: .sprout; case .content: .phones; case .research: .sprout }
+        switch self { case .developer: .glasses; case .architecture: .cap; case .product: .tie; case .design: .pencil; case .quality: .sprout; case .review: .glasses; case .content: .phones; case .research: .sprout }
     }
 }
 
@@ -70,6 +71,10 @@ struct ProjectBot: Identifiable, Codable, Equatable, Sendable {
     /// A função da lista; quem tem função própria não tem uma.
     var duty: BotJob? { role == nil ? job : nil }
     func title(_ en: Bool) -> String { role ?? job.title(en) }
+    /// Testa ou revisa o trabalho dos outros.
+    var checks: Bool { duty == .quality || duty == .review }
+    /// Faz o que é entregue: código, tela ou texto. Vale também para quem tem função própria.
+    var makes: Bool { [.developer, .design, .content].contains(job) }
 }
 
 /// Um pedido que um bot atendeu: o que foi pedido, quem respondeu e o que consumiu.
@@ -154,6 +159,8 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
     var id = UUID().uuidString
     var name = ""
     var about = ""
+    /// O que vale para todos os bots, escrito pela pessoa ou trazido pelo modelo. Ausente antes da 203.
+    var rules: String?
     var folder: String?
     var bots: [ProjectBot] = []
     /// O acesso com que cada bot novo começa.
@@ -172,31 +179,42 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
 
     /// Quem pode receber tarefa deste bot. Perguntar é livre; tarefa só anda por aqui.
     func receivers(of bot: ProjectBot) -> [ProjectBot] {
+        let open = chosenReceivers(of: bot)
+        // Norma da função: o que quem testa ou revisa achou passa por quem decide, não vai direto a quem fez.
+        guard !open.isEmpty, let judge = judge(for: bot) else { return open }
+        return open.filter { !$0.makes && $0.id != judge.id } + [judge]
+    }
+    /// Quem decide o que fazer com os achados deste bot. Só quem testa ou revisa tem um.
+    func judge(for bot: ProjectBot) -> ProjectBot? { bot.checks ? triager : nil }
+    /// A arquitetura; sem ela, quem planeja.
+    var triager: ProjectBot? { self.bot(.architecture) ?? self.bot(.product) }
+    private func chosenReceivers(of bot: ProjectBot) -> [ProjectBot] {
         let others = bots.filter { $0.id != bot.id }
         if let chosen = bot.passesTo { return chosen.contains(ProjectBot.anyone) ? others : others.filter { chosen.contains($0.id) } }
         guard sprints, let duty = bot.duty else { return others }
         let flow: [BotJob]
         switch duty {
         case .product: flow = self.bot(.architecture) == nil ? [.design, .developer] : [.architecture]
-        case .architecture: flow = [.design, .developer, .product]
+        case .architecture: flow = [.design, .developer, .review, .product]
         case .design: flow = [.developer]
-        case .developer: flow = [.quality]
-        case .quality: flow = [.developer, self.bot(.architecture) == nil ? .product : .architecture]
+        case .developer: flow = [.quality, .review]
+        case .quality: flow = [.developer, .review, self.bot(.architecture) == nil ? .product : .architecture]
+        case .review: flow = [.design, .developer, self.bot(.architecture) == nil ? .product : .architecture]
         case .content, .research: return others
         }
         // Quem está fora do ritmo da sprint (pesquisa, conteúdo, função própria) pode ser chamado por todos.
-        let paced: Set<BotJob> = [.product, .architecture, .design, .developer, .quality]
+        let paced: Set<BotJob> = [.product, .architecture, .design, .developer, .quality, .review]
         return others.filter { other in other.duty.map { flow.contains($0) || !paced.contains($0) } ?? true }
     }
 
-    /// O colega cuja IA este bot evita. Na sprint, quem testa não usa a IA de quem fez.
+    /// O colega cuja IA este bot evita. Na sprint, quem testa ou revisa não usa a IA de quem fez.
     func rival(of bot: ProjectBot) -> ProjectBot? {
         if let chosen = bot.differsFrom { return bots.first { $0.id == chosen && $0.id != bot.id } }
-        return sprints && bot.duty == .quality ? self.bot(.developer) : nil
+        return sprints && bot.checks ? self.bot(.developer) : nil
     }
     /// Só o que a tela de edição muda. Bots, atividade e consumo continuam os de agora.
     mutating func edit(from form: Project) {
-        name = form.name; about = form.about; folder = form.folder; access = form.access; monthlyLimit = form.monthlyLimit
+        name = form.name; about = form.about; rules = form.rules; folder = form.folder; access = form.access; monthlyLimit = form.monthlyLimit
     }
 }
 

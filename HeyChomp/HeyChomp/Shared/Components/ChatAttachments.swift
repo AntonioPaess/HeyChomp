@@ -11,18 +11,57 @@ private struct ComposerIcon: View {
     }
 }
 
-/// "+": imagem, áudio ou documento.
-struct AttachButton: View {
+/// O seletor de arquivos sem prender o app: com `runModal` a tela inteira parava até ele fechar.
+@MainActor enum FilePanel {
+    static func show(_ panel: NSSavePanel, _ done: @escaping @MainActor () -> Void) {
+        NSApp.activate()
+        panel.level = .modalPanel
+        panel.begin { answer in if answer == .OK { done() } }
+    }
+}
+
+/// "+": arquivo, foto, vídeo, áudio ou uma pasta; e o acesso de quem responde.
+struct AttachButton<More: View>: View {
     let types: [UTType]
     let en: Bool
     let add: (URL) -> Void
+    @ViewBuilder var more: More
     var body: some View {
-        let title = types.contains(.image) ? (en ? "Attach image, audio or document" : "Anexar imagem, áudio ou documento") : (en ? "Attach document" : "Anexar documento")
-        Button {
-            let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = true
-            panel.allowedContentTypes = types
-            if panel.runModal() == .OK { panel.urls.forEach(add) }
-        } label: { ComposerIcon(symbol: "plus") }.buttonStyle(PressScale()).help(title).accessibilityLabel(title)
+        Menu {
+            Button(types.contains(.image) ? (en ? "Add files or photos" : "Adicionar arquivos ou fotos") : (en ? "Add document" : "Adicionar documento"), systemImage: "paperclip") { files() }.keyboardShortcut("u")
+            Button(en ? "Add folder" : "Adicionar pasta", systemImage: "folder") { folder() }
+            Divider()
+            more
+        } label: { ComposerIcon(symbol: "plus") }
+            .menuStyle(.button).buttonStyle(PressScale()).menuIndicator(.hidden).fixedSize()
+            .help(en ? "Add" : "Adicionar").accessibilityLabel(en ? "Add" : "Adicionar")
+            // O atalho do item só vale com o menu aberto; este vale sempre.
+            .background { Button("") { files() }.keyboardShortcut("u").opacity(0).allowsHitTesting(false).accessibilityHidden(true) }
+    }
+    private func files() {
+        let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = types
+        FilePanel.show(panel) { panel.urls.forEach(add) }
+    }
+    private func folder() {
+        let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = true
+        panel.prompt = en ? "Add" : "Adicionar"
+        FilePanel.show(panel) { panel.urls.forEach(add) }
+    }
+}
+
+/// O acesso de alguém da equipe, o mesmo de Ajustes.
+struct PersonaAccessMenu: View {
+    let persona: LocalChatPersona
+    let en: Bool
+    var body: some View {
+        ForEach([AccessLevel.askAlways, .readAllowed, .allowed], id: \.self) { level in
+            Toggle(level.name(en), isOn: Binding(get: { (EngineHost.shared.settings.accessLevels[persona.rawValue] ?? .askAlways) == level }, set: { on in
+                guard on else { return }
+                var settings = EngineHost.shared.settings; settings.accessLevels[persona.rawValue] = level
+                Task { await EngineHost.shared.update(settings) }
+            }))
+        }
     }
 }
 
@@ -72,12 +111,13 @@ struct AttachmentStrip: View {
                     if let data = document.image, let image = NSImage(data: data) { AttachmentThumb(image: image, side: 28) }
                     else { Image(systemName: document.kind == .audio ? "waveform" : "doc.text").foregroundStyle(CompanionStyle.accentInk) }
                     Text(verbatim: document.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 170)
+                    if document.kind == .video { Text(en ? "frames and speech" : "quadros e fala").foregroundStyle(CompanionStyle.muted) }
                     if document.kind == .audio { Text(en ? "transcribed" : "transcrito").foregroundStyle(CompanionStyle.muted) }
                     Button { remove(index) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(CompanionStyle.muted).frame(width: 20, height: 20).contentShape(Rectangle()) }
                         .buttonStyle(PressScale()).disabled(disabled).accessibilityLabel(en ? "Remove \(document.name)" : "Remover \(document.name)")
                 }.font(.system(size: 12)).padding(.leading, document.image == nil ? 10 : 4).padding(.trailing, 5).frame(height: 36)
                     .background(CompanionStyle.edge.opacity(0.08), in: SoftRect())
-                    .help(document.kind == .audio ? document.plainText : document.name)
+                    .help([.audio, .video].contains(document.kind) ? document.plainText : document.name)
             }
             if loading > 0 {
                 HStack(spacing: 7) { ProgressView().controlSize(.small); Text(en ? "Reading…" : "Lendo o arquivo…").foregroundStyle(CompanionStyle.muted) }
@@ -92,7 +132,7 @@ struct MessageAttachments: View {
     let items: [ChatAttachment]
     var store = AttachmentStore.shared
     var body: some View {
-        let images = items.filter { $0.kind == .image }, files = items.filter { $0.kind != .image }
+        let images = items.filter { [.image, .video].contains($0.kind) }, files = items.filter { ![.image, .video].contains($0.kind) }
         VStack(alignment: .trailing, spacing: 6) {
             if !images.isEmpty { HStack(spacing: 6) { ForEach(images, id: \.file) { item in
                 Button { NSWorkspace.shared.open(store.url(item)) } label: {

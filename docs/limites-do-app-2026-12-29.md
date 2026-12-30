@@ -19,6 +19,8 @@ Pedido do Antônio: mapear todos os limites que o app impõe aos bots, dizer por
 | Revisões da Ada por pedido | 2 | 6 | cota |
 | Silêncio da IA antes de trocar | 90 s | 5 min | perceber IA travada |
 | Comando em "Liberado" | sempre perguntava | só o arriscado pergunta | um comando pode apagar ou publicar |
+| Ferramenta chamada pelo Claude (203) | cerca de 1 min | o mesmo tempo das outras IAs | sem o aviso, o Claude Code usava o limite dele |
+| Voltas de correção da mesma tarefa (203) | sem conta | na terceira, pergunta à pessoa | evitar revisão sem fim |
 
 ## Continuam, e por quê
 

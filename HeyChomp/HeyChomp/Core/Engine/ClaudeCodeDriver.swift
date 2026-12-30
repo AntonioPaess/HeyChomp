@@ -152,6 +152,8 @@ struct ClaudeCodeDriver: ProviderDriver {
         MCPLink.serverName: .object([
           "type": .string("http"), "url": .string(mcp.url.absoluteString),
           "headers": .object(["Authorization": .string("Bearer \(mcp.token)")]),
+          // Sem isto o Claude Code desiste em um minuto: teste, compilação e pedido de permissão caíam no meio.
+          "timeout": .number(Double(MCPLink.toolTimeoutSeconds) * 1000),
         ])
       ])
     ])

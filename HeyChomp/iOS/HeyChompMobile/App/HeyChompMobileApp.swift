@@ -1,4 +1,5 @@
 import AuthenticationServices
+import BackgroundTasks
 import SwiftUI
 import UserNotifications
 
@@ -50,6 +51,22 @@ struct HeyChompMobileApp: App {
                 .tint(Palette.accent)
                 .buttonStyle(.haptic)
         }
+        // Sem isto o widget só mudava com o app aberto. A hora exata quem escolhe é o iOS.
+        .backgroundTask(.appRefresh(AwayRefresh.id)) {
+            await AwayRefresh.run()
+        }
+    }
+}
+
+/// Pede ao iOS para acordar o app de tempos em tempos e buscar no iCloud o que o Mac contou.
+enum AwayRefresh {
+    static let id = "com.heychomp.ios.atualizar"
+    static let interval: TimeInterval = 15 * 60
+    @MainActor static func run() async { plan(); _ = await PushDelegate.onPush(false) }
+    @MainActor static func plan() {
+        let request = BGAppRefreshTaskRequest(identifier: id)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: interval)
+        try? BGTaskScheduler.shared.submit(request)
     }
 }
 
