@@ -604,7 +604,7 @@ struct TurnMeter {
     case .switched(let from, _, _): results.append((from, false, nil))
     case .finished:
       if let current { results.append((current, true, waited ? nil : now.timeIntervalSince(since))) }
-    case .text, .denied, .failed, .spent, .tool: break
+    case .text, .denied, .failed, .spent, .tool, .model, .step, .stepEnded: break
     }
   }
 }
@@ -848,6 +848,8 @@ extension EngineHost: GroupTurnRunning {
         turn.instructions + (turn.folder != nil && folder == nil ? "\nO usuário não liberou a pasta agora: você não enxerga os arquivos e as ferramentas de arquivo não estão disponíveis neste turno." : "")
       })
     generator.onGesture = { watch(.gesture($0)) }
+    generator.onStep = { watch(.step($0)) }
+    generator.onStepEnd = { watch(.stepEnded($0, failed: $1)) }
     let result: Result<String, any Error>
     do {
       result = .success(try await generator.generate(
@@ -916,7 +918,9 @@ extension EngineHost: GroupTurnRunning {
           switch event {
           case .permission: watch(.waiting(true))
           case .waiting(let reason, _): watch(.told(.group(reason)))
-          case .started(let model): use.model = model
+          case .started(let model): use.model = model; watch(.model(model))
+          case .model(let model): watch(.model(model))
+          case .switched(_, let model, let cause): watch(.switched(to: model, cause))
           case .spent(let model, let spend): use.spent.append(.init(model: model, spend: spend))
           case .finished, .failed:
             use.seconds = Date().timeIntervalSince(since)

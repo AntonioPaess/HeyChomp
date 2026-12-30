@@ -63,6 +63,9 @@ struct UnavailableModel: Equatable, Sendable {
   private let attachments: AttachmentStore
   /// O que o agente faz agora; ligado por quem mostra o personagem.
   var onGesture: (@MainActor (WorkGesture) -> Void)?
+  /// Cada passo, para quem acompanha a equipe.
+  var onStep: (@MainActor (WorkStep) -> Void)?
+  var onStepEnd: (@MainActor (_ id: String, _ failed: Bool) -> Void)?
   /// Quem escreveu a última resposta entregue.
   private(set) var answeredBy: String?
   private(set) var answeredModel: ModelRef?
@@ -184,6 +187,9 @@ struct UnavailableModel: Equatable, Sendable {
         left = first; took = to
       case .waiting(let reason, _):
         onSnapshot(reason)
+      case .model: break
+      case .step(let step): onStep?(step)
+      case .stepEnded(let id, let failed): onStepEnd?(id, failed)
       case .tool(let use): onGesture?(use.map { WorkGesture(tool: $0.name, agent: $0.agent) } ?? .thinking)
       case .permission(let request):
         onGesture?(.asking)

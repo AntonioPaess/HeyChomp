@@ -211,6 +211,7 @@ struct ClaudeCodeDriver: ProviderDriver {
     var streamed = false
     /// A CLI avisa antes que o limite acabou, com a hora em que volta.
     var limit: Date??
+    var named: String?
     for await line in handle.lines {
       if Task.isCancelled { break }
       guard let packet = try? JSONDecoder().decode(AgentJSON.self, from: Data(line.utf8)),
@@ -241,6 +242,11 @@ struct ClaudeCodeDriver: ProviderDriver {
           emit(.activity)
           continue
         }
+        // Um ajudante do próprio Claude Code pode usar outro modelo: vale o de quem responde.
+        if packet["parent_tool_use_id"].string == nil, let model = packet["message"]["model"].string, model.hasPrefix("claude"), model != named {
+          named = model
+          emit(.model(model))
+        }
         var spoke = false
         for block in packet["message"]["content"].array where block["type"].string == "text" {
           if let text = block["text"].string, !text.isEmpty {
@@ -254,7 +260,15 @@ struct ClaudeCodeDriver: ProviderDriver {
           }
         }
         // Mensagem só com tool_use (ou raciocínio): sinal de vida sem texto.
-        if !spoke { emit(.activity) }
+        let steps = packet["message"]["content"].array.filter { $0["type"].string == "tool_use" }.compactMap(WorkStep.claude)
+        steps.forEach { emit(.step($0)) }
+        if !spoke, steps.isEmpty { emit(.activity) }
+      case "user":
+        // O resultado de cada ferramenta: só o número e se deu erro, nunca o conteúdo.
+        emit(.activity)
+        for block in packet["message"]["content"].array where block["type"].string == "tool_result" {
+          if let id = block["tool_use_id"].string { emit(.stepEnded(id, failed: block["is_error"].bool == true)) }
+        }
       case "result":
         if let spend = TurnSpend.claude(packet) { emit(.spent(spend)) }
         let end = result(packet, emitted: emitted)

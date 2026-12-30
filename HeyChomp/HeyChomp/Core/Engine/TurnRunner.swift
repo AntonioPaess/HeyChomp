@@ -20,6 +20,11 @@ enum EngineEvent: Codable, Sendable, Equatable {
   case spent(ModelRef, TurnSpend)
   /// Ferramenta que começou a rodar; `agent` é o colega chamado. `nil`: voltou a pensar.
   case tool(ToolUse?)
+  /// Cada passo, com o arquivo ou o comando já sem segredos: só para a tela.
+  /// O nome verdadeiro do modelo em uso, quando a IA diz.
+  case model(ModelRef)
+  case step(WorkStep)
+  case stepEnded(String, failed: Bool)
   case finished(String, FinishVerdict)
   case failed(String)
 }
@@ -365,13 +370,16 @@ actor TurnRunner {
     func execute(
       _ name: String, arguments: [String: JSONValue], agent: AgentRef, userText: String
     ) async -> ToolOutcome {
-      let started = activity.begin()
+      let started = activity.begin(), step = WorkStep(tool: name, arguments: arguments, id: UUID().uuidString)
+      if let step { emit(.step(step)) }
       emit(.tool(ToolUse(name: name, agent: name == "ask_agent" ? arguments["agent"]?.plainText : nil)))
       defer {
         activity.end(started)
         if !activity.busy { emit(.tool(nil)) }
       }
-      return await base.execute(name, arguments: arguments, agent: agent, userText: userText)
+      let outcome = await base.execute(name, arguments: arguments, agent: agent, userText: userText)
+      if let step { emit(.stepEnded(step.id, failed: outcome.confirmed == false || outcome.clean == false)) }
+      return outcome
     }
   }
 
@@ -575,6 +583,15 @@ actor TurnRunner {
       switch event {
       case .activity:
         // Só prova que o driver está vivo: o laço reinicia o prazo de silêncio.
+        continue
+      case .step(let step):
+        emit(.step(step))
+        continue
+      case .model(let name):
+        emit(.model(ModelRef(provider: input.model.provider, model: name, account: input.model.account)))
+        continue
+      case .stepEnded(let id, let failed):
+        emit(.stepEnded(id, failed: failed))
         continue
       case .spent(let spend):
         emit(.spent(input.model, spend))

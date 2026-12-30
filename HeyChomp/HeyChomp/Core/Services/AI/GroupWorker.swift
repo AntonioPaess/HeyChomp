@@ -40,6 +40,12 @@ enum GroupStep: Sendable, Equatable {
   case used(GroupUse)
   /// O que ele faz neste instante.
   case gesture(WorkGesture)
+  /// Cada ferramenta que ele usa, e quando ela acaba.
+  case step(WorkStep)
+  case stepEnded(String, failed: Bool)
+  /// A IA que está respondendo, e a troca no meio do trabalho.
+  case model(ModelRef)
+  case switched(to: ModelRef, FailureCause)
   /// Falou na conversa no meio do trabalho, ou guardou o bilhete.
   case told(TeamWord)
 }
@@ -125,17 +131,22 @@ enum GroupHandoff {
   private let ledger: WorkLedger
   /// Onde ficam as cópias das pastas enquanto dois bots trabalham juntos.
   private let desks: URL
-  /// Quem está no meio de uma vez, por grupo, e as vezes que correm lado a lado.
+  /// Quem está no meio de uma vez, por grupo, também respondendo a uma pergunta de colega.
   private var working: [String: Set<String>] = [:]
-  private var lanes: [String: [String: Task<[Job], Never>]] = [:]
+  private var floors: [String: Floor] = [:]
   private var tasks: [String: Task<Void, Never>] = [:]
-  private var choices: [String: ModelRef] = [:]
   private var began: [String: Date] = [:]
-  /// O que a pessoa escreveu com alguém trabalhando.
-  private struct Mail { var text: String; var to: [AgentRef]; var hasFiles = false; var readBy: Set<String> = [] }
+  /// O que a pessoa escreveu com alguém trabalhando. `taken` já tem quem responda; os outros ainda ficam sabendo.
+  private struct Mail {
+    var questionID: String, text: String, to: [AgentRef]
+    var hasFiles = false, note = "", phone = false
+    var choice: ModelRef?
+    var readBy: Set<String> = [], taken: Set<String> = []
+    var settled = false
+    /// Anexo só chega inteiro no começo de uma vez, e o iPhone espera a resposta ao pedido dele.
+    var waits: Bool { hasFiles || phone }
+  }
   private var mail: [String: [Mail]] = [:]
-  /// Grupos respondendo ao iPhone: o que teve saúde antes não entra no que eles leem.
-  private var phoned: Set<String> = []
 
   init(
     model: ProjectsViewModel, runner: any GroupTurnRunning, attachments: AttachmentStore = .shared,
@@ -161,67 +172,136 @@ enum GroupHandoff {
     if ProjectsViewModel.shared.engine !== engine { ProjectsViewModel.shared.engine = engine }
   }
 
-  func send(_ text: String, group: String, to called: [AgentRef]) { send(text, group: group, to: called, model: nil) }
+  func send(_ text: String, group: String, to called: [AgentRef]) {
+    send(GroupMessage(author: .you, text: text, date: .now), group: group, to: called)
+  }
+
+  func send(_ question: GroupMessage, group: String, to called: [AgentRef]) {
+    send(question, group: group, to: called, model: nil)
+  }
 
   /// `model` vale só para este pedido, no lugar do modelo de cada bot.
-  func send(_ text: String, group: String, to called: [AgentRef], model choice: ModelRef?, fromPhone: Bool = false) {
+  func send(_ question: GroupMessage, group: String, to called: [AgentRef], model choice: ModelRef?, fromPhone: Bool = false) {
+    let text = question.text, members = model.members(of: group), hasFiles = question.attachments?.isEmpty == false
+    let named = members.filter { called.contains($0.ref) }, lead = lead(of: named, in: group)
     guard tasks[group] == nil else {
-      mail[group, default: []].append(Mail(text: text, to: called, hasFiles: model.messages(group).last?.attachments?.isEmpty == false))
+      // Quem trabalha não lê anexo nem pedido do iPhone no meio: sem marcar ninguém, vai para quem falaria agora.
+      let to = lead.to.isEmpty && (hasFiles || fromPhone) && floors[group]?.together == true ? fallback(group, members) : lead.to
+      mail[group, default: []].append(Mail(questionID: question.id, text: text, to: to.map(\.ref), hasFiles: hasFiles, note: lead.note, phone: fromPhone, choice: choice))
+      floors[group]?.nudge.yield()
       return
     }
-    let members = model.members(of: group)
-    let named = members.filter { called.contains($0.ref) }
     // "Conversem entre si, começando por @Chomp": cada um fala na sua vez, sem o Chomp responder por todos.
     let round = group == ProjectBook.board && TeamField.asksEveryone(text)
-    let first = round ? TeamRound.order(members, called: named) : called.isEmpty ? fallback(group, members) : named
-    guard !first.isEmpty else { return }
-    model.setWriting(first[0].author, in: group)
-    choices[group] = choice
+    let first = round ? TeamRound.order(members, called: named) : called.isEmpty ? fallback(group, members) : lead.to
+    begin(text, group: group, opener: question.id, phone: fromPhone, jobs: first.map {
+      Job(member: $0, text: text, from: nil, round: round, questionID: question.id, phone: fromPhone, choice: choice, note: lead.note, asked: text)
+    })
+  }
+
+  /// A pessoa marcou quem coordena e também quem faz: quem coordena divide, para ninguém começar a mesma coisa duas vezes.
+  private func lead(of named: [ProjectsViewModel.Member], in group: String) -> (to: [ProjectsViewModel.Member], note: String) {
+    guard named.count > 1, let project = model.project(group) else { return (named, "") }
+    let bots = named.compactMap { member in project.bots.first { $0.id == member.id } }
+    guard let boss = bots.first(where: { $0.duty == .architecture }) ?? bots.first(where: { $0.duty == .product }) else { return (named, "") }
+    // Também quem ainda não está na lista dele: a parte dessa pessoa chega depois do sim, e só ela.
+    let hands = Set(project.bots.filter(\.makes).map(\.id)), left = named.filter { hands.contains($0.id) && $0.id != boss.id }
+    guard !left.isEmpty else { return (named, "") }
+    return (named.filter { member in !left.contains { $0.id == member.id } },
+      "\nO usuário também marcou \(left.map(\.name).joined(separator: " e ")) nesta mensagem. Só você a recebeu, porque é você quem divide: se for trabalho, passe a parte de cada um nesta mesma resposta, uma linha @Nome: para cada.")
+  }
+
+  private func begin(_ text: String, group: String, opener: String?, phone: Bool, jobs: [Job]) {
+    guard tasks[group] == nil, let first = jobs.first else { return }
+    let floor = Floor(jobs, opener: opener, phone: phone)
+    floors[group] = floor
+    model.setWriting(first.member.author, in: group)
+    model.live.enter(first.member.id, first.member.author, task: brief(first.text, group), in: group)
     began[group] = .now
-    if fromPhone { phoned.insert(group) }
     tasks[group] = Task { [weak self] in
-      await self?.work(text, group: group, first: first, round: round)
-      self?.close(group)
+      await self?.work(text, group: group, on: floor)
+      self?.close(group, floor)
     }
   }
-  private func close(_ group: String) {
+  private func close(_ group: String, _ floor: Floor) {
+    // Só o que terminou, sem ninguém ler a saúde, pode sair deste Mac.
+    if let question = floor.opener, !Task.isCancelled, floor.phone || !HealthViewModel.wasShared(since: began[group] ?? .distantPast) { model.settle(group, from: question) }
+    floors[group] = nil
     model.setWriting(nil, in: group)
+    model.setWaiting([], in: group)
     model.gestures[group] = nil
-    choices[group] = nil
-    phoned.remove(group)
+    model.live.close(group)
     tasks[group] = nil
     mail[group] = nil
+    working[group] = nil
+  }
+
+  /// Dá para entregar mais um pedido agora: ninguém trabalha, ou a equipe trabalha lado a lado.
+  func takesMore(_ group: String) -> Bool { tasks[group] == nil || floors[group]?.together == true }
+  /// Este pedido, ou algo que saiu dele, ainda está em andamento.
+  func isWorking(on question: String, in group: String) -> Bool {
+    guard let floor = floors[group] else { return false }
+    return floor.queue.contains { $0.questionID == question } || floor.active.values.contains { $0.question == question } || mail[group]?.contains { $0.questionID == question && !$0.settled } == true
+  }
+  /// Para só o que saiu deste pedido. Sem mais nada em andamento, o grupo para.
+  func drop(_ question: String, in group: String) {
+    guard let floor = floors[group] else { return }
+    floor.dropped.insert(question)
+    floor.queue.removeAll { $0.questionID == question }
+    mail[group]?.removeAll { $0.questionID == question }
+    if !floor.queue.isEmpty || mail[group]?.contains(where: { !$0.settled }) == true || floor.active.values.contains(where: { $0.question != question }) {
+      floor.active.values.filter { $0.question == question }.forEach { $0.task.cancel() }
+      floor.nudge.yield()
+    } else { tasks[group]?.cancel() }
   }
 
   /// Entrega no meio do turno. O que é para quem está trabalhando fica resolvido aqui; o que é para um colega, ele só fica sabendo.
   private func hear(_ member: ProjectsViewModel.Member, in group: String) -> String? {
     guard tasks[group]?.isCancelled == false, var list = mail[group], !list.isEmpty else { return nil }
     var lines: [String] = []
-    for at in list.indices where !list[at].hasFiles && list[at].readBy.insert(member.id).inserted {
+    for at in list.indices where !list[at].waits && list[at].readBy.insert(member.id).inserted {
+      if list[at].to.contains(member.ref) { list[at].taken.insert(member.id) }
       let others = list[at].to.filter { $0 != member.ref }
       let names = model.members(of: group).filter { others.contains($0.ref) }.map(\.name)
-      lines.append((names.isEmpty ? "Mensagem nova do usuário: " : "O usuário escreveu para \(names.joined(separator: " e ")), que responde depois de você: ") + list[at].text)
+      lines.append((names.isEmpty ? "Mensagem nova do usuário: " : "O usuário escreveu para \(names.joined(separator: " e ")), e essa resposta não é sua: ") + list[at].text)
     }
     guard !lines.isEmpty else { return nil }
-    // Com dois trabalhando, o recado sem nome chega aos dois.
-    let busy = working[group] ?? []
-    list.removeAll { ($0.to == [member.ref] && $0.readBy.contains(member.id)) || ($0.to.isEmpty && !$0.readBy.isEmpty && $0.readBy.isSuperset(of: busy)) }
     mail[group] = list
+    // O que ele acabou de ler sai da fila na tela.
+    floors[group]?.nudge.yield()
     return "O app avisa: o usuário escreveu na conversa enquanto você trabalha.\n" + lines.joined(separator: "\n") + "\nLeve isso em conta agora. Se for pergunta ou correção para você, responda já com team_message e siga, a menos que ele peça para parar."
   }
-  /// O que ninguém leu no meio do trabalho vira o próximo turno, na frente do resto.
-  private func takeMail(_ group: String, last: ProjectsViewModel.Member?) -> [Job] {
-    let list = (mail.removeValue(forKey: group) ?? []).filter { !$0.to.isEmpty || $0.readBy.isEmpty }, members = model.members(of: group)
-    return list.flatMap { item in
-      let called = members.filter { member in item.to.contains(member.ref) && !(item.to.count > 1 && item.readBy.contains(member.id)) }
-      let who = !called.isEmpty ? called : last.flatMap { last in members.first { $0.id == last.id } }.map { [$0] } ?? fallback(group, members)
-      return who.map { Job(member: $0, text: item.text, from: nil) }
+  /// O que a pessoa escreveu e já tem quem responda: quem ela marcou e está livre, ou, sem marcar ninguém, quem falou por último.
+  private func takeMail(_ group: String, _ floor: Floor) -> [Job] {
+    guard var list = mail[group] else { return [] }
+    let members = model.members(of: group), idle = floor.active.isEmpty
+    var jobs: [Job] = []
+    for at in list.indices where !list[at].settled {
+      let item = list[at]
+      func job(_ member: ProjectsViewModel.Member) -> Job {
+        Job(member: member, text: item.text, from: nil, questionID: item.questionID, phone: item.phone, choice: item.choice, note: item.note, asked: item.text, mailed: true)
+      }
+      let targets = members.filter { item.to.contains($0.ref) }
+      if targets.isEmpty {
+        // Quem trabalha ainda pode ler no próximo passo.
+        guard idle else { continue }
+        list[at].settled = true
+        if item.readBy.isEmpty { jobs += (floor.last.flatMap { last in members.first { $0.id == last.id } }.map { [$0] } ?? fallback(group, members)).map(job) }
+        continue
+      }
+      for member in targets where !item.taken.contains(member.id) && floor.active[member.id] == nil {
+        list[at].taken.insert(member.id); jobs.append(job(member))
+      }
+      list[at].settled = targets.allSatisfy { list[at].taken.contains($0.id) }
     }
+    if idle { list.removeAll(where: \.settled) }
+    mail[group] = list.isEmpty ? nil : list
+    return jobs
   }
 
   func stop(_ group: String) { tasks[group]?.cancel() }
   /// Para só um dos que trabalham ao mesmo tempo; o que ele já fez entra na pasta.
-  func stop(_ bot: String, in group: String) { lanes[group]?[bot]?.cancel() }
+  func stop(_ bot: String, in group: String) { floors[group]?.active[bot]?.task.cancel() }
 
   /// Espera o grupo terminar (testes).
   func finish(_ group: String) async { await tasks[group]?.value }
@@ -248,13 +328,77 @@ enum GroupHandoff {
     var round = false
     /// Entra no que a mesma pessoa já ia receber: um turno só.
     var joins = false
+    var questionID: String? = nil
+    /// O pedido veio do iPhone: o que teve saúde antes não entra no que ele lê.
+    var phone = false
+    /// O modelo escolhido só para este pedido.
+    var choice: ModelRef? = nil
+    /// O que o app diz a quem recebe, fora do texto da pessoa.
+    var note = ""
+    /// O que a pessoa pediu, e quantas vezes esta tarefa já voltou para correção.
+    var asked = "", rounds = 0
+    /// Escrito pela pessoa com a equipe trabalhando: passa na frente.
+    var mailed = false
+    /// O texto já diz de quem veio.
+    var signed = false
+    var splits: [Split] = []
+
+    /// Volta para a tarefa que ele já tinha, com a resposta do colega.
+    var isReply: Bool { if case .reply = kind { true } else { false } }
+    /// O que nasce desta vez continua sendo do mesmo pedido.
+    func bears(_ child: Job) -> Job {
+      var child = child
+      child.questionID = questionID; child.phone = phone; child.choice = choice; child.asked = asked
+      return child
+    }
+    mutating func sign() {
+      guard !signed, let from else { return }
+      text = "De \(from.name): \(text)"; signed = true
+    }
   }
+  /// Tarefas passadas na mesma resposta. Quem dividiu confere o que voltar sem ter sido passado adiante.
+  private final class Split {
+    let by: ProjectsViewModel.Member
+    var delivered = false, stopped: [String] = []
+    init(by: ProjectsViewModel.Member) { self.by = by }
+  }
+  /// O que acontece em um grupo agora.
+  private final class Floor {
+    struct Active { var task: Task<Void, Never>; var question: String? }
+    var queue: [Job]
+    /// Um trabalho por pessoa. Lado a lado, quem está livre começa na hora; sem isso, é um por vez.
+    var active: [String: Active] = [:]
+    var together = false
+    /// Quem está na própria pasta do projeto. Os outros trabalham em cópias.
+    var holder: (id: String, makes: Bool)?
+    /// A pasta sem o que quem está nela ainda não terminou.
+    var clean: String?
+    /// Quem um colega espera para tirar uma dúvida: a dúvida vai antes da próxima tarefa dele.
+    var called: [String: Int] = [:]
+    /// Cópias esperando para entrar na pasta.
+    var joining = 0
+    var last: ProjectsViewModel.Member?
+    var dropped: Set<String> = []
+    let opener: String?, phone: Bool
+    let bell: AsyncStream<Void>, nudge: AsyncStream<Void>.Continuation
+    init(_ queue: [Job], opener: String?, phone: Bool) {
+      self.queue = queue; self.opener = opener; self.phone = phone
+      (bell, nudge) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+    }
+    /// Uma operação de cada vez no Git do projeto.
+    private var locked = false, line: [CheckedContinuation<Void, Never>] = []
+    @MainActor func alone<Value>(_ work: @MainActor () async -> Value) async -> Value {
+      if locked { await withCheckedContinuation { line.append($0) } } else { locked = true }
+      let value = await work()
+      if line.isEmpty { locked = false } else { line.removeFirst().resume() }
+      return value
+    }
+  }
+  private enum Place { case folder, copy, apart, wait(ProjectsViewModel.Waiting.Reason) }
   /// O que vale para o pedido inteiro, mesmo com dois trabalhando.
   private final class Request {
     let known: Set<String>, most: Int
     var passes = 0, questions = 0, reviews = 0
-    /// Voltas de correção desta tarefa, e o que o usuário pediu.
-    var rounds = 0, asked = ""
     var opened: [String: String] = [:]
     var recorder: TaskRecorder?
     init(known: Set<String>, most: Int) { self.known = known; self.most = most }
@@ -262,59 +406,212 @@ enum GroupHandoff {
   /// O que sai da vez de alguém: o que vem já em seguida, e o que vai para o fim da fila.
   private struct Outcome { var first: [Job] = [], next: [Job] = [], failed = false }
 
-  private func work(_ text: String, group: String, first: [ProjectsViewModel.Member], round: Bool = false, start: [Job] = []) async {
-    var queue = start + first.map { Job(member: $0, text: text, from: nil, round: round) }
+  private func work(_ text: String, group: String, on floor: Floor) async {
     let request = Request(
       known: Set(model.messages(group).flatMap { PullRequestLink.all(in: $0.text) }.map(\.url)),
       most: model.project(group)?.sprints == true ? Self.maxSprintPasses : Self.maxPasses)
     if let project = model.project(group), !project.bots.isEmpty {
-      await recover(project.id, group: group, by: queue[0].member)
+      await recover(project.id, group: group, by: floor.queue[0].member)
       request.recorder = await TaskRecorder.start(project.folder, project: project.id, group: group, title: text.isEmpty ? tr("revisão do PR", "pull request review") : text, ledger: ledger)
+      // Pasta sem Git não tem cópia: dois nela se atropelariam.
+      floor.together = project.bots.count > 1 && (project.folder == nil || request.recorder != nil)
     }
-    request.asked = text
     defer { request.recorder?.end() }
-    var last: ProjectsViewModel.Member?
+    var bell = floor.bell.makeAsyncIterator(), started = false
     while !Task.isCancelled {
       // O primeiro pedido vai antes do que chegou logo atrás dele.
-      let written = last == nil && !queue.isEmpty ? [] : takeMail(group, last: last)
-      if !written.isEmpty { queue.insert(contentsOf: written, at: 0); request.passes = 0; request.questions = 0; request.rounds = 0 }
-      guard !queue.isEmpty else { break }
-      let job = queue.removeFirst()
-      last = job.member
-      if let notice = model.limitNotice(group) {
-        say(notice, by: job.member.author, .failed, in: group)
-        break
+      let written = started ? takeMail(group, floor) : []
+      if !written.isEmpty {
+        floor.queue.insert(contentsOf: written, at: floor.queue.prefix(while: \.mailed).count)
+        request.passes = 0; request.questions = 0
       }
-      var outcome = await perform(job, group: group, request: request)
-      if case .bot(let id) = job.member.author { await request.recorder?.mark(id) }
-      // Duas tarefas na mesma resposta: os dois trabalham ao mesmo tempo, cada um na sua cópia.
-      let side = outcome.next.filter { if case .task = $0.kind, case .bot = $0.member.author { !$0.joins } else { false } }
-      if !Task.isCancelled, let recorder = request.recorder, side.count > 1, Set(side.map(\.member.id)).count == side.count,
-        let desks = await open(side, history: recorder.history, group: group, by: job.member)
-      {
-        outcome.next.removeAll { job in side.contains { $0.member.id == job.member.id } }
-        outcome.next += await together(side, at: desks, by: job.member, group: group, request: request)
+      seat(floor, group: group, request: request)
+      started = true
+      guard !floor.active.isEmpty, await bell.next() != nil else { break }
+    }
+    let left = floor.active.values.map(\.task)
+    if Task.isCancelled { left.forEach { $0.cancel() } }
+    for task in left { await task.value }
+  }
+
+  /// Começa todo mundo que pode começar agora, e diz por que os outros esperam.
+  private func seat(_ floor: Floor, group: String, request: Request) {
+    if let next = floor.queue.first, let notice = model.limitNotice(group) {
+      say(notice, by: next.member.author, .failed, in: group, for: next)
+      floor.queue = []
+    }
+    var at = 0, waiting: [ProjectsViewModel.Waiting] = []
+    func waits(_ member: ProjectsViewModel.Member, _ reason: ProjectsViewModel.Waiting.Reason, _ text: String) {
+      if let at = waiting.firstIndex(where: { $0.id == member.id }) { waiting[at].more += 1 } else { waiting.append(.init(id: member.id, author: member.author, reason: reason, task: LiveWork.short(brief(text, group)))) }
+    }
+    while at < floor.queue.count {
+      let job = floor.queue[at], place = place(job, at: at, floor, group: group)
+      if case .wait(let reason) = place {
+        waits(job.member, reason, job.text)
+        at += 1; continue
       }
-      queue.insert(contentsOf: outcome.first, at: 0)
-      for job in outcome.next {
-        if job.joins, let at = queue.firstIndex(where: { $0.member.id == job.member.id }) { queue[at].text += "\n\n" + job.text } else { queue.append(job) }
-      }
+      floor.queue.remove(at: at)
+      let id = job.member.id
+      if case .folder = place { floor.holder = (id, makes(job.member, in: group)) }
+      // O que já estava na conversa ele lê nela.
+      if let list = mail[group] { mail[group] = list.map { var item = $0; if item.settled { item.readBy.insert(id) }; return item } }
+      if floor.together { model.setLane(id, job.member.author, in: group) } else { model.setWriting(job.member.author, in: group) }
+      model.live.enter(id, job.member.author, task: brief(job.text, group), in: group)
+      floor.active[id] = .init(task: Task { [weak self] in await self?.lane(job, place, floor, group: group, request: request) }, question: job.questionID)
+    }
+    // Mensagem para quem está ocupado, como a do iPhone: espera a vez dele, à vista.
+    for item in mail[group] ?? [] where !item.settled {
+      for member in model.members(of: group) where item.to.contains(member.ref) && !item.taken.contains(member.id) { waits(member, item.waits || !floor.together ? .busy : .soon, item.text) }
+    }
+    model.setWaiting(waiting, in: group)
+  }
+
+  /// A tarefa sem os nomes marcados no começo, para a tela.
+  private func brief(_ text: String, _ group: String) -> String {
+    let names = model.members(of: group).map { "@" + $0.name }.sorted { $0.count > $1.count }
+    var text = Substring(text)
+    while true {
+      text = text.drop { $0.isWhitespace || $0 == "," || $0 == ":" }
+      guard let name = names.first(where: { text.range(of: $0, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil }) else { return String(text) }
+      text = text.dropFirst(name.count)
     }
   }
 
+  private func makes(_ member: ProjectsViewModel.Member, in group: String) -> Bool { model.project(group)?.bots.first { $0.id == member.id }?.makes == true }
+
+  /// Onde ele trabalha. Quem revisa abre PR e precisa da pasta; quem coordena prefere a pasta e não espera por ela;
+  /// quem faz e quem testa só ficam nela quando estão sozinhos.
+  private func place(_ job: Job, at: Int, _ floor: Floor, group: String) -> Place {
+    guard floor.together else { return floor.active.isEmpty && at == 0 ? .folder : .wait(.turn) }
+    guard floor.active[job.member.id] == nil, working[group]?.contains(job.member.id) != true, floor.called[job.member.id, default: 0] == 0 else { return .wait(.busy) }
+    guard let project = model.project(group), project.folder != nil, let bot = project.bots.first(where: { $0.id == job.member.id }) else { return .apart }
+    if bot.duty == .review { return floor.holder == nil && floor.joining == 0 ? .folder : .wait(.folder) }
+    if !bot.makes, bot.duty != .quality { return floor.holder != nil ? .copy : floor.joining == 0 ? .folder : .wait(.folder) }
+    let alone = floor.active.isEmpty && !floor.queue.contains { $0.member.id != job.member.id }
+    return alone && floor.holder == nil ? .folder : .copy
+  }
+
+  /// O trabalho de um, do pedido à entrega, com as perguntas dele no meio.
+  private func lane(_ start: Job, _ place: Place, _ floor: Floor, group: String, request: Request) async {
+    let id = start.member.id, recorder = request.recorder
+    var desk: TeamDesks?, holds = false
+    if case .folder = place {
+      holds = true
+      if floor.together, makes(start.member, in: group), let history = recorder?.history { floor.clean = await floor.alone { try? await FolderHistory.off { try history.snapshot() } } }
+    }
+    if case .copy = place, let recorder {
+      desk = await floor.alone { await self.open(start, history: recorder.history, base: floor.holder?.makes == true ? floor.clean : nil, group: group) }
+      if desk == nil {
+        while floor.holder != nil { await Self.pause() }
+        floor.holder = (id, makes(start.member, in: group)); holds = true
+      }
+    }
+    let path = desk?.desk(id)
+    var queue = [start], held: [Job] = [], failed = false
+    while !Task.isCancelled, !queue.isEmpty {
+      let job = queue.removeFirst()
+      // Uma pergunta a quem está ocupado espera a vez dele acabar.
+      if job.member.id != id { floor.called[job.member.id, default: 0] += 1 }
+      while working[group]?.contains(job.member.id) == true, !Task.isCancelled { await Self.pause() }
+      if job.member.id != id { floor.called[job.member.id, default: 1] -= 1 }
+      if Task.isCancelled { break }
+      if job.member.id != id, let notice = model.limitNotice(group) { say(notice, by: start.member.author, .failed, in: group, for: start); failed = true; break }
+      working[group, default: []].insert(job.member.id)
+      let others = floor.active.keys.filter { $0 != id }.compactMap { other in model.members(of: group).first { $0.id == other }?.name }.sorted()
+      let outcome = await perform(job, group: group, request: request, lane: floor.together ? id : nil, seat: id, desk: path.map { ($0, others) })
+      working[group]?.remove(job.member.id)
+      floor.nudge.yield()
+      if holds, case .bot(let who) = job.member.author, let recorder { await floor.alone { await recorder.mark(who) } }
+      if outcome.failed, job.member.id == id { failed = true }
+      queue.insert(contentsOf: outcome.first.map(job.bears), at: 0); held += outcome.next.map(job.bears)
+    }
+    let stopped = Task.isCancelled
+    var news = ""
+    if let desk {
+      // Quem abre PR ou coordena não vê a pasta mudar no meio.
+      floor.joining += 1
+      while let holder = floor.holder, !holder.makes { await Self.pause() }
+      news = await floor.alone {
+        if let holder = floor.holder { await recorder?.mark(holder.id) }
+        return await self.merge(desk, group: group, by: start, recorder: recorder, floor: floor)
+      }
+      floor.joining -= 1
+    }
+    if holds { floor.holder = nil; floor.clean = nil }
+    floor.last = start.member
+    let over = tasks[group]?.isCancelled != false || start.questionID.map(floor.dropped.contains) == true
+    if !over { deliver(stopped ? [] : held, of: start, failed: failed || stopped, news: news, copied: desk != nil, floor) }
+    if over || stopped || failed { model.live.leave(id, in: group) } else {
+      var to: [GroupMessage.Author] = []
+      for job in held where job.member.id != id && !to.contains(job.member.author) { to.append(job.member.author) }
+      model.live.finish(id, to: to, in: group)
+    }
+    if floor.together { model.setLane(id, nil, in: group) }
+    floor.active[id] = nil
+    floor.nudge.yield()
+  }
+  /// Espera um instante, também com a tarefa já cancelada, sem prender a tela.
+  private static func pause() async { await Task.detached { try? await Task.sleep(for: .milliseconds(100)) }.value }
+
+  /// O que sai da vez de alguém vai para quem recebe assim que ele termina, sem esperar os outros.
+  private func deliver(_ held: [Job], of start: Job, failed: Bool, news: String, copied: Bool, _ floor: Floor) {
+    func isTask(_ job: Job) -> Bool { if case .task = job.kind { !job.joins } else { false } }
+    let passes = held.filter(isTask), split = floor.together && passes.count > 1 ? Split(by: start.member) : nil
+    for var job in held {
+      if let split, isTask(job) { job.splits = [split] }
+      if copied, !job.joins { job.sign() }
+      if !news.isEmpty { job.text += "\n\n" + news }
+      enqueue(job, floor)
+    }
+    for split in start.splits {
+      if failed { split.stopped.append("\(start.member.name) não terminou a parte dele.") } else { split.delivered = true }
+      // Se ninguém conseguiu, a falha já está na conversa e quem dividiu não tem o que conferir.
+      guard split.delivered else { continue }
+      var words = split.stopped; split.stopped = []
+      if !failed, passes.isEmpty { words.append("\(start.member.name) terminou a parte que você passou, e a resposta está na conversa. Confira e siga.") }
+      guard !words.isEmpty else { continue }
+      if !news.isEmpty { words.append(news) }
+      var back = start.bears(Job(member: split.by, text: words.joined(separator: "\n"), from: start.member))
+      back.signed = true
+      enqueue(back, floor)
+    }
+  }
+
+  private func enqueue(_ job: Job, _ floor: Floor) {
+    func merges(_ job: Job) -> Bool { if case .task = job.kind { job.from != nil } else { false } }
+    guard let at = floor.queue.firstIndex(where: { $0.member.id == job.member.id && $0.questionID == job.questionID && (job.joins || (floor.together && merges($0) && merges(job))) })
+    else { floor.queue.append(job); return }
+    // Já ia receber algo: recebe tudo em um turno só.
+    var job = job
+    if !job.joins { floor.queue[at].sign(); job.sign() }
+    floor.queue[at].text += "\n\n" + job.text
+    floor.queue[at].splits += job.splits
+    floor.queue[at].rounds = max(floor.queue[at].rounds, job.rounds)
+  }
+
+  /// A pessoa incluiu o colega em quem este bot pode chamar: a tarefa que ficou parada anda.
+  func start(_ offer: ProjectsViewModel.Offer, in group: String) {
+    let members = model.members(of: group)
+    guard let from = members.first(where: { $0.id == offer.from }), let to = members.first(where: { $0.id == offer.to }) else { return }
+    let job = Job(member: to, text: offer.text, from: from, questionID: offer.question, asked: offer.asked)
+    say(offer.text, by: from.author, .passed(to: to.author), in: group, for: job)
+    if let floor = floors[group] { enqueue(job, floor); floor.nudge.yield() } else { begin(offer.text, group: group, opener: nil, phone: false, jobs: [job]) }
+  }
+
   /// A vez de um. `desk` é a cópia da pasta dele, quando trabalha ao lado de outro.
-  private func perform(_ job: Job, group: String, request: Request, desk: (path: String, with: [String], lane: String)? = nil) async -> Outcome {
+  private func perform(_ job: Job, group: String, request: Request, lane: String?, seat: String, desk: (path: String, with: [String])?) async -> Outcome {
     var outcome = Outcome()
     // Projeto ou bot apagado no meio: não responde por quem não existe mais.
-    guard var turn = await turn(job, group: group, desk: desk.map { ($0.path, $0.with) }) else { return outcome }
+    guard var turn = await turn(job, group: group, desk: desk) else { return outcome }
     turn.hear = { [weak self] in self?.hear(job.member, in: group) }
     let sorts = sorts(job, in: group)
-    if sorts { turn.instructions += "\n" + TeamTriage.now(asked: request.asked, round: request.rounds) }
+    if sorts { turn.instructions += "\n" + TeamTriage.now(asked: job.asked, round: job.rounds) }
     let author = job.member.author
-    func show(_ author: GroupMessage.Author) { if let desk { model.setLane(desk.lane, author, in: group) } else { model.setWriting(author, in: group) } }
+    func show(_ author: GroupMessage.Author) { model.live.enter(seat, author, task: job.isReply ? nil : author == job.member.author ? brief(job.text, group) : nil, in: group); if let lane { model.setLane(lane, author, in: group) } else { model.setWriting(author, in: group) } }
+    func say(_ text: String, by author: GroupMessage.Author, _ kind: GroupMessage.Kind, calls: GroupMessage.Author? = nil, in group: String, use: GroupUse? = nil) {
+      self.say(text, by: author, kind, calls: calls, in: group, use: use, for: job)
+    }
     show(author)
-    working[group, default: []].insert(job.member.id)
-    defer { working[group]?.remove(job.member.id) }
     model.setState(.working(""), for: job.member.ref.id)
     model.setDoing(job.text, for: job.member.ref.id)
     var delegated = false, use = GroupUse()
@@ -326,19 +623,24 @@ enum GroupHandoff {
         case .used(let value): use = value
         case .gesture(let gesture):
           self.model.gestures[group] = gesture
-          if let desk { self.model.gestures[group + "/" + desk.lane] = gesture }
-        case .told(let word): self.hear(word, from: job.member, in: group)
+          if let lane { self.model.gestures[group + "/" + lane] = gesture }
+          self.model.live.gesture(gesture, of: seat, in: group)
+        case .step(let step): self.model.live.step(step, of: seat, in: group)
+        case .model(let model): self.model.live.model(model, of: seat, in: group)
+        case .switched(let model, let cause): self.model.live.model(model, cause: cause, of: seat, in: group)
+        case .stepEnded(let id, let failed): self.model.live.ended(id, failed: failed, of: seat, in: group)
+        case .told(let word): self.hear(word, from: job, in: group)
         case .passed(let persona, let question):
           delegated = true
-          self.say(question, by: author, .passed(to: .team(persona)), in: group)
-          show(.team(persona))
+          say(question, by: author, .passed(to: .team(persona)), in: group)
+          show(.team(persona)); self.model.live.enter(seat, .team(persona), task: question, in: group)
         case .answered(let persona, let reply, let failed):
-          self.say(reply, by: .team(persona), failed ? .failed : .said, in: group)
+          say(reply, by: .team(persona), failed ? .failed : .said, in: group)
           show(author)
         }
       }
       try Task.checkCancellation()
-      var said = answer, next: [Job] = [], asks: [Job] = []
+      var said = answer, next: [Job] = [], asks: [Job] = [], offered: [(String, ProjectsViewModel.Offer)] = []
       if case .bot(let id) = author, let project = model.project(group), let bot = project.bots.first(where: { $0.id == id }) {
         let colleagues = model.members(of: group).filter { $0.id != job.member.id }
         let split = GroupHandoff.split(answer, colleagues: colleagues.map(\.name))
@@ -360,7 +662,12 @@ enum GroupHandoff {
             // Achado de quem testa ou revisa não vai direto a quem fez: quem decide faz a triagem antes.
             if project.judge(for: bot) != nil, project.bots.first(where: { $0.id == colleague.id })?.makes == true { findings.append(request); continue }
             // Fora da regra, a tarefa não muda de dono: vira pergunta.
-            if receivers.contains(colleague.id) { next.append(Job(member: colleague, text: request, from: job.member)) } else { ask(name, request) }
+            if receivers.contains(colleague.id) { next.append(Job(member: colleague, text: request, from: job.member)) }
+            // A lista foi escrita pela pessoa e o colega não está nela: ela decide na hora, em vez de a tarefa morrer como pergunta.
+            else if bot.passesTo?.isEmpty == false, project.judge(for: bot) == nil {
+              let wish = tr("Não passei a tarefa a \(name): esse nome não está na lista de quem eu posso chamar.", "I did not hand the task to \(name): that name is not on the list of who I can call.")
+              if !model.offers[group, default: []].contains(where: { $0.from == id && $0.to == colleague.id }) { offered.append((wish, .init(from: id, to: colleague.id, text: request, question: job.questionID, asked: job.asked))) }
+            } else { ask(name, request) }
           }
           if !findings.isEmpty, let judge = project.judge(for: bot).flatMap({ judge in colleagues.first { $0.id == judge.id } }) {
             let text = findings.joined(separator: "\n")
@@ -368,7 +675,8 @@ enum GroupHandoff {
           }
         }
       }
-      if !said.isEmpty { say(said, by: author, delegated ? .summary : .said, calls: Self.callsYou(said) ? .you : nil, in: group) }
+      if !said.isEmpty { say(said, by: author, delegated ? .summary : .said, calls: Self.callsYou(said) ? .you : nil, in: group, use: use) }
+      for (wish, offer) in offered { say(wish, by: author, .failed, in: group); model.offer(offer, in: group) }
       model.record(use, bot: job.member.ref.id, request: job.text, answer: said, failed: false, in: group)
       if let avoided = turn.avoids, let used = use.model?.provider, used.sameMaker(as: avoided) {
         say(tr("Só havia uma IA pronta: conferi com a mesma de quem fez. Conecte outra para ter uma segunda opinião.", "Only one AI was ready: I checked with the same one that did the work. Connect another for a second opinion."), by: author, .failed, in: group)
@@ -403,13 +711,15 @@ enum GroupHandoff {
         return outcome
       }
       // Mais uma volta de correção. Depois da segunda, quem decide se vale outra é a pessoa.
+      for at in next.indices { next[at].rounds = job.rounds }
       if sorts, let project = model.project(group) {
-        let fixes = next.filter { pass in project.bots.first { $0.id == pass.member.id }?.makes == true }
+        for at in next.indices where TeamTriage.isNew(next[at].text) { next[at].rounds = 0 }
+        let fixes = next.filter { pass in project.bots.first { $0.id == pass.member.id }?.makes == true && !TeamTriage.isNew(pass.text) }
         if !fixes.isEmpty {
-          if request.rounds >= TeamTriage.rounds {
-            next.removeAll { pass in fixes.contains { $0.member.id == pass.member.id } }
-            say(TeamTriage.question(fixes.map(\.text).joined(separator: "\n"), rounds: request.rounds), by: author, .said, calls: .you, in: group)
-          } else { request.rounds += 1 }
+          if job.rounds >= TeamTriage.rounds {
+            next.removeAll { pass in fixes.contains { $0.member.id == pass.member.id && $0.text == pass.text } }
+            say(TeamTriage.question(fixes.map(\.text).joined(separator: "\n"), rounds: job.rounds), by: author, .said, calls: .you, in: group)
+          } else { for at in next.indices where fixes.contains(where: { $0.member.id == next[at].member.id && $0.text == next[at].text }) { next[at].rounds += 1 } }
         }
       }
       for pass in next {
@@ -503,96 +813,69 @@ enum GroupHandoff {
   /// PR aberto pela pessoa com o botão: a Ada revisa, como nos que os bots abrem.
   func review(_ link: PullRequestLink, in group: String, by bot: String?) {
     guard tasks[group] == nil, let ada = Self.reviewer(in: group), let opener = model.members(of: group).first(where: { $0.id == bot }) ?? model.members(of: group).first else { return }
-    model.setWriting(ada.author, in: group); began[group] = .now
-    tasks[group] = Task { [weak self] in
-      await self?.work("", group: group, first: [], start: [Job(member: ada, text: Self.reviewRequest(link), from: opener, kind: .review(opener: opener))])
-      self?.close(group)
-    }
+    begin("", group: group, opener: nil, phone: false, jobs: [Job(member: ada, text: Self.reviewRequest(link), from: opener, kind: .review(opener: opener))])
   }
 
-  // MARK: Dois ao mesmo tempo
+  // MARK: Lado a lado
 
-  private func open(_ side: [Job], history: FolderHistory, group: String, by divider: ProjectsViewModel.Member) async -> TeamDesks? {
+  /// As cópias deste projeto: uma pasta por bot, sempre no mesmo lugar.
+  private func home(_ project: String) -> URL { desks.appendingPathComponent(TeamDesks.slug(project), isDirectory: true) }
+
+  private func open(_ job: Job, history: FolderHistory, base: String?, group: String) async -> TeamDesks? {
     guard let project = model.project(group) else { return nil }
-    let bots = side.map { (id: $0.member.id, name: $0.member.name) }, id = project.id, root = desks
-    do { return try await FolderHistory.off { try TeamDesks.open(history, project: id, bots: bots, in: root) } }
+    let bot = (id: job.member.id, name: job.member.name), root = home(project.id)
+    if let old = TeamDesks.leftover(bot.id, in: root) { _ = await merge(old, group: group, by: job, recorder: nil, floor: nil) }
+    do { return try await FolderHistory.off { try TeamDesks.open(history, project: bot.id, bots: [bot], in: root, base: base) } }
     catch {
-      say(tr("Não consegui separar a pasta (\(error.localizedDescription)). Eles vão trabalhar um depois do outro.", "I could not split the folder (\(error.localizedDescription)). They will work one after the other."), by: divider.author, .failed, in: group)
+      say(tr("Não consegui separar a pasta (\(error.localizedDescription)). Espero ela ficar livre para trabalhar nela.", "I could not split the folder (\(error.localizedDescription)). I'll wait for it to be free and work there."), by: job.member.author, .failed, in: group, for: job)
       return nil
     }
   }
 
-  /// Cada um na sua cópia até o fim, com as perguntas dele no meio. As tarefas que passam adiante esperam a pasta estar junta.
-  private func together(_ side: [Job], at desks: TeamDesks, by divider: ProjectsViewModel.Member, group: String, request: Request) async -> [Job] {
-    var failed: Set<String> = []
-    let running = side.map { start in
-      let lane = start.member.id, with = side.filter { $0.member.id != lane }.map(\.member.name)
-      model.setLane(lane, start.member.author, in: group)
-      let task = Task { [weak self] () -> [Job] in
-        var queue = [start], held: [Job] = []
-        while let self, !Task.isCancelled, !queue.isEmpty {
-          let job = queue.removeFirst()
-          // Uma pergunta a quem está ocupado espera a vez dele acabar.
-          while self.working[group]?.contains(job.member.id) == true, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
-          guard !Task.isCancelled, self.model.limitNotice(group) == nil, let path = desks.desk(lane) else { break }
-          let outcome = await self.perform(job, group: group, request: request, desk: (path, with, lane))
-          if outcome.failed, job.member.id == lane { failed.insert(lane) }
-          queue.insert(contentsOf: outcome.first, at: 0); held += outcome.next
-        }
-        if Task.isCancelled { failed.insert(lane) }
-        self?.model.setLane(lane, nil, in: group)
-        return held
-      }
-      lanes[group, default: [:]][lane] = task
-      return task
-    }
-    var held: [Job] = []
-    await withTaskCancellationHandler { for task in running { held += await task.value } } onCancel: { running.forEach { $0.cancel() } }
-    lanes[group] = nil
-    let told = await merge(desks, group: group, by: divider, recorder: request.recorder)
-    guard !Task.isCancelled, failed.count < side.count else { return [] }
-    let stopped = side.map(\.member).filter { failed.contains($0.id) }.map { "\($0.name) não terminou a parte dele." }
-    let news = ([told] + stopped).joined(separator: "\n")
-    // Ninguém passou adiante: quem dividiu confere.
-    if !held.contains(where: { if case .task = $0.kind { !$0.joins } else { false } }) {
-      held.append(Job(member: divider, text: "As partes que você dividiu voltaram. O que cada um respondeu está na conversa. Confira e siga.", from: side[0].member))
-    }
-    var ready: [Job] = []
-    for var job in held {
-      if let from = job.from, !job.joins { job.text = "De \(from.name): \(job.text)" }
-      if let at = ready.firstIndex(where: { $0.member.id == job.member.id }) { ready[at].text += "\n\n" + job.text } else { ready.append(job) }
-    }
-    return ready.map { var job = $0; job.text += "\n\n" + news; return job }
-  }
-
-  /// Junta as cópias na pasta e diz o que aconteceu: uma linha na conversa, e o detalhe para quem continua.
-  private func merge(_ desks: TeamDesks, group: String, by divider: ProjectsViewModel.Member, recorder: TaskRecorder?) async -> String {
+  /// Junta a cópia na pasta e diz o que aconteceu: uma linha na conversa, e o detalhe para quem continua.
+  private func merge(_ desks: TeamDesks, group: String, by job: Job, recorder: TaskRecorder?, floor: Floor?) async -> String {
+    let author = job.member.author
     do {
-      let report = try await FolderHistory.off { try desks.finish() }
+      let clean = floor?.clean
+      let (report, next) = try await FolderHistory.off { () throws -> (TeamDesks.Report, String?) in
+        let report = try desks.finish()
+        // Quem começar agora, com outro ainda na pasta, já recebe esta parte.
+        guard let clean, report.kept == nil, let part = report.parts.first, let history = FolderHistory.find(desks.folder),
+          let merged = try? history.merge(clean, part.commit, base: report.base), merged.conflicts.isEmpty else { return (report, clean) }
+        return (report, merged.commit)
+      }
+      if floor?.clean != nil { floor?.clean = next }
+      let root = URL(fileURLWithPath: desks.home).deletingLastPathComponent()
+      if (try? FileManager.default.contentsOfDirectory(atPath: root.path))?.isEmpty == true { try? FileManager.default.removeItem(at: root) }
       await recorder?.mark(nil, parts: report.parts)
       let names = report.parts.map(\.name).joined(separator: tr(" e ", " and ")), count = Set(report.parts.flatMap(\.files)).count
-      var detail = "O app juntou na pasta do projeto as partes feitas ao mesmo tempo. " + report.parts.map { "\($0.name) mudou: \($0.files.isEmpty ? "nada" : $0.files.prefix(40).joined(separator: ", "))." }.joined(separator: " ")
       if let kept = report.kept {
-        say(tr("As partes de \(names) não entraram na pasta: ela mudou no mesmo lugar enquanto trabalhavam. Nada se perdeu; o trabalho está guardado no Git do projeto, em \(kept).", "The work from \(names) did not go into the folder: it changed in the same place meanwhile. Nothing was lost; the work is kept in the project's Git, at \(kept)."), by: divider.author, .failed, in: group)
-        detail = "As partes feitas ao mesmo tempo NÃO entraram na pasta do projeto, que mudou no mesmo lugar\(report.clash.isEmpty ? "" : " (\(report.clash.joined(separator: ", ")))"). Elas estão guardadas no Git, em \(kept). Compare com git diff \(report.base) \(kept) e diga ao usuário como quer juntar, sem apagar o que ele mudou."
-      } else if !report.conflicts.isEmpty {
-        let files = report.conflicts.joined(separator: ", ")
-        say(tr("Juntei as partes de \(names), mas os dois mudaram o mesmo lugar em: \(files). As duas versões estão marcadas no arquivo.", "The work from \(names) is merged, but both changed the same place in: \(files). Both versions are marked in the file."), by: divider.author, .failed, in: group)
-        detail += " Os dois mudaram o mesmo lugar em \(files): os arquivos estão com as marcas <<<<<<< e >>>>>>>. Decida o que vale e passe a correção a um deles antes de qualquer teste."
-      } else if count > 0 {
-        say(tr("As partes de \(names) estão juntas na pasta do projeto: \(count == 1 ? "1 arquivo mudou" : "\(count) arquivos mudaram").", "The work from \(names) is together in the project folder: \(count == 1 ? "1 file changed" : "\(count) files changed")."), by: divider.author, .said, in: group)
+        say(tr("O trabalho de \(names) não entrou na pasta: ela mudou no mesmo lugar enquanto isso. Nada se perdeu; ele está guardado no Git do projeto, em \(kept).", "The work from \(names) did not go into the folder: it changed in the same place meanwhile. Nothing was lost; it is kept in the project's Git, at \(kept)."), by: author, .failed, in: group, for: job)
+        return "O trabalho de \(names) NÃO entrou na pasta do projeto, que mudou no mesmo lugar\(report.clash.isEmpty ? "" : " (\(report.clash.joined(separator: ", ")))") enquanto isso. Ele está guardado no Git, em \(kept). Veja com git diff \(report.base) \(kept). Quem for juntar aplica por cima da pasta de agora, sem apagar o que já está nela; se as duas versões não couberem juntas, pergunte ao usuário."
       }
-      return detail + " Teste o conjunto: cada parte só foi testada sozinha."
+      guard count > 0 else { return "" }
+      var detail = "O app juntou na pasta do projeto o que foi feito em cópia. " + report.parts.map { "\($0.name) mudou: \($0.files.isEmpty ? "nada" : $0.files.prefix(40).joined(separator: ", "))." }.joined(separator: " ")
+      if !report.conflicts.isEmpty {
+        let files = report.conflicts.joined(separator: ", ")
+        say(tr("Juntei o trabalho de \(names), mas dois mudaram o mesmo lugar em: \(files). As duas versões estão marcadas no arquivo.", "The work from \(names) is merged, but two of them changed the same place in: \(files). Both versions are marked in the file."), by: author, .failed, in: group, for: job)
+        detail += " Dois mudaram o mesmo lugar em \(files): os arquivos estão com as marcas <<<<<<< e >>>>>>>. Decida o que vale e passe a correção a um deles antes de qualquer teste."
+      } else {
+        say(tr("O que \(names) fez entrou na pasta do projeto: \(count == 1 ? "1 arquivo mudou" : "\(count) arquivos mudaram").", "The work from \(names) is in the project folder: \(count == 1 ? "1 file changed" : "\(count) files changed")."), by: author, .said, in: group, progress: true, for: job)
+      }
+      return detail + " Teste junto com o que já estava lá: esta parte só foi testada na cópia."
     } catch {
-      say(tr("Não consegui juntar as partes na pasta: \(error.localizedDescription) O trabalho continua nas cópias, e tento de novo no próximo pedido.", "I could not merge the work into the folder: \(error.localizedDescription) It is still in the copies, and I will try again on the next request."), by: divider.author, .failed, in: group)
-      return "O app não conseguiu juntar as partes na pasta do projeto. Elas continuam nas cópias; não refaça o trabalho, e avise o usuário."
+      say(tr("Não consegui juntar o trabalho na pasta: \(error.localizedDescription) Ele continua na cópia, e tento de novo no próximo pedido.", "I could not merge the work into the folder: \(error.localizedDescription) It is still in the copy, and I will try again on the next request."), by: author, .failed, in: group, for: job)
+      return "O app não conseguiu juntar o trabalho de \(job.member.name) na pasta do projeto. Ele continua na cópia; não refaça, e avise o usuário."
     }
   }
 
   /// Cópias que ficaram de uma vez em que o app fechou no meio.
   private func recover(_ project: String, group: String, by member: ProjectsViewModel.Member) async {
-    guard let old = TeamDesks.leftover(project, in: desks) else { return }
-    _ = await merge(old, group: group, by: member, recorder: nil)
+    let job = Job(member: member, text: "", from: nil), root = home(project)
+    if let old = TeamDesks.leftover(project, in: desks) { _ = await merge(old, group: group, by: job, recorder: nil, floor: nil) }
+    for name in (try? FileManager.default.contentsOfDirectory(atPath: root.path))?.sorted() ?? [] {
+      if let old = TeamDesks.leftover(name, in: root) { _ = await merge(old, group: group, by: job, recorder: nil, floor: nil) }
+    }
   }
 
   /// Onde a Ada trabalha quando quem chama é o iPhone.
@@ -676,25 +959,38 @@ enum GroupHandoff {
   }
 
   /// O que alguém diz sem parar de trabalhar.
-  private func hear(_ word: TeamWord, from member: ProjectsViewModel.Member, in group: String) {
+  private func hear(_ word: TeamWord, from job: Job, in group: String) {
+    let member = job.member
     switch word {
-    case .group(let text): say(text, by: member.author, .said, in: group)
-    case .user(let text): say(text, by: member.author, .said, calls: .you, in: group)
-    case .colleague(let name, let text): say(text, by: member.author, .said, calls: model.members(of: group).first { $0.name == name }?.author, in: group)
+    case .group(let text): say(text, by: member.author, .said, in: group, progress: true, for: job)
+    case .user(let text): say(text, by: member.author, .said, calls: .you, in: group, progress: true, for: job)
+    case .colleague(let name, let text): say(text, by: member.author, .said, calls: model.members(of: group).first { $0.name == name }?.author, in: group, progress: true, for: job)
     case .privately(let text):
       guard case .bot(let id) = member.author else { return }
-      say(text, by: member.author, .said, calls: .you, in: ProjectsViewModel.privately(id))
+      say(text, by: member.author, .said, calls: .you, in: ProjectsViewModel.privately(id), progress: true, for: job)
     case .note(let text): if case .bot(let id) = member.author { model.keep(text, of: id, in: group) }
     }
   }
   /// "@Você" no meio da resposta também chama.
   static func callsYou(_ text: String) -> Bool { !GroupMention.called(in: text, among: ["Você", "Voce", "You", "Usuário"]).isEmpty }
 
-  private func say(_ text: String, by author: GroupMessage.Author, _ kind: GroupMessage.Kind, calls: GroupMessage.Author? = nil, in group: String) {
+  private func say(_ text: String, by author: GroupMessage.Author, _ kind: GroupMessage.Kind, calls: GroupMessage.Author? = nil, in group: String, progress: Bool = false, use: GroupUse? = nil, for job: Job? = nil) {
     var message = GroupMessage(author: author, text: text, date: .now, kind: kind)
     message.calls = calls
-    // Leu a saúde agora, ou leu uma fala que tinha: não sai deste Mac.
-    if !phoned.contains(group), HealthViewModel.wasShared(since: began[group] ?? .distantFuture) || model.messages(group).suffix(Self.maxHistory + 1).contains(where: { $0.stays == true }) { message.stays = true }
+    message.questionID = job?.questionID
+    if progress { message.progress = true }
+    let source = use?.model.map { TurnRunner.name($0) }
+    message.by = source
+    let usedPrivate = (use?.model.map { ModelRouter.privateProviders.contains($0.provider) } == true)
+      || (use?.spent.contains { ModelRouter.privateProviders.contains($0.model.provider) } == true)
+      || ReadAloud.isPrivateSource(source)
+    // Leu a saúde agora, leu uma fala que ficava, ou usou IA privada: não sai deste Mac.
+    let staysHealthOrHistory = job?.phone != true && (HealthViewModel.wasShared(since: began[group] ?? .distantFuture) || model.messages(group).suffix(Self.maxHistory + 1).contains(where: { $0.stays == true }))
+    if staysHealthOrHistory || usedPrivate {
+      message.stays = true
+    } else if !progress, kind == .said || kind == .summary, ReadAloud.isPublicSource(source) {
+      message.stays = false
+    }
     model.receive(message, in: group)
     if calls == .you { model.onCall?(message, group) }
   }
@@ -726,8 +1022,8 @@ enum GroupHandoff {
       guard let project = model.project(group), let bot = project.bots.first(where: { $0.id == id }) else { return nil }
       return GroupTurn(
         agent: job.member.ref, text: job.text, transcript: history,
-        instructions: Self.instructions(bot, in: project, from: job.from?.name, asked: { if case .question = job.kind { true } else { false } }(), desk: desk) + groupNews(bot, in: group), folder: project.folder, desk: desk?.path,
-        choice: choices[group] ?? bot.model, work: bot.duty?.work, access: bot.access, delegated: true,
+        instructions: Self.instructions(bot, in: project, from: job.from?.name, asked: { if case .question = job.kind { true } else { false } }(), desk: desk) + groupNews(bot, in: group, phone: job.phone) + job.note + around(bot, in: project, group: group), folder: project.folder, desk: desk?.path,
+        choice: job.choice ?? bot.model, work: bot.duty?.work, access: bot.access, delegated: true,
         avoidsBilled: project.monthlyLimit != nil, avoids: Self.provider(of: project.rival(of: bot), in: project), attached: attached,
         colleagues: project.bots.filter { $0.id != bot.id }.map(\.name), makers: Self.makers(for: bot, in: project))
     }
@@ -751,7 +1047,7 @@ enum GroupHandoff {
       ?? "O projeto não tem pasta escolhida: você não enxerga arquivos. Se precisar, peça ao usuário para escolher uma em Projetos.")
     if project.folder != nil { lines.append("Imagem ou vídeo que você criar aparece na conversa: salve na pasta e escreva o caminho do arquivo na resposta.") }
     if let desk {
-      lines.append("Você está trabalhando ao mesmo tempo que \(desk.with.joined(separator: " e ")). A pasta acima é uma cópia só sua; o app junta as partes na pasta do projeto quando todos terminarem. Use caminhos relativos e ignore os caminhos da pasta original que aparecerem na conversa ou nos arquivos. Não faça commit, não troque de branch e não crie worktree. Fique nos arquivos da sua parte. Rode só os testes da sua parte: o teste completo vem depois de juntar. Dependências instaladas não vieram na cópia. Arquivo que o Git ignora só volta se for texto (.md, .txt, .csv, .srt).")
+      lines.append((desk.with.isEmpty ? "" : "Você está trabalhando ao mesmo tempo que \(desk.with.joined(separator: " e ")). ") + "A pasta acima é uma cópia só sua, tirada agora; o app junta o que você mudar na pasta do projeto assim que você terminar. Use caminhos relativos e ignore os caminhos da pasta original que aparecerem na conversa ou nos arquivos. Não faça commit, não troque de branch e não crie worktree. Fique nos arquivos da sua parte. \(bot.duty == .quality ? "O que os colegas já entregaram está nela: pode rodar os testes completos." : "Rode só os testes da sua parte: o teste completo vem depois de juntar.") Dependências instaladas não vieram na cópia. Arquivo que o Git ignora só volta se for texto (.md, .txt, .csv, .srt).")
     }
     if !others.isEmpty {
       lines.append("Colegas no grupo: " + others.map { "\($0.name) (\($0.title(false))\($0.brief.isEmpty ? "" : ": \($0.brief)"))" }.joined(separator: "; ") + ".")
@@ -760,8 +1056,8 @@ enum GroupHandoff {
         lines.append("Você não passa tarefa a ninguém: entregue o resultado ao usuário.")
       } else {
         lines.append("Você só pode passar tarefa a: \(receivers.joined(separator: ", ")). Quando uma parte do trabalho for de um deles, faça a sua e termine com uma linha só, neste formato: @Nome: pedido completo. Não use isso para agradecer, avisar ou devolver o que já está pronto.")
-        if project.folder != nil, desk == nil, receivers.count > 1 {
-          lines.append("Para dois colegas trabalharem ao mesmo tempo, escreva uma linha @Nome: para cada um na mesma resposta: cada um recebe uma cópia da pasta e o app junta tudo no fim. Faça isso só quando as partes não dependem uma da outra nem mudam os mesmos arquivos, e diga no pedido quais arquivos são de cada um e o que uma parte entrega à outra. Se uma depende da outra, passe só a primeira.")
+        if receivers.count > 1 {
+          lines.append("Para dois colegas trabalharem ao mesmo tempo, escreva uma linha @Nome: para cada um na mesma resposta: cada um recebe uma cópia da pasta, e o app junta e entrega a parte de cada um assim que ele termina. Faça isso só quando as partes não dependem uma da outra nem mudam os mesmos arquivos, e diga no pedido quais arquivos são de cada um e o que uma parte entrega à outra. Se uma depende da outra, passe só a primeira.")
         }
       }
       let makers = Self.makers(for: bot, in: project)
@@ -786,11 +1082,23 @@ enum GroupHandoff {
   /// Como numa empresa: quem trabalha avisa, comenta e chama a pessoa quando precisa dela.
   static let talking = "Vocês conversam como uma equipe no chat do trabalho, e o usuário acompanha. Com team_message, escreva durante o trabalho: ao pegar algo demorado, diga em uma frase o que vai fazer; ao achar algo que muda o trabalho de um colega, marque o colega; quando só o usuário puder decidir ou destravar, marque o usuário com a pergunta pronta e a sua recomendação. Não escreva só para agradecer, concordar ou repetir a resposta final."
 
+  /// Quem passa trabalho sabe quem está livre agora.
+  private func around(_ bot: ProjectBot, in project: Project, group: String) -> String {
+    guard let floor = floors[group], floor.together else { return "" }
+    let hands = project.receivers(of: bot)
+    guard hands.count > 1 else { return "" }
+    func names(_ list: [ProjectBot]) -> String { list.isEmpty ? "ninguém" : list.map(\.name).joined(separator: ", ") }
+    let busy = hands.filter { floor.active[$0.id] != nil || working[group]?.contains($0.id) == true }, lined = hands.filter { hand in floor.queue.contains { $0.member.id == hand.id } }
+    let free = hands.filter { hand in !busy.contains { $0.id == hand.id } && !lined.contains { $0.id == hand.id } }
+    return "\nDe quem você pode chamar, neste momento: trabalhando, \(names(busy)); com tarefa na fila, \(names(lined)); livres, \(names(free))."
+      + " Cada um tem a própria fila: tarefa para quem está ocupado começa quando ele terminar, e quem está livre começa na hora. Havendo tarefa aprovada que não dependa do que está em andamento nem mude os mesmos arquivos, passe já a quem está livre. Não invente trabalho só para ocupar alguém."
+  }
+
   /// Em particular, o bot sabe o que andou acontecendo no grupo do projeto.
-  private func groupNews(_ bot: ProjectBot, in group: String) -> String {
+  private func groupNews(_ bot: ProjectBot, in group: String, phone: Bool) -> String {
     guard ProjectsViewModel.bot(in: group) != nil, let home = model.book.projects.first(where: { $0.bots.contains { $0.id == bot.id } }) else { return "" }
     var messages = model.messages(home.id).filter { $0.kind != .failed && $0.stays != true }
-    if phoned.contains(group) { messages = TalkCloud.shareable(messages, in: home.id) }
+    if phone { messages = TalkCloud.shareable(messages, in: home.id) }
     guard !messages.isEmpty else { return "\nEsta conversa é particular, só você e o usuário." }
     let names = Dictionary(home.bots.map { (GroupMessage.Author.bot($0.id), $0.name) }, uniquingKeysWith: { first, _ in first })
     let lines = messages.suffix(12).map { "\($0.author == .you ? "Usuário" : name($0.author, names)): \(SecretRedactor.redact($0.text).prefix(400))" }
@@ -800,7 +1108,8 @@ enum GroupHandoff {
   /// O ritmo da equipe: cada função sabe quando entra, o que entrega e para quem passa.
   static func sprint(_ bot: ProjectBot, in project: Project) -> String {
     func name(_ job: BotJob) -> String? { project.bot(job)?.name }
-    let po = name(.product) ?? "", dev = name(.developer) ?? "", qa = name(.quality) ?? ""
+    let makers = project.bots.filter { $0.duty == .developer }.map(\.name)
+    let po = name(.product) ?? "", dev = makers.joined(separator: " ou "), qa = name(.quality) ?? ""
     let builds = [name(.architecture).map { "\($0) decide como fazer" }, name(.design).map { "\($0) descreve a tela, se a tarefa muda uma" }].compactMap { $0 }
     var lines = [
       "Esta equipe trabalha em sprint, como em uma empresa. Ordem: \(([ "\(po) planeja e o usuário aprova" ] + builds + ["\(dev) faz", "\(qa) testa"] + ((name(.review) ?? name(.architecture)).map { ["\($0) revisa"] } ?? []) + ["\(po) fecha"]).joined(separator: "; ")). Pule quem não tem o que fazer na tarefa.",
@@ -809,7 +1118,7 @@ enum GroupHandoff {
     ]
     switch bot.duty {
     case .product:
-      lines.append("A sua parte: em pedido novo, escreva a meta e até cinco tarefas pequenas, mostre ao usuário e PARE para ele aprovar, sem chamar ninguém. Aprovado, passe a primeira tarefa a \(name(.architecture) ?? dev). Tarefa pronta e revisada: passe a próxima. Na última, feche a sprint: o que ficou pronto, o que não foi testado e o que o usuário precisa decidir.")
+      lines.append("A sua parte: em pedido novo, escreva a meta e até cinco tarefas pequenas, mostre ao usuário e PARE para ele aprovar, sem chamar ninguém. Aprovado, passe a primeira tarefa e as que não dependem dela a \(name(.architecture) ?? dev). Tarefa pronta e revisada: passe a próxima. Na última, feche a sprint: o que ficou pronto, o que não foi testado e o que o usuário precisa decidir.")
     case .architecture:
       lines.append("A sua parte: antes do código, diga em poucas linhas quais arquivos mudar, o caminho mais simples e os riscos, e passe a \(name(.design).map { "\($0) se a tela muda, ou direto a " } ?? "")\(dev). Você decide o que é da tela e o que é do código. Depois do teste, veja se saiu como combinado e, se estiver certo, passe a \(name(.review).map { "\($0), que revisa o código" } ?? po). Quando há PR, quem revisa o código é a Ada: você recebe o parecer dela, decide o que vale e passa a quem cuida.")
     case .design:
@@ -823,6 +1132,7 @@ enum GroupHandoff {
     case .content, .research, nil:
       lines.append(bot.passesTo?.isEmpty == false ? "Você entra quando a tarefa chegar a você: faça a sua parte e passe adiante." : "Você entra quando um colega ou o usuário chamar, e devolve o resultado a quem pediu.")
     }
+    if makers.count > 1, bot.duty == .architecture || bot.duty == .product { lines.append("Há \(makers.count) desenvolvedores: \(makers.joined(separator: ", ")). Tarefas que não mudam os mesmos arquivos vão uma para cada um, na mesma resposta.") }
     // O caminho que a pessoa escolheu no bot vale mais que a ordem de fábrica.
     if bot.passesTo != nil {
       let next = project.receivers(of: bot).map(\.name)
@@ -849,7 +1159,7 @@ enum GroupHandoff {
 
   private func transcript(_ group: String, for job: Job) -> [TranscriptEntry] {
     var messages = model.messages(group).filter { $0.kind != .failed }
-    if phoned.contains(group) { messages = TalkCloud.shareable(messages, in: group) }
+    if job.phone { messages = TalkCloud.shareable(messages, in: group, open: job.questionID) }
     // O pedido que abre o turno vai separado; aqui só entra se alguém já respondeu a ele.
     if let last = messages.last, last.text == job.text { messages.removeLast() }
     else if job.from != nil, let at = messages.lastIndex(where: { $0.text == job.text && $0.kind == .passed(to: job.member.author) }) { messages.remove(at: at) }

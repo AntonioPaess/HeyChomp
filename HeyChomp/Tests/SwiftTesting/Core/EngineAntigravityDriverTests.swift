@@ -85,7 +85,7 @@ extension LogicTests {
         url: URL(string: "http://127.0.0.1:1/mcp")!, token: "segredo", endpoint: MCPToolEndpoint())
       let events = await collect(process, mcp: link)
       #expect(events.filter { $0 != .activity }
-        == [.text("Oi"), .text("!"), .text("\n\n"), .text("Fim"), .finished("Oi!\n\nFim")])
+        == [.model("neon-low"), .text("Oi"), .text("!"), .text("\n\n"), .text("Fim"), .finished("Oi!\n\nFim")])
       #expect(process.terminated)
 
       let sent = process.sent

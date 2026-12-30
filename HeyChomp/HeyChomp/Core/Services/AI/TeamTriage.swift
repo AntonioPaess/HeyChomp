@@ -34,10 +34,13 @@ enum TeamTriage {
       """
   }
 
+  /// Tarefa que começa agora não conta como correção da anterior.
+  static func isNew(_ request: String) -> Bool { request.range(of: "tarefa nova", options: [.anchored, .caseInsensitive]) != nil }
+
   /// O que muda na vez em que os achados chegam.
   static func now(asked: String, round: Int) -> String {
     let goal = asked.trimmingCharacters(in: .whitespacesAndNewlines)
-    return "Chegaram achados: faça a triagem agora."
+    return "Chegaram achados: faça a triagem agora. Se for passar outra tarefa, que não é correção desta, comece o pedido com “Tarefa nova:”."
       + (goal.isEmpty ? "" : " O último pedido do usuário foi: “\(goal.prefix(1_200))”.")
       + (round == 0 ? "" : " Esta tarefa já voltou para correção \(round == 1 ? "uma vez" : "\(round) vezes"). Agora só vale corrigir defeito da própria correção ou do que foi pedido; achado novo e raro vai para a lista.")
   }

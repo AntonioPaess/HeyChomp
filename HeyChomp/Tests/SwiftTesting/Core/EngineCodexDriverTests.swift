@@ -457,6 +457,25 @@ extension LogicTests {
       #expect(starts.last?["params"]["model"] == .string("gpt-5-codex"))
     }
 
+    @Test("Comando e mudança do Codex viram passos, com começo e fim")
+    func steps() async throws {
+      func item(_ method: String, _ json: String) throws -> String {
+        notify(method, .object(["threadId": .string("t1"), "item": try JSONDecoder().decode(AgentJSON.self, from: Data(json.utf8))]))
+      }
+      let process = ScriptedCodexProcess(script: codexScript(afterTurn: [
+        try item("item/started", #"{"type":"commandExecution","id":"c1","command":"/bin/zsh -lc 'cat a/B.swift'","commandActions":[{"type":"read","name":"B.swift","path":"/x/a/B.swift","command":"cat a/B.swift"}],"status":"inProgress"}"#),
+        try item("item/completed", #"{"type":"commandExecution","id":"c1","command":"x","commandActions":[{"type":"read","name":"B.swift","path":"/x/a/B.swift","command":"cat a/B.swift"}],"status":"completed"}"#),
+        try item("item/completed", #"{"type":"commandExecution","id":"c2","command":"swift test","commandActions":[{"type":"unknown","command":"swift test"}],"status":"failed"}"#),
+        try item("item/started", #"{"type":"fileChange","id":"f1","changes":[{"path":"/x/C.swift","diff":"","kind":{"type":"update"}}],"status":"inProgress"}"#),
+        delta("Oi"), completed,
+      ]))
+      let events = await collect(CodexDriver(executable: codexPath, process: process), input())
+      #expect(events == [
+        .step(WorkStep(id: "c1", kind: .read, targets: ["B.swift"])), .step(WorkStep(id: "c1", kind: .read, targets: ["B.swift"], state: .done)),
+        .step(WorkStep(id: "c2", kind: .tests, state: .failed)), .step(WorkStep(id: "f1", kind: .edit, targets: ["C.swift"])), .text("Oi"), .finished("Oi"),
+      ])
+    }
+
     @Test("G32.43 pacotes do turno sem texto viram sinal de vida")
     func packetsBecomeActivity() async {
       let reasoning = notify(

@@ -143,13 +143,67 @@ enum MessageCopy {
     static let shared = ReadAloud()
     @Published private(set) var playing: String?
     private var watch: Task<Void, Never>?
-    private var voice: (any SigVoiceSynthesizing)? { SpatialAssistantCoordinator.activeInstance?.overlay.voiceSynthesizer }
+    private let voiceProvider: @MainActor () -> (any SigVoiceSynthesizing)?
+    private var voice: (any SigVoiceSynthesizing)? { voiceProvider() }
     var isOn: Bool { voice?.configuration.normalized.enabled == true }
 
-    func toggle(_ id: String, _ text: String, by persona: LocalChatPersona, en: Bool) {
+    init(voice: @escaping @MainActor () -> (any SigVoiceSynthesizing)? = { SpatialAssistantCoordinator.activeInstance?.overlay.voiceSynthesizer }) {
+        self.voiceProvider = voice
+    }
+
+    static func usesOnlineVoice(_ config: SigVoiceConfiguration) -> Bool {
+        let id = config.normalized.voiceIdentifier
+        return id == SigVoiceCatalog.antonio || id?.localizedCaseInsensitiveContains("online") == true
+    }
+
+    static func isPrivateSource(_ source: String?) -> Bool {
+        guard let raw = source?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return false }
+        let names = ["Ollama", "LM Studio", "Apple Private Cloud", "Apple no aparelho", "Apple on device"]
+        return names.contains { raw.localizedCaseInsensitiveContains($0) }
+    }
+
+    static func isPublicSource(_ source: String?) -> Bool {
+        guard let raw = source?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
+              !isPrivateSource(raw) else { return false }
+        let publicNames = ["Codex", "Claude Code", "Antigravity", "Gemini", "Grok", "Cursor", "OpenCode", "OpenAI", "Anthropic", "Google", "xAI", "OpenRouter"]
+        return publicNames.contains { name in
+            raw == name || raw.hasPrefix(name + " (") || raw.hasPrefix(name + ",")
+        }
+    }
+
+    /// Só libera para voz online quando a própria resposta foi classificada como segura (`stays == false`)
+    /// e tem origem comprovadamente externa. Saúde, resposta privada ou origem incerta nunca vão para a voz online.
+    static func allowsOnlineSpeech(stays: Bool?, source: String?, currentPrivate: Bool = false) -> Bool {
+        guard stays == false, !currentPrivate else { return false }
+        return isPublicSource(source)
+    }
+
+    static func reader(for message: LocalChatMessage, persona: LocalChatPersona, conversationIsPrivate: Bool) -> LocalChatPersona? {
+        guard message.role == .assistant,
+              allowsOnlineSpeech(stays: message.stays, source: message.answeredBy, currentPrivate: conversationIsPrivate) else { return nil }
+        return persona
+    }
+
+    static func reader(for message: GroupMessage, botModel: ModelRef?, botExists: Bool) -> LocalChatPersona? {
+        switch message.author {
+        case .you: return nil
+        case .team(let person):
+            return allowsOnlineSpeech(stays: message.stays, source: message.by) ? person : nil
+        case .bot:
+            let botPrivate = botModel.map { ModelRouter.privateProviders.contains($0.provider) } ?? false
+            guard botExists,
+                  allowsOnlineSpeech(stays: message.stays, source: message.by, currentPrivate: botPrivate) else { return nil }
+            return .sig
+        }
+    }
+
+    func toggle(_ id: String, _ text: String, by persona: LocalChatPersona, en: Bool, allowsOnline: Bool = false) {
         let same = playing == id
         stop()
         guard !same, let voice else { return }
+        let config = voice.configuration.normalized
+        guard config.enabled else { return }
+        if Self.usesOnlineVoice(config) && !allowsOnline { return }
         let words = SpatialAssistantCoordinator.spokenReply(text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
         voice.speaker = persona
@@ -196,7 +250,7 @@ struct MessageBar<Extra: View>: View {
             extra
             if let reader, aloud.isOn {
                 let on = aloud.playing == id
-                Button { aloud.toggle(id, text, by: reader, en: en) } label: { MessageBarIcon(symbol: on ? "stop.fill" : "speaker.wave.2", lit: on) }
+                Button { aloud.toggle(id, text, by: reader, en: en, allowsOnline: true) } label: { MessageBarIcon(symbol: on ? "stop.fill" : "speaker.wave.2", lit: on) }
                     .help(on ? (en ? "Stop reading" : "Parar de ler") : en ? "Read aloud" : "Ouvir a mensagem").accessibilityLabel(on ? (en ? "Stop reading" : "Parar de ler") : en ? "Read aloud" : "Ouvir a mensagem")
             }
             let line = [date.map { ProjectsPage.when($0, en) }, note].compactMap { $0 }.joined(separator: " · ")

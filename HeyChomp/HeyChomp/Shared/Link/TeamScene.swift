@@ -13,7 +13,12 @@ enum SceneCast: Equatable {
 /// agenda, a Elinor faz contas e o Toni procura no mapa. Fica no chat vazio e ao lado de "pensando".
 struct TeamScene: View {
     static let size = CGSize(width: 124, height: 54)
+    /// O que o bot faz: mudar, rodar ou conferir. Sem isso, as três se revezam.
+    enum Act: Int { case blocks, gears, checklist }
     let cast: SceneCast
+    var act: Act? = nil
+    /// Com vários ao mesmo tempo e por horas, metade dos quadros poupa bateria e ainda se move bem.
+    var pace = 30.0
     var scale = 0.74
     let ink: SceneInk
     let calm: Bool
@@ -23,11 +28,11 @@ struct TeamScene: View {
     @State private var rested = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: calm || rested)) { time in
+        TimelineView(.animation(minimumInterval: 1 / pace, paused: calm || rested)) { time in
             Canvas { g, _ in
                 var g = g; g.scaleBy(x: scale, y: scale)
                 let t = calm || rested ? SceneBrush.still : max(0, time.date.timeIntervalSince(since))
-                SceneBrush.team(g, cast, ink: ink, at: t)
+                SceneBrush.team(g, cast, act: act, ink: ink, at: t)
             }
         }
         .frame(width: Self.size.width * scale, height: Self.size.height * scale)
@@ -36,7 +41,19 @@ struct TeamScene: View {
     }
 }
 
+/// Só o rosto, parado: quem espera, quem terminou e quem precisa de você.
+struct SceneFace: View {
+    let cast: SceneCast
+    var happy = false
+    var size: CGFloat = 38
+    var body: some View {
+        Canvas { g, _ in var g = g; g.scaleBy(x: size / 40, y: size / 40); g.translateBy(x: 20, y: -13); SceneBrush.face(g, cast, happy: happy) }
+            .frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
 extension SceneBrush {
+    static func face(_ g: GraphicsContext, _ cast: SceneCast, happy: Bool) { actor(g, cast, 0, look: (0.2, 0.1), at: 0.5, happy: happy) }
     static let loop = 10.0
     /// O instante que conta a cena inteira quando nada pode se mexer.
     static let still = 6.0
@@ -62,7 +79,7 @@ extension SceneBrush {
     /// Chega um pouco além do lugar e volta.
     private static func pop(_ t: Double, _ a: Double, _ b: Double) -> Double { let x = min(1, max(0, (t - a) / (b - a))), y = x - 1; return 1 + 2.4 * y * y * y + 1.4 * y * y }
 
-    static func team(_ g: GraphicsContext, _ cast: SceneCast, ink: SceneInk, at time: Double) {
+    static func team(_ g: GraphicsContext, _ cast: SceneCast, act: TeamScene.Act? = nil, ink: SceneInk, at time: Double) {
         let t = time.truncatingRemainder(dividingBy: loop)
         var g = g; g.clip(to: Path(CGRect(origin: .zero, size: TeamScene.size)))
         path(g, ink.ink.opacity(0.18), 0.9, [(2, ground), (122, ground)])
@@ -74,7 +91,7 @@ extension SceneBrush {
         case .elinor: sums(g, ink, t)
         case .toni: map(g, ink, t)
         case .bot(let color, _, let seed):
-            switch (seed + Int(time / loop)) % 3 {
+            switch act?.rawValue ?? (seed + Int(time / loop)) % 3 {
             case 0: blocks(g, cast, color, ink, t)
             case 1: gears(g, cast, color, ink, t)
             default: checklist(g, cast, color, ink, t)

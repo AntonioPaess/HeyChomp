@@ -194,6 +194,7 @@ actor CodexDriver: ProviderDriver {
       return await cancelledOr(nil, generation: turnGeneration, threadID: nil)
     }
 
+    if let model = counted[threadID]?.model { emit(.model(model)) }
     // Registra antes do turn/start: as notificações do turno podem vir logo atrás da resposta.
     sinks[threadID] = sink
     defer { closeThread(threadID) }
@@ -308,7 +309,7 @@ actor CodexDriver: ProviderDriver {
     case "item/completed":
       let item = params["item"]
       guard item["type"].string == "agentMessage", let id = item["id"].string else {
-        emit(.activity)
+        emit(WorkStep.codex(item, done: true).map(DriverEvent.step) ?? .activity)
         break
       }
       let body = item["text"].string ?? ""
@@ -321,6 +322,8 @@ actor CodexDriver: ProviderDriver {
         }
         emit(.activity)
       }
+    case "item/started":
+      emit(WorkStep.codex(params["item"], done: false).map(DriverEvent.step) ?? .activity)
     case "error":
       guard params["willRetry"].bool != true else {
         emit(.activity)

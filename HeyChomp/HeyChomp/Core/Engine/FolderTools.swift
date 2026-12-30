@@ -74,7 +74,7 @@ struct FolderTools: ToolProvider {
 
   /// O porquê escrito por quem pediu, para o cartão.
   static func reason(_ arguments: [String: JSONValue]) -> String? {
-    let text = SecretRedactor.redact(arguments["reason"]?.plainText ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    let text = WorkStep.hide(arguments["reason"]?.plainText ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
     return text.isEmpty ? nil : String(text.prefix(300))
   }
 

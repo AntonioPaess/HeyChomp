@@ -47,7 +47,7 @@ struct ProjectCommand: Sendable {
     else if let code { end = code == 0 ? "Terminou bem (código 0)." : "Terminou com erro (código \(code))." }
     else { end = "Interrompido antes de terminar. O que já tinha sido feito continua feito." }
     // Rodou, mesmo com erro: conta como feito, para não repetir sozinho.
-    return ToolOutcome(text: end + "\n" + (output.isEmpty ? "Sem saída." : output), confirmed: true)
+    return ToolOutcome(text: end + "\n" + (output.isEmpty ? "Sem saída." : output), confirmed: true, clean: code == 0 && !expired.isUp)
   }
 
   private final class Flag: @unchecked Sendable {

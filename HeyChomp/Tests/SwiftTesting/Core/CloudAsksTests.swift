@@ -303,6 +303,158 @@ extension LogicTests {
       #expect(room.phone.replies[ask.id] == nil && room.runner.turns.isEmpty)
     }
 
+    @Test("Desligar enquanto o iCloud confirma a reserva: o pedido não começa, e ao religar roda uma vez só", arguments: ["dev", nil])
+    func offWhileClaiming(bot: String?) async {
+      let room = Room(), ask = room.ask(bot: bot)
+      room.phone.put(ask); await room.phone.round()
+      // Este é o envio da reserva: a chave desliga antes de ele terminar.
+      room.cloud.beforeSave = { await MainActor.run { room.mac.accepts = false } }
+      for _ in 0..<10 { await room.mac.desk.round(); await room.phone.round(); try? await Task.sleep(for: .milliseconds(5)) }
+      #expect(!room.mac.accepts && room.phone.replies[ask.id]?.state == .queued)
+      #expect(room.runner.turns.isEmpty && room.projects.messages(room.project.id).isEmpty)
+      room.mac.accepts = true
+      await room.settle { room.phone.replies[ask.id]?.isOver == true }
+      for _ in 0..<5 { await room.mac.desk.round() }
+      #expect(room.phone.replies[ask.id]?.state == .done && room.runner.turns.count == 1)
+    }
+
+    @Test("Pedido na fila do mesmo bot não começa depois de desligar, e um dia depois já não roda ao religar")
+    func offWhileWaiting() async {
+      let room = Room(), first = room.ask()
+      var second = room.ask("depois")
+      room.runner.request = ActionRequest(agent: AgentRef(role: .bot, id: "dev", project: room.project.id), tool: "run_command", kind: .shell, target: "/tmp/site", summary: "ls", idempotencyKey: "k1", userInitiated: false, background: false, requestedAt: .now)
+      room.phone.put(first)
+      await room.settle { room.phone.replies[first.id]?.permits.isEmpty == false }
+      room.phone.put(second)
+      await room.settle { room.phone.replies[second.id] != nil }
+      room.mac.accepts = false
+      // O que já tinha começado termina, e a vaga que abre não puxa o próximo.
+      room.center.answer("k1", allow: true, always: false)
+      await room.settle { room.phone.replies[first.id]?.isOver == true }
+      for _ in 0..<10 { await room.mac.desk.round(); await room.phone.round(); try? await Task.sleep(for: .milliseconds(5)) }
+      #expect(room.phone.replies[first.id]?.state == .done && room.runner.turns.count == 1)
+      #expect(room.phone.replies[second.id]?.state == .queued)
+      room.phone.drop(first.id)
+      second.date = .now.addingTimeInterval(-2 * PhoneDesk.oldest)
+      room.phone.put(second); await room.phone.round()
+      room.mac.accepts = true
+      await room.settle { room.phone.replies[second.id]?.isOver == true }
+      #expect(room.phone.replies[second.id]?.state == .failed && room.runner.turns.count == 1)
+      // Tirar o pedido no iPhone limpa o iCloud também com a chave desligada.
+      room.mac.accepts = false
+      room.phone.drop(second.id)
+      await room.settle { room.cloud.names.isEmpty }
+      #expect(room.cloud.names.isEmpty)
+    }
+
+    @Test("Desligar enquanto o Mac busca o bot do pedido também não deixa começar")
+    func offWhileRefreshing() async {
+      let room = Room(), ask = room.ask(bot: "novo")
+      room.phone.put(ask); await room.phone.round()
+      room.mac.serve(isOn: { true }, projects: { [weak room] in
+        guard let room else { return }
+        room.projects.save(ProjectBot(id: "novo", name: "Novo"), in: room.project.id, entry: nil)
+        room.mac.accepts = false
+      })
+      await room.settle { !room.mac.accepts }
+      for _ in 0..<10 { await room.mac.desk.round(); await room.phone.round(); try? await Task.sleep(for: .milliseconds(5)) }
+      #expect(!room.mac.accepts && room.runner.turns.isEmpty && room.phone.replies[ask.id]?.state == .queued)
+      room.mac.accepts = true
+      await room.settle { room.phone.replies[ask.id]?.isOver == true }
+      #expect(room.phone.replies[ask.id]?.state == .done && room.runner.turns.map(\.agent.id) == ["novo"])
+    }
+
+    @Test("Com a chave desligada, a resposta do iPhone a uma permissão do pedido dele não vale nem ao religar; o Mac decide e uma permissão nova depois vale", arguments: [true, false], [false, true])
+    func offIgnoresAnswer(allow: Bool, arrivesLater: Bool) async {
+      let room = Room()
+      var ask = room.ask()
+      room.runner.request = ActionRequest(agent: AgentRef(role: .bot, id: "dev", project: room.project.id), tool: "run_command", kind: .shell, target: "/tmp/site", summary: "ls", idempotencyKey: "k1", userInitiated: false, background: false, requestedAt: .now)
+      room.phone.put(ask)
+      await room.settle { room.phone.replies[ask.id]?.permits.isEmpty == false }
+      room.mac.accepts = false
+      if !arrivesLater {
+        ask.answers["k1"] = allow
+        room.phone.put(ask)
+        for _ in 0..<10 { await room.phone.round(); await room.mac.desk.round(); try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(room.mac.desk.asks[ask.id]?.answers["k1"] == allow)
+        #expect(room.runner.allowed == nil && room.center.pending.map(\.idempotencyKey) == ["k1"])
+      }
+      room.mac.accepts = true
+      if arrivesLater {
+        ask.answers["k1"] = allow
+        room.phone.put(ask)
+      }
+      for _ in 0..<10 { await room.phone.round(); await room.mac.desk.round(); try? await Task.sleep(for: .milliseconds(5)) }
+      #expect(room.runner.allowed == nil && room.center.pending.map(\.idempotencyKey) == ["k1"])
+      room.center.answer("k1", allow: !allow, always: false)
+      await room.settle { room.phone.replies[ask.id]?.isOver == true }
+      #expect(room.runner.allowed == !allow && room.runner.turns.count == 1)
+      // Depois de religar, um pedido novo com permissão nova volta a aceitar a resposta do iPhone uma vez.
+      var fresh = room.ask("depois")
+      room.runner.request = ActionRequest(agent: AgentRef(role: .bot, id: "dev", project: room.project.id), tool: "run_command", kind: .shell, target: "/tmp/site", summary: "pwd", idempotencyKey: "k2", userInitiated: false, background: false, requestedAt: .now)
+      room.phone.put(fresh)
+      await room.settle { room.phone.replies[fresh.id]?.permits.isEmpty == false }
+      fresh.answers["k2"] = allow
+      room.phone.put(fresh)
+      await room.settle { room.phone.replies[fresh.id]?.isOver == true }
+      #expect(room.runner.allowed == allow && room.runner.turns.count == 2)
+    }
+
+    @Test("Com a chave desligada, a resposta do iPhone a uma permissão do Mac não vale nem ao religar; uma permissão nova depois vale", arguments: [true, false], [false, true])
+    func offIgnoresSay(allow: Bool, arrivesLater: Bool) async throws {
+      let room = Room(), group = room.project.id
+      room.runner.request = ActionRequest(agent: AgentRef(role: .bot, id: "dev", project: group), tool: "run_command", kind: .shell, target: "/tmp/site", summary: "ls", idempotencyKey: "k9", userInitiated: false, background: false, requestedAt: .now)
+      room.projects.send("@Dev lista", in: group)
+      await room.settle { room.phone.nows.values.first?.needs.isEmpty == false }
+      let mac = try #require(room.phone.nows.values.first?.mac)
+      room.mac.accepts = false
+      await room.settle { room.phone.nows.isEmpty }
+      if !arrivesLater {
+        room.phone.put(MacSay(mac: mac, permit: "k9", allow: allow)); await room.phone.round()
+        await room.settle { room.phone.says.isEmpty }
+        #expect(room.phone.says.isEmpty && room.runner.allowed == nil && room.center.pending.map(\.idempotencyKey) == ["k9"])
+      }
+      room.mac.accepts = true
+      // Uma permissão nova após religar força o reenvio do estado do Mac, sem reabrir a antiga para o iPhone.
+      let fresh = Task { await room.center.ask(ActionRequest(agent: AgentRef(role: .chomp, id: "sig", project: nil), tool: "run_command", kind: .shell, target: "/tmp", summary: "pwd", idempotencyKey: "k10", userInitiated: false, background: false, requestedAt: .now)) }
+      await room.settle { room.phone.nows.values.first?.needs.contains { $0.id == "k10" } == true }
+      room.phone.put(MacSay(mac: mac, permit: "k9", allow: allow)); await room.phone.round()
+      await room.settle { room.phone.says.isEmpty }
+      #expect(room.runner.allowed == nil && room.center.pending.map(\.idempotencyKey).contains("k9"))
+      // A permissão nova, aberta já com a chave ligada, responde pelo iPhone normalmente.
+      room.phone.put(MacSay(mac: mac, permit: "k10", allow: allow)); await room.phone.round()
+      await room.settle { !room.center.pending.contains { $0.idempotencyKey == "k10" } }
+      #expect(await fresh.value.allow == allow)
+      room.center.answer("k9", allow: !allow, always: false)
+      await room.settle { room.runner.allowed != nil }
+      #expect(room.runner.allowed == !allow)
+    }
+
+    @Test("Parar no iPhone após sincronização completa cancela uma vez, ligada ou desligada, sem cancelar sem rede nem afetar outro trabalho", arguments: [true, false])
+    func stopsAfterSync(accepts: Bool) async {
+      let room = Room(), first = room.ask("para esse"), other = CloudAsk(from: "iphone", agent: "gantt", text: "segue rodando")
+      room.runner.hangs = true
+      room.phone.put(first); room.phone.put(other)
+      await room.settle { room.runner.turns.count == 2 && room.phone.replies[first.id]?.state == .working && room.phone.replies[other.id]?.state == .working }
+      for _ in 0..<10 { await room.phone.round(); await room.mac.desk.round(); try? await Task.sleep(for: .milliseconds(5)) }
+      room.mac.accepts = accepts
+      // Sem rede, nada pode ser cancelado por engano.
+      room.cloud.failure = .offline
+      room.phone.drop(first.id)
+      for _ in 0..<5 { await room.phone.round(); await room.mac.desk.round(); try? await Task.sleep(for: .milliseconds(5)) }
+      #expect(room.runner.stopped == 0 && room.mac.desk.problem == .offline)
+      // Quando a rede volta e o Mac recebe a remoção confirmada, cancela uma só vez e mantém o outro trabalho.
+      room.cloud.failure = nil
+      await room.settle { room.runner.stopped == 1 }
+      for _ in 0..<5 { await room.phone.round(); await room.mac.desk.round(); try? await Task.sleep(for: .milliseconds(5)) }
+      #expect(room.runner.stopped == 1 && room.phone.replies[first.id] == nil)
+      #expect(!room.cloud.names.contains(CloudDesk.ask + first.id) && !room.cloud.names.contains(CloudDesk.reply + first.id))
+      #expect(room.phone.replies[other.id]?.state == .working)
+      room.phone.drop(other.id)
+      await room.settle { room.runner.stopped == 2 && room.cloud.names.isEmpty }
+      #expect(room.runner.stopped == 2 && room.cloud.names.isEmpty)
+    }
+
     @Test("Os seis da diretoria atendem o iPhone, cada um como ele mesmo, com o modelo escolhido", arguments: ["chomp", "rita", "ada", "gantt", "elinor", "toni"])
     func everyone(_ who: String) async throws {
       let room = Room()
