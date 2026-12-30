@@ -72,7 +72,7 @@ enum ProjectTemplate: String, CaseIterable, Sendable {
             6. New library, paid service or change of architecture only with my OK, with its licence and cost.
             7. A change to saved data needs a copy first and must open what already existed.
             8. Every screen is checked empty, loading, with an error, with long text, in light and dark.
-            9. A finding goes from the Reviewer or QA to the CTO, who decides: fix now, write it in BUG_REPORT.md or ask me. After two rounds of fixes, ask me.
+            9. QA sends back to whoever built it only what breaks the task. The Reviewer takes findings to the CTO, who decides: fix now if serious, write it in BUG_REPORT.md or ask me. Two rounds of fixes at most.
             10. "Done" means seen working. Whatever was not tested is said out loud.
             """ : """
             1. Nada de código antes de eu aprovar o plano. Cada tarefa tem critério de pronto com até cinco casos para conferir.
@@ -83,7 +83,7 @@ enum ProjectTemplate: String, CaseIterable, Sendable {
             6. Biblioteca nova, serviço pago ou mudança de arquitetura só com o meu ok, com a licença e o custo.
             7. Mudança em dado salvo pede uma cópia antes e tem que abrir o que já existia.
             8. Toda tela é conferida vazia, carregando, com erro, com texto longo, no claro e no escuro.
-            9. Achado vai do Revisor ou do QA para o CTO, que decide: corrigir agora, anotar no BUG_REPORT.md ou me perguntar. Depois de duas voltas de correção, me perguntem.
+            9. O QA devolve a quem fez só o que quebra a tarefa. O Revisor leva os achados ao CTO, que decide: corrigir agora se for grave, anotar no BUG_REPORT.md ou me perguntar. No máximo duas voltas de correção.
             10. "Pronto" é o que foi visto funcionando. O que não foi testado é dito.
             """
         case .thesis: en ? """

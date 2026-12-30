@@ -712,13 +712,20 @@ enum GroupHandoff {
       }
       // Mais uma volta de correção. Depois da segunda, quem decide se vale outra é a pessoa.
       for at in next.indices { next[at].rounds = job.rounds }
-      if sorts, let project = model.project(group) {
-        for at in next.indices where TeamTriage.isNew(next[at].text) { next[at].rounds = 0 }
-        let fixes = next.filter { pass in project.bots.first { $0.id == pass.member.id }?.makes == true && !TeamTriage.isNew(pass.text) }
+      let me = model.project(group)?.bots.first { $0.id == job.member.id }
+      // Quem testa devolve direto a quem fez: também é uma volta. Esgotadas as duas, a decisão sobe.
+      let returns = !sorts && me?.duty == .quality
+      if sorts || returns, let project = model.project(group) {
+        if sorts { for at in next.indices where TeamTriage.isNew(next[at].text) { next[at].rounds = 0 } }
+        let fixes = next.filter { pass in project.bots.first { $0.id == pass.member.id }?.makes == true && !(sorts && TeamTriage.isNew(pass.text)) }
         if !fixes.isEmpty {
           if job.rounds >= TeamTriage.rounds {
             next.removeAll { pass in fixes.contains { $0.member.id == pass.member.id && $0.text == pass.text } }
-            say(TeamTriage.question(fixes.map(\.text).joined(separator: "\n"), rounds: job.rounds), by: author, .said, calls: .you, in: group)
+            let left = fixes.map(\.text).joined(separator: "\n")
+            if returns, let judge = project.triager.flatMap({ judge in model.members(of: group).first { $0.id == judge.id } }), judge.id != job.member.id {
+              if let at = next.firstIndex(where: { $0.member.id == judge.id }) { next[at].text += "\n" + left }
+              else { var up = Job(member: judge, text: left, from: job.member); up.rounds = job.rounds; next.append(up) }
+            } else { say(TeamTriage.question(left, rounds: job.rounds), by: author, .said, calls: .you, in: group) }
           } else { for at in next.indices where fixes.contains(where: { $0.member.id == next[at].member.id && $0.text == next[at].text }) { next[at].rounds += 1 } }
         }
       }
@@ -737,15 +744,17 @@ enum GroupHandoff {
         if case .bot(let id) = author { model.note(tr("passou trabalho para \(pass.member.name)", "passed work to \(pass.member.name)"), bot: id, in: group) }
         outcome.next.append(pass)
       }
-      // PR novo, ou o mesmo corrigido por quem o abriu: a Ada revisa.
+      // PR novo, ou o mesmo corrigido por quem o abriu: a Ada revisa, se a equipe não tem revisor. Duas revisões do mesmo código só atrasam.
       if case .bot(let id) = author, let link = PullRequestLink.all(in: answer).last, request.reviews < Self.maxReviews,
         request.opened[link.url] == id || (request.opened[link.url] == nil && !request.known.contains(link.url)), let ada = Self.reviewer(in: group)
       {
         if case .question = job.kind {} else {
           request.opened[link.url] = id; request.reviews += 1
           request.recorder?.opened(link)
-          say(tr("revisar o PR \(link.number)", "review pull request \(link.number)"), by: author, .passed(to: ada.author), in: group)
-          outcome.next.append(Job(member: ada, text: Self.reviewRequest(link), from: job.member, kind: .review(opener: job.member)))
+          if model.project(group)?.bot(.review) == nil {
+            say(tr("revisar o PR \(link.number)", "review pull request \(link.number)"), by: author, .passed(to: ada.author), in: group)
+            outcome.next.append(Job(member: ada, text: Self.reviewRequest(link), from: job.member, kind: .review(opener: job.member)))
+          }
         }
       }
     } catch {
@@ -1120,13 +1129,13 @@ enum GroupHandoff {
     case .product:
       lines.append("A sua parte: em pedido novo, escreva a meta e até cinco tarefas pequenas, mostre ao usuário e PARE para ele aprovar, sem chamar ninguém. Aprovado, passe a primeira tarefa e as que não dependem dela a \(name(.architecture) ?? dev). Tarefa pronta e revisada: passe a próxima. Na última, feche a sprint: o que ficou pronto, o que não foi testado e o que o usuário precisa decidir.")
     case .architecture:
-      lines.append("A sua parte: antes do código, diga em poucas linhas quais arquivos mudar, o caminho mais simples e os riscos, e passe a \(name(.design).map { "\($0) se a tela muda, ou direto a " } ?? "")\(dev). Você decide o que é da tela e o que é do código. Depois do teste, veja se saiu como combinado e, se estiver certo, passe a \(name(.review).map { "\($0), que revisa o código" } ?? po). Quando há PR, quem revisa o código é a Ada: você recebe o parecer dela, decide o que vale e passa a quem cuida.")
+      lines.append("A sua parte: antes do código, diga em poucas linhas quais arquivos mudar, o caminho mais simples e os riscos, e passe a \(name(.design).map { "\($0) se a tela muda, ou direto a " } ?? "")\(dev). Você decide o que é da tela e o que é do código. \(name(.review).map { "Daí a tarefa segue sem você: \(dev), \(qa), \($0). Você volta quando \($0) terminar: com defeito, faça a triagem; aprovado, passe a \(po)." } ?? "Depois do teste, veja se saiu como combinado e, se estiver certo, passe a \(po). Quando há PR, quem revisa o código é a Ada: você recebe o parecer dela, decide o que vale e passa a quem cuida.") Não rode os testes: isso é de \(qa).")
     case .design:
       lines.append("A sua parte: leia como o app já é, descreva a tela da tarefa com os textos exatos e passe a \(dev).")
     case .developer:
       lines.append("A sua parte: só a tarefa que recebeu. Mude os arquivos, rode os testes da parte que você mudou (quem roda todos é \(qa)) e passe a \(qa) dizendo o que mudou e como conferir. Pedido de correção: arrume só o que veio nele e devolva a quem achou o defeito.")
     case .quality:
-      lines.append("A sua parte: rode os testes de verdade e tente quebrar a tarefa pelo critério de pronto. Falhou: passe a \(name(.architecture) ?? dev) com os passos para repetir. Passou: passe a \(name(.review) ?? name(.architecture) ?? po) dizendo o que viu funcionar e o que não deu para testar.")
+      lines.append("A sua parte: rode os testes de verdade, todos uma vez só, e tente quebrar a tarefa pelo critério de pronto. Depois de uma correção, rode só a parte que mudou. Falhou: devolva a quem fez, com os passos para repetir. Passou: passe a \(name(.review) ?? name(.architecture) ?? po) dizendo o que viu funcionar e o que não deu para testar.")
     case .review:
       lines.append("A sua parte: leia a mudança inteira e procure defeito de verdade, citando arquivo e linha. Não reescreva nem comente gosto. Não repita os testes que \(qa) já rodou. Sem defeito que impeça, diga que está aprovado e siga a sua descrição.")
     case .content, .research, nil:

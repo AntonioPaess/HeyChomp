@@ -19,7 +19,7 @@ enum TeamTriage {
       let judge = project.judge(for: bot)
       return "Norma da sua função: confira a tarefa pelo pedido e pelo critério de pronto. Para cada achado, diga como repetir, quem é afetado em uso normal e a gravidade: grave (\(serious(project))) ou menor. "
         + (judge.map { "Passe todos os achados de uma vez a \($0.name), com uma linha @\($0.name): e nunca direto a quem fez: \($0.name) decide o que se corrige agora. " }
-          ?? "Só o que é grave volta para quem fez. O menor você anota \(place), e a tarefa segue. ")
+          ?? "Só o que é grave volta para quem fez, tudo de uma vez e com os passos para repetir. O menor você anota \(place), e a tarefa segue. ")
         + "Depois de uma correção, confira só o que foi corrigido e o que ela pode ter quebrado; não comece outra revisão do zero. Caso raro não reprova a tarefa."
     }
     guard bot.id == project.triager?.id, project.bots.contains(where: { $0.id != bot.id && $0.makes }),
@@ -30,7 +30,7 @@ enum TeamTriage {
       - **Corrigir agora**: \(serious(project)).
       - **Anotar**: é real, mas raro, fora do pedido ou caro demais para o que resolve. Registre \(place). A tarefa segue sem ele.
       - **Perguntar**: a dúvida muda o que o usuário vai receber. Pergunte a ele e pare.
-      Mande corrigir só o que é para agora, tudo em um pedido só, dizendo a quem devolver. Se nada for para agora, a tarefa está aceita: passe a quem vem depois, dizendo que não precisa revisar de novo, ou conte ao usuário que terminou.
+      Mande corrigir só o que é para agora, tudo em um pedido só, dizendo a quem devolver. São no máximo \(rounds) voltas de correção por tarefa. Se nada for para agora, a tarefa está aceita: se o commit e o PR forem com você, faça; se não, passe a quem faz, dizendo que não precisa revisar nem testar de novo, ou conte ao usuário que terminou.
       """
   }
 

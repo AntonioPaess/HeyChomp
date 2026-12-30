@@ -160,6 +160,7 @@ struct AntigravityDriver: ProviderDriver {
         "session/prompt", .object(["sessionId": .string(sessionID), "prompt": .array(images + [prompt])]))
       // Vale também para o turno recusado ou cortado: os tokens foram usados.
       if let spend = TurnSpend.antigravity(result["usage"], model: chosen ?? session["models"]["currentModelId"].string) { emit(.spent(spend)) }
+      if let notice = turn.settle() { return .failed(notice) }
       switch result["stopReason"].string {
       case "refusal":
         return .failed(ProviderFailure(cause: .refusal, message: "O Antigravity recusou o pedido.", resetsAt: nil))
@@ -222,6 +223,15 @@ struct AntigravityDriver: ProviderDriver {
       .joined(separator: "\n\n")
   }
 
+  /// "Resets in 2h18m17s": a hora em que a conta volta.
+  static func reset(_ notice: String, now: Date = Date()) -> Date? {
+    guard let found = notice.firstMatch(of: /(?i)resets in ((?:\d+[dhms]\s*)+)/) else { return nil }
+    let seconds = found.1.matches(of: /(\d+)([dhms])/).reduce(0.0) { sum, part in
+      sum + (Double(part.1) ?? 0) * (["d": 86_400, "h": 3_600, "m": 60, "s": 1][part.2] ?? 0)
+    }
+    return seconds > 0 ? now.addingTimeInterval(seconds) : nil
+  }
+
   private static func failure(_ message: String) -> ProviderFailure {
     FailureClassifier.classify(statusCode: nil, message: message, resetsAt: nil)
   }
@@ -236,6 +246,10 @@ struct AntigravityDriver: ProviderDriver {
     var text = ""
     private var message: String?
     private var nextID = 0
+    /// Trecho que pode ser aviso do programa, à espera do fim do turno.
+    private var held: String?
+    /// Falta a linha em branco entre a mensagem anterior e a que está chegando.
+    private var gap = false
 
     init(
       handle: any EngineProcessHandle, lines: AsyncStream<String>.Iterator,
@@ -284,9 +298,12 @@ struct AntigravityDriver: ProviderDriver {
           let piece = update["content"]["text"].string, !piece.isEmpty
         else { return emit(.activity) }
         let id = update["messageId"].string
-        if !text.isEmpty, id != message { append("\n\n") }
+        if id != message { release(); gap = !text.isEmpty }
         message = id
-        append(piece)
+        // O programa escreve o próprio erro como fala ("\n⚠ Individual quota reached\n") e encerra como se
+        // tivesse dado certo. Segura o trecho enquanto couber num aviso: só o fim do turno diz o que era.
+        held = (held ?? "") + piece
+        if Self.notice(held ?? "") == nil { release() } else { emit(.activity) }
       case "session/request_permission":
         emit(.activity)
         let own = AntigravityDriver.isOwnTool(params["toolCall"])
@@ -305,6 +322,31 @@ struct AntigravityDriver: ProviderDriver {
           "error": .object(["code": .number(-32601), "message": .string("Not supported by HeyChomp.")]),
         ])
       }
+    }
+
+    private mutating func release() {
+      guard let waiting = held else { return }
+      held = nil
+      if gap { gap = false; append("\n\n") }
+      append(waiting)
+    }
+
+    /// Fim do turno: o aviso de que a conta parou vira falha, para outra IA assumir. O resto era resposta.
+    mutating func settle() -> ProviderFailure? {
+      guard let waiting = held else { return nil }
+      if let notice = Self.notice(waiting) {
+        let failure = FailureClassifier.classify(statusCode: nil, message: SecretRedactor.redact(notice), resetsAt: AntigravityDriver.reset(notice))
+        if [.usageLimit, .noCredit, .rateLimit, .overloaded, .authentication].contains(failure.cause) { held = nil; return failure }
+      }
+      release()
+      return nil
+    }
+
+    /// O texto do aviso, se tudo que chegou até aqui ainda pode ser um: uma linha só, começada por "⚠".
+    private static func notice(_ piece: String) -> String? {
+      let line = piece.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard line.isEmpty || line.hasPrefix("⚠"), line.count < 500, !line.contains(where: \.isNewline) else { return nil }
+      return line.dropFirst().trimmingCharacters(in: .whitespaces)
     }
 
     private mutating func append(_ piece: String) {
