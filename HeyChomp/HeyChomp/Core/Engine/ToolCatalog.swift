@@ -78,6 +78,8 @@ struct ToolOutcome: Sendable, Equatable {
   var text: String
   /// `false`: a ação não aconteceu (não conta como feita). `nil`: sem informação.
   var confirmed: Bool?
+  /// Só de comando: `false` quando ele terminou com erro. Mesmo assim, rodou.
+  var clean: Bool? = nil
 }
 
 protocol ToolExecutor: Sendable {

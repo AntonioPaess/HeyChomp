@@ -39,6 +39,12 @@ enum DriverEvent: Sendable, Equatable {
   /// Sinal de vida sem conteúdo (raciocínio, saída de comando, keep-alive). Só zera o
   /// prazo de silêncio do executor; nunca chega à interface.
   case activity
+  /// Uma ferramenta que a própria IA usa (ler, procurar): começou, ou acabou.
+  case step(WorkStep)
+  /// O passo com este número acabou.
+  case stepEnded(String, failed: Bool)
+  /// O modelo que responde de fato, como a própria IA informa: "opus" pode ser qualquer versão.
+  case model(String)
   /// O consumo do turno, quando a IA informa. Vem antes do evento terminal.
   case spent(TurnSpend)
 }

@@ -117,6 +117,19 @@ extension LogicTests {
       #expect(await collect(driver, turn).contains { if case .failed = $0 { true } else { false } })
     }
 
+    @Test("Cada leitura do Claude vira um passo com o arquivo, e o resultado só diz que acabou")
+    func steps() async throws {
+      let process = RecordingProcess(lines: [
+        initLine,
+        #"{"type":"assistant","message":{"model":"claude-opus-5-6","content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"/x/Core/A.swift"}},{"type":"tool_use","id":"t2","name":"mcp__heychomp__edit_file","input":{"path":"B.swift"}}]}}"#,
+        #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"segredo do arquivo"}]}}"#,
+        assistantOi, #"{"type":"result","subtype":"success","is_error":false,"result":"Oi"}"#,
+      ])
+      let events = await collect(ClaudeCodeDriver(executable: "/bin/claude", process: process), input(cwd: "/tmp/projeto"))
+      // A ferramenta do app não repete aqui: quem a executa é que avisa.
+      #expect(events == [.activity, .model("claude-opus-5-6"), .step(WorkStep(id: "t1", kind: .read, targets: ["A.swift"])), .activity, .stepEnded("t1", failed: false), .text("Oi"), .finished("Oi")])
+    }
+
     @Test("G32.17 stream-json vira texto e finished")
     func streamJSON() async throws {
       let process = RecordingProcess(lines: [
@@ -310,7 +323,7 @@ extension LogicTests {
       #expect(process.handles.count == 2)
       #expect(process.handles.allSatisfy { $0.terminated })
     }
-    @Test("G32.45 mensagem só com tool_use vira sinal de vida, não texto")
+    @Test("G32.45 mensagem só com tool_use vira passo, não texto")
     func toolUseIsActivity() async {
       let toolUse =
         #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"x","name":"Read","input":{}}]}}"#
@@ -319,7 +332,7 @@ extension LogicTests {
         #"{"type":"result","subtype":"success","result":"Oi"}"#,
       ])
       let events = await collect(ClaudeCodeDriver(executable: "claude", process: process), input())
-      #expect(events == [.activity, .activity, .text("Oi"), .finished("Oi")])
+      #expect(events == [.step(WorkStep(id: "x", kind: .read)), .activity, .text("Oi"), .finished("Oi")])
     }
   }
 }

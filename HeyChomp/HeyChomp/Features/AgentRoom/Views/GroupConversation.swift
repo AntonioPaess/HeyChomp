@@ -18,6 +18,13 @@ struct GroupConversation: View {
     @State private var rules = false
     @State private var clearing = false
     @State private var showing: TeamTask?
+    /// Até onde a conversa chega na tela. Muda a cada rolagem, sem redesenhar nada.
+    private final class Reach {
+        var top: CGFloat = 0, height: CGFloat = 0, tall: CGFloat = 0
+        /// Com a altura de antes da mudança, a pessoa estava vendo o fim?
+        func atEnd(_ tall: CGFloat) -> Bool { height > 0 && top + tall <= height + 40 }
+    }
+    @State private var reach = Reach()
     /// O acesso de cada um que responde aqui.
     private var seats: [AccessSeat] {
         members.compactMap { member -> AccessSeat? in
@@ -47,14 +54,23 @@ struct GroupConversation: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 18) {
                             ForEach(messages) { message($0).id($0.id) }
-                            if let lanes = model.lanes[group], lanes.count > 1 { ForEach(lanes) { together($0) } }
-                            else if let author = model.writing[group], pending == nil { writing(author) }
+                            NowPanel(live: model.live, model: model, group: group, en: en, animates: animates, asking: Set(permissions.pending.filter { $0.agent.project == group }.map(\.agent.id)), who: who, cast: cast)
+                                .padding(.leading, 52)
+                            if let offers = model.offers[group] { ForEach(offers) { offer($0) } }
                             if !busy, let task = ledger.latest(in: group) { TaskCard(ledger: ledger, task: task, en: en, busy: busy, open: { showing = task }, fix: { fix(task) }) }
                             // O pedido é a última fala: rola junto com a conversa e nunca toma o lugar da leitura.
                             if let pending { permission(pending).id("pedido") }
+                            Color.clear.frame(height: 1).id("fim")
                         }.padding(.vertical, 14).frame(maxWidth: WorkspaceMetrics.chatWidth).frame(maxWidth: .infinity)
+                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { reach.top = $0 }
+                            // O cartão da equipe cresce e encolhe: quem estava no fim da conversa continua no fim.
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall in
+                                let was = reach.tall; reach.tall = tall
+                                if reach.atEnd(was) { Task { reader.scrollTo("fim", anchor: .bottom) } }
+                            }
                     }.scrollIndicators(.hidden)
-                        .onChange(of: messages.count, initial: true) { if let last = messages.last { withAnimation(animates ? .easeOut(duration: 0.25) : nil) { reader.scrollTo(last.id, anchor: .bottom) } } }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { reach.height = $0 }
+                        .onChange(of: messages.count, initial: true) { if !messages.isEmpty { withAnimation(animates ? .easeOut(duration: 0.25) : nil) { reader.scrollTo("fim", anchor: .bottom) } } }
                         .onChange(of: pending?.idempotencyKey, initial: true) { _, now in if now != nil { Task { withAnimation(animates ? .easeOut(duration: 0.25) : nil) { reader.scrollTo("pedido", anchor: .bottom) } } } }
                 }
             }
@@ -177,26 +193,29 @@ struct GroupConversation: View {
     private func look(_ author: GroupMessage.Author) -> BotLook? { if case .bot(let id) = author { model.project(group)?.bots.first { $0.id == id }?.look } else { nil } }
     /// Os bots de projeto usam a voz do Chomp. A voz é pela internet: saúde e bot com IA privada não vão para ela.
     private func reader(_ message: GroupMessage) -> LocalChatPersona? {
-        guard message.stays != true else { return nil }
-        if case .team(let person) = message.author { return person }
-        if case .bot(let id) = message.author, let ai = model.project(group)?.bots.first(where: { $0.id == id })?.model, ModelRouter.privateProviders.contains(ai.provider) { return nil }
-        return .sig
+        Self.reader(for: message, in: group, model: model)
     }
-    private func writing(_ author: GroupMessage.Author) -> some View { line(author, at: group) }
-    /// Dois ao mesmo tempo: cada um com o seu passo e o seu botão de parar.
-    private func together(_ lane: ProjectsViewModel.Lane) -> some View {
-        HStack(spacing: 12) {
-            line(lane.author, at: group + "/" + lane.id)
-            Spacer(minLength: 8)
-            Button(en ? "Stop" : "Parar") { model.stop(lane.id, in: group) }.buttonStyle(IslandActionStyle()).fixedSize()
-                .accessibilityLabel((en ? "Stop " : "Parar ") + (members.first { $0.id == lane.id }?.name ?? ""))
+    static func reader(for message: GroupMessage, in group: String, model: ProjectsViewModel) -> LocalChatPersona? {
+        let bot: ProjectBot?
+        if case .bot(let id) = message.author {
+            bot = (model.project(group) ?? model.book.projects.first { $0.bots.contains { $0.id == id } })?.bots.first { $0.id == id }
+        } else {
+            bot = nil
         }
+        return ReadAloud.reader(for: message, botModel: bot?.model, botExists: bot != nil)
     }
-    private func line(_ author: GroupMessage.Author, at place: String) -> some View {
-        HStack(spacing: 12) {
-            if let scene = cast(author) { TeamScene(cast: scene, scale: 0.8, ink: .mac, calm: !animates) }
-            WorkPhraseText(step: (model.gestures[place] ?? .thinking).title(en), since: model.since[place] ?? .now, prefix: who(author) + " · ", showsTime: true).font(.system(size: 13))
-        }.id(author)
+    private func offer(_ offer: ProjectsViewModel.Offer) -> some View {
+        let from = who(.bot(offer.from)), to = who(.bot(offer.to))
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(verbatim: en ? "Can \(from) hand work to \(to) from now on?" : "\(from) pode passar tarefas para \(to) a partir de agora?").font(.system(size: 13, weight: .semibold))
+            Text(verbatim: offer.text).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).lineLimit(3)
+            HStack(spacing: 8) {
+                Button(en ? "Allow and hand over" : "Pode, e passar esta") { model.answer(offer, include: true, in: group) }.buttonStyle(IslandActionStyle()).fixedSize()
+                Button(en ? "Not now" : "Agora não") { model.answer(offer, include: false, in: group) }.buttonStyle(IslandActionStyle()).fixedSize()
+            }
+        }.padding(14).frame(maxWidth: 560, alignment: .leading)
+            .background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(CompanionStyle.edge.opacity(0.12), lineWidth: 0.75) }.padding(.leading, 52)
     }
     private func fix(_ task: TeamTask) {
         let bots = model.project(task.project)?.bots ?? []

@@ -6,9 +6,16 @@ import Foundation
 @MainActor protocol ProjectEngine: AnyObject {
     /// `to` vazio quer dizer "quem coordena decide". As respostas voltam por `ProjectsViewModel.receive`.
     func send(_ text: String, group: String, to: [AgentRef])
+    func send(_ question: GroupMessage, group: String, to: [AgentRef])
     func stop(_ group: String)
     /// Para só um dos que trabalham ao mesmo tempo.
     func stop(_ bot: String, in group: String)
+}
+
+extension ProjectEngine {
+    func send(_ question: GroupMessage, group: String, to: [AgentRef]) {
+        send(question.text, group: group, to: to)
+    }
 }
 
 /// Projetos, bots e grupos: um arquivo na pasta do app, que "Baixar meus dados" e "Apagar conta" já cobrem.
@@ -39,6 +46,8 @@ import Foundation
     @Published private(set) var writing: [String: GroupMessage.Author] = [:]
     /// O que quem escreve em cada grupo está fazendo, para o iPhone mostrar.
     var gestures: [String: WorkGesture] = [:]
+    /// Quem trabalha agora e cada passo, para o painel do grupo.
+    let live = LiveWork()
     @Published private(set) var ready = false
     /// O pedido em que cada bot está agora.
     @Published private(set) var doing: [String: String] = [:]
@@ -109,6 +118,7 @@ import Foundation
         guard writing[group] != nil || !messages(group).isEmpty else { return }
         if writing[group] != nil { engine?.stop(group) }
         store.remove(messages(group).flatMap { $0.attachments ?? [] })
+        offers[group] = nil
         onClear?([group])
         change { book in
             book.messages[group] = nil
@@ -345,8 +355,35 @@ import Foundation
         if let first = list.first { writing[group] = first.author }
     }
     func stop(_ bot: String, in group: String) { engine?.stop(bot, in: group) }
+    /// Quem já tem tarefa e ainda não começou, e por quê.
+    struct Waiting: Equatable, Identifiable { enum Reason { case busy, soon, folder, turn }; var id: String; var author: GroupMessage.Author; var reason: Reason; var task = ""
+        /// Outras tarefas dele logo atrás desta.
+        var more = 0 }
+    @Published private(set) var waiting: [String: [Waiting]] = [:]
+    func setWaiting(_ list: [Waiting], in group: String) { let new = list.isEmpty ? nil : list; if waiting[group] != new { waiting[group] = new } }
+    /// Uma tarefa parada porque quem passa não pode chamar quem recebe. A pessoa decide.
+    struct Offer: Equatable, Identifiable { var id = UUID().uuidString; var from: String; var to: String; var text: String; var question: String?; var asked = "" }
+    @Published private(set) var offers: [String: [Offer]] = [:]
+    func offer(_ offer: Offer, in group: String) { offers[group, default: []].append(offer) }
+    func answer(_ offer: Offer, include: Bool, in group: String) {
+        offers[group]?.removeAll { $0.id == offer.id }
+        if offers[group]?.isEmpty == true { offers[group] = nil }
+        guard include, let engine = engine as? GroupWorker, var bot = project(group)?.bots.first(where: { $0.id == offer.from }) else { return }
+        if bot.passesTo?.contains(offer.to) != true { bot.passesTo = (bot.passesTo ?? []) + [offer.to]; save(bot, in: group, entry: nil) }
+        engine.start(offer, in: group)
+    }
 
     func messages(_ group: String) -> [GroupMessage] { book.messages[group] ?? [] }
+    /// O trabalho que começou em `question` terminou. Com saúde ou falha no meio, as perguntas dele continuam presas.
+    func settle(_ group: String, from question: String) {
+        guard group == ProjectBook.board, let list = book.messages[group],
+              let start = list.firstIndex(where: { $0.id == question }),
+              !list[start...].contains(where: { $0.stays == true || $0.kind == .failed }) else { return }
+        let answered = Set(list[start...].filter(\.isAnswer).compactMap(\.questionID))
+        let ready = list.indices[start...].filter { list[$0].pending == true && answered.contains(list[$0].id) }
+        guard !ready.isEmpty else { return }
+        change { book in for at in ready { book.messages[group]?[at].pending = nil } }
+    }
     func receive(_ message: GroupMessage, in group: String) {
         // Resposta atrasada de projeto ou bot apagado não recria a conversa.
         guard group == ProjectBook.board || project(group) != nil else { return }
@@ -369,19 +406,31 @@ import Foundation
         }
         attachments[group] = nil; notices[group] = nil
         let called = GroupMention.called(in: text, among: members.map(\.name))
-        receive(GroupMessage(author: .you, text: text, date: now(), attachments: files.isEmpty ? nil : files), in: group)
-        engine.send(text, group: group, to: members.filter { called.contains($0.name) }.map(\.ref))
+        var question = GroupMessage(author: .you, text: text, date: now(), attachments: files.isEmpty ? nil : files, pending: group == ProjectBook.board ? true : nil)
+        question.questionID = question.id
+        receive(question, in: group)
+        engine.send(question, group: group, to: members.filter { called.contains($0.name) }.map(\.ref))
         return true
     }
 
     /// Um pedido que veio do iPhone. O que está sendo escrito ou anexado aqui no Mac não vai junto.
     func send(_ text: String, fromPhone group: String, model: ModelRef?, line: String? = nil) -> Bool {
-        guard let engine = engine as? GroupWorker, !text.isEmpty, writing[group] == nil else { return false }
+        guard let engine = engine as? GroupWorker, !text.isEmpty, engine.takesMore(group) else { return false }
         let members = members(of: group), called = GroupMention.called(in: text, among: members.map(\.name))
         guard !members.isEmpty else { return false }
-        if let line { if !messages(group).contains(where: { $0.id == line }) { receive(GroupMessage(id: line, author: .you, text: text, date: now()), in: group) } }
-        else { receive(GroupMessage(author: .you, text: text, date: now()), in: group) }
-        engine.send(text, group: group, to: members.filter { called.contains($0.name) }.map(\.ref), model: model, fromPhone: true)
+        let id = line ?? UUID().uuidString
+        let question = GroupMessage(id: id, author: .you, text: text, date: now(), questionID: id)
+        if let existing = messages(group).first(where: { $0.id == id }) {
+            guard existing.author == .you, existing.stays != true,
+                  existing.questionID == nil || existing.pending != true else { return false }
+            change { book in
+                if let at = book.messages[group]?.firstIndex(where: { $0.id == id }) {
+                    book.messages[group]?[at].questionID = id
+                    book.messages[group]?[at].pending = nil
+                }
+            }
+        } else { receive(question, in: group) }
+        engine.send(question, group: group, to: members.filter { called.contains($0.name) }.map(\.ref), model: model, fromPhone: true)
         return true
     }
 
@@ -394,7 +443,11 @@ import Foundation
             }
             for (group, lines) in known {
                 var list = book.messages[group] ?? []
-                for line in lines where !list.contains(where: { $0.id == line.id }) { list.insert(line, at: (list.lastIndex { $0.date <= line.date } ?? -1) + 1) }
+                for var line in lines where !list.contains(where: { $0.id == line.id }) {
+                    // Chegou no meio de um trabalho daqui: o que vier depois dela pode ser resposta à pergunta de antes.
+                    if group == ProjectBook.board, line.author == .you, writing[group] != nil { line.pending = true }
+                    list.insert(line, at: (list.lastIndex { $0.date <= line.date } ?? -1) + 1)
+                }
                 book.messages[group] = Array(list.suffix(500))
             }
         }

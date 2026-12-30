@@ -13,12 +13,14 @@ final class PhoneDesk: ObservableObject {
     private static func stirPhone() async { try? await PrivateCloud.nudge() }
     private static func callPhone(_ ring: CloudRing) async { try? await PrivateCloud.ring(ring) }
 
-    @Published var accepts: Bool { didSet { defaults.set(!accepts, forKey: Self.offKey); if accepts { desk.kick() } else { told = nil; desk.dropNow(me); desk.dropPower(me); Task { await desk.round() } } } }
+    @Published var accepts: Bool { didSet { defaults.set(!accepts, forKey: Self.offKey); if accepts { if !oldValue { macOnlyPermits.formUnion(center.pending.map(\.idempotencyKey)) }; desk.kick() } else { macOnlyPermits.formUnion(center.pending.map(\.idempotencyKey)); told = nil; desk.dropNow(me); desk.dropPower(me); showPermits(center.pending); Task { await desk.round() } } } }
     let desk: CloudDesk
     private let projects: ProjectsViewModel, center: EnginePermissionCenter, defaults: UserDefaults
     /// Este Mac, para dois Macs da mesma pessoa não fazerem o mesmo pedido.
     private let me: String
     private var jobs: [String: Task<Void, Never>] = [:], lanes: [String: String] = [:]
+    /// Permissões que atravessaram o desligamento dos pedidos do iPhone: só o Mac pode decidir.
+    private var macOnlyPermits: Set<String> = []
     private var watching: [AnyCancellable] = [], loop: Task<Void, Never>?, busyUntil = Date.distantPast
     /// Busca os projetos no iCloud: o bot do pedido pode ter acabado de ser criado no iPhone.
     private var refresh: @MainActor () async -> Void = {}
@@ -50,6 +52,7 @@ final class PhoneDesk: ObservableObject {
         self.desk = desk; self.projects = projects; self.center = center; self.defaults = defaults
         accepts = !defaults.bool(forKey: Self.offKey)
         me = defaults.string(forKey: Self.idKey) ?? UUID().uuidString
+        if !accepts { macOnlyPermits.formUnion(center.pending.map(\.idempotencyKey)) }
         defaults.set(me, forKey: Self.idKey)
         desk.onNews = { [weak self] in self?.look() }
         center.$pending.dropFirst().sink { [weak self] pending in Task { @MainActor in self?.showPermits(pending) } }.store(in: &watching)
@@ -80,6 +83,7 @@ final class PhoneDesk: ObservableObject {
     private func look() {
         takeSays(); takeWishes()
         if accepts { calls?.look(desk, me) }
+        for (id, job) in jobs where desk.asks[id] == nil { job.cancel() }
         for (id, reply) in desk.replies where reply.mac == me {
             // O iPhone tirou o pedido: a pessoa parou, apagou a conversa ou já recebeu.
             if desk.asks[id] == nil { jobs[id]?.cancel(); desk.dropReply(id) }
@@ -89,7 +93,8 @@ final class PhoneDesk: ObservableObject {
         for ask in desk.asks.values.sorted(by: { $0.date < $1.date }) {
             if let sent = desk.sentReply(ask.id), sent.mac != me { desk.giveUpReply(ask.id); jobs[ask.id]?.cancel(); continue }
             guard let reply = desk.replies[ask.id] else { claim(ask); continue }
-            for (key, allow) in ask.answers where reply.permits.contains(where: { $0.id == key }) { center.answer(key, allow: allow, always: false) }
+            // Com os pedidos desligados, ou se a permissão atravessou o desligamento, só quem está no Mac responde.
+            if accepts { for (key, allow) in ask.answers where !macOnlyPermits.contains(key) && reply.permits.contains(where: { $0.id == key }) { center.answer(key, allow: allow, always: false) } }
             guard !reply.isOver, jobs[ask.id] == nil else { continue }
             if reply.state == .working { fail(ask, tr(ask, "O HeyChomp fechou no meio deste pedido. Peça de novo.", "HeyChomp closed in the middle of this request. Ask again.")) }
             // Só começa com o pedido marcado no iCloud como deste Mac.
@@ -110,9 +115,14 @@ final class PhoneDesk: ObservableObject {
     }
 
     private func claim(_ ask: CloudAsk) {
-        guard accepts else { return }
-        guard Date.now.timeIntervalSince(ask.date) < Self.oldest else { return fail(ask, tr(ask, "Este pedido esperou mais de um dia pelo Mac e não foi feito. Peça de novo se ainda quiser.", "This request waited more than a day for the Mac and wasn't done. Ask again if you still want it.")) }
+        guard accepts, !isLate(ask) else { return }
         desk.put(CloudReply(mac: me, name: PhoneLinkViewModel.macName), for: ask.id)
+    }
+
+    private func isLate(_ ask: CloudAsk) -> Bool {
+        guard Date.now.timeIntervalSince(ask.date) >= Self.oldest else { return false }
+        fail(ask, tr(ask, "Este pedido esperou mais de um dia pelo Mac e não foi feito. Peça de novo se ainda quiser.", "This request waited more than a day for the Mac and wasn't done. Ask again if you still want it."))
+        return true
     }
 
     private func fail(_ ask: CloudAsk, _ problem: String) { update(ask.id) { $0.state = .failed; $0.problem = problem; $0.permits = []; $0.step = nil } }
@@ -129,8 +139,12 @@ final class PhoneDesk: ObservableObject {
 
     /// Um pedido por vez em cada projeto: dois bots na mesma pasta se atropelariam.
     private func start(_ ask: CloudAsk) {
+        // A pessoa pode ter desligado depois da reserva. O pedido espera, e vale a mesma idade máxima ao religar.
+        guard accepts, !isLate(ask) else { return }
         let lane = Self.group(ask) ?? ask.agent ?? ""
-        guard lanes[lane] == nil, projects.writing[lane] == nil else { return }
+        guard lanes[lane] == nil else { return }
+        // Com a equipe trabalhando lado a lado, o pedido ao grupo entra já: quem está livre responde.
+        guard projects.writing[lane] == nil || (ask.bot == nil && (projects.engine as? GroupWorker)?.takesMore(lane) == true) else { return }
         guard let worker = projects.engine as? GroupWorker else { return fail(ask, tr(ask, "As IAs do Mac estão desligadas. Ligue em Ajustes, no Mac.", "The AIs on your Mac are off. Turn them on in Settings, on the Mac.")) }
         lanes[lane] = ask.id
         update(ask.id) { $0.state = .working; $0.bot = ask.bot }
@@ -140,8 +154,10 @@ final class PhoneDesk: ObservableObject {
             HealthViewModel.phoneWork += 1
             defer { ProcessInfo.processInfo.endActivity(awake); HealthViewModel.phoneWork -= 1 }
             if let self, let id = ask.project, projects.project(id).map({ project in ask.bot.map { bot in !project.bots.contains { $0.id == bot } } ?? project.bots.isEmpty }) ?? true { await refresh() }
-            if ask.bot == nil, ask.agent == nil { await self?.group(ask, worker) } else { await self?.single(ask, worker) }
             guard let self else { return }
+            // Desligou enquanto o Mac buscava o projeto: volta para a fila sem começar.
+            if !accepts { update(ask.id) { $0.state = .queued; $0.bot = nil } }
+            else if ask.bot == nil, ask.agent == nil { await group(ask, worker) } else { await single(ask, worker) }
             jobs[ask.id] = nil; lanes[lane] = nil; busyUntil = .now + 120
             await desk.round()
         }
@@ -164,6 +180,8 @@ final class PhoneDesk: ObservableObject {
             let answer = try await worker.answer(ask) { [weak self] step in
                 switch step {
                 case .gesture(let gesture): self?.update(ask.id) { $0.step = gesture.title(ask.english) }
+                // O iPhone ainda mostra só o gesto.
+                case .step, .stepEnded, .model, .switched: break
                 case .told: break
                 case .used(let value): use = value
                 case .waiting, .passed, .answered: break
@@ -182,21 +200,21 @@ final class PhoneDesk: ObservableObject {
     /// O grupo do projeto: a conversa é a deste Mac, e o que cada bot disser vai para o iPhone.
     private func group(_ ask: CloudAsk, _ worker: GroupWorker) async {
         guard let id = Self.group(ask), id == ProjectBook.board || projects.project(id) != nil else { return fail(ask, tr(ask, "Este projeto não está no Mac.", "This project isn't on the Mac.")) }
-        let known = Set(projects.messages(id).map(\.id))
-        guard projects.send(ask.text, fromPhone: id, model: ask.model?.engine, line: ask.line) else { return fail(ask, tr(ask, "O projeto não tem bots no Mac.", "The project has no bots on the Mac.")) }
-        while projects.writing[id] != nil {
-            if Task.isCancelled { projects.stop(id); break }
-            show(ask, id, known)
+        let known = Set(projects.messages(id).map(\.id)), question = ask.line ?? UUID().uuidString
+        guard projects.send(ask.text, fromPhone: id, model: ask.model?.engine, line: question) else { return fail(ask, tr(ask, "O projeto não tem bots no Mac.", "The project has no bots on the Mac.")) }
+        while worker.isWorking(on: question, in: id) {
+            if Task.isCancelled { worker.drop(question, in: id); break }
+            show(ask, id, known, question)
             try? await Task.sleep(for: .milliseconds(400))
         }
-        await worker.finish(id)
+        if !worker.takesMore(id) { await worker.finish(id) }
         guard !Task.isCancelled else { return }
-        show(ask, id, known)
+        show(ask, id, known, question)
         update(ask.id) { $0.state = .done; $0.step = nil; $0.bot = nil; $0.permits = [] }
     }
 
-    private func show(_ ask: CloudAsk, _ group: String, _ known: Set<String>) {
-        let lines = projects.messages(group).filter { !known.contains($0.id) && $0.author != .you }.map { message in
+    private func show(_ ask: CloudAsk, _ group: String, _ known: Set<String>, _ question: String) {
+        let lines = projects.messages(group).filter { !known.contains($0.id) && $0.author != .you && $0.questionID == question }.map { message in
             var line = CloudReply.Line(id: message.id, text: Self.clean(message.text), date: message.date)
             switch message.author { case .bot(let id): line.bot = id; case .team(let person): line.agent = person == .sig ? "chomp" : person.rawValue; case .you: break }
             @MainActor func name(_ who: GroupMessage.Author) -> String { projects.members(of: group).first { $0.author == who }?.name ?? { if case .team(let person) = who { person.title } else { "Bot" } }() }
@@ -217,8 +235,10 @@ final class PhoneDesk: ObservableObject {
     }
 
     private func showPermits(_ pending: [ActionRequest]) {
+        if !accepts { macOnlyPermits.formUnion(pending.map(\.idempotencyKey)) }
+        macOnlyPermits.formIntersection(Set(pending.map(\.idempotencyKey)))
         for ask in desk.asks.values where jobs[ask.id] != nil {
-            let mine = pending.filter { Self.isFrom(ask, $0) }
+            let mine = pending.filter { Self.isFrom(ask, $0) && !macOnlyPermits.contains($0.idempotencyKey) }
             update(ask.id) { $0.permits = mine.map { Self.permit($0, ask.english) } }
         }
         showNow()
@@ -274,7 +294,7 @@ final class PhoneDesk: ObservableObject {
     private func showNow() {
         guard accepts, isOn() else { return }
         let en = AppLanguage.english, working = works()
-        let needs = center.pending.filter { request in !desk.asks.values.contains { jobs[$0.id] != nil && Self.isFrom($0, request) } }.map { request in
+        let needs = center.pending.filter { request in !macOnlyPermits.contains(request.idempotencyKey) && !desk.asks.values.contains { jobs[$0.id] != nil && Self.isFrom($0, request) } }.map { request in
             var permit = Self.permit(request, en), sealed: Bool?
             let start = working.first { $0.who == TalkCloud.name(request.agent.id) }?.since ?? request.requestedAt
             if holdsHealth(request.agent.id, in: request.agent.project, since: start, [permit.title, permit.summary, permit.reason ?? "", permit.detail ?? ""].joined(separator: " "), long: permit.detail != nil) { permit.summary = ""; permit.detail = nil; permit.reason = nil; permit.scene = nil; sealed = true }
@@ -336,7 +356,7 @@ final class PhoneDesk: ObservableObject {
 
     private func takeSays() {
         let mine = desk.says.values.filter { $0.mac == me }
-        for say in mine where Date.now.timeIntervalSince(say.date) < Self.oldest && told?.needs.contains(where: { $0.id == say.permit && $0.sealed != true }) == true { center.answer(say.permit, allow: say.allow, always: false) }
+        for say in mine where accepts && !macOnlyPermits.contains(say.permit) && Date.now.timeIntervalSince(say.date) < Self.oldest && told?.needs.contains(where: { $0.id == say.permit && $0.sealed != true }) == true { center.answer(say.permit, allow: say.allow, always: false) }
         if !mine.isEmpty { desk.dropSays(mine.map(\.id)) }
     }
 

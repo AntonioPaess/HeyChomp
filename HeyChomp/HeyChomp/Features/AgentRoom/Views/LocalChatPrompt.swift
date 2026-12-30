@@ -146,6 +146,9 @@ struct LocalChatPrompt: View {
     }
     /// O pedido de um bot fica na conversa dele, não na de quem estiver aberta.
     private var pending: ActionRequest? { preview || !working ? nil : permissions.pending.first { $0.agent.project == nil } }
+    static func reader(for message: LocalChatMessage, in conversation: LocalChatConversation, chat: LocalChatViewModel) -> LocalChatPersona? {
+        ReadAloud.reader(for: message, persona: conversation.persona, conversationIsPrivate: chat.keepsPrivate(conversation.id))
+    }
     @ViewBuilder private var rows: some View {
         if conversation.messages.isEmpty {
             if compact {
@@ -194,7 +197,7 @@ struct LocalChatPrompt: View {
                     let mine = message.role == .user, text = mine ? message.text : AdaThoughtDisclosure.parse(message.text).visibleReply
                     MessageBar(id: message.id, text: text, date: message.date, note: message.answeredBy.map { en ? "Answered by \($0)" : "Respondido por \($0)" },
                                // A voz é pela internet: saúde e conversa com IA privada não vão para ela.
-                               reader: mine || message.stays == true || chat.keepsPrivate(conversation.id) ? nil : conversation.persona,
+                               reader: Self.reader(for: message, in: conversation, chat: chat),
                                fork: mine || compact ? nil : { Task { await chat.fork(conversation.id, at: message.id) } }) { save(message) }
                         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
                 }

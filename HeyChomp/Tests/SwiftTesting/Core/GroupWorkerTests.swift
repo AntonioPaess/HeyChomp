@@ -309,14 +309,255 @@ extension LogicTests {
       model.send("@CTO vai", in: project.id); await worker.finish(project.id)
       #expect(room.read("Dev.txt") == "x\n" && room.read("Designer.txt") == "x\n")
       #expect(runner.turns.last?.agent.id == "CTO" && runner.turns.last?.text.contains("Designer não terminou") == true)
+      var wrote: Set<String> = []
       runner.acts = { turn in
         guard let desk = turn.desk else { return }
         try GitDesk(desk).write("depois-" + turn.agent.id + ".txt", "x\n")
-        if turn.agent.id == "Dev" { try await Task.sleep(for: .milliseconds(200)); model.stop(project.id) }
+        wrote.insert(turn.agent.id)
+        // Só para depois que os dois escreveram de verdade: tempo fixo falhava com o Mac cheio.
+        if turn.agent.id == "Dev" { _ = await until(20) { wrote.count == 2 }; model.stop(project.id) }
         try await Task.sleep(for: .seconds(20))
       }
       model.send("@CTO de novo", in: project.id); await worker.finish(project.id)
       #expect(runner.turns.last?.agent.id != "CTO" && room.read("depois-Dev.txt") == "x\n" && room.read("depois-Designer.txt") == "x\n" && model.writing.isEmpty)
+    }
+
+    // MARK: Uma vez para cada um
+
+    /// A equipe com dois desenvolvedores, como a do HeyChomp.
+    private func twoDevs(_ room: GitRoom) -> (model: ProjectsViewModel, runner: ScriptedGroup, worker: GroupWorker, ledger: WorkLedger, project: Project) {
+      let made = atWork(room)
+      made.model.save(ProjectBot(id: "Mano", name: "Mano Deyvin", job: .developer, brief: "Escreve código", access: .readAllowed, passesTo: ["CTO"]), in: made.project.id, entry: nil)
+      var boss = made.project.bots.first { $0.id == "CTO" }!
+      boss.passesTo?.append("Mano"); made.model.save(boss, in: made.project.id, entry: nil)
+      return made
+    }
+    /// Espera acontecer, sem travar o teste se não acontecer.
+    private func until(_ seconds: Double = 5, _ done: () -> Bool) async -> Bool {
+      let end = Date.now.addingTimeInterval(seconds)
+      while !done(), Date.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+      return done()
+    }
+
+    @Test("Quem está livre responde na hora, mesmo com outro trabalhando")
+    func freeAnswersNow() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = twoDevs(room)
+      runner.script = ["Dev": ["Feito."], "CTO": ["Estou aqui."]]
+      var before = false
+      runner.acts = { turn in
+        guard turn.agent.id == "Dev" else { return }
+        model.send("@CTO tudo certo?", in: project.id)
+        before = await until { model.messages(project.id).contains { $0.author == .bot("CTO") } }
+      }
+      model.send("@Dev arruma", in: project.id); await worker.finish(project.id)
+      #expect(before && runner.turns.map(\.agent.id) == ["Dev", "CTO"] && model.writing.isEmpty && model.lanes.isEmpty)
+    }
+
+    @Test("CTO marcado junto com os dois desenvolvedores: ele divide, os dois começam juntos e ninguém recebe duas vezes")
+    func leadDivides() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = twoDevs(room)
+      runner.script = ["CTO": ["@Dev: o 200A\n@Mano Deyvin: o item 5", "Certo.", "Certo."], "Dev": ["Pronto o 200A."], "Mano": ["Pronto o item 5."]]
+      var both = false
+      runner.acts = { turn in
+        guard turn.agent.id != "CTO" else { return }
+        both = await until { Set(runner.turns.map(\.agent.id)).isSuperset(of: ["Dev", "Mano"]) }
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      model.send("@CTO divida entre o @Dev e o @Mano Deyvin", in: project.id); await worker.finish(project.id)
+      #expect(both && runner.turns.first?.agent.id == "CTO" && runner.turns[0].instructions.contains("também marcou Dev e Mano Deyvin"))
+      #expect(runner.turns.filter { $0.agent.id == "Dev" }.map(\.text) == ["o 200A"] && runner.turns.filter { $0.agent.id == "Mano" }.map(\.text) == ["o item 5"])
+    }
+
+    @Test("Marcado junto com o CTO sem estar na lista dele: não recebe o pedido inteiro, e depois do sim recebe só a parte dele")
+    func leadHoldsStranger() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = atWork(room)
+      model.save(ProjectBot(id: "Mano", name: "Mano Deyvin", job: .developer, passesTo: ["CTO"]), in: project.id, entry: nil)
+      runner.script = ["CTO": ["@Dev: a\n@Mano Deyvin: o item 5", "Certo.", "Certo."], "Dev": ["Feito a."], "Mano": ["Feito o item 5.", "De novo."]]
+      model.send("@CTO @Dev @Mano Deyvin dividam", in: project.id); await worker.finish(project.id)
+      #expect(!runner.turns.contains { $0.agent.id == "Mano" } && runner.turns.filter { $0.agent.id == "Dev" }.map(\.text) == ["a"])
+      let offer = try #require(model.offers[project.id]?.first)
+      model.answer(offer, include: true, in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.filter { $0.agent.id == "Mano" }.map(\.text) == ["o item 5"])
+    }
+
+    @Test("Pedido do iPhone para quem está ocupado aparece na fila do Mac com o motivo, e sai dela quando começa")
+    func phoneWaitsInSight() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = twoDevs(room)
+      runner.script = ["Dev": ["Feito.", "Feito o outro."]]
+      var seen = false, left = false
+      runner.acts = { turn in
+        if turn.text == "@Dev arruma" {
+          #expect(model.send("@Dev e o outro", fromPhone: project.id, model: nil, line: "p1"))
+          seen = await until { model.waiting[project.id]?.map(\.id) == ["Dev"] && model.waiting[project.id]?.first?.reason == .busy }
+        } else { left = await until { model.waiting[project.id] == nil } }
+      }
+      model.send("@Dev arruma", in: project.id); await worker.finish(project.id)
+      #expect(seen && left && runner.turns.map(\.text) == ["@Dev arruma", "@Dev e o outro"] && model.waiting.isEmpty)
+    }
+
+    @Test("O painel sabe quem faz o quê: a tarefa, cada passo de verdade, para quem passou, e fica vazio no fim")
+    func livePanel() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = twoDevs(room)
+      runner.script = ["CTO": ["@Dev: o 200A\n@Mano Deyvin: o item 5", "Certo.", "Certo."], "Dev": ["@CTO: pronto"], "Mano": ["Pronto."]]
+      runner.steps = [.model(ModelRef(provider: .claudeCode, model: "opus")), .model(ModelRef(provider: .claudeCode, model: "claude-opus-5-6")), .switched(to: ModelRef(provider: .codex, model: "gpt-6.2-sol"), .usageLimit), .gesture(.files), .step(WorkStep(id: "1", kind: .read, targets: ["A.swift"])), .stepEnded("1", failed: false), .step(WorkStep(id: "2", kind: .edit, targets: ["B.swift"]))]
+      var tasks: Set<String> = [], steps: [WorkStep] = [], handed = false, named = "", cause: FailureCause?
+      runner.acts = { turn in
+        guard turn.agent.id != "CTO" else { return }
+        tasks.formUnion((model.live.rows[project.id] ?? []).filter { $0.done == nil }.map(\.task))
+        if turn.agent.id == "Dev" { let row = model.live.rows[project.id]?.first { $0.id == "Dev" }; named = LiveWork.name(row?.model); cause = row?.swap?.cause }
+        if turn.agent.id == "Dev" { steps = model.live.rows[project.id]?.first { $0.id == "Dev" }?.steps ?? [] }
+        if turn.agent.id == "Mano" { handed = await until { model.live.rows[project.id]?.first { $0.id == "Dev" }?.done == [.bot("CTO")] } }
+      }
+      model.send("@CTO divida", in: project.id); await worker.finish(project.id)
+      #expect(tasks.contains("o 200A") && handed)
+      #expect(named == "GPT-6.2 Sol" && cause == .usageLimit)
+      #expect(steps.map(\.id) == ["1", "2"] && steps.map(\.state) == [.done, .going])
+      #expect(model.live.rows[project.id]?.contains { $0.done == nil } != true)
+      #expect(await until(8) { model.live.rows.isEmpty })
+      // Parar tira da tela na hora, sem comemorar.
+      runner.acts = { _ in model.stop(project.id); try await Task.sleep(for: .seconds(20)) }
+      model.send("@Mano Deyvin mais uma", in: project.id)
+      #expect(model.live.rows[project.id]?.map(\.task) == ["mais uma"])
+      await worker.finish(project.id)
+      #expect(model.live.rows.isEmpty)
+    }
+
+    @Test("Quem termina entrega já: o CTO recebe do Dev com o Mano Deyvin ainda trabalhando")
+    func deliversAlone() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = twoDevs(room)
+      runner.script = ["CTO": ["@Dev: a\n@Mano Deyvin: b", "@QA: teste a", "Tudo certo."], "Dev": ["@CTO: a pronta"], "Mano": ["@CTO: b pronta"], "QA": ["Passou."]]
+      var early = false
+      runner.acts = { turn in
+        if turn.agent.id == "Dev" { try GitDesk(try #require(turn.desk)).write("a-dev.txt", "x\n") }
+        guard turn.agent.id == "Mano" else { return }
+        early = await until { runner.turns.contains { $0.agent.id == "QA" } }
+        #expect(room.read("a-dev.txt") == "x\n")
+        try GitDesk(try #require(turn.desk)).write("b-mano.txt", "x\n")
+      }
+      model.send("@CTO vai", in: project.id); await worker.finish(project.id)
+      #expect(early && room.read("b-mano.txt") == "x\n" && runner.turns.filter { $0.agent.id == "CTO" }.count == 3 && model.writing.isEmpty)
+    }
+
+    @Test("Quem revisa espera a pasta ficar livre e a fila diz por quê; quem coordena não espera")
+    func reviewerWaits() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = twoDevs(room)
+      runner.script = ["Dev": ["Feito."], "Revisor": ["Aprovado."], "CTO": ["Oi."]]
+      var waited: [ProjectsViewModel.Waiting]?, desk: String?
+      runner.acts = { turn in
+        if turn.agent.id == "CTO" { desk = turn.desk }
+        guard turn.agent.id == "Dev" else { return }
+        #expect(turn.desk == nil)
+        try room.write("meio.txt", "pela metade\n")
+        model.send("@Revisor abra o PR", in: project.id); model.send("@CTO e aí?", in: project.id)
+        _ = await until { model.messages(project.id).contains { $0.author == .bot("CTO") } }
+        waited = model.waiting[project.id]
+      }
+      model.send("@Dev arruma", in: project.id); await worker.finish(project.id)
+      #expect(waited == [.init(id: "Revisor", author: .bot("Revisor"), reason: .folder, task: "abra o PR")] && desk != nil)
+      #expect(runner.turns.map(\.agent.id) == ["Dev", "CTO", "Revisor"] && runner.turns.last?.desk == nil && model.waiting.isEmpty && room.read("meio.txt") == "pela metade\n")
+    }
+
+    @Test("Colega fora da lista: o app pergunta à pessoa, e o sim inclui e passa a tarefa")
+    func offers() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = atWork(room)
+      model.save(ProjectBot(id: "Mano", name: "Mano Deyvin", job: .developer, passesTo: ["CTO"]), in: project.id, entry: nil)
+      runner.script = ["CTO": ["@Mano Deyvin: o item 5"], "Mano": ["Feito o item 5."]]
+      model.send("@CTO divida", in: project.id); await worker.finish(project.id)
+      let offer = try #require(model.offers[project.id]?.first)
+      #expect(runner.turns.map(\.agent.id) == ["CTO"] && offer.to == "Mano" && offer.text == "o item 5")
+      model.answer(offer, include: true, in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.map(\.agent.id) == ["CTO", "Mano"] && model.offers.isEmpty)
+      #expect(model.project(project.id)?.bots.first { $0.id == "CTO" }?.passesTo?.contains("Mano") == true)
+    }
+
+    @Test("Dois mudam o mesmo lugar: o primeiro entra, o outro fica guardado no Git e quem recebe sabe; nada se perde")
+    func samePlace() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = twoDevs(room)
+      runner.script = ["CTO": ["@Dev: a\n@Mano Deyvin: b", "Ok.", "Ok."], "Dev": ["@CTO: a"], "Mano": ["@CTO: b"]]
+      runner.acts = { turn in
+        guard let desk = turn.desk, turn.agent.id != "CTO" else { return }
+        if turn.agent.id == "Mano" { _ = await until { room.read("a.txt")?.hasPrefix("DEV") == true } }
+        try GitDesk(desk).write("a.txt", (turn.agent.id == "Dev" ? "DEV" : "MANO") + "\ndois\ntrês\nquatro\ncinco\nseis\n")
+      }
+      model.send("@CTO vai", in: project.id); await worker.finish(project.id)
+      #expect(room.read("a.txt")?.hasPrefix("DEV") == true)
+      let told = try #require(runner.turns.last { $0.agent.id == "CTO" }?.text)
+      #expect(told.contains("NÃO entrou") && told.contains("a.txt") && model.messages(project.id).contains { $0.kind == .failed && $0.text.contains("guardado no Git") })
+    }
+
+    @Test("Tarefas para quem está ocupado chegam juntas, numa vez só, e a dúvida de um colega vai antes delas")
+    func gathers() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = twoDevs(room)
+      runner.script = ["CTO": ["@Dev: a\n@Mano Deyvin: b\n@QA: c", "Pensando.", "Resposta.", "Fim."], "Dev": ["@CTO: a pronta"], "QA": ["@CTO: c pronta"], "Mano": ["@CTO? qual nome?", "@CTO: b pronta"]]
+      runner.acts = { turn in
+        @MainActor func passed(_ id: String) -> Bool { model.messages(project.id).contains { $0.author == .bot(id) && $0.kind == .passed(to: .bot("CTO")) } }
+        if turn.text == "@CTO oi" { _ = await until(10) { passed("Dev") && passed("QA") && model.messages(project.id).contains { $0.kind == .asked(to: .bot("CTO")) } } }
+        if turn.agent.id == "Mano", turn.text == "b" { model.send("@CTO oi", in: project.id); _ = await until { runner.turns.filter { $0.agent.id == "CTO" }.count >= 2 } }
+        if turn.agent.id != "CTO", turn.agent.id != "Mano" { _ = await until { runner.turns.filter { $0.agent.id == "CTO" }.count >= 2 } }
+      }
+      model.send("@CTO vai", in: project.id); await worker.finish(project.id)
+      let boss = runner.turns.filter { $0.agent.id == "CTO" }
+      #expect(boss.count >= 4 && boss[1].text == "@CTO oi" && boss[2].instructions.contains("pergunta de Mano Deyvin"))
+      #expect(boss[3].text.contains("De Dev: a pronta") && boss[3].text.contains("De QA: c pronta"))
+    }
+
+    @Test("Parar tudo com três em andamento: nada se perde, ninguém recomeça e o próximo pedido funciona")
+    func stopsAll() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = twoDevs(room)
+      runner.script = ["CTO": ["@Dev: a\n@Mano Deyvin: b\n@QA: c"], "Dev": ["Voltei."]]
+      runner.acts = { turn in
+        guard let desk = turn.desk else { return }
+        try GitDesk(desk).write(turn.agent.id + ".txt", "x\n")
+        try await Task.sleep(for: .seconds(20))
+      }
+      model.send("@CTO vai", in: project.id)
+      #expect(await until { (try? FileManager.default.subpathsOfDirectory(atPath: room.home.appendingPathComponent("mesas").path).filter { $0.hasSuffix("QA.txt") || $0.hasSuffix("Dev.txt") || $0.hasSuffix("Mano.txt") }.count) == 3 })
+      model.stop(project.id); await worker.finish(project.id)
+      #expect(room.read("Dev.txt") == "x\n" && room.read("Mano.txt") == "x\n" && room.read("QA.txt") == "x\n")
+      #expect(runner.turns.count == 4 && model.writing.isEmpty && model.lanes.isEmpty && model.waiting.isEmpty)
+      runner.acts = nil
+      model.send("@Dev e agora?", in: project.id); await worker.finish(project.id)
+      #expect(model.messages(project.id).last?.text == "Voltei.")
+    }
+
+    @Test("Pedido do iPhone com a equipe trabalhando: responde já, e parar esse pedido não para os outros")
+    func phoneJoins() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (model, runner, worker, _, project) = twoDevs(room)
+      runner.script = ["Dev": ["Feito."], "CTO": ["Do iPhone, ok."]]
+      var early = false, over = false
+      runner.acts = { turn in
+        if turn.agent.id == "QA" { try await Task.sleep(for: .seconds(20)) }
+        guard turn.agent.id == "Dev" else { return }
+        #expect(model.send("@CTO oi", fromPhone: project.id, model: nil, line: "p1") && worker.isWorking(on: "p1", in: project.id))
+        early = await until { model.messages(project.id).contains { $0.author == .bot("CTO") && $0.questionID == "p1" } && !worker.isWorking(on: "p1", in: project.id) }
+        #expect(model.send("@QA teste", fromPhone: project.id, model: nil, line: "p2"))
+        _ = await until { runner.turns.contains { $0.agent.id == "QA" } }
+        worker.drop("p2", in: project.id)
+        over = await until { !worker.isWorking(on: "p2", in: project.id) }
+      }
+      model.send("@Dev arruma", in: project.id); await worker.finish(project.id)
+      #expect(early && over && model.messages(project.id).last?.text == "Feito.")
+    }
+
+    @Test("Tarefa nova depois de uma aprovação não conta como mais uma correção")
+    func newTask() async throws {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = reviewers(model)
+      runner.script = ["QA": Array(repeating: "@CTO: passou", count: 9), "CTO": (1...5).map { "@Dev: Tarefa nova: item \($0)" } + ["Acabou."], "Dev": Array(repeating: "@QA: pronto", count: 9)]
+      model.send("@QA teste", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.filter { $0.agent.id == "Dev" }.count == 5 && model.messages(project.id).last?.text == "Acabou.")
     }
 
     @Test("G33.238 desfazer tira só o que a tarefa mudou, refaz, e para quando a pessoa mexeu no mesmo lugar")
@@ -550,6 +791,55 @@ extension LogicTests {
       let gate = ActionGate(policy: SimpleActionPolicy(), state: GateState(levels: [:], standingGrants: ["dev|shell"], completedKeys: []), now: { .now })
       await gate.setLevel(.allowed, for: "dev"); await gate.setLevel(.askAlways, for: "dev")
       #expect(await gate.snapshot().standingGrants.isEmpty)
+    }
+
+    @Test("200B — GroupWorker registra origem efetiva e classificação sem inferir pelo modelo atual")
+    func groupReplyOriginAndPrivacy() async throws {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      var project = project(model)
+      let codex = ModelRef(provider: .codex, model: "gpt-5", account: nil)
+      let ollama = ModelRef(provider: .ollama, model: "llama3", account: nil)
+      project.bots[0].model = codex
+      model.save(project)
+
+      // 1. Resposta comum com origem externa comprovada libera Ouvir e mantém questionID.
+      runner.script = ["dev": ["Status público pronto."]]
+      runner.steps = [.used(GroupUse(model: codex))]
+      #expect(model.send("@Dev Bot status", in: project.id))
+      await worker.finish(project.id)
+      let q1 = try #require(model.messages(project.id).first { $0.author == .you })
+      let r1 = try #require(model.messages(project.id).last { $0.author == .bot("dev") })
+      #expect(r1.questionID == q1.id && r1.by == TurnRunner.name(codex) && r1.stays == false)
+      #expect(GroupConversation.reader(for: r1, in: project.id, model: model) == .sig)
+
+      // 2. Sem modelo efetivo reportado, não confia no modelo atual (Codex).
+      runner.script = ["dev": ["Sem modelo informado."]]
+      runner.steps = []
+      #expect(model.send("@Dev Bot sem modelo", in: project.id))
+      await worker.finish(project.id)
+      let r2 = try #require(model.messages(project.id).last { $0.author == .bot("dev") })
+      #expect(r2.by == nil && r2.stays == nil)
+      #expect(GroupConversation.reader(for: r2, in: project.id, model: model) == nil)
+
+      // 3. Resposta com IA privada fica marcada com stays = true e bloqueada mesmo após trocar para Codex.
+      var dev = project.bots[0]; dev.model = ollama; model.save(dev, in: project.id, entry: nil)
+      runner.script = ["dev": ["Resposta local no Ollama."]]
+      runner.steps = [.used(GroupUse(model: ollama))]
+      #expect(model.send("@Dev Bot privado", in: project.id))
+      await worker.finish(project.id)
+      let r3 = try #require(model.messages(project.id).last { $0.author == .bot("dev") })
+      #expect(r3.by == TurnRunner.name(ollama) && r3.stays == true)
+      dev.model = codex; model.save(dev, in: project.id, entry: nil)
+      #expect(GroupConversation.reader(for: r3, in: project.id, model: model) == nil)
+
+      // 4. Depois de uma mensagem stays = true no histórico, resposta seguinte com Codex também fica local.
+      runner.script = ["dev": ["Seguimento após privado."]]
+      runner.steps = [.used(GroupUse(model: codex))]
+      #expect(model.send("@Dev Bot continue", in: project.id))
+      await worker.finish(project.id)
+      let r4 = try #require(model.messages(project.id).last { $0.author == .bot("dev") })
+      #expect(r4.by == TurnRunner.name(codex) && r4.stays == true)
+      #expect(GroupConversation.reader(for: r4, in: project.id, model: model) == nil)
     }
   }
 }

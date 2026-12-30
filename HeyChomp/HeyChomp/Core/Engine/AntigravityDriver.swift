@@ -147,6 +147,7 @@ struct AntigravityDriver: ProviderDriver {
         _ = try await turn.call(
           "session/set_model", .object(["sessionId": .string(sessionID), "modelId": .string(model)]))
       }
+      if let model = chosen ?? session["models"]["currentModelId"].string { emit(.model(model)) }
       var images: [AgentJSON] = []
       for image in input.attached.images {
         guard let data = image.base64 else {

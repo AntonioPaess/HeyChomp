@@ -46,8 +46,6 @@ final class HealthViewModel: ObservableObject {
     /// Quando a saúde foi entregue a uma resposta pela última vez. O que saiu disso não vai para o iCloud.
     static var sharedAt: Date?
     static func wasShared(since date: Date) -> Bool { sharedAt.map { $0 >= date } ?? false }
-    /// Quando a pessoa deu a permissão; antes disso nenhuma conversa teve saúde.
-    var allowedAt: Date? { teamUses ? (try? FileManager.default.attributesOfItem(atPath: permission.path))?[.creationDate] as? Date : nil }
 
     /// O que a Rita recebe quando alguém pergunta de saúde.
     func brief(now: Date = .now) -> String {

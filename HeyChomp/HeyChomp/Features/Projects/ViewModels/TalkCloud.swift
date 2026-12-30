@@ -3,21 +3,21 @@ import Combine
 import Foundation
 
 /// As conversas do Mac no iCloud da pessoa: a equipe, os projetos e os bots em particular.
-/// Saúde não entra: a fala que a usou, e a pergunta dela, ficam só neste Mac.
+/// Saúde não entra: a fala que a usou, a pergunta dela e a pergunta ainda sem resposta ficam só neste Mac.
 @MainActor
 final class TalkCloud {
     /// `nil` quando este app não foi assinado com o iCloud.
     static private(set) var shared: TalkCloud?
 
     let talks: CloudTalks
-    private let projects: ProjectsViewModel, chat: LocalChatViewModel, health: HealthViewModel
+    private let projects: ProjectsViewModel, chat: LocalChatViewModel
     private var watching: [AnyCancellable] = []
     /// As conversas de antes desta versão não diziam se tinham saúde.
     private let since: Date
     private static let sinceKey = "cloud.talks.since"
 
-    init(talks: CloudTalks, projects: ProjectsViewModel, chat: LocalChatViewModel, health: HealthViewModel = .shared, defaults: UserDefaults = .standard) {
-        self.talks = talks; self.projects = projects; self.chat = chat; self.health = health
+    init(talks: CloudTalks, projects: ProjectsViewModel, chat: LocalChatViewModel, defaults: UserDefaults = .standard) {
+        self.talks = talks; self.projects = projects; self.chat = chat
         since = defaults.object(forKey: Self.sinceKey) as? Date ?? .now
         defaults.set(since, forKey: Self.sinceKey)
         talks.clean = { SecretRedactor.redact($0) }
@@ -61,31 +61,58 @@ final class TalkCloud {
 
     // MARK: O que pode ir
 
-    /// Sem as falas que usaram saúde nem as perguntas que as pediram.
-    static func shareable(_ messages: [GroupMessage], in group: String) -> [GroupMessage] {
-        let risky = group == ProjectBook.board ? shared : nil
-        return clean(messages, isYou: { $0.author == .you }, stays: { $0.stays == true || risky?.mayHold($0.date) == true })
+    /// Só as perguntas já respondidas sem saúde, com as respostas delas. `open` é o pedido que alguém responde agora:
+    /// entra sem resposta para quem está respondendo, e nunca para mandar ao iCloud.
+    static func shareable(_ messages: [GroupMessage], in group: String, open: String? = nil, by cloud: TalkCloud? = shared) -> [GroupMessage] {
+        let risky = group == ProjectBook.board ? cloud : nil
+        var turns: [String: [GroupMessage]] = [:], kept = Set<String>()
+        var legacy: String?, ambiguous = Set<String>()
+        for message in messages {
+            if let id = message.questionID {
+                turns[id, default: []].append(message)
+                legacy = nil
+            } else if message.author == .you {
+                // Em históricos sem vínculo, duas perguntas seguidas não identificam a dona da resposta.
+                if let previous = legacy, turns[previous]?.count == 1 { ambiguous.insert(message.id) }
+                legacy = message.id
+                turns[message.id] = [message]
+            } else if let legacy {
+                turns[legacy, default: []].append(message)
+            } else if message.stays != true && risky?.isUnmarked(message.date) != true {
+                kept.insert(message.id)
+            }
+        }
+        for (id, turn) in turns {
+            guard let question = turn.first, question.author == .you, question.id == id,
+                  !turn.contains(where: { $0.stays == true || $0.pending == true || risky?.isUnmarked($0.date) == true }),
+                  id == open || (!ambiguous.contains(id) && turn.contains(where: \.isAnswer)) else { continue }
+            kept.formUnion(turn.map(\.id))
+        }
+        return messages.filter { kept.contains($0.id) }
     }
-    static func clean<Line>(_ lines: [Line], isYou: (Line) -> Bool, stays: (Line) -> Bool) -> [Line] {
-        lines.indices.filter { at in
-            if !isYou(lines[at]) { return !stays(lines[at]) }
-            return lines[(at + 1)...].first { !isYou($0) }.map { !stays($0) } ?? true
-        }.map { lines[$0] }
+
+    /// Nas conversas individuais não há fila de grupo. Cada resposta acompanha a pergunta anterior.
+    static func clean<Line>(_ lines: [Line], isYou: (Line) -> Bool, isAnswer: (Line) -> Bool, stays: (Line) -> Bool) -> [Line] {
+        let starts = lines.indices.filter { isYou(lines[$0]) }
+        return lines[..<(starts.first ?? lines.count)].filter { !stays($0) } + zip(starts, starts.dropFirst() + [lines.count]).flatMap { start, end -> [Line] in
+            let turn = lines[start..<end]
+            return !turn.contains(where: stays) && turn.dropFirst().contains(where: isAnswer) ? Array(turn) : []
+        }
     }
-    /// Uma fala de antes desta versão, feita com a saúde já liberada.
-    private func mayHold(_ date: Date) -> Bool { date < since && health.allowedAt.map { date >= $0 } ?? false }
+    /// Uma fala de antes desta versão não diz se usou saúde: na dúvida, fica.
+    private func isUnmarked(_ date: Date) -> Bool { date < since }
 
     private func lines() -> [CloudLine]? {
         guard let kept = chat.settled, !projects.isUnreadable else { return nil }
         var result: [CloudLine] = []
         for (group, messages) in projects.book.messages where group == ProjectBook.board || projects.project(group) != nil {
-            for message in Self.shareable(messages, in: group) where UUID(uuidString: message.id) != nil {
+            for message in Self.shareable(messages, in: group, by: self) where UUID(uuidString: message.id) != nil {
                 result.append(CloudLine(id: message.id, talk: Self.talk(group), who: Self.who(message.author), text: Self.text(message, projects.members(of: group)), date: message.date, by: message.by, isNotice: message.kind == .failed ? true : nil))
             }
         }
         for item in kept where UUID(uuidString: item.id) != nil {
             let risky = item.persona == .rita || item.persona == .sig
-            for message in Self.clean(item.messages.filter { $0.role != .system }, isYou: { $0.role == .user }, stays: { $0.stays == true || (risky && self.mayHold($0.date)) }) where UUID(uuidString: message.id) != nil {
+            for message in Self.clean(item.messages.filter { $0.role != .system }, isYou: { $0.role == .user }, isAnswer: { $0.handoff == nil }, stays: { $0.stays == true || (risky && self.isUnmarked($0.date)) }) where UUID(uuidString: message.id) != nil {
                 result.append(CloudLine(id: message.id, talk: Self.talk(item), who: message.role == .user ? CloudLine.you : "agent/" + Self.name(item.persona.rawValue), text: message.text, date: message.date, by: message.answeredBy))
             }
         }

@@ -40,10 +40,10 @@ struct TeamDesks: Codable, Sendable {
     URL(fileURLWithPath: seat.path, isDirectory: true).appendingPathComponent(history.prefix, isDirectory: true).standardizedFileURL
   }
 
-  static func open(_ history: FolderHistory, project: String, bots: [(id: String, name: String)], in root: URL) throws -> TeamDesks {
+  static func open(_ history: FolderHistory, project: String, bots: [(id: String, name: String)], in root: URL, base: String? = nil) throws -> TeamDesks {
     let files = FileManager.default, home = place(project, in: root)
     guard !files.fileExists(atPath: home.path) else { throw FolderHistory.Failure(text: tr("Ainda há trabalho de antes para juntar.", "There is earlier work still to be merged.")) }
-    var desks = TeamDesks(home: home.path, folder: history.folder.path, base: try history.snapshot(), seats: [])
+    var desks = TeamDesks(home: home.path, folder: history.folder.path, base: try base ?? history.snapshot(), seats: [])
     try files.createDirectory(at: home, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     do {
       let papers = try papers(history, in: history.folder)

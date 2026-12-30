@@ -232,6 +232,15 @@ struct GroupMessage: Identifiable, Codable, Equatable, Sendable {
     var attachments: [ChatAttachment]? = nil
     /// Usou dados de saúde: fica só neste Mac.
     var stays: Bool? = nil
+    /// Na pergunta, o próprio id. Nas falas da equipe, o id da pergunta que iniciou o turno.
+    /// O histórico antigo e as falas recebidas pela nuvem podem não ter esse vínculo.
+    var questionID: String? = nil
+    /// Um aviso durante o trabalho não confirma que a pergunta foi respondida.
+    var progress: Bool? = nil
+    var isAnswer: Bool { author != .you && progress != true && (kind == .said || kind == .summary) && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Pergunta à Diretoria cujo trabalho não terminou: a saúde ainda pode entrar, então o par fica neste Mac.
+    /// Se o trabalho parou, falhou ou o app fechou no meio, continua assim.
+    var pending: Bool? = nil
     /// O modelo que respondeu, quando a fala veio do iPhone.
     var by: String? = nil
 }

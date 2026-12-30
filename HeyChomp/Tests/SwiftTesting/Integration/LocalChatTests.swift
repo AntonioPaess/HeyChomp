@@ -282,6 +282,117 @@ extension MacContractsTests {
 }
 
 
+@MainActor private final class LocalChatVoiceHost: EngineChatHosting {
+    var events: [EngineEvent]
+    init(_ events: [EngineEvent]) { self.events = events }
+    func turn(
+        _ text: String, agent: AgentRef, transcript: [TranscriptEntry], instructions: String,
+        conversationID: String?, userChoice: ModelRef?
+    ) async -> AsyncStream<EngineEvent> {
+        let items = events
+        return AsyncStream { c in for e in items { c.yield(e) }; c.finish() }
+    }
+    func respond(_ key: String, allow: Bool, always: Bool) async {}
+}
+
+private final class LocalChatFakeOnlineSpeech: NeuralSpeechProviding, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _requests: [String] = []
+    var requests: [String] { lock.withLock { _requests } }
+    private func record(_ text: String) { lock.withLock { _requests.append(text) } }
+    func audio(for text: String, language: String, rate: Int) async throws -> Data {
+        record(text)
+        return Data([1, 2, 3])
+    }
+}
+
+@MainActor private final class LocalChatSilentPlayer: NeuralSpeechPlaying {
+    func play(_ audio: Data, volume: Float, onFinished: @escaping @MainActor () -> Void) throws { onFinished() }
+    func stop() {}
+}
+
+extension MacContractsTests {
+    @MainActor @Suite(.tags(.localChat, .isolated)) struct LocalChatVoicePrivacyTests {
+        @Test("200B casos 1, 4 e 5 — resposta privada continua bloqueada ao mudar para Automático e após reabrir; comum liberada chega uma vez")
+        func privateAndUncertainStayBlockedAfterReopen() async throws {
+            let isolated = try TestDefaults(); defer { isolated.cleanup() }
+            let directory = try IntegrationDirectory("voice-privacy"); defer { directory.cleanup() }
+            let url = directory.url.appendingPathComponent("history.json")
+            let store = JSONLocalChatStore(url: url)
+
+            let ollama = ModelRef(provider: .ollama, model: "llama3", account: nil)
+            let codex = ModelRef(provider: .codex, model: "gpt-5", account: nil)
+            let host = LocalChatVoiceHost([.started(ollama), .finished("Texto privado do Ollama.", .done)])
+            let generator = EngineChatGenerator(host: host, center: EnginePermissionCenter(), instructions: { _ in "" })
+            let model = LocalChatViewModel(generator: generator, store: store, defaults: isolated.value)
+
+            var privateChatID = ""
+            var publicChatID = ""
+            try await withLocalChatResources([model]) {
+                privateChatID = try #require(await model.create(.ada))
+                model.select(privateChatID)
+                model.chooseEngineModel(ollama, for: privateChatID)
+                model.draft = "Segredo local"
+                model.send(to: privateChatID)
+                try await IntegrationWait.until { model.generatingID == nil }
+
+                // Muda a conversa para Automático depois da resposta privada.
+                model.chooseEngineModel(nil, for: privateChatID)
+                #expect(!model.keepsPrivate(privateChatID))
+
+                // Gera uma resposta comum comprovadamente liberada em outra conversa no modo Automático.
+                host.events = [.started(codex), .finished("Resposta pública do Codex.", .done)]
+                publicChatID = try #require(await model.create(.ada))
+                model.select(publicChatID)
+                model.draft = "Pergunta comum"
+                model.send(to: publicChatID)
+                try await IntegrationWait.until { model.generatingID == nil }
+            }
+
+            // Acrescenta um histórico antigo de origem incerta no JSON e reabre do disco.
+            var persisted = try await store.load()
+            let uncertainChat = LocalChatConversation(persona: .sig, title: "Antiga", messages: [
+                LocalChatMessage(role: .user, text: "Pergunta antiga"),
+                LocalChatMessage(role: .assistant, text: "Resposta antiga sem classificação."),
+            ])
+            persisted.append(uncertainChat)
+            try await store.save(persisted)
+
+            let reopened = LocalChatViewModel(generator: EngineChatGenerator(host: host, center: EnginePermissionCenter(), instructions: { _ in "" }), store: store, defaults: isolated.value)
+            defer { reopened.shutdown() }
+            await reopened.prepare()
+
+            let online = LocalChatFakeOnlineSpeech()
+            let synth = SigVoiceSynthesizer(configuration: .chomp, playsHardwareAudio: true, neuralService: online, neuralPlayer: LocalChatSilentPlayer())
+            let aloud = ReadAloud(voice: { synth })
+            defer { aloud.stop(); synth.stop() }
+
+            let privConv = try #require(reopened.conversations.first { $0.id == privateChatID })
+            let privReply = try #require(privConv.messages.last { $0.role == .assistant })
+            let privReader = LocalChatPrompt.reader(for: privReply, in: privConv, chat: reopened)
+            #expect(privReader == nil)
+            if let privReader { aloud.toggle(privReply.id, privReply.text, by: privReader, en: false) }
+
+            let uncConv = try #require(reopened.conversations.first { $0.id == uncertainChat.id })
+            let uncReply = try #require(uncConv.messages.last { $0.role == .assistant })
+            let uncReader = LocalChatPrompt.reader(for: uncReply, in: uncConv, chat: reopened)
+            #expect(uncReader == nil)
+            if let uncReader { aloud.toggle(uncReply.id, uncReply.text, by: uncReader, en: false) }
+
+            try? await Task.sleep(for: .milliseconds(80))
+            #expect(online.requests.isEmpty)
+
+            let pubConv = try #require(reopened.conversations.first { $0.id == publicChatID })
+            let pubReply = try #require(pubConv.messages.last { $0.role == .assistant })
+            let pubReader = LocalChatPrompt.reader(for: pubReply, in: pubConv, chat: reopened)
+            #expect(pubReader == .ada)
+            if let pubReader { aloud.toggle(pubReply.id, pubReply.text, by: pubReader, en: false, allowsOnline: true) }
+            try await IntegrationWait.until { online.requests.count == 1 }
+            #expect(online.requests == ["Resposta pública do Codex."])
+        }
+    }
+}
+
 extension MacContractsTests {
     @MainActor @Suite(.tags(.localChat, .isolated)) struct LocalChatArtifactTests {
         @Test("G30.04 · Saving and reopening a reply follows its chat and message, without inference")
@@ -323,6 +434,213 @@ extension MacContractsTests {
                 gate.release(); try await IntegrationWait.until { model.generatingID == nil }
                 #expect(model.saveReply(streaming.id, in: origin.id) != nil)
                 #expect(model.artifactLibrary?.items.count == 2)
+            }
+        }
+    }
+}
+
+extension MacContractsTests {
+    @MainActor @Suite(.tags(.localChat, .isolated, .localIntegration)) struct LocalChatSharedAttachmentTests {
+        private func makeViewModel(
+            store: JSONLocalChatStore,
+            files: AttachmentStore,
+            defaults: UserDefaults,
+            reply: String = "Resposta de teste."
+        ) -> LocalChatViewModel {
+            let codex = ModelRef(provider: .codex, model: "gpt-5", account: nil)
+            let host = LocalChatVoiceHost([.started(codex), .finished(reply, .done)])
+            let generator = EngineChatGenerator(host: host, center: EnginePermissionCenter(), instructions: { _ in "" })
+            return LocalChatViewModel(generator: generator, store: store, defaults: defaults, files: files)
+        }
+
+        private func sendWithDocuments(
+            _ documents: [CompanionDocument],
+            text: String,
+            in model: LocalChatViewModel
+        ) async throws -> (chatID: String, messageID: String, attachments: [ChatAttachment]) {
+            let chatID = try #require(await model.create(.ada))
+            model.select(chatID)
+            for doc in documents {
+                await model.attach(to: chatID) { doc }
+            }
+            model.draft = text
+            model.send(to: chatID)
+            try await IntegrationWait.until { model.generatingID == nil }
+            let chat = try #require(model.conversations.first { $0.id == chatID })
+            let userMessage = try #require(chat.messages.first { $0.role == .user })
+            let saved = try #require(userMessage.attachments)
+            return (chatID, userMessage.id, saved)
+        }
+
+        @Test("200A caso 1 — documento ramificado permanece legível após apagar a conversa original e reabrir")
+        func documentSurvivesDeletingOriginal() async throws {
+            let isolated = try TestDefaults(); defer { isolated.cleanup() }
+            let directory = try IntegrationDirectory("200a-case1"); defer { directory.cleanup() }
+            let store = JSONLocalChatStore(url: directory.url.appendingPathComponent("history.json"))
+            let files = AttachmentStore(directory: directory.url.appendingPathComponent("Attachments", isDirectory: true))
+            let doc = CompanionDocument(name: "relatorio.txt", pages: ["Conteúdo importante do documento."], truncated: false)
+
+            let model = makeViewModel(store: store, files: files, defaults: isolated.value)
+            var forkID = ""
+            var savedAttachment: ChatAttachment!
+            try await withLocalChatResources([model]) {
+                let sent = try await sendWithDocuments([doc], text: "Resume o documento", in: model)
+                savedAttachment = try #require(sent.attachments.first)
+                forkID = try #require(await model.fork(sent.chatID, at: sent.messageID))
+
+                await model.delete(sent.chatID)
+                #expect(FileManager.default.fileExists(atPath: files.url(savedAttachment).path))
+            }
+
+            let reopened = makeViewModel(store: store, files: files, defaults: isolated.value)
+            defer { reopened.shutdown() }
+            await reopened.prepare()
+            let forkChat = try #require(reopened.conversations.first { $0.id == forkID })
+            let forkAttachments = try #require(forkChat.messages.first { $0.role == .user }?.attachments)
+            let loaded = files.load(forkAttachments)
+            #expect(loaded.texts.first?.body == "Conteúdo importante do documento.")
+        }
+
+        @Test("200A caso 2 — documento ramificado permanece legível após apagar a conversa ramificada e reabrir")
+        func documentSurvivesDeletingFork() async throws {
+            let isolated = try TestDefaults(); defer { isolated.cleanup() }
+            let directory = try IntegrationDirectory("200a-case2"); defer { directory.cleanup() }
+            let store = JSONLocalChatStore(url: directory.url.appendingPathComponent("history.json"))
+            let files = AttachmentStore(directory: directory.url.appendingPathComponent("Attachments", isDirectory: true))
+            let doc = CompanionDocument(name: "plano.txt", pages: ["Texto original preservado."], truncated: false)
+
+            let model = makeViewModel(store: store, files: files, defaults: isolated.value)
+            var originalID = ""
+            var savedAttachment: ChatAttachment!
+            try await withLocalChatResources([model]) {
+                let sent = try await sendWithDocuments([doc], text: "Confere o plano", in: model)
+                originalID = sent.chatID
+                savedAttachment = try #require(sent.attachments.first)
+                let forkID = try #require(await model.fork(sent.chatID, at: sent.messageID))
+
+                await model.delete(forkID)
+                #expect(FileManager.default.fileExists(atPath: files.url(savedAttachment).path))
+            }
+
+            let reopened = makeViewModel(store: store, files: files, defaults: isolated.value)
+            defer { reopened.shutdown() }
+            await reopened.prepare()
+            let originalChat = try #require(reopened.conversations.first { $0.id == originalID })
+            let originalAttachments = try #require(originalChat.messages.first { $0.role == .user }?.attachments)
+            let loaded = files.load(originalAttachments)
+            #expect(loaded.texts.first?.body == "Texto original preservado.")
+        }
+
+        @Test("200A caso 3 — vídeo ramificado preserva folha de quadros e transcrição .txt ao apagar uma conversa")
+        func videoAndTranscriptSurviveDeletingOneChat() async throws {
+            let isolated = try TestDefaults(); defer { isolated.cleanup() }
+            let directory = try IntegrationDirectory("200a-case3"); defer { directory.cleanup() }
+            let store = JSONLocalChatStore(url: directory.url.appendingPathComponent("history.json"))
+            let files = AttachmentStore(directory: directory.url.appendingPathComponent("Attachments", isDirectory: true))
+            let video = CompanionDocument(
+                name: "demo.mov",
+                pages: ["Fala transcrita do vídeo."],
+                truncated: false,
+                kind: .video,
+                image: Data([0xFF, 0xD8, 0xFF, 0xD9])
+            )
+
+            let model = makeViewModel(store: store, files: files, defaults: isolated.value)
+            var forkID = ""
+            var savedAttachment: ChatAttachment!
+            try await withLocalChatResources([model]) {
+                let sent = try await sendWithDocuments([video], text: "Analisa o vídeo", in: model)
+                savedAttachment = try #require(sent.attachments.first)
+                let framesURL = files.url(savedAttachment)
+                let transcriptURL = framesURL.appendingPathExtension("txt")
+                #expect(FileManager.default.fileExists(atPath: framesURL.path))
+                #expect(FileManager.default.fileExists(atPath: transcriptURL.path))
+
+                forkID = try #require(await model.fork(sent.chatID, at: sent.messageID))
+                await model.delete(sent.chatID)
+
+                #expect(FileManager.default.fileExists(atPath: framesURL.path))
+                #expect(FileManager.default.fileExists(atPath: transcriptURL.path))
+            }
+
+            let reopened = makeViewModel(store: store, files: files, defaults: isolated.value)
+            defer { reopened.shutdown() }
+            await reopened.prepare()
+            let forkChat = try #require(reopened.conversations.first { $0.id == forkID })
+            let forkAttachments = try #require(forkChat.messages.first { $0.role == .user }?.attachments)
+            let loaded = files.load(forkAttachments)
+            #expect(loaded.images.count == 1)
+            #expect(loaded.texts.first?.body == "Fala transcrita do vídeo.")
+        }
+
+        @Test("200A caso 4 — apagar as duas conversas em sequência ou juntas remove os arquivos e a transcrição sem órfãos")
+        func deletingBothChatsRemovesAllFilesWithoutOrphans() async throws {
+            let isolated = try TestDefaults(); defer { isolated.cleanup() }
+            let directory = try IntegrationDirectory("200a-case4"); defer { directory.cleanup() }
+            let store = JSONLocalChatStore(url: directory.url.appendingPathComponent("history.json"))
+            let files = AttachmentStore(directory: directory.url.appendingPathComponent("Attachments", isDirectory: true))
+            let doc = CompanionDocument(name: "nota.txt", pages: ["Nota compartilhada."], truncated: false)
+            let video = CompanionDocument(
+                name: "clipe.mov",
+                pages: ["Transcrição do clipe."],
+                truncated: false,
+                kind: .video,
+                image: Data([0xFF, 0xD8, 0xFF, 0xD9])
+            )
+
+            let model = makeViewModel(store: store, files: files, defaults: isolated.value)
+            try await withLocalChatResources([model]) {
+                // Parte A: exclusão em sequência.
+                let seq = try await sendWithDocuments([doc, video], text: "Sequência", in: model)
+                let seqFork = try #require(await model.fork(seq.chatID, at: seq.messageID))
+                await model.delete(seq.chatID)
+                #expect(!((try? FileManager.default.contentsOfDirectory(atPath: files.directory.path)) ?? []).isEmpty)
+                await model.delete(seqFork)
+                let remainingAfterSeq = (try? FileManager.default.contentsOfDirectory(atPath: files.directory.path)) ?? []
+                #expect(remainingAfterSeq.isEmpty)
+
+                // Parte B: exclusão em lote via delete(_:).
+                let batch = try await sendWithDocuments([doc, video], text: "Lote", in: model)
+                let batchFork = try #require(await model.fork(batch.chatID, at: batch.messageID))
+                await model.delete(Set([batch.chatID, batchFork]))
+                let remainingAfterBatch = (try? FileManager.default.contentsOfDirectory(atPath: files.directory.path)) ?? []
+                #expect(remainingAfterBatch.isEmpty)
+            }
+        }
+
+        @Test("200A caso 5 — anexo exclusivo é removido ao apagar a conversa, preservando o arquivo original fora do app, e take(_:removing:) preserva compartilhado")
+        func exclusiveRemovedOriginalKeptAndCloudTakePreservesShared() async throws {
+            let isolated = try TestDefaults(); defer { isolated.cleanup() }
+            let directory = try IntegrationDirectory("200a-case5"); defer { directory.cleanup() }
+            let store = JSONLocalChatStore(url: directory.url.appendingPathComponent("history.json"))
+            let files = AttachmentStore(directory: directory.url.appendingPathComponent("Attachments", isDirectory: true))
+
+            let externalURL = try directory.file("original.txt", contents: "Arquivo original fora do app.")
+            let loadedDoc = try CompanionDocument.read(externalURL)
+
+            let model = makeViewModel(store: store, files: files, defaults: isolated.value)
+            try await withLocalChatResources([model]) {
+                // Anexo exclusivo: remove cópia do AttachmentStore e preserva arquivo original fora do app.
+                let exclusive = try await sendWithDocuments([loadedDoc], text: "Só nesta conversa", in: model)
+                let exclusiveAttachment = try #require(exclusive.attachments.first)
+                #expect(FileManager.default.fileExists(atPath: files.url(exclusiveAttachment).path))
+
+                await model.delete(exclusive.chatID)
+                #expect(!FileManager.default.fileExists(atPath: files.url(exclusiveAttachment).path))
+                #expect(FileManager.default.fileExists(atPath: externalURL.path))
+                #expect(try String(contentsOf: externalURL, encoding: .utf8) == "Arquivo original fora do app.")
+
+                // Descarte via take(_:removing:) na original preserva anexo compartilhado com o fork.
+                let shared = try await sendWithDocuments([loadedDoc], text: "Compartilhado", in: model)
+                let sharedAttachment = try #require(shared.attachments.first)
+                let forkID = try #require(await model.fork(shared.chatID, at: shared.messageID))
+                let originalIDs = Set(model.conversations.first { $0.id == shared.chatID }?.messages.map(\.id) ?? [])
+                _ = model.take([], removing: originalIDs)
+                try await IntegrationWait.until { !model.conversations.contains { $0.id == shared.chatID } }
+
+                #expect(FileManager.default.fileExists(atPath: files.url(sharedAttachment).path))
+                let forkAttachments = try #require(model.conversations.first { $0.id == forkID }?.messages.first { $0.role == .user }?.attachments)
+                #expect(files.load(forkAttachments).texts.first?.body == "Arquivo original fora do app.")
             }
         }
     }
