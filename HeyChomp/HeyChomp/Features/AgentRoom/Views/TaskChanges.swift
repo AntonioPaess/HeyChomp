@@ -53,8 +53,6 @@ struct ClashNote: View {
     let redo: Bool
     let en: Bool
     let close: () -> Void
-    /// Até aqui a lista aparece inteira; com mais, ela rola.
-    static let most = 3
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -63,12 +61,26 @@ struct ClashNote: View {
                     Text(verbatim: Self.title(redo, en)).font(.system(size: 14))
                     Text(verbatim: Self.reason(files.count, en)).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
                 }
-                if files.count > Self.most { ScrollView { list }.frame(height: 132) } else { list }
+                PathList(files: files)
                 Text(en ? "Say in the chat which version stays." : "Diga na conversa qual versão fica.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
             }
             Button(action: close) { Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle()) }.buttonStyle(PressScale()).foregroundStyle(CompanionStyle.muted).accessibilityLabel(en ? "Close notice" : "Fechar aviso")
         }.padding(.horizontal, 20).padding(.vertical, 14)
     }
+    static func title(_ redo: Bool, _ en: Bool) -> String { redo ? (en ? "Nothing was redone" : "Nada foi refeito") : (en ? "Nothing was undone" : "Nada foi desfeito") }
+    static func reason(_ count: Int, _ en: Bool) -> String {
+        count == 1 ? (en ? "This file was changed or created again after the task. It was kept as it is, and no other file was touched." : "Este arquivo foi mudado ou criado de novo depois da tarefa. Ele ficou como está, e nenhum outro foi tocado.")
+            : (en ? "These \(count) files were changed or created again after the task. They were kept as they are, and no other file was touched." : "Estes \(count) arquivos foram mudados ou criados de novo depois da tarefa. Eles ficaram como estão, e nenhum outro foi tocado.")
+    }
+}
+
+/// Os arquivos de um aviso: o nome em cima, a pasta em cinza.
+struct PathList: View {
+    let files: [String]
+    /// Até aqui a lista aparece inteira; com mais, ela rola.
+    static let most = 3
+
+    var body: some View { if files.count > Self.most { ScrollView { list }.frame(height: 132) } else { list } }
     private var list: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(files, id: \.self) { path in
@@ -79,11 +91,6 @@ struct ClashNote: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).help(path).accessibilityElement(children: .ignore).accessibilityLabel(path)
             }
         }.textSelection(.enabled)
-    }
-    static func title(_ redo: Bool, _ en: Bool) -> String { redo ? (en ? "Nothing was redone" : "Nada foi refeito") : (en ? "Nothing was undone" : "Nada foi desfeito") }
-    static func reason(_ count: Int, _ en: Bool) -> String {
-        count == 1 ? (en ? "This file was changed or created again after the task. It was kept as it is, and no other file was touched." : "Este arquivo foi mudado ou criado de novo depois da tarefa. Ele ficou como está, e nenhum outro foi tocado.")
-            : (en ? "These \(count) files were changed or created again after the task. They were kept as they are, and no other file was touched." : "Estes \(count) arquivos foram mudados ou criados de novo depois da tarefa. Eles ficaram como estão, e nenhum outro foi tocado.")
     }
 }
 
@@ -133,7 +140,7 @@ struct ChangesSheet: View {
         }
         .frame(minWidth: 820, idealWidth: 980, minHeight: 520, idealHeight: 680).background(CompanionStyle.background).foregroundStyle(CompanionStyle.ink)
         .task(id: (task?.before ?? "") + (task?.after ?? "")) { await load() }
-        .sheet(isPresented: $delivering) { if let task { DeliverySheet(task: task, changes: changes, ledger: ledger, en: en) } }
+        .sheet(isPresented: $delivering) { if let task { DeliverySheet(ledger: ledger, work: Delivery(task: task, changes: changes, ledger: ledger, en: en)) } }
     }
     private var line: some View { CompanionStyle.separator.frame(height: 1) }
 
@@ -305,61 +312,154 @@ struct ChangesSheet: View {
     }
 }
 
-/// Commit, envio e PR, com o texto na mão da pessoa.
-struct DeliverySheet: View {
+/// A entrega em andamento: a branch que a tela mostra, o aviso de mudança de fora da tarefa e o passo de agora.
+@MainActor final class Delivery: ObservableObject {
     let task: TeamTask
-    let changes: [FileChange]
-    @ObservedObject var ledger: WorkLedger
     let en: Bool
-    @Environment(\.dismiss) private var dismiss
-    @State private var spot: FolderHistory.Spot?
-    @State private var branch = ""
-    @State private var title = ""
-    @State private var text = ""
-    @State private var base = ""
-    @State private var step: String?
-    @State private var notice: String?
-    @State private var asking = false
-    @State private var done: String?
-    @State private var link: URL?
+    /// Os arquivos da tarefa, para mostrar.
+    let files: [String]
+    /// O que o commit leva: em arquivo movido, os dois nomes.
+    private let paths: [String]
+    private let ledger: WorkLedger
+    @Published var branch: String
+    @Published var title: String
+    @Published var text: String
+    @Published var base: String
+    @Published private(set) var spot: FolderHistory.Spot?
+    @Published private(set) var step: String?
+    @Published private(set) var notice: String?
+    /// O aviso que espera o sim da pessoa. Vale só para o conteúdo que ele mostrou.
+    @Published private(set) var edits: FolderHistory.ForeignEdits?
+    /// A pessoa já tinha dito sim, e os arquivos mudaram depois.
+    @Published private(set) var again = false
+    /// O pedido parado no aviso era de enviar, e não só do commit.
+    @Published private(set) var publishing = false
+    /// A branch em que o commit já ficou, enquanto falta enviar.
+    @Published private(set) var committed: String?
+    @Published private(set) var done: String?
+    @Published private(set) var link: URL?
 
     init(task: TeamTask, changes: [FileChange], ledger: WorkLedger, en: Bool, spot: FolderHistory.Spot? = nil) {
-        self.task = task; self.changes = changes; _ledger = ObservedObject(wrappedValue: ledger); self.en = en
-        _spot = State(initialValue: spot); _title = State(initialValue: task.title); _branch = State(initialValue: spot.map { Self.branch($0, task) } ?? ""); _base = State(initialValue: spot?.base ?? "")
-        _text = State(initialValue: task.explained ?? changes.map { "- \($0.path)" }.joined(separator: "\n"))
+        self.task = task; self.ledger = ledger; self.en = en; self.spot = spot
+        // Sem as fotos da tarefa não há lista de mudanças: ficam os arquivos que os bots anotaram, e o motor pede a confirmação.
+        files = changes.isEmpty ? Set(task.steps.flatMap(\.files)).sorted() : changes.map(\.path)
+        paths = files + changes.compactMap(\.oldPath)
+        title = task.title; text = task.explained ?? files.map { "- \($0)" }.joined(separator: "\n")
+        branch = spot.map { Self.branch($0, task) } ?? ""; base = spot?.base ?? ""
     }
     private static func branch(_ spot: FolderHistory.Spot, _ task: TeamTask) -> String { spot.isTrunk ? FolderHistory.branch(for: task.title) : spot.branch ?? "" }
     /// Um PR que já existe para esta branch: o envio atualiza ele.
-    private var pull: TeamTask.Pull? { ledger.tasks.compactMap(\.pull).first { $0.open && $0.branch == branch && $0.repository == spot?.repository } }
+    var pull: TeamTask.Pull? { ledger.tasks.compactMap(\.pull).first { $0.open && $0.branch == branch && $0.repository == spot?.repository } }
+    var blocked: Bool { step != nil || spot == nil || title.trimmingCharacters(in: .whitespaces).isEmpty || branch.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    nonisolated private static func history(_ task: TeamTask) throws -> FolderHistory {
+        guard let history = FolderHistory.find(task.folder) else { throw FolderHistory.Failure(text: tr("A pasta do projeto não está mais no lugar.", "The project folder is no longer there.")) }
+        return history
+    }
+    private func read() async throws -> FolderHistory.Spot { let task = task; return try await FolderHistory.off { try Self.history(task).spot() } }
+    /// Lê a branch da pasta. O nome que a pessoa escreveu fica, se ainda for preciso criar uma.
+    func look() async {
+        do {
+            let found = try await read()
+            if !found.isTrunk || spot?.isTrunk != true || branch.isEmpty { branch = Self.branch(found, task) }
+            if !found.bases.contains(base) { base = found.base }
+            spot = found
+        } catch { notice = error.localizedDescription }
+    }
+    /// A pessoa não quis levar as mudanças: volta ao texto, sem gravar nada.
+    func back() { edits = nil; again = false }
+
+    /// `confirmed` é o aviso que a pessoa leu e aceitou.
+    func go(publish: Bool, confirmed: FolderHistory.ForeignEdits? = nil) async {
+        guard step == nil, let spot else { return }
+        let task = task, paths = paths, title = title.trimmingCharacters(in: .whitespacesAndNewlines), text = text.trimmingCharacters(in: .whitespacesAndNewlines), branch = branch.trimmingCharacters(in: .whitespaces), base = base
+        let existing = pull, fresh = spot.isTrunk ? branch : nil
+        notice = nil; publishing = publish; step = en ? "Saving the commit" : "Fazendo o commit"
+        defer { step = nil }
+        do {
+            let saved = try await FolderHistory.off { () throws -> String? in
+                guard !paths.isEmpty else { throw FolderHistory.Failure(text: tr("Não achei os arquivos desta tarefa.", "Could not find this task's files.")) }
+                return try Self.history(task).save(paths, message: title + (text.isEmpty ? "" : "\n\n" + text), newBranch: fresh, seen: spot, photos: .init(before: task.before, after: task.after), confirmed: confirmed)
+            }
+            back()
+            // A branch já existe: tentar de novo não cria outra.
+            self.branch = branch; self.spot?.branch = branch
+            guard publish, let repository = spot.repository else {
+                done = saved == nil ? (en ? "Everything was already committed on \(branch)." : "Tudo já estava em um commit na \(branch).") : (en ? "Committed on \(branch). Nothing left this Mac." : "Commit feito na \(branch). Nada saiu deste Mac.")
+                return
+            }
+            committed = branch; step = en ? "Sending to GitHub" : "Enviando para o GitHub"
+            let now = try await read()
+            guard now.branch == branch else { throw FolderHistory.BranchChanged(seen: branch, now: now.branch) }
+            self.spot = now
+            try await FolderHistory.off { try Self.history(task).send(branch, seen: now) }
+            if let existing { done = en ? "Pull request \(existing.number) updated." : "PR \(existing.number) atualizado."; link = URL(string: existing.url); return }
+            step = en ? "Opening the pull request" : "Abrindo o PR"
+            let made = try await FolderHistory.off { try Self.history(task).openPull(gh: GitHubAccount.installed(), repository: repository, head: branch, base: base, title: title, body: text) }
+            if let made {
+                ledger.change(task.id) { $0.pull = .init(repository: made.repository, number: made.number, branch: branch) }
+                link = URL(string: made.url); done = en ? "Pull request \(made.number) is open. Ada will review it." : "PR \(made.number) aberto. A Ada vai revisar."
+                GroupWorker.live?.review(made, in: task.project, by: ChangesSheet.main(task, ProjectsViewModel.shared.project(task.project)?.bots ?? [])?.id)
+            } else {
+                link = FolderHistory.page(repository: repository, head: branch, base: base, title: title, body: text)
+                done = en ? "The branch is on GitHub. I could not open the pull request from here: finish it on the page, already filled in." : "A branch está no GitHub. Não consegui abrir o PR daqui: termine na página, que já vai preenchida."
+            }
+        } catch let found as FolderHistory.ForeignEdits {
+            again = confirmed != nil; edits = found
+        } catch let changed as FolderHistory.BranchChanged {
+            back()
+            let none = en ? "none" : "nenhuma", now = changed.now ?? none
+            if let committed {
+                // O commit mora na branch dele: seguir a pasta enviaria outra coisa.
+                notice = en ? "Nothing was sent. The folder's branch is now \(now): go back to \(committed) and try again." : "Nada foi enviado. A branch da pasta agora é \(now): volte para a \(committed) e tente de novo."
+            } else {
+                await look()
+                notice = en ? "Nothing was saved. The folder's branch was \(changed.seen ?? none) and is now \(now). Check it and try again." : "Nada foi gravado. A branch da pasta era \(changed.seen ?? none) e agora é \(now). Confira e tente de novo."
+            }
+        } catch { back(); notice = error.localizedDescription }
+    }
+}
+
+/// Commit, envio e PR, com o texto na mão da pessoa.
+struct DeliverySheet: View {
+    @ObservedObject var ledger: WorkLedger
+    @StateObject private var work: Delivery
+    @Environment(\.dismiss) private var dismiss
+    @State private var asking = false
+
+    init(ledger: WorkLedger, work: @autoclosure @escaping () -> Delivery) { _ledger = ObservedObject(wrappedValue: ledger); _work = StateObject(wrappedValue: work()) }
+    private var en: Bool { work.en }
 
     var body: some View {
+        let spot = work.spot, pull = work.pull, branch = work.branch, base = work.base, files = work.files
         VStack(alignment: .leading, spacing: 14) {
-            Text(en ? "Deliver" : "Entregar").font(.system(size: 20, weight: .light))
-            if let done {
+            Text(verbatim: work.edits.map { Self.title($0.isUnknown, en) } ?? (en ? "Deliver" : "Entregar")).font(.system(size: 20, weight: .light))
+            if let edits = work.edits { review(edits) } else if let done = work.done {
                 Text(verbatim: done).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-                HStack { if let link { Link(destination: link) { Text(en ? "Open on GitHub" : "Abrir no GitHub") }.font(.system(size: 13)).foregroundStyle(CompanionStyle.accent) }; Spacer(); Button(en ? "Done" : "Pronto") { dismiss() }.buttonStyle(IslandActionStyle(primary: true, height: 34)).keyboardShortcut(.defaultAction) }
+                HStack { if let link = work.link { Link(destination: link) { Text(en ? "Open on GitHub" : "Abrir no GitHub") }.font(.system(size: 13)).foregroundStyle(CompanionStyle.accent) }; Spacer(); Button(en ? "Done" : "Pronto") { dismiss() }.buttonStyle(IslandActionStyle(primary: true, height: 34)).keyboardShortcut(.defaultAction) }
             } else {
-                Text(verbatim: (en ? "Only the task's files go, as they are now: " : "Vão só os arquivos da tarefa, como estão agora: ") + changes.prefix(6).map { ($0.path as NSString).lastPathComponent }.joined(separator: ", ") + (changes.count > 6 ? (en ? " and \(changes.count - 6) more." : " e mais \(changes.count - 6).") : "."))
+                Text(verbatim: (en ? "Only the task's files go, as they are now: " : "Vão só os arquivos da tarefa, como estão agora: ") + files.prefix(6).map { ($0 as NSString).lastPathComponent }.joined(separator: ", ") + (files.count > 6 ? (en ? " and \(files.count - 6) more." : " e mais \(files.count - 6).") : "."))
                     .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
-                field(en ? "Title" : "Título") { TextField("", text: $title) }
+                field(en ? "Title" : "Título") { TextField("", text: $work.title) }
                 field(en ? "Description" : "Descrição") {
-                    TextEditor(text: $text).font(.system(size: 13)).scrollContentBackground(.hidden).padding(8).frame(height: 150).background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    TextEditor(text: $work.text).font(.system(size: 13)).scrollContentBackground(.hidden).padding(8).frame(height: 150).background(CompanionStyle.edge.opacity(0.07), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 }
                 HStack(alignment: .top, spacing: 12) {
-                    field("Branch") { TextField("", text: $branch).disabled(spot?.isTrunk == false) }
+                    field("Branch") { TextField("", text: $work.branch).disabled(spot?.isTrunk == false) }
                     if let bases = spot?.bases, !bases.isEmpty, pull == nil {
-                        field(en ? "Goes into" : "Entra em") { Picker("", selection: $base) { ForEach(bases, id: \.self) { Text(verbatim: $0).tag($0) } }.labelsHidden().frame(height: 34) }.frame(width: 150)
+                        field(en ? "Goes into" : "Entra em") { Picker("", selection: $work.base) { ForEach(bases, id: \.self) { Text(verbatim: $0).tag($0) } }.labelsHidden().frame(height: 34) }.frame(width: 150)
                     }
                 }
                 if spot?.repository == nil, spot != nil { Text(en ? "This folder has no GitHub address: only the commit is available." : "Esta pasta não tem endereço do GitHub: dá para fazer só o commit.").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
-                if let notice { Text(verbatim: notice).font(.system(size: 12.5)).foregroundStyle(CompanionStyle.negative).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+                if let committed = work.committed { Text(verbatim: en ? "The commit is already saved on \(committed)." : "O commit já está salvo na \(committed).").font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true) }
+                if let notice = work.notice { Text(verbatim: notice).font(.system(size: 12.5)).foregroundStyle(CompanionStyle.negative).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
                 HStack(spacing: 8) {
-                    if let step { ProgressView().controlSize(.small); Text(verbatim: step).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
+                    progress
                     Spacer()
-                    Button(en ? "Cancel" : "Cancelar") { dismiss() }.buttonStyle(IslandActionStyle(height: 34)).keyboardShortcut(.cancelAction).disabled(step != nil)
-                    Button(en ? "Commit only" : "Só o commit") { go(publish: false) }.buttonStyle(IslandActionStyle(height: 34)).disabled(blocked)
+                    Button(en ? "Cancel" : "Cancelar") { dismiss() }.buttonStyle(IslandActionStyle(height: 34)).keyboardShortcut(.cancelAction).disabled(work.step != nil)
+                    if work.committed == nil { Button(en ? "Commit only" : "Só o commit") { go(publish: false) }.buttonStyle(IslandActionStyle(height: 34)).disabled(work.blocked) }
                     if spot?.repository != nil {
-                        Button(pull.map { en ? "Send to PR \($0.number)…" : "Enviar para o PR \($0.number)…" } ?? (en ? "Send and open PR…" : "Enviar e abrir PR…")) { asking = true }.buttonStyle(IslandActionStyle(primary: true, height: 34)).disabled(blocked)
+                        Button(pull.map { en ? "Send to PR \($0.number)…" : "Enviar para o PR \($0.number)…" } ?? (en ? "Send and open PR…" : "Enviar e abrir PR…")) { asking = true }.buttonStyle(IslandActionStyle(primary: true, height: 34)).disabled(work.blocked)
                             .confirmationDialog(en ? "Publish to \(spot?.repository ?? "")?" : "Publicar em \(spot?.repository ?? "")?", isPresented: $asking) { Button(en ? "Publish" : "Publicar") { go(publish: true) } } message: {
                                 Text(verbatim: pull.map { en ? "The branch \(branch) goes to GitHub and pull request \($0.number) is updated." : "A branch \(branch) vai para o GitHub e o PR \($0.number) é atualizado." }
                                     ?? (en ? "The branch \(branch) goes to GitHub and a pull request into \(base) is opened. Whoever can see the repository will see it." : "A branch \(branch) vai para o GitHub e um PR para \(base) é aberto. Quem vê o repositório vê isso."))
@@ -368,52 +468,36 @@ struct DeliverySheet: View {
                 }.fixedSize(horizontal: false, vertical: true)
             }
         }.textFieldStyle(BoardFieldStyle()).padding(24).frame(width: 560).background(CompanionStyle.background).foregroundStyle(CompanionStyle.ink)
-            .task {
-                guard spot == nil else { return }
-                do {
-                    let task = task
-                    let found = try await FolderHistory.off { () throws -> FolderHistory.Spot? in try FolderHistory.find(task.folder)?.spot() }
-                    spot = found; if let found { branch = Self.branch(found, task); base = found.base }
-                } catch { notice = error.localizedDescription }
-            }
+            .task { if work.spot == nil { await work.look() } }
     }
-    private var blocked: Bool { step != nil || spot == nil || title.trimmingCharacters(in: .whitespaces).isEmpty || branch.trimmingCharacters(in: .whitespaces).isEmpty }
+    @ViewBuilder private var progress: some View {
+        if let step = work.step { ProgressView().controlSize(.small); Text(verbatim: step).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted) }
+    }
+    /// No lugar do texto da entrega: o que o commit levaria além da tarefa, e a decisão.
+    @ViewBuilder private func review(_ edits: FolderHistory.ForeignEdits) -> some View {
+        if work.again { Text(en ? "The files changed again after your confirmation. Check them once more." : "Os arquivos mudaram de novo depois da sua confirmação. Confira outra vez.").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true) }
+        Text(verbatim: Self.reason(edits.paths.count, unknown: edits.isUnknown, en)).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+        PathList(files: edits.paths)
+        Text(verbatim: (work.committed == nil ? (en ? "Nothing was saved yet." : "Nada foi gravado ainda.") : (en ? "This change is not in the commit yet." : "Essa mudança ainda não está no commit.")) + (work.publishing ? (en ? " If you include them, the branch \(work.branch) also goes to GitHub." : " Se incluir, a branch \(work.branch) também vai para o GitHub.") : "")).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted).fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 8) {
+            progress
+            Spacer()
+            Button(en ? "Back" : "Voltar") { work.back() }.buttonStyle(IslandActionStyle(height: 34)).keyboardShortcut(.cancelAction)
+            Button(work.publishing ? (en ? "Include and send" : "Incluir e enviar") : (en ? "Include and commit" : "Incluir e fazer o commit")) { go(publish: work.publishing, confirmed: edits) }.buttonStyle(IslandActionStyle(primary: true, height: 34))
+        }.disabled(work.step != nil).fixedSize(horizontal: false, vertical: true)
+    }
+    static func title(_ unknown: Bool, _ en: Bool) -> String { unknown ? (en ? "Can't tell which changes are yours" : "Não dá para saber o que é seu") : (en ? "Some changes are not from this task" : "Tem mudança que não é desta tarefa") }
+    static func reason(_ count: Int, unknown: Bool, _ en: Bool) -> String {
+        if unknown {
+            return count == 1 ? (en ? "A version from the task is missing, so there is nothing to compare with. This file may have changes of yours, and the commit takes it as it is now." : "Falta uma versão da tarefa para comparar. Este arquivo pode ter mudança sua, e o commit leva ele como está agora.")
+                : (en ? "A version from the task is missing, so there is nothing to compare with. These \(count) files may have changes of yours, and the commit takes them as they are now." : "Falta uma versão da tarefa para comparar. Estes \(count) arquivos podem ter mudanças suas, e o commit leva eles como estão agora.")
+        }
+        return count == 1 ? (en ? "This file was also changed before or after the task. The commit takes it as it is now, with that change." : "Este arquivo também mudou antes ou depois da tarefa. O commit leva ele como está agora, com essa mudança.")
+            : (en ? "These \(count) files were also changed before or after the task. The commit takes them as they are now, with those changes." : "Estes \(count) arquivos também mudaram antes ou depois da tarefa. O commit leva eles como estão agora, com essas mudanças.")
+    }
     private func field(_ name: String, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) { Text(verbatim: name).font(.system(size: 12)).foregroundStyle(CompanionStyle.muted); content().accessibilityLabel(name) }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func go(publish: Bool) {
-        guard let spot else { return }
-        let task = task, title = title.trimmingCharacters(in: .whitespacesAndNewlines), text = text.trimmingCharacters(in: .whitespacesAndNewlines), branch = branch.trimmingCharacters(in: .whitespaces), base = base
-        let paths = changes.flatMap { [$0.path] + ($0.oldPath.map { [$0] } ?? []) }, existing = pull, fresh = spot.isTrunk ? branch : nil
-        notice = nil; step = en ? "Saving the commit" : "Fazendo o commit"
-        Task {
-            defer { step = nil }
-            do {
-                let saved = try await FolderHistory.off { () throws -> String? in
-                    guard let history = FolderHistory.find(task.folder) else { throw FolderHistory.Failure(text: tr("A pasta do projeto não está mais no lugar.", "The project folder is no longer there.")) }
-                    return try history.save(paths, message: title + (text.isEmpty ? "" : "\n\n" + text), newBranch: fresh)
-                }
-                // A branch já existe: tentar de novo não cria outra.
-                self.spot?.branch = branch
-                guard publish, let repository = spot.repository else {
-                    done = saved == nil ? (en ? "Everything was already committed on \(branch)." : "Tudo já estava em um commit na \(branch).") : (en ? "Committed on \(branch). Nothing left this Mac." : "Commit feito na \(branch). Nada saiu deste Mac.")
-                    return
-                }
-                step = en ? "Sending to GitHub" : "Enviando para o GitHub"
-                try await FolderHistory.off { try FolderHistory.find(task.folder)?.send(branch) }
-                if let existing { done = en ? "Pull request \(existing.number) updated." : "PR \(existing.number) atualizado."; link = URL(string: existing.url); return }
-                step = en ? "Opening the pull request" : "Abrindo o PR"
-                let made = try await FolderHistory.off { try FolderHistory.find(task.folder)?.openPull(gh: GitHubAccount.installed(), repository: repository, head: branch, base: base, title: title, body: text) ?? nil }
-                if let made {
-                    ledger.change(task.id) { $0.pull = .init(repository: made.repository, number: made.number, branch: branch) }
-                    link = URL(string: made.url); done = en ? "Pull request \(made.number) is open. Ada will review it." : "PR \(made.number) aberto. A Ada vai revisar."
-                    GroupWorker.live?.review(made, in: task.project, by: ChangesSheet.main(task, ProjectsViewModel.shared.project(task.project)?.bots ?? [])?.id)
-                } else {
-                    link = FolderHistory.page(repository: repository, head: branch, base: base, title: title, body: text)
-                    done = en ? "The branch is on GitHub. I could not open the pull request from here: finish it on the page, already filled in." : "A branch está no GitHub. Não consegui abrir o PR daqui: termine na página, que já vai preenchida."
-                }
-            } catch { notice = error.localizedDescription }
-        }
-    }
+    private func go(publish: Bool, confirmed: FolderHistory.ForeignEdits? = nil) { Task { await work.go(publish: publish, confirmed: confirmed) } }
 }

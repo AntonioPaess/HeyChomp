@@ -257,6 +257,203 @@ extension LogicTests {
       #expect(FolderHistory.page(repository: "a/b", head: "tarefa/x", base: "develop", title: "a & b", body: "c")?.absoluteString.hasPrefix("https://github.com/a/b/compare/develop...tarefa/x?expand=1&title=a%20%26%20b") == true)
     }
 
+    /// A branch, o commit, o que está separado, a lista de branches e o estado da pasta.
+    private func state(_ room: GitRoom) throws -> [String] {
+      try [room.git("branch", "--show-current"), room.git("rev-parse", "HEAD"), room.git("ls-files", "--stage"), room.git("for-each-ref", "refs/heads"), room.git("status", "--porcelain")]
+    }
+    /// O aviso de edição da pessoa, ou `nil` se o commit saiu.
+    private func warning(_ work: () throws -> String?) throws -> FolderHistory.ForeignEdits? {
+      do { _ = try work(); return nil } catch let edits as FolderHistory.ForeignEdits { return edits }
+    }
+
+    @Test("Entregar avisa da edição da pessoa no arquivo da tarefa, feita antes ou depois dela, e não mexe em nada", arguments: ["nenhuma", "antes", "separada antes", "depois", "apagado depois", "nunca salvo e movido", "sem foto"])
+    func warnsForeignEdits(edit: String) throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let history = try room.history, files = FileManager.default, a = room.folder.appendingPathComponent("a.txt")
+      var paths = ["a.txt", "b.txt"], expected: [String] = ["a.txt"]
+      if edit == "antes" || edit == "separada antes" { try room.write("a.txt", "da pessoa\n") }
+      if edit == "separada antes" { try room.git("add", "a.txt") }
+      if edit == "nunca salvo e movido" { try room.write("rascunho.txt", "da pessoa\n") }
+      let before = try history.snapshot()
+      try room.write("a.txt", (room.read("a.txt") ?? "") + "da tarefa\n"); try room.write("b.txt", "da tarefa\n")
+      if edit == "nunca salvo e movido" {
+        try files.moveItem(at: room.folder.appendingPathComponent("rascunho.txt"), to: room.folder.appendingPathComponent("final.txt"))
+        paths += ["rascunho.txt", "final.txt"]; expected = ["rascunho.txt"]
+      }
+      var photos = FolderHistory.Photos(before: before, after: try history.snapshot())
+      switch edit {
+      case "depois": try room.write("a.txt", "da pessoa\n")
+      case "apagado depois": try files.removeItem(at: a)
+      case "sem foto": photos.before = ""; expected = ["a.txt", "b.txt"]
+      default: break
+      }
+      // Edição em arquivo que não é da tarefa não gera aviso.
+      try room.write("da pessoa.txt", "p\n")
+      let old = try state(room), text = room.read("a.txt"), spot = try history.spot()
+      let found = try warning { try history.save(paths, message: "m", newBranch: "tarefa/x", seen: spot, photos: photos) }
+      if edit == "nenhuma" { #expect(try found == nil && room.git("branch", "--show-current") == "tarefa/x"); return }
+      #expect(found?.paths == expected && found?.isUnknown == (edit == "sem foto"))
+      #expect(try state(room) == old && room.read("a.txt") == text)
+      // A tela pode perguntar antes, e recebe o mesmo aviso.
+      #expect(try history.foreignEdits(paths, photos: photos) == found)
+      // Com o sim da pessoa, o commit sai.
+      #expect(try history.save(paths, message: "m", newBranch: "tarefa/x", seen: spot, photos: photos, confirmed: found) != nil)
+      #expect(try room.git("status", "--porcelain") == "?? \"da pessoa.txt\"")
+    }
+
+    @Test("Entregar aceita a confirmação só para o conteúdo avisado: outra edição pede outro aviso")
+    func confirmsOnlyWhatWasShown() throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let history = try room.history, before = try history.snapshot()
+      try room.write("a.txt", "da tarefa\n"); try room.write("b.txt", "da tarefa\n")
+      let photos = FolderHistory.Photos(before: before, after: try history.snapshot())
+      func save(_ confirmed: FolderHistory.ForeignEdits?) throws -> FolderHistory.ForeignEdits? {
+        try warning { try history.save(["a.txt", "b.txt"], message: "m", newBranch: "tarefa/x", photos: photos, confirmed: confirmed) }
+      }
+      try room.write("a.txt", "da pessoa 1\n")
+      let first = try #require(try save(nil)), old = try state(room)
+      // O mesmo arquivo, com outro texto do mesmo tamanho.
+      try room.write("a.txt", "da pessoa 2\n")
+      let second = try #require(try save(first))
+      #expect(second.paths == ["a.txt"] && second != first)
+      // Outro arquivo da tarefa.
+      try room.write("b.txt", "da pessoa\n")
+      let third = try #require(try save(second))
+      #expect(try third.paths == ["a.txt", "b.txt"] && state(room) == old)
+      #expect(try save(third) == nil && room.git("show", "HEAD:a.txt") == "da pessoa 2" && room.git("show", "HEAD:b.txt") == "da pessoa")
+    }
+
+    @Test("Entregar avisa quando há edição exclusiva no índice do Git, preserva tudo ao voltar e invalida a confirmação se mudar de novo", arguments: ["criado", "mudado", "removido do índice"])
+    func guardsStagedOnlyEdits(kind: String) throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let history = try room.history, target = kind == "criado" ? "novo.txt" : "a.txt"
+      // Arquivo fora da tarefa com versão própria no índice e outra no disco: nunca entra nem gera aviso.
+      try room.write("b.txt", "fora no índice\n"); try room.git("add", "b.txt"); try room.write("b.txt", "fora no disco\n")
+      let before = try history.snapshot()
+      try room.write(target, "da tarefa\n")
+      let photos = FolderHistory.Photos(before: before, after: try history.snapshot())
+      if kind == "removido do índice" {
+        try room.git("rm", "--cached", "-q", target)
+      } else {
+        try room.write(target, "só no índice 1\n"); try room.git("add", target); try room.write(target, "da tarefa\n")
+      }
+      let old = try state(room), spot = try history.spot()
+      func attempt(_ confirmed: FolderHistory.ForeignEdits?) throws -> FolderHistory.ForeignEdits? {
+        try warning { try history.save([target], message: "m", newBranch: "tarefa/x", seen: spot, photos: photos, confirmed: confirmed) }
+      }
+      // Sem confirmação: avisa e não toca em índice, disco nem branch.
+      let first = try #require(try attempt(nil))
+      #expect(first.paths == [target] && !first.isUnknown)
+      #expect(try history.foreignEdits([target], photos: photos) == first)
+      #expect(try state(room) == old && room.read(target) == "da tarefa\n" && room.git("show", ":b.txt") == "fora no índice" && room.read("b.txt") == "fora no disco\n")
+      if kind != "removido do índice" { #expect(try room.git("show", ":\(target)") == "só no índice 1") }
+      // Nova edição só no índice invalida a confirmação anterior e segue preservando tudo.
+      try room.write(target, "só no índice 2\n"); try room.git("add", target); try room.write(target, "da tarefa\n")
+      let afterIndexEdit = try state(room)
+      let second = try #require(try attempt(first))
+      #expect(second.paths == [target] && second != first)
+      #expect(try state(room) == afterIndexEdit && room.git("show", ":\(target)") == "só no índice 2" && room.read(target) == "da tarefa\n")
+      // Nova edição no disco também invalida a confirmação anterior.
+      try room.write(target, "no disco 2\n")
+      let afterDiskEdit = try state(room)
+      let third = try #require(try attempt(second))
+      #expect(third.paths == [target] && third != second)
+      #expect(try state(room) == afterDiskEdit && room.git("show", ":\(target)") == "só no índice 2" && room.read(target) == "no disco 2\n")
+      // Confirmando o estado atual, o commit sai só com o arquivo da tarefa e preserva o arquivo preparado fora dela.
+      #expect(try attempt(third) == nil)
+      #expect(try room.git("branch", "--show-current") == "tarefa/x" && room.git("show", "HEAD:\(target)") == "no disco 2")
+      #expect(try room.git("show", ":b.txt") == "fora no índice" && room.read("b.txt") == "fora no disco\n")
+    }
+
+    @Test("Entregar normal segue sem aviso quando não há edição exclusiva no índice e preserva arquivos preparados fora da tarefa")
+    func deliversNormalWithStagedOutside() throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let history = try room.history
+      // Arquivo fora da tarefa com versão exclusiva no índice (MM) não atrapalha nem entra.
+      try room.write("b.txt", "fora no índice\n"); try room.git("add", "b.txt"); try room.write("b.txt", "fora no disco\n")
+      let before = try history.snapshot()
+      try room.write("novo.txt", "da tarefa\n"); try room.write("a.txt", "mudou na tarefa\n")
+      let photos = FolderHistory.Photos(before: before, after: try history.snapshot())
+      // Mesmo com o arquivo novo já preparado no índice com o mesmo conteúdo da tarefa, nada se perde.
+      try room.git("add", "novo.txt")
+      #expect(try history.foreignEdits(["novo.txt", "a.txt"], photos: photos) == nil)
+      #expect(try history.save(["novo.txt", "a.txt"], message: "entrega normal", newBranch: "tarefa/normal", seen: history.spot(), photos: photos) != nil)
+      #expect(try room.git("branch", "--show-current") == "tarefa/normal")
+      #expect(try room.git("show", "HEAD:novo.txt") == "da tarefa" && room.git("show", "HEAD:a.txt") == "mudou na tarefa")
+      #expect(try room.git("show", ":b.txt") == "fora no índice" && room.read("b.txt") == "fora no disco\n")
+    }
+
+    @Test("Entregar para quando a branch mudou desde que a tela abriu, antes de gravar e antes de enviar", arguments: ["outra", "nenhuma"])
+    func stopsOnOtherBranch(now: String) throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let server = room.home.appendingPathComponent("servidor.git")
+      try room.git("init", "-q", "--bare", "-b", "develop", server.path); try room.git("remote", "add", "origin", server.path); try room.git("push", "-q", "origin", "develop")
+      try room.git("switch", "-q", "-c", "tarefa/x"); try room.git("commit", "-q", "--allow-empty", "-m", "novo")
+      let history = try room.history, seen = try history.spot()
+      try room.write("a.txt", "da tarefa\n")
+      if now == "outra" { try room.git("switch", "-q", "-c", "outra") } else { try room.git("switch", "-q", "--detach") }
+      let old = try state(room), sent = try branches(room, server.path)
+      let refused = FolderHistory.BranchChanged(seen: "tarefa/x", now: now == "outra" ? "outra" : nil)
+      for fresh in ["tarefa/nova", nil] {
+        #expect(throws: refused) { try history.save(["a.txt"], message: "m", newBranch: fresh, seen: seen) }
+        #expect(try state(room) == old)
+      }
+      if now == "outra" {
+        #expect(throws: refused) { try history.send("tarefa/x", seen: seen) }
+        #expect(try branches(room, server.path) == sent)
+      }
+      // De volta à branch da tela, grava e envia.
+      try room.git("switch", "-q", "tarefa/x")
+      #expect(try history.save(["a.txt"], message: "m", newBranch: nil, seen: seen) != nil)
+      try history.send("tarefa/x", seen: seen)
+      #expect(try branches(room, server.path).contains(room.git("rev-parse", "HEAD") + " refs/heads/tarefa/x"))
+    }
+
+    @Test("Entregar que falha volta à branch de antes, com os arquivos e o que estava separado como estavam", arguments: ["gancho do commit", "gancho da branch", "preparar", "sem branch", "mesma branch", "nome que já existe"])
+    func restoresAfterFailure(failure: String) throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let files = FileManager.default, a = room.folder.appendingPathComponent("a.txt").path
+      try room.git("config", "core.hooksPath", ".git/hooks"); try room.git("branch", "ocupada")
+      if failure == "sem branch" { try room.git("switch", "-q", "--detach") }
+      // A pessoa separou uma versão de `a.txt` e outro arquivo; a pasta já tem outra versão.
+      try room.write("a.txt", "separado\n"); try room.write("b.txt", "separado\n"); try room.git("add", "a.txt", "b.txt")
+      try room.write("a.txt", "na pasta\n"); try room.write("novo.txt", "n\n")
+      let hook = failure == "gancho da branch" ? "post-checkout" : "pre-commit"
+      let script = room.folder.appendingPathComponent(".git/hooks/" + hook)
+      if failure == "preparar" { try files.setAttributes([.posixPermissions: 0], ofItemAtPath: a) }
+      else if failure != "nome que já existe" {
+        try room.write(".git/hooks/" + hook, "#!/bin/sh\necho recusado >&2\nexit 1\n"); try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+      }
+      let old = try state(room), history = try room.history
+      let fresh = failure == "mesma branch" ? nil : failure == "nome que já existe" ? "ocupada" : "tarefa/x"
+      #expect(throws: FolderHistory.Failure.self) { try history.save(["a.txt", "novo.txt"], message: "m", newBranch: fresh) }
+      if failure == "preparar" { try files.setAttributes([.posixPermissions: 0o644], ofItemAtPath: a) }
+      #expect(try state(room) == old)
+      #expect(room.read("a.txt") == "na pasta\n" && room.read("b.txt") == "separado\n" && room.read("novo.txt") == "n\n")
+      #expect(try room.git("show", ":a.txt") == "separado" && !files.fileExists(atPath: room.folder.appendingPathComponent(".git/index.lock").path))
+      // Resolvido o motivo, a mesma entrega sai.
+      try? files.removeItem(at: script)
+      #expect(try history.save(["a.txt", "novo.txt"], message: "m", newBranch: fresh == nil ? nil : "tarefa/x") != nil)
+      #expect(try room.git("show", "HEAD:a.txt") == "na pasta" && room.git("status", "--porcelain") == "M  b.txt")
+    }
+
+    @Test("Entregar conferido grava só os caminhos da tarefa, com os dois nomes da renomeação, também em pasta dentro do repositório")
+    func savesOnlyTheTask() throws {
+      let room = try GitRoom(files: ["app/velho é [1].txt": "1\n2\n3\n4\n", "app/x.txt": "x\n", "fora.txt": "f\n"]); defer { room.clean() }
+      let history = try #require(FolderHistory.find(room.folder.appendingPathComponent("app").path)), files = FileManager.default
+      try room.write("fora.txt", "da pessoa\n"); try room.git("add", "fora.txt"); try room.write("app/da pessoa.txt", "p\n")
+      let before = try history.snapshot()
+      try files.moveItem(at: room.folder.appendingPathComponent("app/velho é [1].txt"), to: room.folder.appendingPathComponent("app/novo é [1].txt")); try room.write("app/x.txt", "da tarefa\n")
+      let photos = FolderHistory.Photos(before: before, after: try history.snapshot())
+      let paths = try history.changes(from: photos.before, to: photos.after).flatMap { [$0.path] + ($0.oldPath.map { [$0] } ?? []) }
+      #expect(Set(paths) == ["app/velho é [1].txt", "app/novo é [1].txt", "app/x.txt"])
+      #expect(try history.save(paths, message: "m", newBranch: "tarefa/x", seen: history.spot(), photos: photos) != nil)
+      #expect(try room.git("show", "--name-status", "--no-renames", "--format=", "HEAD").split(separator: "\n").map(String.init) == ["A\tapp/novo é [1].txt", "D\tapp/velho é [1].txt", "M\tapp/x.txt"].sorted { $0.dropFirst(2) < $1.dropFirst(2) } )
+      #expect(try room.git("status", "--porcelain") == "M  fora.txt\n?? \"app/da pessoa.txt\"")
+      // Já gravado: repetir não avisa nem cria outro commit.
+      #expect(try history.save(paths, message: "m", newBranch: nil, seen: history.spot(), photos: photos) == nil)
+    }
+
     @Test("Entregar confere a branch enviada: nem develop nem a principal real de origin, com qualquer branch aberta", arguments: ["production", "develop", nil] as [String?])
     func guardsDestination(remembered: String?) throws {
       let room = try GitRoom(); defer { room.clean() }
@@ -455,6 +652,106 @@ extension LogicTests {
       #expect(text.hasPrefix("@Dev ") && GroupMention.called(in: text, among: ["Dev", "QA"]).count == 1 && text.contains("1 de 3"))
       task.pull?.tries = 3
       #expect(PullWatch.request(task, bot: "Dev") == nil)
+    }
+
+    /// O que a pessoa faz enquanto o GitHub ainda não respondeu.
+    enum Meanwhile: String, CaseIterable { case nothing, dismisses, asks, otherPull, removes, forgets }
+
+    @Test("Cuidar do PR: o que a pessoa decide durante a consulta ao GitHub fica, e só a notícia nova entra", arguments: Meanwhile.allCases)
+    @MainActor func keepsDecisions(_ meanwhile: Meanwhile) async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let files = FileManager.default, started = room.home.appendingPathComponent("começou"), go = room.home.appendingPathComponent("pode"), gh = room.home.appendingPathComponent("gh")
+      defer { files.createFile(atPath: go.path, contents: nil) }
+      try Data(#"{"state":"OPEN","headRefName":"tarefa/x","headRefOid":"aaa","comments":[{"id":"c1","author":{"login":"maria"},"body":"antigo"},{"id":"c2","author":{"login":"joao"},"body":"novo"}]}"#.utf8).write(to: room.home.appendingPathComponent("view.json"))
+      // Um `gh` de mentira, que só responde quando o teste deixa.
+      try Data("""
+      #!/bin/sh
+      cd '\(room.home.path)' || exit 1
+      if [ "$1" = api ]; then echo '[]'; exit 0; fi
+      touch começou
+      n=0; while [ ! -e pode ] && [ $n -lt 1000 ]; do sleep 0.02; n=$((n+1)); done
+      cat view.json
+      """.utf8).write(to: gh)
+      try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: gh.path)
+
+      let ledger = WorkLedger(url: room.home.appendingPathComponent("tasks.json"))
+      let old = TeamTask.Pull.Issue(kind: .comment, who: "maria", text: "antigo"), new = TeamTask.Pull.Issue(kind: .comment, who: "joao", text: "novo")
+      let other = TeamTask.Pull(repository: "a/b", number: 5, seen: ["note:x"])
+      var task = TeamTask(project: "p", group: "p", title: "x", began: .now, folder: "/", before: "a", after: "b", files: 1)
+      task.pull = .init(repository: "a/b", number: 4, seen: ["head:aaa", "note:c1"], waiting: [old])
+      ledger.save(task)
+      var told: [String] = []
+      let path = gh.path, watch = PullWatch(ledger: ledger, gh: { path }, tell: { _, issue, _ in told.append(issue.who) })
+      let looking = Task { await watch.look() }
+      for _ in 0..<1_000 where !files.fileExists(atPath: started.path) { try await Task.sleep(for: .milliseconds(10)) }
+      try #require(files.fileExists(atPath: started.path))
+      switch meanwhile {
+      case .nothing: break
+      case .dismisses: ledger.change(task.id) { $0.pull?.waiting = [] }
+      case .asks: ledger.change(task.id) { $0.pull?.tries += 1; $0.pull?.waiting = [] }
+      case .otherPull: ledger.change(task.id) { $0.pull = other }
+      case .removes: ledger.change(task.id) { $0.pull = nil }
+      case .forgets: ledger.forget(project: "p")
+      }
+      files.createFile(atPath: go.path, contents: nil)
+      await looking.value
+
+      let pull = ledger.task(task.id)?.pull
+      switch meanwhile {
+      case .nothing: #expect(pull?.waiting == [old, new] && pull?.tries == 0 && told == ["joao"])
+      case .dismisses: #expect(pull?.waiting == [new] && pull?.tries == 0 && told == ["joao"])
+      case .asks: #expect(pull?.waiting == [new] && pull?.tries == 1 && told == ["joao"])
+      case .otherPull: #expect(pull == other && told.isEmpty)
+      case .removes, .forgets: #expect(pull == nil && told.isEmpty)
+      }
+      // O que ficou no disco é o mesmo, e olhar de novo não traz nada de volta.
+      #expect(WorkLedger(url: room.home.appendingPathComponent("tasks.json")).tasks == ledger.tasks)
+      if meanwhile == .dismisses {
+        ledger.change(task.id) { $0.pull?.waiting = [] }
+        await watch.look()
+        #expect(ledger.task(task.id)?.pull?.waiting.isEmpty == true && told == ["joao"])
+      }
+    }
+
+    @Test("Cuidar do PR: proposta dispensada não volta em conversa longa, e só o que é de código antigo sai da memória")
+    func dismissedStaysAway() throws {
+      func view(_ head: String, _ count: Int) -> Data {
+        let notes = (0..<count).map { #"{"id":"c\#($0)","author":{"login":"maria"},"body":"nota \#($0)"}"# }.joined(separator: ",")
+        return Data(#"{"state":"OPEN","headRefOid":"\#(head)","statusCheckRollup":[{"name":"testes","conclusion":"FAILURE"}],"comments":[\#(notes)]}"#.utf8)
+      }
+      var pull = try #require(PullWatch.reading(view("aaa", 450), lines: Data(), into: .init(repository: "a/b", number: 4)))
+      #expect(pull.waiting.count == 451)
+      pull.waiting = []
+      for _ in 0..<3 {
+        pull = try #require(PullWatch.reading(view("aaa", 450), lines: Data(), into: pull))
+        #expect(pull.waiting.isEmpty)
+        pull.waiting = []
+      }
+      // Comentário novo continua aparecendo, sozinho.
+      #expect(PullWatch.reading(view("aaa", 451), lines: Data(), into: pull)?.waiting.map(\.text) == ["nota 450"])
+      // Muitas versões do código: a memória continua com limite, e o comentário dispensado fica.
+      var long = TeamTask.Pull(repository: "a/b", number: 4, seen: ["note:c0"] + (0..<500).map { "head:\($0)" })
+      long = try #require(PullWatch.reading(view("aaa", 1), lines: Data(), into: long))
+      #expect(long.seen.count == 400 && long.seen.contains("note:c0") && long.seen.contains("head:aaa") && long.waiting.map(\.kind) == [.check])
+    }
+
+    @Test("Cuidar do PR: a tarefa em andamento não apaga o que já se viu nem a decisão sobre o mesmo PR")
+    @MainActor func recorderKeepsPull() async throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let ledger = WorkLedger(url: room.home.appendingPathComponent("tasks.json"))
+      let recorder = try #require(await TaskRecorder.start(room.folder.path, project: "p", group: "p", title: "t", ledger: ledger))
+      let link = PullRequestLink(repository: "a/b", number: 4)
+      try room.write("a.txt", "1\n"); await recorder.mark("dev"); recorder.opened(link)
+      let id = recorder.task.id
+      ledger.change(id) { $0.pull?.seen = ["note:c1"]; $0.pull?.tries = 2 }
+      let decided = ledger.task(id)?.pull
+      try room.write("a.txt", "2\n"); await recorder.mark("dev")
+      #expect(ledger.task(id)?.pull == decided)
+      recorder.opened(link)
+      #expect(ledger.task(id)?.pull == decided)
+      // Outro PR é outro assunto: começa do zero.
+      recorder.opened(.init(repository: "a/b", number: 5)); recorder.end()
+      #expect(ledger.task(id)?.pull == .init(repository: "a/b", number: 5))
     }
 
     @Test("G33.235 pasta dentro de um repositório maior: só ela é fotografada e mudada")

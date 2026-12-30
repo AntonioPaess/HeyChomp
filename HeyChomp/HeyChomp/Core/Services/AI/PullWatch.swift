@@ -8,8 +8,9 @@ import UserNotifications
   static let every = 120.0
   private let ledger: WorkLedger
   private let gh: @Sendable () -> String?
+  private let tell: @MainActor (TeamTask.Pull, TeamTask.Pull.Issue, String) -> Void
   private var task: Task<Void, Never>?
-  init(ledger: WorkLedger = .shared, gh: @escaping @Sendable () -> String? = { GitHubAccount.installed() }) { self.ledger = ledger; self.gh = gh }
+  init(ledger: WorkLedger = .shared, gh: @escaping @Sendable () -> String? = { GitHubAccount.installed() }, tell: @escaping @MainActor (TeamTask.Pull, TeamTask.Pull.Issue, String) -> Void = { PullWatch.tell($0, $1, group: $2) }) { self.ledger = ledger; self.gh = gh; self.tell = tell }
 
   func start() {
     guard task == nil else { return }
@@ -29,10 +30,11 @@ import UserNotifications
         let lines = try tool.launch(["api", "repos/\(pull.repository)/pulls/\(pull.number)/comments?per_page=100"], seconds: 40)
         return (view.code == 0 ? view.data : Data(), lines.code == 0 ? lines.data : Data())
       }
-      guard let read, let now = Self.reading(read.0, lines: read.1, into: pull) else { continue }
-      let fresh = now.waiting.filter { !pull.waiting.contains($0) }
+      // A pessoa pode ter decidido durante a consulta: a notícia soma ao que está guardado agora.
+      guard let read, let known = ledger.task(item.id)?.pull, known.url == pull.url, let now = Self.reading(read.0, lines: read.1, into: known) else { continue }
+      let fresh = now.waiting.filter { !known.waiting.contains($0) }
       ledger.change(item.id) { $0.pull = now }
-      if let first = fresh.first { Self.tell(now, first, group: item.group) }
+      if let first = fresh.first { tell(now, first, item.group) }
     }
   }
 
@@ -73,7 +75,14 @@ import UserNotifications
     for item in (try? JSONDecoder().decode([Line].self, from: lines)) ?? [] where item.user?.type != "Bot" {
       note("line:\(item.id)", item.user?.login, item.path.map { "\($0)\(item.line.map { ":\($0)" } ?? ""): " + (item.body ?? "") }, item.html_url)
     }
-    if pull.seen.count > 400 { pull.seen.removeFirst(pull.seen.count - 400) }
+    // Só o que é de código antigo sai da memória: um comentário esquecido voltaria como novo.
+    var extra = pull.seen.count - 400
+    if extra > 0 {
+      pull.seen.removeAll { key in
+        guard extra > 0, key.hasPrefix("head:") || key.hasPrefix("check:"), key != "head:" + head, !key.hasPrefix("check:\(head):") else { return false }
+        extra -= 1; return true
+      }
+    }
     return pull
   }
 
