@@ -169,13 +169,13 @@ extension LogicTests {
       var project = Project(name: "App", bots: team); project.folder = "/tmp/x"
       model.save(project)
       #expect(project.sprints)
-      runner.script = ["PO": ["Plano. Posso começar?", "@CTO: tarefa 1", "Sprint fechada."], "CTO": ["@Designer: a tela", "**Corrigir agora**\n@Dev: arrume", "@PO: revisado"], "Designer": ["@Dev: a tela é assim"],
-                       "Dev": ["@QA: pronto", "@QA: corrigi"], "QA": ["@Dev: falhou", "@CTO: passou"]]
+      runner.script = ["PO": ["Plano. Posso começar?", "@CTO: tarefa 1", "Sprint fechada."], "CTO": ["@Designer: a tela", "@PO: revisado"], "Designer": ["@Dev: a tela é assim"],
+                       "Dev": ["@QA: pronto", "@QA: corrigi"], "QA": ["@Dev: falhou", "@Revisor: passou"], "Revisor": ["@CTO: aprovado"]]
       model.send("quero um login", in: project.id); await worker.finish(project.id)
       // O plano espera a aprovação.
       #expect(runner.turns.map(\.agent.id) == ["PO"])
       model.send("aprovado", in: project.id); await worker.finish(project.id)
-      #expect(runner.turns.dropFirst().map(\.agent.id) == ["PO", "CTO", "Designer", "Dev", "QA", "CTO", "Dev", "QA", "CTO", "PO"])
+      #expect(runner.turns.dropFirst().map(\.agent.id) == ["PO", "CTO", "Designer", "Dev", "QA", "Dev", "QA", "Revisor", "CTO", "PO"])
       #expect(model.messages(project.id).last?.text == "Sprint fechada.")
       #expect(runner.turns.allSatisfy { $0.instructions.contains("SPRINT.md") })
       #expect(runner.turns[0].instructions.contains("PARE para ele aprovar") && !runner.turns[4].instructions.contains("PARE para ele aprovar"))
@@ -220,6 +220,42 @@ extension LogicTests {
       // A resposta dela abre outra conta.
       model.send("corrija mais uma vez", in: project.id); await worker.finish(project.id)
       #expect(runner.turns.filter { $0.agent.id == "Dev" }.count > TeamTriage.rounds)
+    }
+
+    @Test("G33.241 QA devolve a quem fez, Revisor leva ao CTO, e são duas voltas no total")
+    func shortFlow() async throws {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = reviewers(model)
+      runner.script = ["QA": ["@Dev: o login fecha o app", "@Revisor: passou"], "Dev": ["@QA: arrumei", "@Revisor: arrumei"],
+                       "Revisor": ["@Dev: perde o rascunho", "@CTO: nome raro escapa"], "CTO": ["@Dev: não perca o rascunho", "**Anotar**: raro. Tarefa aceita."]]
+      model.send("@QA teste", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.map(\.agent.id) == ["QA", "Dev", "QA", "Revisor", "CTO", "Dev", "Revisor", "CTO"])
+      #expect(runner.turns[4].instructions.contains("já voltou para correção uma vez") && runner.turns[7].instructions.contains("já voltou para correção 2 vezes"))
+      #expect(model.messages(project.id).last?.calls != .you)
+    }
+
+    @Test("G33.242 depois de duas voltas, o QA leva ao CTO em vez de devolver outra vez")
+    func shortFlowLimit() async throws {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = reviewers(model)
+      runner.script = ["QA": Array(repeating: "@Dev: falhou", count: 9), "Dev": Array(repeating: "@QA: pronto", count: 9), "CTO": ["Anotado. Tarefa aceita."]]
+      model.send("@QA teste", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.map(\.agent.id) == ["QA", "Dev", "QA", "Dev", "QA", "CTO"])
+      // Sem quem decida, quem decide é a pessoa.
+      var small = Project(name: "Loja", folder: "/tmp/y", bots: [ProjectBot(id: "d", name: "Dev", job: .developer), ProjectBot(id: "q", name: "QA", job: .quality)])
+      small.rules = nil; model.save(small)
+      runner.script = ["q": Array(repeating: "@Dev: falhou", count: 9), "d": Array(repeating: "@QA: pronto", count: 9)]
+      model.send("@QA teste", in: small.id); await worker.finish(small.id)
+      #expect(runner.turns.filter { $0.agent.id == "d" }.count == TeamTriage.rounds && model.messages(small.id).last?.calls == .you)
+    }
+
+    @Test("G33.243 com Revisor na equipe, o PR novo não chama a Ada")
+    func reviewedOnce() async {
+      let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+      let project = reviewers(model)
+      runner.script = ["Revisor": ["Aprovado: https://github.com/dono/app/pull/31"]]
+      model.send("@Revisor revise", in: project.id); await worker.finish(project.id)
+      #expect(runner.turns.map(\.agent.id) == ["Revisor"])
     }
 
     @Test("Sem quem decida, o achado grave volta direto a quem fez")
@@ -636,7 +672,7 @@ extension LogicTests {
       let (model, _, _, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
       var project = team(model)
       func to(_ name: String) -> Set<String> { Set(project.receivers(of: project.bots.first { $0.id == name }!).map(\.id)) }
-      #expect(to("PO") == ["CTO"] && to("CTO") == ["Designer", "Dev", "Revisor", "PO"] && to("Designer") == ["Dev"] && to("Dev") == ["QA", "Revisor"] && to("QA") == ["Revisor", "CTO"] && to("Revisor") == ["CTO"])
+      #expect(to("PO") == ["CTO"] && to("CTO") == ["Designer", "Dev", "Revisor", "PO"] && to("Designer") == ["Dev"] && to("Dev") == ["QA", "Revisor"] && to("QA") == ["Designer", "Dev", "Revisor", "CTO"] && to("Revisor") == ["CTO"])
       #expect(project.rival(of: project.bots.first { $0.id == "QA" }!)?.id == "Dev")
       // Função própria entra no projeto sem virar parte da sprint, e a escolha da pessoa vale sobre a da função.
       project.bots.append(ProjectBot(id: "adv", name: "Advogada", role: "Direito digital"))
@@ -697,7 +733,10 @@ extension LogicTests {
     @Test("G33.175 PR novo: a Ada revisa com outra IA e o CTO recebe tudo de uma vez")
     func adaReviews() async {
       let (model, runner, worker, url) = room(); defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-      let project = team(model) { $0[$0.firstIndex { $0.id == "Dev" }!].model = ModelRef(provider: .claudeCode, model: "opus", account: nil) }
+      let project = team(model) {
+        $0[$0.firstIndex { $0.id == "Dev" }!].model = ModelRef(provider: .claudeCode, model: "opus", account: nil)
+        $0.removeAll { $0.job == .review }
+      }
       let pr = "https://github.com/dono/app/pull/12"
       runner.script = ["Dev": ["Abri \(pr)\n@QA: teste"], "QA": ["@CTO: passou"], "ada": ["Falta um teste em Login.swift:10."], "CTO": ["Vale. O PR \(pr) espera o teste."]]
       model.send("@Dev abra o PR", in: project.id); await worker.finish(project.id)

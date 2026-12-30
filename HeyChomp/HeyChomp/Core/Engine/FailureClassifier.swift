@@ -69,7 +69,7 @@ enum FailureClassifier {
   }
 
   private static let usageKeys = [
-    "usage limit", "limite de uso", "session limit", "weekly limit", "hit your limit", "limit for this week", "spend limit", "quota exceeded", "resource_exhausted", "exhausted your capacity",
+    "usage limit", "limite de uso", "session limit", "weekly limit", "hit your limit", "limit for this week", "spend limit", "quota exceeded", "quota reached", "quota exhausted", "resource_exhausted", "exhausted your capacity",
   ]
   private static let creditKeys = [
     "credit balance", "insufficient credit", "insufficient_quota", "out of credit",

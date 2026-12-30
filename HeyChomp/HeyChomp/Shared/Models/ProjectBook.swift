@@ -180,12 +180,12 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
     /// Quem pode receber tarefa deste bot. Perguntar é livre; tarefa só anda por aqui.
     func receivers(of bot: ProjectBot) -> [ProjectBot] {
         let open = chosenReceivers(of: bot)
-        // Norma da função: o que quem testa ou revisa achou passa por quem decide, não vai direto a quem fez.
+        // Norma da função: o que o revisor achou passa por quem decide, não vai direto a quem fez.
         guard !open.isEmpty, let judge = judge(for: bot) else { return open }
         return open.filter { !$0.makes && $0.id != judge.id } + [judge]
     }
-    /// Quem decide o que fazer com os achados deste bot. Só quem testa ou revisa tem um.
-    func judge(for bot: ProjectBot) -> ProjectBot? { bot.checks ? triager : nil }
+    /// Quem decide o que fazer com os achados deste bot. Só o revisor tem um: teste que falha volta direto a quem fez.
+    func judge(for bot: ProjectBot) -> ProjectBot? { bot.duty == .review ? triager : nil }
     /// A arquitetura; sem ela, quem planeja.
     var triager: ProjectBot? { self.bot(.architecture) ?? self.bot(.product) }
     private func chosenReceivers(of bot: ProjectBot) -> [ProjectBot] {
@@ -198,7 +198,7 @@ struct Project: Identifiable, Codable, Equatable, Sendable {
         case .architecture: flow = [.design, .developer, .review, .product]
         case .design: flow = [.developer]
         case .developer: flow = [.quality, .review]
-        case .quality: flow = [.developer, .review, self.bot(.architecture) == nil ? .product : .architecture]
+        case .quality: flow = [.design, .developer, .review, self.bot(.architecture) == nil ? .product : .architecture]
         case .review: flow = [.design, .developer, self.bot(.architecture) == nil ? .product : .architecture]
         case .content, .research: return others
         }

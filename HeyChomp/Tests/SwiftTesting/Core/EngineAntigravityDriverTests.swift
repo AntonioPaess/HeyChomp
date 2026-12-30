@@ -135,6 +135,43 @@ extension LogicTests {
       #expect(try spend("{}") == nil)
     }
 
+    @Test("G33.240 cota acabada chega como texto e vira falha com a hora da volta, nunca resposta")
+    func quotaAsText() async throws {
+      func run(_ chunks: [String]) async -> [DriverEvent] {
+        await collect(FakeACP { method, id in
+          switch method {
+          case "session/new": [result(id, opened)]
+          case "session/prompt": chunks + [result(id, #"{"stopReason":"end_turn"}"#)]
+          default: [result(id, "{}")]
+          }
+        })
+      }
+      let notice = "⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 2h18m17s."
+      // O programa manda uma quebra de linha antes e outra depois (visto em 30/12), e pode partir o texto.
+      let raw = "\\n\(notice)\\n"
+      for pieces in [[raw], [notice], ["\\n", "⚠", " Individual quota", String(notice.dropFirst(18)), "\\n"]] {
+        let start = Date()
+        let events = await run(pieces.map { chunk($0, "1") })
+        guard case .failed(let failure) = events.last else { Issue.record("virou resposta: \(events)"); continue }
+        #expect(failure.cause == .usageLimit && failure.message == String(notice.dropFirst(2)))
+        #expect(abs(try #require(failure.resetsAt).timeIntervalSince(start) - 8297) < 5)
+        // O aviso não aparece na conversa como fala do bot.
+        #expect(!events.contains { if case .text = $0 { true } else { false } })
+      }
+      // No meio do trabalho, na mesma mensagem ou em outra: o que ele já escreveu fica, e o turno falha.
+      for id in ["1", "2"] {
+        let half = await run([chunk("Comecei pela tela.", "1"), chunk("\\n⚠ third-party quota reached\\n", id)])
+        guard case .failed(let failure) = half.last else { Issue.record("virou resposta: \(half)"); return }
+        #expect(failure.cause == .usageLimit && failure.resetsAt == nil && half.contains(.text("Comecei pela tela.")))
+      }
+      // Fala de verdade com o mesmo sinal, ou sobre cota, continua sendo resposta.
+      #expect(await run([chunk("⚠ Falta testar no iPhone.", "1")]).last == .finished("⚠ Falta testar no iPhone."))
+      #expect(await run([chunk("O Dev parou com Individual quota reached.", "1")]).last == .finished("O Dev parou com Individual quota reached."))
+      // Uma lista com o sinal no meio de uma resposta sai inteira.
+      #expect(await run([chunk("Faltou:", "1"), chunk("\\n⚠ quota reached no Dev\\n", "1"), chunk("⚠ o iPhone", "1")]).last == .finished("Faltou:\n⚠ quota reached no Dev\n⚠ o iPhone"))
+      #expect(await run([chunk("⚠ quota reached", "1"), chunk("Segui e terminei.", "2")]).last == .finished("⚠ quota reached\n\nSegui e terminei."))
+    }
+
     @Test("G33.85 login do Antigravity pede a página e termina com a resposta")
     func signIn() async {
       let process = FakeACP { _, id in [result(id, "{}")] }
