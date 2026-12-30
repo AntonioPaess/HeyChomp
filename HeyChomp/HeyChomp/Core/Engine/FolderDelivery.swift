@@ -12,15 +12,24 @@ extension FolderHistory {
     /// Para onde o PR vai se a pessoa não escolher.
     var base = "main"
     /// Branch em que ninguém trabalha direto.
-    var isTrunk: Bool { branch.map { ["main", "master", "develop", "dev", "trunk"].contains($0) || $0 == base } ?? true }
+    var isTrunk: Bool { branch.map(holds) ?? true }
+    /// `bases` traz também a principal do repositório quando o PR vai para a develop.
+    func holds(_ name: String) -> Bool { (["main", "master", "develop", "dev", "trunk", base] + bases).contains { FolderHistory.sameBranch($0, name) } }
+  }
+  /// Em disco que ignora maiúsculas, `Production` e `production` podem ser a mesma branch no servidor. Ir a minúsculas, maiúsculas e minúsculas junta também `ſ` com `s`, e `ẞ` e `ß` com `ss`.
+  static func sameBranch(_ one: String, _ other: String) -> Bool {
+    func plain(_ name: String) -> String { name.lowercased().uppercased().lowercased() }
+    return plain(one) == plain(other)
   }
 
   func spot() throws -> Spot {
     let branch = try run(["branch", "--show-current"]), remote = (try? run(["remote", "get-url", "origin"])) ?? ""
     let known = ((try? run(["for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin"])) ?? "").split(separator: "\n").map(String.init).filter { $0 != "HEAD" }
     let main = (try? run(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])).map { String($0.dropFirst("origin/".count)) }
-    let base = known.contains("develop") ? "develop" : main ?? known.first { $0 == "main" || $0 == "master" } ?? "main"
-    let order = [base, main, "main", "master"].compactMap { $0 }.filter(known.contains)
+    // O nome como está no servidor; o exato vem antes do que só muda em maiúsculas.
+    func find(_ name: String) -> String? { known.first { $0 == name } ?? known.first { Self.sameBranch($0, name) } }
+    let base = find("develop") ?? main.map { find($0) ?? $0 } ?? find("main") ?? find("master") ?? "main"
+    let order = [base, main, "main", "master"].compactMap { $0.flatMap(find) }
     return Spot(branch: branch.isEmpty ? nil : branch, repository: Self.repository(remote), bases: order.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }, base: base)
   }
   static func repository(_ remote: String) -> String? {
@@ -57,9 +66,28 @@ extension FolderHistory {
   }
 
   func send(_ branch: String) throws {
-    guard try !spot().isTrunk else { throw Failure(text: tr("O app não envia direto para a branch principal.", "The app does not push straight to the main branch.")) }
+    func failed(_ result: Output) -> Failure { Failure(text: tr("O envio não saiu: ", "The push failed: ") + SecretRedactor.redact(String(result.error.trimmingCharacters(in: .whitespacesAndNewlines).suffix(500)))) }
+    // Um nome com `*` ou `:` levaria outras branches junto.
+    guard try call(["check-ref-format", "refs/heads/\(branch)"]).code == 0 else { throw Failure(text: tr("Esse nome de branch não vale: use letras, números, - e /.", "That branch name is not valid: use letters, numbers, - and /.")) }
+    let trunk = Failure(text: tr("O app não envia direto para a branch principal.", "The app does not push straight to the main branch.")), spot = try spot()
+    guard !spot.isTrunk, !spot.holds(branch) else { throw trunk }
+    // A principal vem do servidor: o que a pasta lembra pode estar velho ou faltar. Vale cada endereço que recebe o envio, que pode não ser o de leitura.
+    let unknown = Failure(text: tr("O envio não saiu: não deu para confirmar qual é a branch principal do servidor.", "The push failed: could not confirm the server's main branch."))
+    let targets = try call(["remote", "get-url", "--push", "--all", "origin"], own: false)
+    guard targets.code == 0 else { throw failed(targets) }
+    let addresses = targets.text.split(separator: "\n").map(String.init)
+    guard !addresses.isEmpty else { throw unknown }
+    for address in addresses {
+      // Um atalho de endereço do Git (`insteadOf`) poderia levar a pergunta a outro servidor.
+      guard try call(["ls-remote", "--get-url", "--", address], own: false).text == address else { throw unknown }
+      let head = try call(["ls-remote", "--symref", "--", address, "HEAD"], own: false)
+      guard head.code == 0 else { throw failed(head) }
+      // O Git também responde com sucesso sem dizer a principal: aí nada sai.
+      guard let main = head.text.split(separator: "\n").first(where: { $0.hasPrefix("ref: refs/heads/") && $0.hasSuffix("\tHEAD") }) else { throw unknown }
+      guard !Self.sameBranch(String(main), "ref: refs/heads/\(branch)\tHEAD") else { throw trunk }
+    }
     let result = try call(["push", "-u", "origin", "refs/heads/\(branch):refs/heads/\(branch)"], own: false, seconds: 600)
-    guard result.code == 0 else { throw Failure(text: tr("O envio não saiu: ", "The push failed: ") + SecretRedactor.redact(String(result.error.trimmingCharacters(in: .whitespacesAndNewlines).suffix(500)))) }
+    guard result.code == 0 else { throw failed(result) }
   }
 
   /// O PR pela conta em que a pessoa já entrou no `gh`; `nil` quando não dá e ela termina no navegador.

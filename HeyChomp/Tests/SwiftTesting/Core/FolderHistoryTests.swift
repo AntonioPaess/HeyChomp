@@ -231,7 +231,7 @@ extension LogicTests {
     func delivers() throws {
       let room = try GitRoom(); defer { room.clean() }
       let server = room.home.appendingPathComponent("servidor.git")
-      try room.git("init", "-q", "--bare", server.path); try room.git("remote", "add", "origin", server.path); try room.git("push", "-q", "origin", "develop")
+      try room.git("init", "-q", "--bare", "-b", "develop", server.path); try room.git("remote", "add", "origin", server.path); try room.git("push", "-q", "origin", "develop")
       try room.git("fetch", "-q")
       let history = try room.history
       #expect(try history.spot() == .init(branch: "develop", repository: nil, bases: ["develop"], base: "develop") && history.spot().isTrunk)
@@ -255,6 +255,182 @@ extension LogicTests {
       #expect(FolderHistory.repository("git@github.com:Dono/App.git") == "Dono/App" && FolderHistory.repository("https://github.com/Dono/App") == "Dono/App" && FolderHistory.repository("https://gitlab.com/a/b") == nil)
       #expect(FolderHistory.branch(for: "Arruma o Login da página, já!") == "tarefa/arruma-o-login-da-pagina-ja")
       #expect(FolderHistory.page(repository: "a/b", head: "tarefa/x", base: "develop", title: "a & b", body: "c")?.absoluteString.hasPrefix("https://github.com/a/b/compare/develop...tarefa/x?expand=1&title=a%20%26%20b") == true)
+    }
+
+    @Test("Entregar confere a branch enviada: nem develop nem a principal real de origin, com qualquer branch aberta", arguments: ["production", "develop", nil] as [String?])
+    func guardsDestination(remembered: String?) throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let server = room.home.appendingPathComponent("servidor.git")
+      try room.git("init", "-q", "--bare", "-b", "production", server.path); try room.git("remote", "add", "origin", server.path)
+      try room.git("branch", "production"); try room.git("push", "-q", "origin", "develop", "production"); try room.git("fetch", "-q")
+      // O que a pasta lembra da principal pode estar certo, velho ou faltando: vale o que o servidor diz.
+      if let remembered { try room.git("remote", "set-head", "origin", remembered) } else { try room.git("remote", "set-head", "origin", "-d") }
+      let before = try room.git("ls-remote", "--heads", "origin")
+      // As duas têm um commit que o servidor não tem: um envio indevido apareceria lá.
+      try room.git("switch", "-q", "-c", "tarefa/x"); try room.git("commit", "-q", "--allow-empty", "-m", "novo")
+      try room.git("branch", "-f", "develop"); try room.git("branch", "-f", "production")
+      let history = try room.history
+      for name in ["develop", "production", "*"] {
+        #expect(throws: FolderHistory.Failure.self, "\(name)") { try history.send(name) }
+        #expect(try room.git("ls-remote", "--heads", "origin") == before, "\(name)")
+      }
+      // Com a própria principal aberta também não.
+      for name in ["develop", "production"] {
+        try room.git("switch", "-q", name)
+        #expect(throws: FolderHistory.Failure.self, "\(name) aberta") { try history.send(name) }
+        #expect(try room.git("ls-remote", "--heads", "origin") == before, "\(name) aberta")
+      }
+      // Sem internet: a pessoa lê que não saiu, e nada chega ao servidor.
+      try room.git("switch", "-q", "tarefa/x"); try room.git("remote", "set-url", "origin", "http://127.0.0.1:1/x.git")
+      #expect { try history.send("tarefa/x") } throws: { ($0 as? FolderHistory.Failure)?.text.hasPrefix(tr("O envio não saiu: ", "The push failed: ")) == true }
+      try room.git("remote", "set-url", "origin", server.path)
+      #expect(try room.git("ls-remote", "--heads", "origin") == before, "sem internet")
+      // A branch da tarefa continua saindo, e só ela.
+      try history.send("tarefa/x")
+      let after = try room.git("ls-remote", "--heads", "origin").split(separator: "\n").map(String.init)
+      #expect(try after.filter { !$0.hasSuffix("refs/heads/tarefa/x") } == before.split(separator: "\n").map(String.init) && after.contains(room.git("rev-parse", "tarefa/x") + "\trefs/heads/tarefa/x"))
+    }
+
+    /// Dois servidores com as mesmas branches; a pasta não sabe que `production` é a principal de um deles.
+    private func twoServers(_ room: GitRoom) throws -> (reads: String, sends: String) {
+      let reads = room.home.appendingPathComponent("leitura.git").path, sends = room.home.appendingPathComponent("envio.git").path
+      try room.git("branch", "production")
+      for (path, main) in [(reads, "develop"), (sends, "production")] {
+        try room.git("init", "-q", "--bare", "-b", main, path); try room.git("push", "-q", path, "develop", "production")
+      }
+      try room.git("remote", "add", "origin", reads); try room.git("fetch", "-q"); try room.git("remote", "set-head", "origin", "-d")
+      try room.git("switch", "-q", "-c", "tarefa/x"); try room.git("commit", "-q", "--allow-empty", "-m", "novo"); try room.git("branch", "-f", "production")
+      return (reads, sends)
+    }
+    private func branches(_ room: GitRoom, _ server: String) throws -> String { try room.git("-C", server, "for-each-ref", "--format=%(objectname) %(refname)") }
+
+    @Test("Entregar não envia nada quando o servidor responde sem dizer qual é a principal", arguments: ["sem HEAD", "HEAD solto"])
+    func needsKnownMain(answer: String) throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let server = try twoServers(room).sends
+      try room.git("remote", "set-url", "origin", server)
+      if answer == "sem HEAD" { try room.git("-C", server, "symbolic-ref", "HEAD", "refs/heads/sumida") }
+      else { try room.git("-C", server, "update-ref", "--no-deref", "HEAD", room.git("rev-parse", "develop")) }
+      // O Git responde com sucesso, e mesmo assim falta a principal.
+      #expect(try !room.git("ls-remote", "--symref", "origin", "HEAD").contains("ref: "))
+      let before = try branches(room, server), history = try room.history
+      for name in ["production", "develop", "tarefa/x"] {
+        #expect(throws: FolderHistory.Failure.self, "\(name)") { try history.send(name) }
+        #expect(try branches(room, server) == before, "\(name)")
+      }
+      // Quando o servidor volta a dizer, a branch da tarefa sai.
+      try room.git("-C", server, "symbolic-ref", "HEAD", "refs/heads/production")
+      try history.send("tarefa/x")
+      #expect(try branches(room, server).contains(room.git("rev-parse", "tarefa/x") + " refs/heads/tarefa/x"))
+    }
+
+    @Test("Entregar confere a principal de cada endereço que recebe o envio, não a do endereço de leitura", arguments: ["um", "dois", "troca"])
+    func guardsEveryPushAddress(setup: String) throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (reads, sends) = try twoServers(room)
+      switch setup {
+      case "um": try room.git("config", "remote.origin.pushurl", sends)
+      case "dois": try room.git("config", "remote.origin.pushurl", reads); try room.git("config", "--add", "remote.origin.pushurl", sends)
+      default: try room.git("config", "url.\(sends).pushInsteadOf", reads)
+      }
+      let before = try [branches(room, reads), branches(room, sends)], history = try room.history
+      for name in ["production", "develop"] {
+        #expect(throws: FolderHistory.Failure.self, "\(name)") { try history.send(name) }
+        #expect(try [branches(room, reads), branches(room, sends)] == before, "\(name)")
+      }
+      // A branch da tarefa chega a cada endereço de envio, e só a eles.
+      try history.send("tarefa/x")
+      let line = try room.git("rev-parse", "tarefa/x") + " refs/heads/tarefa/x"
+      #expect(try branches(room, sends).contains(line) && branches(room, reads).contains(line) == (setup == "dois"))
+    }
+
+    @Test("Entregar para quando a configuração do Git faria a conferência olhar outro endereço")
+    func refusesDivertedCheck() throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (reads, sends) = try twoServers(room)
+      // O envio vai para `sends`; perguntar por esse mesmo endereço cairia em `reads`.
+      try room.git("config", "remote.origin.pushurl", "atalho:"); try room.git("config", "url.\(sends).insteadOf", "atalho:"); try room.git("config", "url.\(reads).insteadOf", sends)
+      let before = try branches(room, sends), history = try room.history
+      #expect(throws: FolderHistory.Failure.self) { try history.send("production") }
+      #expect(try branches(room, sends) == before)
+    }
+
+    @Test("Entregar trata a principal escrita com outras maiúsculas como a própria principal", arguments: ["production", "publicação"])
+    func guardsOtherCase(main: String) throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let server = try twoServers(room).sends
+      try room.git("remote", "set-url", "origin", server)
+      try room.git("push", "-q", "origin", "origin/develop:refs/heads/\(main)")
+      try room.git("-C", server, "symbolic-ref", "HEAD", "refs/heads/\(main)")
+      for name in [main, "develop"] { try room.git("branch", "-f", name, "tarefa/x") }
+      // Compactadas, as branches do servidor deixam de ter arquivo próprio: em disco que ignora maiúsculas, `Production` criaria o de `production`.
+      try room.git("-C", server, "pack-refs", "--all")
+      // Leitura direta: a lista de branches pode mostrar a versão antiga.
+      func protected() throws -> [String] { try ["HEAD", "refs/heads/\(main)", "refs/heads/develop"].map { try room.git("-C", server, "log", "-1", "--format=%H", $0, "--") } }
+      let before = try protected(), listed = try branches(room, server), old = try room.git("rev-parse", "origin/develop"), history = try room.history
+      #expect(try before == [old, old, old] && room.git("rev-parse", "tarefa/x") != old)
+      let refused = tr("O app não envia direto para a branch principal.", "The app does not push straight to the main branch.")
+      for name in [main.capitalized, main.uppercased(), "Develop", "DEVELOP", "Main", "MASTER"] {
+        // A recusa é do app, não um erro do Git.
+        #expect("\(name)") { try history.send(name) } throws: { ($0 as? FolderHistory.Failure)?.text == refused }
+        #expect(try protected() == before && branches(room, server) == listed, "\(name)")
+      }
+      // Nome que só contém o da principal é de tarefa e continua saindo.
+      for name in ["tarefa/x", "tarefa/Production", "Develop-2"] {
+        if name != "tarefa/x" { try room.git("branch", name, "tarefa/x") }
+        try history.send(name)
+        #expect(try room.git("-C", server, "rev-parse", "refs/heads/\(name)") == room.git("rev-parse", "tarefa/x") && protected() == before, "\(name)")
+      }
+      // Aberta com outras maiúsculas, a tela também a reconhece.
+      let spot = FolderHistory.Spot(branch: main.uppercased(), repository: nil, bases: ["develop", main], base: "develop")
+      #expect(spot.isTrunk && spot.holds("Develop") && !spot.holds("tarefa/x"))
+    }
+
+    @Test("Entregar trata ss, ß e ẞ como a mesma principal, em um ou dois endereços", arguments: [("release-oss", false), ("release-oss", true), ("maße", true), ("maẞe", false)])
+    func guardsSharpS(main: String, both: Bool) throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let (reads, sends) = try twoServers(room), servers = both ? [reads, sends] : [sends]
+      for server in servers {
+        try room.git("config", "--add", "remote.origin.pushurl", server)
+        try room.git("push", "-q", server, "origin/develop:refs/heads/\(main)")
+      }
+      // Só o último endereço tem essa principal; no outro é a develop.
+      try room.git("-C", sends, "symbolic-ref", "HEAD", "refs/heads/\(main)")
+      for server in servers { try room.git("-C", server, "pack-refs", "--all") }
+      func protected() throws -> [String] { try servers.flatMap { server in try ["HEAD", "refs/heads/\(main)", "refs/heads/develop"].map { try room.git("-C", server, "log", "-1", "--format=%H", $0, "--") } } }
+      let before = try protected(), listed = try servers.map { try branches(room, $0) }, history = try room.history
+      let refused = tr("O app não envia direto para a branch principal.", "The app does not push straight to the main branch.")
+      let plain = main.replacingOccurrences(of: "ß", with: "ss").replacingOccurrences(of: "ẞ", with: "ss")
+      for name in [plain, plain.uppercased()] + ["ß", "ẞ"].map({ plain.replacingOccurrences(of: "ss", with: $0) }) {
+        try room.git("branch", "-f", name, "tarefa/x")
+        #expect("\(name)") { try history.send(name) } throws: { ($0 as? FolderHistory.Failure)?.text == refused }
+        #expect(try protected() == before && servers.map { try branches(room, $0) } == listed, "\(name)")
+      }
+      // A branch de tarefa com a mesma letra continua saindo, para todos.
+      try room.git("branch", "tarefa/\(main)", "tarefa/x")
+      for name in ["tarefa/x", "tarefa/\(main)"] {
+        try history.send(name)
+        for server in servers { #expect(try room.git("-C", server, "rev-parse", "refs/heads/\(name)") == room.git("rev-parse", "tarefa/x"), "\(name)") }
+        #expect(try protected() == before, "\(name)")
+      }
+    }
+
+    @Test("Entregar reconhece a principal aberta quando a pasta a lembra com outras maiúsculas, e devolve o nome que existe")
+    func spotsOtherCase() throws {
+      let room = try GitRoom(); defer { room.clean() }
+      let history = try room.history
+      for name in ["develop", "production"] { try room.git("update-ref", "refs/remotes/origin/\(name)", "HEAD") }
+      try room.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/Production")
+      try room.git("switch", "-q", "-c", "production")
+      #expect(try history.spot() == .init(branch: "production", repository: nil, bases: ["develop", "production"], base: "develop") && history.spot().isTrunk)
+      try room.git("switch", "-q", "-c", "tarefa/x")
+      #expect(try !history.spot().isTrunk)
+      // Só existe `Develop`: o PR precisa do nome como está no servidor.
+      try room.git("update-ref", "-d", "refs/remotes/origin/develop"); try room.git("update-ref", "refs/remotes/origin/Develop", "HEAD")
+      #expect(try history.spot().base == "Develop" && history.spot().bases == ["Develop", "production"])
+      // Com as duas, como no GitHub, vale a de nome exato.
+      try room.git("pack-refs", "--all"); try room.git("update-ref", "refs/remotes/origin/develop", "HEAD")
+      #expect(try history.spot().base == "develop" && history.spot().bases == ["develop", "production"])
     }
 
     @Test("G33.241 cuidar do PR: falha e comentário viram proposta uma vez, param em três tentativas, e o texto de fora não chama ninguém")
