@@ -35,42 +35,95 @@ final class PhoneCall {
     var isSpeaking: Bool { Date.now.timeIntervalSince(lastVoice) < 0.6 }
 
     func start(_ kind: Conversation.Kind, talk: String, desk: CloudDesk, sound: any CallSound) async {
-        guard !isOn else { return }
+        guard !isOn, !Task.isCancelled else { return }
         end(); self.kind = kind; self.desk = desk; self.sound = sound; stage = .calling
         let id = UUID().uuidString
         self.id = id
-        sound.onLevel = { [weak self] in self?.heard($0, $1) }
-        sound.onDrop = { [weak self] in self?.fail(tr("A conexão caiu.", "The connection dropped.")) }
+        sound.onLevel = { [weak self] person, voice in
+            guard let self, self.id == id else { return }
+            self.heard(person, voice)
+        }
+        sound.onDrop = { [weak self] in
+            self?.fail(tr("A conexão caiu.", "The connection dropped."), for: id)
+        }
         if let live = sound as? LiveCallAudio {
-            live.onWords = { [weak self] in self?.said($0, person: $1) }
-            live.onAsked = { [weak self] in self?.isWorking = true }
+            live.onWords = { [weak self] words, person in
+                guard let self, self.id == id else { return }
+                self.said(words, person: person)
+            }
+            live.onAsked = { [weak self] in
+                guard let self, self.id == id else { return }
+                self.isWorking = true
+            }
         }
         // A página do som precisa estar na tela antes de abrir o microfone.
         try? await Task.sleep(for: .milliseconds(250))
+        if Task.isCancelled {
+            end(for: id)
+            return
+        }
+        guard self.id == id else { return }
         do {
             let offer = try await sound.offer()
-            guard self.id == id else { return }
+            if Task.isCancelled {
+                if self.id == id { end() } else { sound.close() }
+                return
+            }
+            guard self.id == id else {
+                sound.close()
+                return
+            }
             desk.put(CloudCall(id: id, from: AppModel.device, talk: talk, offer: offer, english: AppLanguage.english))
+        } catch is CancellationError {
+            end(for: id)
+            return
         } catch LiveCallAudio.Trouble.microphone {
-            return fail(tr("A chamada precisa do microfone. Ligue o HeyChomp em Ajustes, Privacidade, Microfone.", "The call needs the microphone. Turn HeyChomp on in Settings, Privacy, Microphone."))
-        } catch { return fail(tr("A chamada não abriu. Tente de novo.", "The call didn't open. Try again.")) }
+            if Task.isCancelled { end(for: id); return }
+            fail(tr("A chamada precisa do microfone. Ligue o HeyChomp em Ajustes, Privacidade, Microfone.", "The call needs the microphone. Turn HeyChomp on in Settings, Privacy, Microphone."), for: id)
+            return
+        } catch {
+            if Task.isCancelled { end(for: id); return }
+            fail(tr("A chamada não abriu. Tente de novo.", "The call didn't open. Try again."), for: id)
+            return
+        }
+        guard !Task.isCancelled, self.id == id else {
+            end(for: id)
+            return
+        }
         let since = Date.now
         loop = Task { [weak self] in
             var accepted = false
             while !Task.isCancelled, let self, self.id == id {
                 await desk.round()
-                guard self.id == id else { return }
+                guard !Task.isCancelled, self.id == id else { return }
                 if let tone = desk.tones[id] {
                     if tone.who != nil || self.who != nil { self.who = tone.who }
                     if !accepted, let answer = tone.answer {
                         accepted = true
-                        do { try await self.sound?.accept(answer) } catch { return self.fail(tr("A chamada não conectou. Tente de novo.", "The call didn't connect. Try again.")) }
+                        do {
+                            try await sound.accept(answer)
+                        } catch {
+                            if Task.isCancelled || error is CancellationError {
+                                self.end(for: id)
+                            } else {
+                                self.fail(tr("A chamada não conectou. Tente de novo.", "The call didn't connect. Try again."), for: id)
+                            }
+                            return
+                        }
+                        guard !Task.isCancelled, self.id == id else {
+                            sound.close()
+                            return
+                        }
                     }
                     if tone.state == .open, self.stage == .calling, accepted { self.stage = .open; self.startedAt = .now }
-                    if tone.state == .over { return tone.problem.map { self.fail($0) } ?? self.end() }
+                    if tone.state == .over {
+                        if let problem = tone.problem { self.fail(problem, for: id) } else { self.end(for: id) }
+                        return
+                    }
                 }
                 if self.stage == .calling, Date.now.timeIntervalSince(since) > Self.patience {
-                    return self.fail(tr("O Mac não atendeu. Veja se ele está ligado, com internet e com o HeyChomp aberto.", "Your Mac didn't answer. Check that it's on, online and running HeyChomp."))
+                    self.fail(tr("O Mac não atendeu. Veja se ele está ligado, com internet e com o HeyChomp aberto.", "Your Mac didn't answer. Check that it's on, online and running HeyChomp."), for: id)
+                    return
                 }
                 try? await Task.sleep(for: .seconds(1))
             }
@@ -81,16 +134,35 @@ final class PhoneCall {
     func toggleMute() { muted.toggle(); sound?.mute(muted) }
 
     func end() { close(); stage = .idle }
+    private func end(for callID: String) {
+        guard id == callID else { return }
+        end()
+    }
     private func fail(_ reason: String) { close(); stage = .failed(reason) }
+    private func fail(_ reason: String, for callID: String) {
+        guard id == callID else { return }
+        fail(reason)
+    }
     private func close() {
         loop?.cancel(); loop = nil
-        sound?.close(); sound = nil
-        if let id, let desk { desk.dropCall(id); Task { await desk.round() } }
-        id = nil; startedAt = nil; muted = false; person = 0; voice = 0; caption = ""; isWorking = false; who = nil; lastSide = nil; lastVoice = .distantPast
+        let currentSound = sound, currentID = id, currentDesk = desk
+        sound = nil; id = nil; desk = nil
+        startedAt = nil; muted = false; person = 0; voice = 0; caption = ""; captionIsPerson = false; isWorking = false; who = nil; lastSide = nil; lastVoice = .distantPast
         UIApplication.shared.isIdleTimerDisabled = false
+        if let currentSound {
+            currentSound.onLevel = nil
+            currentSound.onDrop = nil
+            if let live = currentSound as? LiveCallAudio {
+                live.onWords = nil
+                live.onAsked = nil
+            }
+            currentSound.close()
+        }
+        if let currentID, let currentDesk { currentDesk.dropCall(currentID); Task { await currentDesk.round() } }
     }
 
     func said(_ words: String, person: Bool) {
+        guard isOn else { return }
         if lastSide != person { caption = ""; lastSide = person; captionIsPerson = person }
         caption += words
         if !person { lastVoice = .now; isWorking = false }

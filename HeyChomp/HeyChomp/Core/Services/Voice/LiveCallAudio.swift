@@ -28,6 +28,8 @@ import WebKit
     /// Som gravado no lugar do microfone, para os testes. Nesse caso nada toca no Mac.
     private let recording: Data?
     private var ready: CheckedContinuation<Void, Never>?
+    /// Depois de desligar, este som não abre mais. Cada chamada cria o seu.
+    private var closed = false
 
     init(recording: Data? = nil, configure: (WKWebViewConfiguration) -> Void = { _ in }) {
         self.recording = recording
@@ -49,13 +51,20 @@ import WebKit
         if recording == nil {
             guard await allowed() else { throw Trouble.microphone }
         }
+        try stillOn()
         await withCheckedContinuation { ready = $0; view.loadHTMLString(Self.page, baseURL: URL(string: "https://localhost/")) }
+        try stillOn()
         let made: Any?
         do {
             made = try await view.callAsyncJavaScript("return await open(sound)", arguments: ["sound": recording?.base64EncodedString() ?? ""], contentWorld: .page)
         } catch { throw recording == nil ? Trouble.microphone : Trouble.line }
         guard let sdp = made as? String, !sdp.isEmpty else { throw Trouble.line }
         return sdp
+    }
+
+    /// A permissão e a página podem responder depois de a pessoa desligar.
+    private func stillOn() throws {
+        if closed || Task.isCancelled { throw CancellationError() }
     }
 
     func accept(_ answer: String) async throws {
@@ -81,6 +90,7 @@ import WebKit
 
     /// Solta o microfone na hora: a página inteira vai embora.
     func close() {
+        closed = true
         onLevel = nil; onDrop = nil; onWords = nil; onAsked = nil
         view.evaluateJavaScript("shut(); 0")
         view.configuration.userContentController.removeAllScriptMessageHandlers()
@@ -100,7 +110,7 @@ import WebKit
     /// Só o microfone, só para esta página, e só depois de o macOS já ter dito sim.
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
                  type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {
-        decisionHandler(type == .microphone && frame.isMainFrame && origin.host == "localhost" ? .grant : .deny)
+        decisionHandler(!closed && type == .microphone && frame.isMainFrame && origin.host == "localhost" ? .grant : .deny)
     }
 
     /// O WebKit segura quem recebe as mensagens; sem isto a chamada nunca sairia da memória.
