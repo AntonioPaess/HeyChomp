@@ -218,6 +218,44 @@ extension AppModel {
         return ask.project.flatMap(UUID.init(uuidString:)).flatMap { project($0) == nil ? nil : .project($0) }
     }
 
+    /// A resposta sem o que o modelo escreveu para uma ferramenta. Código e chaves comuns ficam guardados enquanto
+    /// `PlainReply` limpa o resto. Vazia quando só havia conteúdo interno.
+    private static func prose(_ text: String) -> String {
+        var kept: [String] = []
+        func hold(_ part: Substring) -> String { kept.append(String(part)); return "\u{E000}x\(kept.count - 1)\u{E001}" }
+        let brace = "\u{E002}", end = "\u{E003}x"
+        var masked = text.replacing(/(?m)^[ \t]*```[\s\S]*?(?:```|\z)/) { PlainReply.readable(String($0.output)).isEmpty ? "" : hold($0.output) }
+        masked = masked.replacing(/`[^`\n]+`/) { hold($0.output) }
+        // Entre aspas, para o JSON que tem um objeto vazio dentro continuar válido.
+        masked = masked.replacing(/\{\s*\}/) { "\"" + hold($0.output) + "\"" }
+        // Em JSON, depois da chave vem uma aspa. "{nome: valor}" é texto.
+        masked = masked.replacing(/\{(?!\s*["'“])/, with: brace)
+        var clean = PlainReply.readable(masked + "\n\n" + end)
+        // Um JSON que não fecha leva junto tudo o que vem depois: aí a limpeza é por parágrafo.
+        if clean.hasSuffix(end) { clean.removeLast(end.count) }
+        else { clean = masked.components(separatedBy: "\n\n").map(PlainReply.readable).filter { !$0.isEmpty }.joined(separator: "\n\n") }
+        for (index, part) in kept.enumerated().reversed() {
+            let mark = "\u{E000}x\(index)\u{E001}"
+            clean = clean.replacingOccurrences(of: "\"" + mark + "\"", with: part.hasPrefix("{") ? part : "\"" + part + "\"").replacingOccurrences(of: mark, with: part)
+        }
+        clean = clean.replacingOccurrences(of: brace, with: "{").trimmingCharacters(in: .whitespacesAndNewlines)
+        return PlainReply.readable(clean).isEmpty ? "" : clean
+    }
+
+    /// "Como configuro as notificações?" não pede código. "Configurar" só conta quando a pessoa pede o arquivo.
+    private static func wantsCode(_ asked: String) -> Bool {
+        let plain = asked.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+        let file = /\b(?:arquivos?|files?)\s+(?:(?:d[eao]s?|of)\s+)?config|\bconfig\w*\s+files?\b|\bconfig\.\w|\b(?:mostr|mand|envi|escrev|ger|cri|show|send|write|give|generat|creat)\w*\s+(?:me\s+)?(?:(?:[oa]s?|uma?|meu|minha|the|my)\s+)?configs?\b/
+        return plain.firstMatch(of: file) != nil || PlainReply.asksForCode(plain.replacing(/\bconfig\w*/, with: ""))
+    }
+
+    /// O que a pessoa lê. Avisos, e o JSON ou código que ela pediu, passam como vieram.
+    private static func shown(_ line: CloudReply.Line, asked: String) -> String {
+        guard !line.isNotice, !wantsCode(asked) else { return line.text }
+        let text = prose(line.text)
+        return text.isEmpty ? tr("Não consegui responder a este pedido. Peça de novo.", "I couldn't answer this request. Ask again.") : text
+    }
+
     func takeReplies() {
         guard canReadArchive else { return }
         var works: [Conversation.Kind: MacWork] = [:]
@@ -226,18 +264,22 @@ extension AppModel {
             guard let kind = kind(of: ask) else { desk.drop(ask.id); continue }
             let reply = desk.replies[ask.id], known = Set(conversation(kind).messages.map(\.id))
             for line in reply?.lines ?? [] {
-                guard let id = UUID(uuidString: line.id), !known.contains(id) else { continue }
+                guard let id = UUID(uuidString: line.id) else { continue }
+                let text = Self.shown(line, asked: ask.text)
+                if known.contains(id) {
+                    // A sincronização das conversas pode ter trazido esta fala antes, como o modelo escreveu.
+                    if text != line.text, let talk = archive.conversations.firstIndex(where: { $0.kind == kind }), let at = archive.conversations[talk].messages.firstIndex(where: { $0.id == id && $0.text == line.text }) { archive.conversations[talk].messages[at].text = text }
+                    continue
+                }
                 let speaker: Speaker = line.isNotice ? .notice : line.bot.flatMap(UUID.init(uuidString:)).map { .bot($0) } ?? line.agent.flatMap(Agent.init(rawValue:)).map { .agent($0) } ?? .notice
-                // O que é só chamada de ferramenta não vira resposta, a não ser que a pessoa tenha pedido código.
-                let isMachine = !line.isNotice && !PlainReply.asksForCode(ask.text) && PlainReply.readable(line.text).isEmpty
                 fresh.insert(id)
-                append(ChatMessage(id: id, speaker: speaker, text: isMachine ? tr("Não consegui responder a este pedido. Peça de novo.", "I couldn't answer this request. Ask again.") : line.text, date: line.date, by: line.by, remote: true), to: kind)
+                append(ChatMessage(id: id, speaker: speaker, text: text, date: line.date, by: line.by, remote: true), to: kind)
             }
             if let reply, reply.isOver {
                 if let problem = reply.problem, let id = UUID(uuidString: ask.id), !known.contains(id) { append(ChatMessage(id: id, speaker: .notice, text: problem, date: .now), to: kind) }
                 // Entregue e guardado aqui: sai do iCloud.
                 desk.drop(ask.id); lastFromMac = kind
-                tell(CloudRing.words(kind.agent?.name ?? title(of: kind), needs: false, AppLanguage.english).title, reply.problem ?? reply.lines.last?.text ?? "", kind)
+                tell(CloudRing.words(kind.agent?.name ?? title(of: kind), needs: false, AppLanguage.english).title, reply.problem ?? reply.lines.last.map { Self.shown($0, asked: ask.text) } ?? "", kind)
             } else {
                 let work = MacWork(ask: ask, reply: reply)
                 if let permit = work.permits.first, !(macWork[kind]?.permits.contains(permit) ?? false) {
