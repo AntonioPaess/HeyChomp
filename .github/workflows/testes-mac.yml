@@ -9,33 +9,49 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mac:
+    name: Mac (Xcode ${{ matrix.xcode }})
     runs-on: xcode-27
-    timeout-minutes: 60
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { xcode: mais novo, voltas: 3 }
+          - { xcode: "27.2", voltas: 1 }
+          - { xcode: "27.1", voltas: 1 }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Máquina
-        run: sw_vers; xcodebuild -version; sysctl -n hw.ncpu hw.memsize; df -h / | tail -1
+      # O GitHub troca as versões da imagem sem avisar: vale a mais nova da série 27.
+      - name: Xcode
+        env:
+          PEDIDO: ${{ matrix.xcode }}
+        run: |
+          ls -d /Applications/Xcode_27*.app
+          if [ "$PEDIDO" = "mais novo" ]; then app=$(ls -d /Applications/Xcode_27*.app | grep -viE 'beta|rc' | sort -V | tail -1); else app=/Applications/Xcode_$PEDIDO.app; fi
+          test -d "$app"
+          echo "DEVELOPER_DIR=$app" >> "$GITHUB_ENV"
+      # Boa parte dos testes confere o texto em português, e a máquina vem em inglês.
       - name: Português do Brasil
         run: |
           defaults write -g AppleLanguages -array pt-BR
           defaults write -g AppleLocale -string pt_BR
           sudo systemsetup -settimezone America/Recife >/dev/null 2>&1 || true
-          defaults read -g AppleLanguages; date
+          sw_vers; xcodebuild -version
       - name: Compilar
         working-directory: HeyChomp
         run: |
-          set -o pipefail
           xcodebuild build-for-testing -project HeyChomp.xcodeproj -scheme HeyChomp-Checks -destination 'platform=macOS,arch=arm64' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|BUILD FAILED" "$RUNNER_TEMP/build.log" | sort -u | head -40; exit 1; }
+      # G16.08 fica de fora: a leitura de texto em imagem da Apple falha nesta máquina virtual. Ela roda no Mac.
       - name: Testar
+        env:
+          VOLTAS: ${{ matrix.voltas }}
         run: |
           falhou=0
-          for volta in 1 2 3; do
+          for volta in $(seq "$VOLTAS"); do
             inicio=$SECONDS; codigo=0
-            xcodebuild test-without-building -xctestrun "$RUNNER_TEMP"/dd/Build/Products/HeyChomp-Checks_HeyChomp-Complete_*.xctestrun -destination 'platform=macOS,arch=arm64' > "$RUNNER_TEMP/teste.log" 2>&1 || codigo=$?
+            xcodebuild test-without-building -xctestrun "$RUNNER_TEMP"/dd/Build/Products/HeyChomp-Checks_HeyChomp-Complete_*.xctestrun -destination 'platform=macOS,arch=arm64' '-skip-testing:HeyChompTests/MacContractsTests/FileCaptureContracts/offlineOCRAndQR()' > "$RUNNER_TEMP/teste.log" 2>&1 || codigo=$?
             echo "== volta $volta: código $codigo, $((SECONDS-inicio)) s"
             grep -E "Test run with|✘ Test|Restarting after|TEST EXECUTE" "$RUNNER_TEMP/teste.log" | sort -u | cut -c1-400 | head -200 || true
             [ $codigo = 0 ] || falhou=1

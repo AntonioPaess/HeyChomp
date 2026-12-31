@@ -137,7 +137,9 @@ extension LogicTests {
             var first: LinkReply?
             for _ in 0..<4 where first == nil { first = try? await DeviceLink.ask(LinkRequest(device: "iPhone de teste"), pairing: pairing, timeout: .seconds(5)) }
             #expect(first?.usage?.total == "R$ 12,00")
-            #expect(mac.phase == .on && mac.code == nil && mac.phone == "iPhone de teste" && saved == pairing)
+            #expect(mac.phase == .on && mac.code == nil && mac.phone == "iPhone de teste")
+            // O código leva só o começo do nome do Mac; o que identifica o par é o nome sorteado e a chave.
+            #expect(saved?.id == pairing.id && saved?.key == pairing.key)
 
             let sent = HealthFixture.snapshot(now: now)
             #expect(try await DeviceLink.ask(LinkRequest(device: "iPhone de teste", health: sent), pairing: pairing).tookHealth)

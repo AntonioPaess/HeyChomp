@@ -27,7 +27,8 @@ final class ScriptedCodexProcess: EngineProcess, @unchecked Sendable {
     func closeInput() async { lock.withLock { _closed += 1 } }
 
     func write(_ line: String) async throws {
-      lock.withLock { _written.append(line) }
+      // Só conta como escrita depois de respondida: quem espera por ela já encontra a resposta na fila.
+      defer { lock.withLock { _written.append(line) } }
       guard let packet = try? JSONDecoder().decode(AgentJSON.self, from: Data(line.utf8)) else { return }
       for output in script(packet) {
         if output == ScriptedCodexProcess.end {
@@ -151,9 +152,11 @@ private final class Counter: @unchecked Sendable {
 
 /// Espera, com limite, até a condição valer (efeitos assíncronos do driver).
 private func eventually(_ condition: () -> Bool) async -> Bool {
-  for _ in 0..<5000 {
+  // Por tempo, não por tentativas: numa máquina cheia, cinco mil voltas passam antes de o trabalho andar.
+  let limit = ContinuousClock.now + .seconds(20)
+  while ContinuousClock.now < limit {
     if condition() { return true }
-    await Task.yield()
+    try? await Task.sleep(for: .milliseconds(1))
   }
   return condition()
 }
@@ -314,7 +317,7 @@ extension LogicTests {
         interrupt = handle.written.compactMap {
           try? JSONDecoder().decode(AgentJSON.self, from: Data($0.utf8))
         }.first { $0["method"] == .string("turn/interrupt") }
-        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(1))
       }
       #expect(interrupt?["params"]["threadId"] == .string("t1"))
       #expect(interrupt?["params"]["turnId"] == .string("u1"))
@@ -414,7 +417,7 @@ extension LogicTests {
       #expect(await collect(driver, input()) == [.text("Ol"), .finished("Ol")])
       let old = await driver.processGeneration
       try #require(process.handles.first).close()
-      for _ in 0..<5000 where await driver.processGeneration == old { await Task.yield() }
+      for _ in 0..<5000 where await driver.processGeneration == old { try? await Task.sleep(for: .milliseconds(1)) }
       #expect(await driver.processGeneration != old)
 
       #expect(await collect(driver, input()) == [.text("Ol"), .finished("Ol")])
@@ -581,7 +584,7 @@ extension LogicTests {
       for await event in line.events { seen.append(event); if case .asked = event { break } }
       #expect(seen == [.open, .answer("resposta"), .words(" o que tenho amanhã", person: true), .asked("o que tenho amanhã")])
       let handle = try #require(process.handles.first)
-      for _ in 0..<5000 where !(handle.written.contains { $0.contains("interrupt") } && handle.written.contains { $0.contains("decline") }) { await Task.yield() }
+      for _ in 0..<5000 where !(handle.written.contains { $0.contains("interrupt") } && handle.written.contains { $0.contains("decline") }) { try? await Task.sleep(for: .milliseconds(1)) }
       #expect(handle.written.contains { $0.contains("interrupt") && $0.contains("u9") })
       #expect(handle.written.contains { $0.contains("decline") && $0.contains("77") } && !handle.written.contains { $0.contains(#""accept""#) })
       #expect(process.environments.first?["OPENAI_API_KEY"] == nil)

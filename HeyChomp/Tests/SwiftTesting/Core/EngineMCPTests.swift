@@ -312,7 +312,7 @@ extension LogicTests {
           bound = true
           break
         }
-        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(1))
       }
       #expect(bound)
       try #require(process.handles.first).emit(codexCompleted)
@@ -342,7 +342,7 @@ extension LogicTests {
         for await event in other.run(mcpInput(.codex, tools: nil)) { events.append(event) }
         return events
       }
-      for _ in 0..<5000 where (plain.handles.first?.written.count ?? 0) < 5 { await Task.yield() }
+      for _ in 0..<5000 where (plain.handles.first?.written.count ?? 0) < 5 { try? await Task.sleep(for: .milliseconds(1)) }
       try #require(plain.handles.first).emit(codexCompleted)
       _ = await plainTurn.value
       #expect(plain.started.first?.1 == ["app-server", "--listen", "stdio://"] + CodexDriver.noScreen)
@@ -402,17 +402,15 @@ extension LogicTests {
         executable: "/bin/claude", process: holding, mcp: link, stateDirectory: state)
       let stream = cancelled.run(mcpInput(.claudeCode, tools: mcpSession()))
       let consumer = Task { for await _ in stream {} }
-      for _ in 0..<5000 where holding.seen.isEmpty { await Task.yield() }
+      let limit = ContinuousClock.now + .seconds(20)
+      while holding.seen.isEmpty, ContinuousClock.now < limit { try? await Task.sleep(for: .milliseconds(1)) }
       let heldPath = try #require(holding.seen.first).path
       consumer.cancel()
       _ = await consumer.value
       var gone = false
-      for _ in 0..<5000 {
-        if !FileManager.default.fileExists(atPath: heldPath) {
-          gone = true
-          break
-        }
-        await Task.yield()
+      while !gone, ContinuousClock.now < limit {
+        gone = !FileManager.default.fileExists(atPath: heldPath)
+        if !gone { try? await Task.sleep(for: .milliseconds(1)) }
       }
       #expect(gone)
       #expect(await toolNames(endpoint, token: token).isEmpty)
