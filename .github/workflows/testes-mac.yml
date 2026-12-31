@@ -19,6 +19,12 @@ jobs:
           persist-credentials: false
       - name: Máquina
         run: sw_vers; xcodebuild -version; sysctl -n hw.ncpu hw.memsize; df -h / | tail -1
+      - name: Português do Brasil
+        run: |
+          defaults write -g AppleLanguages -array pt-BR
+          defaults write -g AppleLocale -string pt_BR
+          sudo systemsetup -settimezone America/Recife >/dev/null 2>&1 || true
+          defaults read -g AppleLanguages; date
       - name: Compilar
         working-directory: HeyChomp
         run: |
@@ -31,7 +37,7 @@ jobs:
             inicio=$SECONDS; codigo=0
             xcodebuild test-without-building -xctestrun "$RUNNER_TEMP"/dd/Build/Products/HeyChomp-Checks_HeyChomp-Complete_*.xctestrun -destination 'platform=macOS,arch=arm64' > "$RUNNER_TEMP/teste.log" 2>&1 || codigo=$?
             echo "== volta $volta: código $codigo, $((SECONDS-inicio)) s"
-            grep -E "Test run with|✘ Test|Restarting after|TEST EXECUTE" "$RUNNER_TEMP/teste.log" | sort -u | cut -c1-400 | head -60 || true
+            grep -E "Test run with|✘ Test|Restarting after|TEST EXECUTE" "$RUNNER_TEMP/teste.log" | sort -u | cut -c1-400 | head -200 || true
             [ $codigo = 0 ] || falhou=1
           done
           exit $falhou
