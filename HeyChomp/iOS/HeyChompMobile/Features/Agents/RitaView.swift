@@ -171,7 +171,9 @@ struct RitaView: View {
 
     @ViewBuilder private var training: some View {
         let items = app.insights.workouts(lastDays: trainingDays), calories = items.compactMap(\.calories).reduce(0, +), summary = TrainingSummary(items: items)
-        Tabs(items: [7, 15, 30, 90], selection: $trainingDays, tint: Palette.ink) { tr("\($0) dias", "\($0) days") }
+        // O mês recebe todos os treinos lidos; os dias escolhidos embaixo só valem para a lista.
+        if !app.health.workouts.isEmpty { TrainingCalendar(workouts: app.health.workouts, tint: Self.orange) }
+        Tabs(items: [7, 15, 30, 90], selection: $trainingDays, tint: Palette.ink, onTint: Palette.page) { tr("\($0) dias", "\($0) days") }
         if items.isEmpty { EmptyCard(title: tr("Nenhum treino no período", "No workouts in this period"), text: tr("Treinos do Apple Watch, do Strava, do Hevy e de outros apps aparecem aqui quando eles salvam no app Saúde.", "Workouts from Apple Watch, Strava, Hevy and other apps show up here when they save to the Health app.")) }
         else {
             HStack(spacing: Metrics.spacing) {
@@ -334,11 +336,81 @@ struct RitaView: View {
     }
 }
 
+/// Os dias de treino do mês, como no Mac: o atual e os dois anteriores.
+private struct TrainingCalendar: View {
+    let workouts: [HealthWorkout]
+    let tint: Color
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var back = 0
+    private static let deepest = 2
+    private var calendar: Calendar { var calendar = Calendar.current; calendar.locale = AppLanguage.locale; return calendar }
+
+    var body: some View {
+        let calendar = calendar, month = TrainingMonth(workouts, month: calendar.date(byAdding: .month, value: -back, to: .now) ?? .now, calendar: calendar)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 0) {
+                Text(title(month.start, calendar)).font(.headline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                step("chevron.left", tr("Mês anterior", "Previous month"), 1, off: back >= Self.deepest)
+                step("chevron.right", tr("Próximo mês", "Next month"), -1, off: back == 0)
+            }
+            // Sete colunas não crescem com a letra: sem este teto, o dia viraria reticências.
+            grid(month, calendar).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            let totals = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            totals {
+                figure("\(month.count)", month.count == 1 ? tr("treino", "workout") : tr("treinos", "workouts"))
+                figure(Clock.span(minutes: month.minutes), tr("duração", "duration"))
+                if let calories = month.calories { figure(calories.formatted(.number.locale(AppLanguage.locale)), "kcal") }
+            }
+        }
+        .card()
+    }
+
+    /// O ano só aparece quando não é o de hoje.
+    private func title(_ start: Date, _ calendar: Calendar) -> String {
+        let name = start.formatted(.dateTime.month(.wide).locale(AppLanguage.locale)).capitalized(with: AppLanguage.locale), year = calendar.component(.year, from: start)
+        return calendar.isDate(start, equalTo: .now, toGranularity: .year) ? name : tr("\(name) de \(year)", "\(name) \(year)")
+    }
+
+    private func grid(_ month: TrainingMonth, _ calendar: Calendar) -> some View {
+        let names = calendar.veryShortStandaloneWeekdaySymbols, first = calendar.firstWeekday - 1
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
+            ForEach(0..<7, id: \.self) { at in Text(names[(first + at) % 7]).font(.caption).foregroundStyle(Palette.muted).lineLimit(1).minimumScaleFactor(0.5).frame(height: 20).accessibilityHidden(true) }
+            ForEach(0..<month.blanks, id: \.self) { at in Color.clear.frame(height: 36).id("vazio-\(at)").accessibilityHidden(true) }
+            ForEach(month.days, id: \.self) { day in
+                let done = month.workouts[day] ?? []
+                Text("\(calendar.component(.day, from: day))").font(.subheadline.weight(done.isEmpty ? .regular : .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).padding(4)
+                    .foregroundStyle(!done.isEmpty ? .black : day > .now ? Palette.muted : Palette.ink)
+                    .frame(width: 36, height: 36)
+                    .background { if !done.isEmpty { Circle().fill(tint) } }
+                    .overlay { if calendar.isDateInToday(day) { Circle().strokeBorder(Palette.ink, lineWidth: 1.5) } }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(day.formatted(.dateTime.day().month(.wide).locale(AppLanguage.locale)))
+                    .accessibilityValue(done.map { $0.activity.title(AppLanguage.english) + ", " + Clock.span(minutes: $0.minutes) }.joined(separator: ". "))
+            }
+        }
+    }
+
+    private func figure(_ value: String, _ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).font(.title3).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+            Text(name).font(.footnote).foregroundStyle(Palette.muted).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+
+    private func step(_ symbol: String, _ label: String, _ value: Int, off: Bool) -> some View {
+        Button { withAnimation(Motion.page) { back = min(Self.deepest, max(0, back + value)) } } label: { Image(systemName: symbol).font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(.hapticPlain).foregroundStyle(off ? Palette.track : Palette.ink).disabled(off).accessibilityLabel(label)
+    }
+}
+
 /// Abas do desenho: só a escolhida acende.
 private struct Tabs<Item: Hashable>: View {
     let items: [Item]
     @Binding var selection: Item
     let tint: Color
+    var onTint = Color.black
     let title: (Item) -> String
 
     var body: some View {
@@ -346,7 +418,7 @@ private struct Tabs<Item: Hashable>: View {
             ForEach(items, id: \.self) { item in
                 Button { withAnimation(Motion.page) { selection = item } } label: {
                     Text(title(item)).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 36)
-                        .foregroundStyle(item == selection ? .black : Palette.muted)
+                        .foregroundStyle(item == selection ? onTint : Palette.muted)
                         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(item == selection ? tint : .clear)).contentShape(Rectangle())
                 }
                 .buttonStyle(.hapticPlain).accessibilityAddTraits(item == selection ? .isSelected : [])
