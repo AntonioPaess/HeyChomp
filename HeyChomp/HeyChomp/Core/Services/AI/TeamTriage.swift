@@ -8,6 +8,9 @@ enum TeamTriage {
   /// Onde fica o que não é para agora.
   static func list(_ project: Project) -> String { project.isStudy ? "PENDENCIAS.md" : "BUG_REPORT.md" }
 
+  /// Uma ficha por tarefa: quem recebe o trabalho lê uma página, em vez de juntar o pedido pela conversa.
+  static let sheet = "Cada tarefa tem uma ficha, um arquivo só dela em docs/tarefas/, com link no quadro: problema, resultado esperado, requisitos, critérios de aceite (até cinco, que se conferem com sim ou não), fora do escopo, arquivos, riscos, como testar, decisões e andamento. Quem planeja cria; quem decide como fazer completa os arquivos e os riscos. Leia a ficha da sua tarefa antes de começar e, ao terminar, troque só o andamento. Faltou informação: pergunte e escreva a resposta na ficha, sem inventar. O que está fora do escopo não reprova a tarefa. Se o projeto já guarda isso em outro lugar, use o de lá."
+
   private static func serious(_ project: Project) -> String {
     project.isStudy ? "afirmação sem fonte ou com fonte que não diz aquilo, dado ou conta errada, método que não responde à pergunta, plágio ou risco ético"
       : "em uso normal, quebra o que foi pedido, piora algo que funcionava, perde dado ou expõe segredo"
@@ -26,7 +29,7 @@ enum TeamTriage {
       bot.duty == .architecture || project.bots.contains(where: \.checks) else { return nil }
     return """
       Norma da sua função, a triagem: todo achado de quem testa ou revisa passa por você antes de virar correção. Quem procura defeito sempre acha mais um; você decide se vale a pena agora.
-      Antes de o trabalho começar, escreva o critério de pronto com até cinco casos. Ao receber achados, compare cada um com o pedido do usuário e com esse critério e responda com uma linha por achado, com o destino em negrito e o motivo:
+      Antes de o trabalho começar, confira se a tarefa tem critério de pronto com até cinco casos; se não tem, escreva. Ao receber achados, compare cada um com o pedido do usuário e com esse critério e responda com uma linha por achado, com o destino em negrito e o motivo:
       - **Corrigir agora**: \(serious(project)).
       - **Anotar**: é real, mas raro, fora do pedido ou caro demais para o que resolve. Registre \(place). A tarefa segue sem ele.
       - **Perguntar**: a dúvida muda o que o usuário vai receber. Pergunte a ele e pare.
