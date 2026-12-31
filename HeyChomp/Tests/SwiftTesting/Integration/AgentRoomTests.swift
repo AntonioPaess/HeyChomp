@@ -241,5 +241,153 @@ extension MacContractsTests {
             #expect(draft == "Uncommitted native text")
             editor.sendDraft(); #expect(sends == 1 && draft == "Uncommitted native text")
         }
+
+        private final class ScrollSpyView: NSView {
+            var events = 0
+            override func scrollWheel(with event: NSEvent) { events += 1 }
+        }
+
+        private func scrollView(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
+        }
+
+        private func editor(in view: NSView) -> AgentChatEditor? {
+            if let field = view as? AgentChatEditor { return field }
+            return view.subviews.lazy.compactMap { editor(in: $0) }.first
+        }
+
+        private func wheelEvent(deltaY: Int32) throws -> NSEvent {
+            let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: deltaY, wheel2: 0, wheel3: 0))
+            return try #require(NSEvent(cgEvent: cg))
+        }
+
+        private func hostedComposer(
+            text: Binding<String>,
+            focusID: String? = nil,
+            placeholder: String = "Pergunte ao Chomp…",
+            pilot: ComposerPilot? = nil,
+            maxHeight: CGFloat,
+            submit: @escaping () -> Void
+        ) -> AnyView {
+            let base = AgentChatComposer(text: text, focusID: focusID, placeholder: placeholder, pilot: pilot, submit: submit)
+            if maxHeight <= 52 {
+                return AnyView(
+                    VStack(spacing: 0) {
+                        base.frame(minHeight: 20, maxHeight: maxHeight).fixedSize(horizontal: false, vertical: true).frame(width: 300)
+                        Spacer(minLength: 0)
+                    }.frame(width: 320, height: 240, alignment: .top)
+                )
+            }
+            return AnyView(
+                VStack(spacing: 0) {
+                    base.frame(width: 300)
+                    Spacer(minLength: 0)
+                }.frame(width: 320, height: 240, alignment: .top)
+            )
+        }
+
+        @Test("G37.08 — texto longo rola com mouse e barra visível nos limites de 160 e 52 pontos", arguments: [CGFloat(160), CGFloat(52)])
+        func longTextScrollsAtLimits(maxHeight: CGFloat) async throws {
+            var draft = (1...28).map { "Linha \($0) de uma mensagem comprida para testar a rolagem da caixa." }.joined(separator: "\n")
+            var sends = 0
+            let binding = Binding(get: { draft }, set: { draft = $0 })
+            let host = NSHostingView(rootView: hostedComposer(text: binding, maxHeight: maxHeight, submit: { sends += 1 }))
+            let panel = NSPanel(contentRect: NSRect(x: -5000, y: -5000, width: 320, height: 240), styleMask: [.borderless], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false; panel.contentView = host
+            defer { panel.makeFirstResponder(nil); panel.contentView = nil; panel.close() }
+            host.frame = NSRect(x: 0, y: 0, width: 320, height: 240); host.layoutSubtreeIfNeeded()
+            try await IntegrationWait.until { self.editor(in: host) != nil }
+            host.layoutSubtreeIfNeeded()
+
+            let scroll = try #require(scrollView(in: host), "Caixa de mensagem precisa de NSScrollView para rolar texto longo")
+            scroll.layoutSubtreeIfNeeded()
+            #expect(scroll.bounds.height <= maxHeight + 1 && scroll.bounds.height >= maxHeight - 12)
+            #expect(scroll.hasVerticalScroller)
+
+            let document = try #require(scroll.documentView)
+            let visibleHeight = scroll.contentView.bounds.height
+            #expect(document.frame.height > visibleHeight + 10)
+
+            // A janela precisa assentar: antes disso, até a área de rolagem padrão ignora a roda.
+            try await Task.sleep(for: .milliseconds(50))
+            let topY: CGFloat = document.isFlipped ? 0 : max(0, document.frame.height - visibleHeight)
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: topY))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            let atTop = scroll.contentView.bounds.origin.y
+
+            scroll.scrollWheel(with: try wheelEvent(deltaY: -80))
+            let afterDown = scroll.contentView.bounds.origin.y
+            #expect(document.isFlipped ? afterDown > atTop + 1 : afterDown < atTop - 1)
+
+            scroll.scrollWheel(with: try wheelEvent(deltaY: 80))
+            let afterUp = scroll.contentView.bounds.origin.y
+            #expect(document.isFlipped ? afterUp < afterDown - 1 : afterUp > afterDown + 1)
+            #expect(sends == 0)
+        }
+
+        @Test("G37.09 — texto curto mantém altura compacta e não prende a rolagem da conversa", arguments: [CGFloat(160), CGFloat(52)])
+        func shortTextKeepsHeightAndPassesScroll(maxHeight: CGFloat) async throws {
+            var draft = "oi"
+            let binding = Binding(get: { draft }, set: { draft = $0 })
+            let host = NSHostingView(rootView: hostedComposer(text: binding, maxHeight: maxHeight, submit: {}))
+            let spy = ScrollSpyView(frame: NSRect(x: 0, y: 0, width: 320, height: 240))
+            host.frame = spy.bounds; spy.addSubview(host)
+            let panel = NSPanel(contentRect: NSRect(x: -5000, y: -5000, width: 320, height: 240), styleMask: [.borderless], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false; panel.contentView = spy
+            defer { panel.makeFirstResponder(nil); panel.contentView = nil; panel.close() }
+            spy.layoutSubtreeIfNeeded(); host.layoutSubtreeIfNeeded()
+            try await IntegrationWait.until { self.editor(in: host) != nil }
+            host.layoutSubtreeIfNeeded()
+
+            let field = try #require(editor(in: host))
+            let scroll = scrollView(in: host)
+            let height = scroll?.bounds.height ?? field.bounds.height
+            #expect(height > 0 && height <= 30)
+            if let scroll, let document = scroll.documentView {
+                #expect(document.frame.height <= scroll.contentView.bounds.height + 2)
+            }
+
+            let target: NSView = scroll ?? field
+            target.scrollWheel(with: try wheelEvent(deltaY: -60))
+            #expect(spy.events > 0)
+        }
+
+        @Test("G37.10 — caixa hospedada preserva Enter, Shift+Enter, menção via ComposerPilot e atualização do ditado")
+        func editingPreservedInHostedComposer() async throws {
+            var draft = "oi @ri", sends = 0, shift = true
+            let pilot = ComposerPilot()
+            let binding = Binding(get: { draft }, set: { draft = $0 })
+            let host = NSHostingView(rootView: hostedComposer(text: binding, focusID: "edit", pilot: pilot, maxHeight: 160, submit: { sends += 1 }))
+            let panel = NSPanel(contentRect: NSRect(x: -5000, y: -5000, width: 320, height: 240), styleMask: [.borderless], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false; panel.contentView = host
+            defer { panel.makeFirstResponder(nil); panel.contentView = nil; panel.close() }
+            host.frame = NSRect(x: 0, y: 0, width: 320, height: 240); host.layoutSubtreeIfNeeded()
+            try await IntegrationWait.until { self.editor(in: host) != nil }
+            let field = try #require(editor(in: host))
+            field.shiftDown = { shift }
+
+            #expect(panel.makeFirstResponder(field))
+            pilot.replace(NSRange(location: 3, length: 3), with: "@Rita ")
+            #expect(draft == "oi @Rita ")
+
+            let text = try #require(field.currentEditor() as? NSTextView)
+            text.setSelectedRange(NSRange(location: (text.string as NSString).length, length: 0))
+            #expect(field.control(field, textView: text, doCommandBy: #selector(NSResponder.insertNewline(_:))))
+            #expect(draft == "oi @Rita \n" && sends == 0)
+
+            let dictated = draft + (1...12).map { "trecho ditado \($0)" }.joined(separator: " ")
+            draft = dictated
+            host.rootView = hostedComposer(text: binding, focusID: "edit", pilot: pilot, maxHeight: 160, submit: { sends += 1 })
+            host.layoutSubtreeIfNeeded()
+            try await IntegrationWait.until { field.stringValue == dictated }
+            #expect(field.stringValue == dictated)
+
+            shift = false
+            #expect(panel.makeFirstResponder(field))
+            let afterDictation = try #require(field.currentEditor() as? NSTextView)
+            #expect(field.control(field, textView: afterDictation, doCommandBy: #selector(NSResponder.insertNewline(_:))))
+            #expect(sends == 1 && draft == dictated)
+        }
     }
 }
