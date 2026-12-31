@@ -25,21 +25,59 @@ struct AgentChatComposer: NSViewRepresentable {
         field.changed = { text = $0 }; field.submit = submit
         field.caret = caret; field.key = key; field.pasted = paste; pilot?.field = field
     }
-    func makeNSView(context: Context) -> AgentChatEditor {
-        let field = AgentChatEditor()
-        connect(field)
-        return field
+    func makeNSView(context: Context) -> ComposerScrollView {
+        let box = ComposerScrollView()
+        connect(box.field)
+        return box
     }
-    func updateNSView(_ field: AgentChatEditor, context: Context) {
+    func updateNSView(_ box: ComposerScrollView, context: Context) {
+        let field = box.field
         connect(field)
         field.placeholderString = placeholder
         field.setAccessibilityLabel(placeholder)
         field.update(text: text, focusID: focusID)
     }
     /// Cresce com o texto (ditado longo) até um limite; depois rola dentro da caixa.
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: AgentChatEditor, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: ComposerScrollView, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
-        return CGSize(width: width, height: nsView.height(for: width, text: text))
+        // O widget oferece menos que o limite; abaixo de três linhas a caixa não encolhe.
+        let offered = max(proposal.height ?? .infinity, 52)
+        return CGSize(width: width, height: min(nsView.field.height(for: width, text: text), offered))
+    }
+}
+/// A caixa que rola: o campo tem a altura do texto inteiro e ela mostra só um pedaço.
+final class ComposerScrollView: NSScrollView {
+    let field = AgentChatEditor()
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        drawsBackground = false; borderType = .noBorder; focusRingType = .none
+        automaticallyAdjustsContentInsets = false
+        hasVerticalScroller = true; hasHorizontalScroller = false
+        // Barra por cima do texto: não tira largura, então a linha não quebra em outro lugar.
+        scrollerStyle = .overlay; autohidesScrollers = true
+        horizontalScrollElasticity = .none
+        documentView = field
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        setContentHuggingPriority(.defaultLow, for: .horizontal)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    override func tile() {
+        // O sistema troca o estilo quando se conecta um mouse.
+        if scrollerStyle != .overlay { scrollerStyle = .overlay }
+        super.tile(); fit()
+    }
+    func fit() {
+        let area = contentView.bounds.size
+        guard area.width > 0 else { return }
+        let size = NSSize(width: area.width, height: max(area.height, field.fullHeight(for: area.width)))
+        if field.frame.size != size { field.setFrameSize(size); reflectScrolledClipView(contentView) }
+    }
+    /// Sem isto, só de existir o scrollWheel abaixo o macOS ignora a roda do mouse e o texto longo não anda.
+    override class var isCompatibleWithResponsiveScrolling: Bool { true }
+    /// Texto que cabe não prende a rolagem da conversa.
+    override func scrollWheel(with event: NSEvent) {
+        if field.frame.height > contentView.bounds.height + 0.5 { super.scrollWheel(with: event) }
+        else { nextResponder?.scrollWheel(with: event) }
     }
 }
 final class AgentChatEditor: NSTextField, NSTextFieldDelegate {
@@ -58,6 +96,7 @@ final class AgentChatEditor: NSTextField, NSTextFieldDelegate {
         usesSingleLineMode = false; lineBreakMode = .byWordWrapping; maximumNumberOfLines = 0
         cell?.wraps = true; cell?.isScrollable = false
         target = self; action = #selector(sendDraft)
+        NotificationCenter.default.addObserver(self, selector: #selector(selectionMoved), name: NSTextView.didChangeSelectionNotification, object: nil)
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         setContentHuggingPriority(.defaultLow, for: .horizontal)
     }
@@ -65,10 +104,15 @@ final class AgentChatEditor: NSTextField, NSTextFieldDelegate {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     static let heights: ClosedRange<CGFloat> = 18...160
     func height(for width: CGFloat, text: String) -> CGFloat {
-        let probe = NSTextFieldCell(textCell: text.isEmpty ? " " : text)
+        min(max(needed(for: width, text: text), Self.heights.lowerBound), Self.heights.upperBound)
+    }
+    /// A altura do texto inteiro, sem o limite da caixa.
+    func fullHeight(for width: CGFloat) -> CGFloat { needed(for: width, text: currentDraft) }
+    private func needed(for width: CGFloat, text: String) -> CGFloat {
+        // Uma quebra no fim precisa contar a linha vazia onde o cursor está.
+        let probe = NSTextFieldCell(textCell: text.isEmpty || text.hasSuffix("\n") ? text + " " : text)
         probe.font = font; probe.wraps = true; probe.isScrollable = false
-        let needed = probe.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height
-        return min(max(ceil(needed), Self.heights.lowerBound), Self.heights.upperBound)
+        return ceil(probe.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height)
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     func update(text: String, focusID: String?) {
@@ -76,10 +120,18 @@ final class AgentChatEditor: NSTextField, NSTextFieldDelegate {
         // Comparing against stringValue can overwrite an edit or IME input on
         // an unrelated SwiftUI refresh before AppKit commits the cell value.
         if lastBoundText != text || lastFocusID != focusID {
-            if currentDraft != text { stringValue = text }
+            if currentDraft != text { replaceDraft(with: text) }
             lastBoundText = text
         }
         if lastFocusID != focusID { lastFocusID = focusID; requestFocus() }
+    }
+    /// Ditado e outros textos que chegam por fora: quem estava no fim continua vendo o fim.
+    private func replaceDraft(with text: String) {
+        let atEnd = currentEditor().map { NSMaxRange($0.selectedRange) == ($0.string as NSString).length } ?? (visibleRect.maxY >= bounds.maxY - 1)
+        stringValue = text
+        if atEnd, let editor = currentEditor() { editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0) }
+        follow()
+        if atEnd, currentEditor() == nil { scrollToVisible(NSRect(x: 0, y: bounds.maxY - 1, width: 1, height: 1)) }
     }
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); requestFocus() }
     private func requestFocus() {
@@ -92,9 +144,31 @@ final class AgentChatEditor: NSTextField, NSTextFieldDelegate {
         }
     }
     private var currentDraft: String { currentEditor()?.string ?? stringValue }
-    func controlTextDidChange(_ notification: Notification) { changed?(currentDraft); reportCaret() }
+    func controlTextDidChange(_ notification: Notification) { changed?(currentDraft); reportCaret(); follow() }
     private func reportCaret() { if let editor = currentEditor() { caret?(editor.selectedRange.location) } }
     func textViewDidChangeSelection(_ notification: Notification) { reportCaret() }
+    @objc private func selectionMoved(_ notification: Notification) {
+        if let editor = currentEditor(), notification.object as? NSText === editor { follow() }
+    }
+    private var lastSelection = NSRange(location: 0, length: 0)
+    /// Ajusta a altura ao texto e mantém à vista a ponta da seleção que se moveu.
+    private func follow() {
+        guard let box = enclosingScrollView as? ComposerScrollView else { return }
+        box.fit()
+        guard let editor = currentEditor() else { return }
+        let now = editor.selectedRange, old = lastSelection, whole = editor.string as NSString
+        lastSelection = now
+        // Selecionar tudo não tira a pessoa de onde ela estava lendo.
+        if now.length > 0, now.length == whole.length { return }
+        let edge = now.location != old.location && NSMaxRange(now) == NSMaxRange(old) ? now.location : NSMaxRange(now)
+        // O firstRect do sistema só vale para o que já está à vista, então a linha sai da altura do texto até
+        // o cursor. A palavra vai inteira, porque é ela que decide a quebra; um endereço comprido quebra no meio.
+        let rest = whole.rangeOfCharacter(from: .whitespacesAndNewlines, range: NSRange(location: edge, length: whole.length - edge))
+        let end = rest.location == NSNotFound ? whole.length : rest.location
+        let bottom = needed(for: bounds.width, text: whole.substring(to: end - edge <= 40 ? end : edge))
+        let line = needed(for: bounds.width, text: "")
+        scrollToVisible(NSRect(x: 0, y: bottom - line, width: 1, height: line))
+    }
     func replace(_ range: NSRange, with text: String) {
         if currentEditor() == nil { window?.makeFirstResponder(self) }
         guard let editor = currentEditor() as? NSTextView, NSMaxRange(range) <= (editor.string as NSString).length else { return }
