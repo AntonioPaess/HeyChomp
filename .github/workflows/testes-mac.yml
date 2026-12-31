@@ -29,7 +29,7 @@ jobs:
           PEDIDO: ${{ matrix.xcode }}
         run: |
           ls -d /Applications/Xcode_27*.app
-          if [ "$PEDIDO" = "mais novo" ]; then app=$(ls -d /Applications/Xcode_27*.app | grep -viE 'beta|rc' | sort -V | tail -1); else app=/Applications/Xcode_$PEDIDO.app; fi
+          if [ "$PEDIDO" = "mais novo" ]; then app=$(ls -d /Applications/Xcode_27*.app | grep -E '/Xcode_27\.[0-9]+\.app$' | sort -V | tail -1); else app=/Applications/Xcode_$PEDIDO.app; fi
           test -d "$app"
           echo "DEVELOPER_DIR=$app" >> "$GITHUB_ENV"
       # Boa parte dos testes confere o texto em português, e a máquina vem em inglês.
@@ -57,3 +57,33 @@ jobs:
             [ $codigo = 0 ] || falhou=1
           done
           exit $falhou
+  # Só para a prova: com um atraso forçado, o teste antigo tem de falhar e o novo tem de passar.
+  atraso:
+    name: Atraso forçado
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Comparar
+        working-directory: HeyChomp
+        run: |
+          export DEVELOPER_DIR=$(ls -d /Applications/Xcode_27*.app | grep -E '/Xcode_27\.[0-9]+\.app$' | sort -V | tail -1)
+          defaults write -g AppleLanguages -array pt-BR; defaults write -g AppleLocale -string pt_BR
+          T=Tests/SwiftTesting/Core/GroupWorkerTests.swift
+          rodar() {
+            sed -i '' 's/^        together += 1; most/        if turn.agent.id == "Designer" { try await Task.sleep(for: .milliseconds(800)) }; together += 1; most/' $T
+            grep -c 'milliseconds(800)' $T
+            xcodebuild build-for-testing -project HeyChomp.xcodeproj -scheme HeyChomp-Checks -destination 'platform=macOS,arch=arm64' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1 || { grep "error:" "$RUNNER_TEMP/build.log" | sort -u | head; exit 1; }
+            bons=0
+            for volta in 1 2 3; do
+              if xcodebuild test-without-building -xctestrun "$RUNNER_TEMP"/dd/Build/Products/HeyChomp-Checks_HeyChomp-Complete_*.xctestrun -destination 'platform=macOS,arch=arm64' -only-testing:HeyChompTests/LogicTests/GroupWorkerTests > "$RUNNER_TEMP/t.log" 2>&1; then bons=$((bons+1)); fi
+              grep -E "Test run with|✘ Test" "$RUNNER_TEMP/t.log" | cut -c1-300 | sort -u || true
+            done
+            echo "== $1: $bons de 3 passaram"
+          }
+          git show 65c2ab0:HeyChomp/$T > $T; rodar antigo; antigo=$bons
+          git checkout -- $T; rodar novo
+          [ $antigo = 0 ] && [ $bons = 3 ]

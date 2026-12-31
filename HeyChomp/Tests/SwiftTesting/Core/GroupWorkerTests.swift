@@ -326,6 +326,8 @@ extension LogicTests {
         together += 1; most = max(most, together); lanes = max(lanes, model.lanes[project.id]?.count ?? 0)
         try GitDesk(desk).write(turn.agent.id == "Dev" ? "motor.txt" : "tela.txt", "x\n")
         #expect(room.read("motor.txt") == nil && room.read("tela.txt") == nil)
+        // Espera o outro chegar: preparar a segunda cópia pode passar de 0,3 s numa máquina lenta.
+        _ = await until(20) { most == 2 }
         try await Task.sleep(for: .milliseconds(300)); together -= 1
       }
       model.send("@CTO faça o login", in: project.id); await worker.finish(project.id)
